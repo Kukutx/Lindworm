@@ -16,11 +16,12 @@ npm run dev        # http://localhost:5173/  and  http://localhost:5173/?source=
 Before you open a pull request:
 
 ```bash
-npm run check      # type-check, lint, test, build
-npm run build:api  # only needed if you touched server/ or src/backend/
+npm run check      # type-check, lint, test, build (the app, the demo host page and the SDK)
+npm run build:api  # if you touched server/ or src/backend/
+npm run build:mcp  # if you touched server/mcp*.ts or src/protocol/tools.ts
 ```
 
-CI runs the same steps: `typecheck`, `lint`, `test`, `build`, `build:api`.
+The CI workflow runs `typecheck`, `lint`, `test`, `build`, `build:api` and `build:mcp`.
 
 Things that help while developing:
 
@@ -31,7 +32,9 @@ Things that help while developing:
 | `?bg` | Dev server only. Keeps the frame loop running while the tab is in the background |
 | `PORT` environment variable | Port for `npm run dev` (default 5173) |
 | `npm run test:watch` | Vitest in watch mode |
-| `/embed-demo.html` | A stand-in host page for the embed API |
+| `/embed-demo.html` | A stand-in host page that embeds the view through the SDK. Its client is on `window.yard`, to try from the console |
+| `public/waretrack.config.json` | A deployment config for your own dev server; copy `waretrack.config.example.json` to start |
+| `node dist-mcp/mcp.js` | The MCP server on stdio, after `npm run build:mcp`. Pipe it a JSON-RPC line to try it |
 
 ## Ground rules
 
@@ -44,6 +47,13 @@ Things that help while developing:
   canvas (`src/scene/materials.ts`).
 - **The reference backend stays a reference.** It exists to develop and demonstrate against. Authentication
   and persistence belong in a real backend, not in `server/`.
+- **Commands leave through one door.** Every operator command, from a button, the host API or a tool, goes
+  through `send` in `src/sim/actions.ts`, which is where read-only mode is enforced. Do not call
+  `worldSource().command()` from anywhere else.
+- **What a deployment shows is configuration.** A new panel or capability gets a feature switch, and the URL
+  may only take features away.
+- **The SDK and the MCP server have no dependencies.** `sdk/index.ts` imports only types from `src/`, and the
+  server bundles import only Node built-ins. Keep it that way.
 
 ## Code conventions
 
@@ -99,10 +109,15 @@ the `@theme` block and the `:root[data-theme='dark']` block.
 
 ### Tests
 
-Tests live next to the code as `*.test.ts` (under `src/` and `server/`) and run in a Node environment, so
-keep logic that deserves a test free of the DOM and of three.js where you can; `src/scene/interior/plan.ts`
-is the model. The simulation modules are singletons: a test that needs a clean world calls
-`vi.resetModules()` and imports them again (see `fresh()` in `src/sim/commands.test.ts`).
+Tests live next to the code as `*.test.ts` (under `src/`, `server/` and `sdk/`) and run in a Node
+environment, so keep logic that deserves a test free of the DOM and of three.js where you can;
+`src/scene/interior/plan.ts`, `resolveConfig` in `src/app/config.ts` and `server/mcpCore.ts` are the models.
+The simulation modules are singletons: a test that needs a clean world calls `vi.resetModules()` and imports
+them again (see `fresh()` in `src/sim/commands.test.ts`).
+
+Three tests check files that are not code against the code, and fail when the two drift apart: the Chinese
+dictionary (`src/i18n/i18n.test.ts`), `docs/openapi.yaml` (`src/protocol/openapi.test.ts`), and the
+deployment config's schema and example in `public/` (`src/app/config.test.ts`).
 
 ## Recipes
 
@@ -149,25 +164,89 @@ Work from the contract inwards.
    `logEvent`.
 3. **Wording.** Add a `case` to `eventText` in `src/sim/wording.ts` for a new event code, plus the Chinese
    entries. A new `RejectReason` also needs a `case` in `rejectText`.
-4. **Interface.** Add a helper to `src/sim/actions.ts` and an `<Action>` button to the relevant card in
-   `src/components/warehouse/details.tsx`. The button handles the busy state and the rejection message.
+4. **Interface.** Add a helper to `src/sim/actions.ts` that calls `send`, and an `<Action>` button to the
+   relevant card in `src/components/warehouse/details.tsx`. The button handles the busy state and the
+   rejection message, and `send` handles read-only mode.
 5. **Live mode.** A command only shows in live mode if its effect is part of an entity's reported state. If
    you added a field, add it to the state type in the contract, publish it in `src/backend/mockBackend.ts`
    and apply it in `src/sim/remote.ts`.
 6. **Tests.** Add cases to `src/sim/commands.test.ts` (accepted, repeated, `not_found`, `invalid_state`), and
    to `src/sim/source.test.ts` if reported state changed.
-7. **Documentation.** Update the command tables in `docs/INTEGRATION.md`, the schemas in `docs/openapi.yaml`
-   and `CHANGELOG.md`.
+7. **Tool.** Give the command an operation tool, so that assistants can use it; see
+   [Add a tool](#add-a-tool).
+8. **Documentation.** Update the command tables in `docs/INTEGRATION.md`, the schemas in `docs/openapi.yaml`
+   and `CHANGELOG.md`. `src/protocol/openapi.test.ts` checks the reject reasons and the status codes of the
+   YAML against the code, so a new `RejectReason` or status fails the test until the YAML has it.
 
-`server/api.ts` needs no change: it passes the request body to `applyCommand` and maps the rejection reason
-to a status code. The embed bridge needs none either, since `command()` forwards whatever it is given.
+`server/api.ts` needs no change for a new command: it passes the request body to `applyCommand` and maps the
+rejection reason to a status code (a new reason needs an entry in its `STATUS` table). The embed bridge needs
+none either, since `command()` forwards whatever it is given.
+
+### Add a feature switch
+
+Every panel and capability that a deployment might not want has a name in `FEATURES`.
+
+1. Add the name to `FEATURES` in `src/app/config.ts`, with a comment if the name does not explain itself. A
+   feature is on by default.
+2. Decide whether the `compact` and `none` presets keep it, and add it to `PRESET` if they do.
+3. Gate it with `has('name')`. Gate every route to the capability, not only the button: the place it is
+   mounted in `src/App.tsx`, its keyboard shortcut in `useShortcuts`, and, if the host API can reach it, the
+   store action behind it. `interior` is the example to follow: it is checked in the camera controls, the
+   site card, the double-click handler, the `I` shortcut and `enterSite` in the store.
+4. Add the name to `features.properties` in `public/waretrack.config.schema.json`.
+   `src/app/config.test.ts` fails if the schema and `FEATURES` differ.
+5. Add a row to the feature table in `docs/INTEGRATION.md`, the name to the list in both READMEs, and an
+   entry to `CHANGELOG.md`.
+
+Do not add a way to switch a feature on from the URL. The URL is chosen by whoever frames the page.
+
+### Add a tool
+
+A tool is a named call with a JSON Schema for its arguments, offered to a language model. First decide which
+kind it is, because that decides where it lives:
+
+| The tool | Lives in | `effect` | Offered by |
+| --- | --- | --- | --- |
+| Changes what happens in the yard | `OPERATION_TOOLS` in `src/protocol/tools.ts` | `operation` | The view and the MCP server |
+| Reads the view's state, or moves the view | `VIEW_TOOLS` in `src/embed/tools.ts` | `read` or `view` | The view |
+| Reads the backend's snapshot | `READ_TOOLS` in `server/mcpCore.ts` | `read` | The MCP server |
+
+For an operation tool:
+
+1. It must be a command first; see [Add a command](#add-a-command). A tool never changes state by another
+   route.
+2. Add the `ToolSpec` to `OPERATION_TOOLS` and a `case` to `toCommand` that maps its input onto the command.
+3. Add a title to `TITLES` in `server/mcpCore.ts`. If repeating the call is not harmless, exclude it from the
+   `idempotentHint` there, as `depart_truck_now` is.
+
+For a view tool:
+
+1. If the host API cannot already do it, add the method to `HostApi` in `src/embed/bridge.ts`, to the
+   `REMOTE` set if a framing page may call it, and to `WareTrackClient` in `sdk/index.ts`. The last one is
+   enforced: `COVERS_HOST_API` in that file stops compiling while the client lacks a method of the API.
+2. Add the `ToolSpec` to `VIEW_TOOLS` and a `case` to `callTool` that calls the host API and returns
+   `{ ok: true, result }` or `{ ok: false, error }`. Do not reach past the API into the store or the world.
+
+For every tool:
+
+- Name it in lower case with underscores, unique across all tools.
+- Write the description for the model: what the tool does, when to use it, and what its ids look like.
+- The schema is `type: 'object'` with `additionalProperties: false` and its required fields listed.
+  `checkInput` understands flat properties of type `string`, `boolean`, `number` and `integer`, with `enum`,
+  `minimum` and `maximum`. It does not check nested objects or arrays, so do not use them.
+- Set `effect` honestly. A host decides from it whether to ask a person first.
+- Answer a bad call with a message the model can act on; do not throw.
+- Add tests to `src/embed/tools.test.ts` or `server/mcp.test.ts`. The MCP test lists the server's tools by
+  name, so it needs updating when one is added.
+- Update the tool tables in `docs/INTEGRATION.md`, the tool names in both READMEs and `CHANGELOG.md`.
 
 ### Change the contract in any other way
 
-The contract is implemented in four places that must agree: the types in `src/protocol/contract.ts`, the
-publisher in `src/backend/mockBackend.ts`, the consumer in `src/sim/remote.ts`, and the description in
-`docs/openapi.yaml`. `src/sim/source.test.ts` runs a backend and a client against each other and is the
-place to prove a change end to end.
+The contract is implemented in several places that must agree: the types in `src/protocol/contract.ts`, the
+publisher in `src/backend/mockBackend.ts`, the consumer in `src/sim/remote.ts`, the summary for assistants
+(`summariseSnapshot` in `src/protocol/tools.ts`), and the description in `docs/openapi.yaml`.
+`src/sim/source.test.ts` runs a backend and a client against each other and is the place to prove a change
+end to end; `src/protocol/openapi.test.ts` checks the YAML against the code.
 
 ## Commits and pull requests
 

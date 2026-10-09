@@ -197,6 +197,8 @@ export function rejectText(reason: RejectReason): string {
       return t('That is no longer on site')
     case 'invalid_state':
       return t('Not possible right now — its status has changed')
+    case 'forbidden':
+      return t('You are not allowed to do that here')
     case 'network':
       return t('Could not reach the backend — nothing was changed')
     default:

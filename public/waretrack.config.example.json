@@ -1,0 +1,28 @@
+{
+  "$schema": "./waretrack.config.schema.json",
+  "brand": {
+    "name": "Acme Yard"
+  },
+  "user": {
+    "name": "Li Wei",
+    "role": "Dispatch Lead"
+  },
+  "language": "zh",
+  "theme": "light",
+  "source": "demo",
+  "apiBase": "/api/v1",
+  "features": {
+    "tour": true,
+    "capture": true,
+    "actions": true
+  },
+  "sites": {
+    "WH-01": {
+      "name": "Riverside Hub",
+      "address": "12 Riverside Dr, Newark NJ"
+    }
+  },
+  "embedOrigins": [
+    "https://erp.example.com"
+  ]
+}

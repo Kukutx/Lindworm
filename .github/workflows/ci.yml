@@ -41,3 +41,6 @@ jobs:
 
       - name: Build the reference API
         run: npm run build:api
+
+      - name: Build the MCP server
+        run: npm run build:mcp

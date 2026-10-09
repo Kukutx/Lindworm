@@ -1,3 +1,4 @@
+import { has } from '../app/config'
 import type { Command, CommandResult } from '../protocol/contract'
 import { worldSource } from './source'
 import { findDock, findForklift, findTruck } from './world'
@@ -9,7 +10,13 @@ import { findDock, findForklift, findTruck } from './world'
  * Each resolves with whether the owner accepted it.
  */
 const GONE: Promise<CommandResult> = Promise.resolve({ ok: false, reason: 'not_found' })
-const send = (command: Command) => worldSource().command(command)
+const DENIED: Promise<CommandResult> = Promise.resolve({ ok: false, reason: 'forbidden' })
+
+/**
+ * The one way an operator command leaves the view, whether it came from a
+ * button, a host page or an assistant. A view set up read-only sends nothing.
+ */
+export const send = (command: Command): Promise<CommandResult> => (has('actions') ? worldSource().command(command) : DENIED)
 
 /** Closes a bay to new arrivals (a truck already assigned still finishes), or reopens it. */
 export function toggleBay(dockId: string) {

@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest'
+import { FEATURES, resolveConfig, type WareTrackConfig } from './config'
+
+// The files a deployer actually reads: the schema their editor validates against, and the example they copy.
+const files = import.meta.glob<Record<string, any>>('../../public/waretrack.config.*.json', { import: 'default', eager: true })
+const schema = files['../../public/waretrack.config.schema.json']
+const example = files['../../public/waretrack.config.example.json'] as WareTrackConfig & { $schema?: string }
+
+describe('settings', () => {
+  it('default to everything on, the demo, and the built-in names', () => {
+    const c = resolveConfig({}, {}, '')
+    expect(c.ui).toBe('full')
+    expect(c.live).toBe(false)
+    expect(c.apiBase).toBe('/api/v1')
+    expect(c.brand.name).toBe('WareTrack')
+    expect(c.user).toMatchObject({ name: 'Alex Chen' })
+    expect(FEATURES.every((f) => c.features[f])).toBe(true)
+    expect(c.embedOrigins).toEqual([])
+  })
+
+  it('take the deployment’s word over the build’s, and the URL’s over both', () => {
+    expect(resolveConfig({}, { VITE_WORLD_SOURCE: 'live' }, '').live).toBe(true)
+    expect(resolveConfig({ source: 'demo' }, { VITE_WORLD_SOURCE: 'live' }, '').live).toBe(false)
+    // A build setting can be overridden from the URL; a deployment that names its source cannot.
+    expect(resolveConfig({}, { VITE_WORLD_SOURCE: 'live' }, '?source=demo').live).toBe(false)
+    expect(resolveConfig({}, {}, '?source=live').live).toBe(true)
+    expect(resolveConfig({ source: 'demo' }, {}, '?source=live').live).toBe(false)
+    expect(resolveConfig({ source: 'live' }, {}, '?source=demo').live).toBe(true)
+    expect(resolveConfig({ apiBase: 'https://erp.example/api/v1' }, { VITE_API_BASE: '/other' }, '').apiBase).toBe('https://erp.example/api/v1')
+    expect(resolveConfig({ ui: 'compact' }, {}, '').ui).toBe('compact')
+    expect(resolveConfig({ ui: 'compact' }, {}, '?ui=none').ui).toBe('none')
+    // Less interface can be asked for, more cannot.
+    expect(resolveConfig({ ui: 'compact' }, {}, '?ui=full').ui).toBe('compact')
+    expect(resolveConfig({ ui: 'none' }, {}, '?ui=compact').ui).toBe('none')
+    expect(resolveConfig({ ui: 'compact' }, {}, '?ui=full').features.kpi).toBe(false)
+    expect(resolveConfig({}, {}, '?ui=enormous').ui).toBe('full')
+  })
+
+  it('apply a preset, then what the deployment switches off', () => {
+    const compact = resolveConfig({}, {}, '?ui=compact').features
+    expect(compact).toMatchObject({ topbar: false, kpi: false, operations: false, detail: true, controls: true, interior: true, actions: true })
+    const none = resolveConfig({}, {}, '?ui=none').features
+    expect(none).toMatchObject({ detail: false, controls: false, interior: true, actions: true })
+
+    const readOnly = resolveConfig({ features: { actions: false, tour: false } }, {}, '').features
+    expect(readOnly).toMatchObject({ actions: false, tour: false, kpi: true })
+    // A deployment cannot bring back what a preset leaves out.
+    expect(resolveConfig({ ui: 'compact', features: { kpi: true } }, {}, '').features.kpi).toBe(false)
+  })
+
+  it('let a URL take features away but never give them back', () => {
+    const c = resolveConfig({ features: { actions: false } }, {}, '?features=-kpi,-tracker,actions,+actions,-nonsense')
+    expect(c.features).toMatchObject({ kpi: false, tracker: false, actions: false, operations: true })
+  })
+
+  it('do not let a URL name a trusted origin', () => {
+    const c = resolveConfig({ embedOrigins: ['https://erp.example.com'] }, { VITE_EMBED_ORIGINS: 'https://crm.example.com, https://erp.example.com' }, '?embedOrigins=https://evil.example&host=https://evil.example')
+    expect(c.embedOrigins.sort()).toEqual(['https://crm.example.com', 'https://erp.example.com'])
+  })
+
+  it('carry the customer’s own names', () => {
+    const c = resolveConfig({ brand: { name: '  Acme Yard ' }, user: null, language: 'zh', theme: 'dark', sites: { 'WH-02': { name: '苏州配送中心' } } }, {}, '')
+    expect(c.brand.name).toBe('Acme Yard')
+    expect(c.user).toBeNull()
+    expect(c.language).toBe('zh')
+    expect(c.theme).toBe('dark')
+    expect(c.sites['WH-02']).toEqual({ name: '苏州配送中心' })
+    // Nonsense is ignored rather than passed on.
+    expect(resolveConfig({ language: 'fr' as never, theme: 'sepia' as never }, {}, '')).toMatchObject({ language: undefined, theme: undefined })
+  })
+
+  it('are described by a schema that names every feature and every field', () => {
+    expect(Object.keys(schema.properties.features.properties).sort()).toEqual([...FEATURES].sort())
+    const fields: (keyof WareTrackConfig)[] = ['brand', 'user', 'language', 'theme', 'source', 'apiBase', 'ui', 'features', 'sites', 'embedOrigins']
+    expect(Object.keys(schema.properties).filter((key) => key !== '$schema').sort()).toEqual([...fields].sort())
+  })
+
+  it('accept the example file as it ships', () => {
+    const { $schema, ...file } = example
+    expect($schema).toBe('./waretrack.config.schema.json')
+    // Nothing in the example that the schema does not know.
+    expect(Object.keys(file).filter((key) => !(key in schema.properties))).toEqual([])
+    expect(Object.keys(file.features ?? {}).filter((key) => !(FEATURES as readonly string[]).includes(key))).toEqual([])
+    const c = resolveConfig(file, {}, '')
+    expect(c.brand.name).toBe('Acme Yard')
+    expect(c.user).toEqual({ name: 'Li Wei', role: 'Dispatch Lead' })
+    expect(c.embedOrigins).toEqual(['https://erp.example.com'])
+  })
+})

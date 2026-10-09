@@ -1,14 +1,18 @@
 # Integration guide
 
-There are two ways to connect WareTrack to something else, and they are independent of each other.
+WareTrack is built to be a module of something larger. There are three ways to connect it to that something,
+and they are independent of each other.
 
 - [Part A](#part-a-backend-contract) is for a team that owns operational data and wants the view to show it:
   the backend contract.
-- [Part B](#part-b-embedding) is for a team that owns a product and wants the view inside it: embedding and
-  the host API.
+- [Part B](#part-b-embedding) is for a team that owns a product and wants the view inside it: configuration,
+  the embedding SDK, the host API and its tools for an assistant.
+- [Part C](#part-c-use-it-from-an-mcp-client) is for an assistant that has no view at all: an MCP server over
+  the same backend contract.
 
-The types quoted here are in `src/protocol/contract.ts` (Part A) and `src/embed/bridge.ts` (Part B). When
-this document and the code disagree, the code is right.
+The types quoted here are in `src/protocol/contract.ts` (Part A), `src/app/config.ts`, `src/embed/bridge.ts`,
+`src/embed/tools.ts` and `sdk/index.ts` (Part B), and `server/mcpCore.ts` (Part C). When this document and the
+code disagree, the code is right.
 
 ## Part A: backend contract
 
@@ -33,13 +37,13 @@ Times are minutes since local midnight at the site (09:40 is `580`) and may be f
 ### Endpoints
 
 All paths are under one base, `/api/v1` by default. A machine-readable description is in
-[openapi.yaml](openapi.yaml).
+[openapi.yaml](openapi.yaml); `src/protocol/openapi.test.ts` checks it against the code.
 
 | Method and path | Purpose | Response |
 | --- | --- | --- |
 | `GET /api/v1/snapshot` | Full state, taken on connect and after every reconnect | `200` with a `Snapshot` |
 | `GET /api/v1/stream` | Changes as they happen | `200`, `text/event-stream`, one `Sequenced` message per `data:` line |
-| `POST /api/v1/commands` | An operator action | `200`, `400`, `404` or `409` with a `CommandResult` |
+| `POST /api/v1/commands` | An operator action | `200`, `400`, `403`, `404` or `409` with a `CommandResult` |
 | `GET /api/v1/health` | Liveness, for a load balancer or a script | `200` with `{ ok, clients, seq }` |
 
 `health` is a convenience of the reference server; the client never calls it. The reference server also has
@@ -228,7 +232,7 @@ type Command =
   | { type: 'truck.departNow'; truckId: string }
   | { type: 'forklift.setResting'; forkliftId: string; resting: boolean }
 
-type RejectReason = 'not_found' | 'invalid_state' | 'invalid' | 'network'
+type RejectReason = 'not_found' | 'invalid_state' | 'invalid' | 'forbidden' | 'network'
 type CommandResult = { ok: true } | { ok: false; reason: RejectReason }
 ```
 
@@ -238,11 +242,17 @@ type CommandResult = { ok: true } | { ok: false; reason: RejectReason }
 | --- | --- | --- |
 | `200` | `{ "ok": true }` | Accepted. The change will arrive on the stream |
 | `400` | `{ "ok": false, "reason": "invalid" }` | The request is malformed: not JSON, an unknown `type`, a field of the wrong type, or a body over 16 KiB |
+| `403` | `{ "ok": false, "reason": "forbidden" }` | Whoever asked is not allowed to do this, by the backend's own access rules |
 | `404` | `{ "ok": false, "reason": "not_found" }` | The dock, truck or forklift does not exist, or no longer does |
 | `409` | `{ "ok": false, "reason": "invalid_state" }` | It exists, but the action does not apply right now |
 
+The reference backend has no access rules, so it never answers `403` itself. The status and the reason exist
+so that a real backend can refuse a command and have the view show it as a refusal ("You are not allowed to
+do that here") instead of a broken link. A view that was set up read-only answers its own callers with
+`forbidden` too, without sending anything; see [read-only mode](#read-only-mode).
+
 `network` is never sent by a server. The client produces it when the request did not get an answer, and it
-treats any status other than the four above as that case. The reference server answers `500` with
+treats any status other than the five above as that case. The reference server answers `500` with
 `{ "ok": false, "error": "..." }` if it fails internally.
 
 What each command does in the reference backend (`src/sim/commands.ts`), which is the behaviour a real
@@ -318,9 +328,14 @@ all: the client derives them from state (see [ARCHITECTURE.md](ARCHITECTURE.md#d
 
 | Setting | Where | Effect |
 | --- | --- | --- |
-| `?source=live` | URL | Follow a backend for this page load |
-| `VITE_WORLD_SOURCE=live` | Build time | Follow a backend by default |
+| `?source=live` | URL | Follow a backend for this page load (`?source=demo` does the opposite). Ignored when the deployment config sets `source` |
+| `"source": "live"` | `waretrack.config.json` | Follow a backend by default in this deployment |
+| `"apiBase"` | `waretrack.config.json` | Base URL of the contract endpoints for this deployment |
+| `VITE_WORLD_SOURCE=live` | Build time | Follow a backend by default in this build |
 | `VITE_API_BASE` | Build time | Base URL of the contract endpoints. Default `/api/v1`, the same origin as the app |
+
+The URL overrides the deployment config, which overrides the build; see [Configuration](#configuration).
+The base URL cannot be set from the URL of the page.
 
 Build-time settings are ordinary Vite environment variables, for example in a `.env.local` file:
 
@@ -405,7 +420,7 @@ export function wsFeed(socketUrl: string, base = '/api/v1'): Feed {
     },
     async send(command) {
       const res = await http('/commands', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(command) })
-      if (res.ok || res.status === 400 || res.status === 404 || res.status === 409) return res.json()
+      if (res.ok || [400, 403, 404, 409].includes(res.status)) return res.json()
       throw new Error(`command failed: ${res.status}`)
     },
   }
@@ -419,32 +434,170 @@ backend without any network, which is also a convenient way to test a backend ad
 
 - **Site geometry and layout.** Where the doors, bays, chargers, gates and staging slots are, and what each
   building looks like, is client data in `src/data/sites.ts`. The contract only refers to them by id. Showing
-  a different network means editing that file.
+  a different network means editing that file. Site display names can be changed without a rebuild, through
+  the deployment config.
 - **Pallets and containers.** Staged pallets in the yard and sea containers are seeded locally in
   `src/sim/world.ts`. The backend reports pallet counts per truck and stock per site, not individual pallets.
-- **Authentication.** There is none: no login, no tokens, no roles, and the reference server accepts commands
-  from anyone who can reach it.
+- **Authentication.** The client sends no credentials and has no login, and the reference server accepts
+  commands from anyone who can reach it. A backend with its own access rules can answer `403` with
+  `forbidden`, which the view understands.
 - **History.** A snapshot carries the recent activity feed and nothing older. The dock timeline's record
   starts when the view connects, and there is no replay of past states.
 - **Time scale.** Between `clock` messages the client advances its clock at one simulated minute per five
   real seconds (`SECONDS_PER_SIM_MINUTE` in `src/sim/world.ts`), which is the rate the reference backend
   runs at. The same constant converts `etaMinutes` into a position along the approach road. A backend that
   runs in real time needs that constant changed.
-- **Carriers and products.** The sets are fixed in `src/data/catalog.ts`.
+- **Carriers and products.** The sets the view can draw are fixed in `src/data/catalog.ts`. Others are shown
+  with the fallbacks described under [Identifiers](#identifiers).
 
 ## Part B: embedding
 
-### How much interface to draw
+A host product puts the view in an iframe. That keeps the view's WebGL context, styles and globals out of
+the host page, and it means there is exactly one world per page: one view per iframe, and several iframes for
+several views. Around that frame there are four things to know: how the deployment is configured, the SDK
+that makes and drives the frame, the host API the SDK calls, and the tools that API offers to an assistant.
 
-| URL | What is drawn | Intended for |
+### Configuration
+
+What a deployment shows and what it lets people do is configuration, not code (`src/app/config.ts`). Settings
+come from four places, each overriding the one before:
+
+| Layer | Where it is set | When | What it can set |
+| --- | --- | --- | --- |
+| 1. Defaults | Built in | | Everything on, the demo, `/api/v1`, brand "WareTrack" |
+| 2. Build | `VITE_WORLD_SOURCE`, `VITE_API_BASE`, `VITE_EMBED_ORIGINS` | `npm run build` | Source, API base, trusted origins |
+| 3. Deployment | `waretrack.config.json` beside `index.html`, or a `window.WARETRACK_CONFIG` object set before the app loads | Each page load | Every field below |
+| 4. URL | `?source=`, `?ui=`, `?features=`, `?stats` | Each page load | Source, `ui` preset, features to switch off, the frame-rate readout |
+
+The deployment config is the layer to use for anything that differs per customer or per environment, because
+it needs no rebuild. The app fetches `waretrack.config.json` once at start-up, before anything is drawn. A
+missing file is not an error: the defaults stand. The file must be served with a JSON content type. If
+`window.WARETRACK_CONFIG` is set, the file is not fetched.
+
+`public/waretrack.config.example.json` is an example and `public/waretrack.config.schema.json` is a JSON
+Schema for the file, which an editor can validate against through the `$schema` line. Both are copied into
+the build. To start from the example, save a copy as `waretrack.config.json` in the folder that serves
+`index.html` (`dist/` after a build, or `public/` before one). With the Docker image, mount the file at
+`/app/dist/waretrack.config.json`.
+
+```json
+{
+  "$schema": "./waretrack.config.schema.json",
+  "brand": { "name": "Acme Yard" },
+  "user": { "name": "Li Wei", "role": "Dispatch Lead" },
+  "language": "zh",
+  "theme": "light",
+  "source": "live",
+  "apiBase": "/api/v1",
+  "ui": "full",
+  "features": { "tour": false, "actions": false },
+  "sites": {
+    "WH-01": { "name": "Riverside Hub", "address": "12 Riverside Dr, Newark NJ" }
+  },
+  "embedOrigins": ["https://erp.example.com"]
+}
+```
+
+Every field is optional:
+
+| Field | Value | Effect |
 | --- | --- | --- |
-| `?ui=full` (default) | Everything: top bar, KPI cards, detail card, camera controls, minimap, shipment tracker, operations panel | The view on its own |
-| `?ui=compact` | The scene, the detail card, the camera controls (zoom, turn, home, lens, step inside) and short messages | A panel inside another product |
-| `?ui=none` | The scene alone | A host that draws its own interface and drives the view through the bridge |
+| `brand.name` | string | Product name in the top bar and the page title. The logo mark and the lettering painted in the scene do not change |
+| `user` | `{ name, role? }` or `null` | Who the account chip in the top bar shows. `null` hides the chip. The default is a placeholder |
+| `language` | `en`, `zh` | Starting language. Used only if the reader has not already chosen one in this browser |
+| `theme` | `light`, `dark` | Starting theme, on the same condition |
+| `source` | `demo`, `live` | Run the demo, or follow a backend |
+| `apiBase` | string | Base URL of the backend contract. Overrides `VITE_API_BASE` |
+| `ui` | `full`, `compact`, `none` | Default [preset](#presets) |
+| `features` | `{ name: boolean }` | Switches features off; see below |
+| `sites` | `{ "WH-01": { name?, address?, kind? } }` | Display names of the sites, which are the customer's |
+| `embedOrigins` | string array | Origins allowed to drive the view from a frame, added to those in `VITE_EMBED_ORIGINS` |
 
-Keyboard shortcuts work in every mode. Search, the tour button, the screenshot button and the full-screen
-button are part of the full interface only. `?stats` adds the frame-rate readout in the `full` and `compact`
-modes.
+Values the app does not recognise are ignored.
+
+#### Features
+
+Every part of the interface and every capability that can be switched off has a name (`FEATURES` in
+`src/app/config.ts`):
+
+| Feature | What it is |
+| --- | --- |
+| `topbar` | The top bar: brand, search, site selector, clock and connection status, language and theme switches, bell, account chip |
+| `search` | The search box in the top bar, and the `/` shortcut |
+| `notifications` | The bell, with its Alerts and Activity lists |
+| `account` | The account chip in the top bar |
+| `kpi` | The KPI cards |
+| `detail` | The detail card for the active site or the selection |
+| `controls` | The camera controls |
+| `minimap` | The network minimap, and the `M` shortcut |
+| `tracker` | The shipment tracker |
+| `operations` | The operations panel (Docks, Forklifts, Trucks, Timeline) |
+| `timeline` | The Timeline tab of the operations panel |
+| `interior` | Stepping inside a building, by any route: the buttons, a double-click, the `I` shortcut, `?inside=`, `enterSite()` |
+| `tour` | The unattended tour: the button, the `T` shortcut, `?tour=1` and `setTour()` |
+| `capture` | The screenshot and full-screen buttons |
+| `actions` | Operator commands. Off makes the view [read-only](#read-only-mode) |
+
+Some features live inside others: `search`, `notifications` and `account` are in the top bar, `timeline` is
+in the operations panel, and the `interior`, `tour` and `capture` buttons are in the camera controls.
+
+A feature is on only if every layer leaves it on:
+
+1. The `ui` preset decides the starting set.
+2. `features` in the deployment config can switch features off. It cannot switch on one the preset leaves
+   out.
+3. `?features=` in the URL can switch more off: `?features=-kpi,-actions`. Each name needs the leading minus.
+   A name without one is ignored, so the URL can never switch a feature on.
+
+#### Presets
+
+`ui` is a preset: a named starting set of features.
+
+| `ui` | Features left on | Intended for |
+| --- | --- | --- |
+| `full` (default) | All of them | The view on its own |
+| `compact` | `detail`, `controls`, `interior`, `actions` | A panel inside another product: the scene, what is selected, and how to move around |
+| `none` | `interior`, `actions` | A host that draws its own interface and drives the view through the API. Nothing is drawn over the scene at all |
+
+Camera and navigation shortcuts work under every preset. `M`, `T` and `I` follow the `minimap`, `tour` and
+`interior` features, so under `compact` and `none` the first two do nothing.
+
+#### What the URL can and cannot do
+
+The URL of the page is under the control of whoever opens it or frames it, so it is the least trusted layer.
+
+| The URL can | The URL cannot |
+| --- | --- |
+| Switch features off (`?features=-name`) | Switch on a feature that `features` in the deployment config switched off |
+| Ask for less interface (`ui`) | Ask for more interface than the deployment draws |
+| Choose `source` where the deployment has not | Override a `source` set in the deployment config |
+| | Name a trusted origin |
+| | Change `apiBase`, the brand, the user or the site names |
+| Show the frame-rate readout, and set the view (site, selection, language, theme and so on) | |
+
+The `ui` preset follows the same rule as the features: the presets are ordered `full`, `compact`, `none`,
+and a URL can only move towards `none`. A deployment configured with `"ui": "compact"` stays compact under
+`?ui=full` and becomes scene-only under `?ui=none`. `source` in the URL is honoured only when the deployment
+config does not set `source` itself; a build default (`VITE_WORLD_SOURCE`) can be overridden from the URL,
+which is how a live build is opened on the demo. A feature that is off is off for every caller: with
+`interior` off `enterSite()` returns `false`, and with `tour` off neither `?tour=1` nor `setTour(true)`
+starts one.
+
+#### Read-only mode
+
+With `actions` off, the view only shows:
+
+- the action buttons are left out of the detail cards;
+- every operator command answers `{ ok: false, reason: 'forbidden' }` and nothing is sent to the backend,
+  whichever way it arrived: a button, `command()`, a tool call, or `postMessage`. They all go through `send`
+  in `src/sim/actions.ts`.
+
+Set it in the deployment config (`"features": { "actions": false }`) to make a deployment read-only, or per
+frame with `?features=-actions` (the SDK's `disable: ['actions']`).
+
+Read-only mode is a property of the view, not access control. It does not stop anyone who can reach the
+backend from sending a command to it directly. A backend that must not accept commands from some callers has
+to refuse them itself, and can answer `403` with `forbidden` when it does.
 
 ### Deep-link parameters
 
@@ -462,22 +615,128 @@ never an error.
 | `lang` | `en`, `zh` | Interface language |
 | `theme` | `light`, `dark` | Theme |
 | `tour` | present, `1` or `true` | Start the unattended tour |
-| `ui` | `full`, `compact`, `none` | See above |
-| `source` | `live` | Follow a backend |
-| `stats` | present | Show the frame-rate readout |
+| `ui` | `full`, `compact`, `none` | Preset; see [Presets](#presets) |
+| `features` | `-name,-name` | Features to switch off; see [Features](#features) |
+| `source` | `live`, `demo` | Follow a backend, or run the demo |
+| `stats` | present | Show the frame-rate readout (not under `ui=none`) |
 
 While the page is open the view keeps `site`, `view`, `select`, `tab`, `lens` and `inside` in the address bar
 up to date with `history.replaceState`, and leaves every other parameter as it was. Language and theme are
 read from a link but never written to one, so a shared link opens in the reader's own. A linked selection in
 live mode is applied once the world holds the entity; the view keeps trying for the first few seconds.
 
-Without `lang` and `theme`, the view uses the last choice stored in the browser, and otherwise the browser's
-language and the system colour scheme.
+Language and theme are settled in this order: `lang` and `theme` in the URL, then the reader's last choice
+stored in the browser, then the deployment config, then the browser's language and the system colour scheme.
+
+### The embedding SDK
+
+`sdk/index.ts` is what a host page loads instead of writing `postMessage` by hand: one ES module with no
+dependencies. `npm run build` writes it to `dist/sdk/waretrack-embed.js`, next to the app, so a deployment of
+the view also serves the script that embeds it at `/sdk/waretrack-embed.js`.
+
+```html
+<div id="yard" style="height: 480px"></div>
+
+<script type="module">
+  import { embed } from 'https://yard.example.com/sdk/waretrack-embed.js'
+
+  const yard = embed(document.querySelector('#yard'), { src: 'https://yard.example.com/', ui: 'compact', site: 'WH-03' })
+  await yard.ready
+
+  const state = await yard.getState()
+  yard.on('selection', (ref) => console.log('the user selected', ref))
+  await yard.select({ kind: 'truck', id: state.trucks[0].id })
+</script>
+```
+
+Things to know before relying on it:
+
+- The host page's origin still has to be one the view trusts; see [Origin trust](#origin-trust). If it is
+  not, `ready` rejects after the timeout with a message that says so.
+- No type declarations are emitted yet: there is no `.d.ts` beside the built file. The types are in
+  `sdk/index.ts`.
+- The built file exists only after a build. Under `npm run dev`, import `/sdk/index.ts` instead, as
+  `embed-demo.html` does.
+- A page on another origin can import the module only if the server sends CORS headers for it. The reference
+  server does, for everything under `/sdk/`. Behind another web server, either add
+  `Access-Control-Allow-Origin` for that path or, since the module has no dependencies, copy
+  `waretrack-embed.js` into the host application and serve it from there.
+- The module also exports `toAnthropicTools` and `toOpenAITools`, which put the result of `tools()` into the
+  shape a model API takes.
+
+#### `embed(container, options)`
+
+Creates an iframe that fills `container` and returns a `WareTrackClient` for it. The container needs a
+height. Each option becomes a URL parameter of the view:
+
+| Option | Value | Effect |
+| --- | --- | --- |
+| `src` | URL, required | Where the view is served from |
+| `ui` | `full`, `compact`, `none` | Preset |
+| `source` | `demo`, `live` | Defaults to what the deployment is set up for |
+| `site` | site id | Open on a site |
+| `network` | boolean | Open on the network overview |
+| `inside` | site id | Open inside a building |
+| `select` | `{ kind, id }` | Open with something selected |
+| `lang`, `theme` | `en`/`zh`, `light`/`dark` | Language and theme |
+| `lens` | `perspective`, `isometric` | Camera lens |
+| `disable` | array of feature names | Features to switch off, for example `['kpi', 'actions']`. A host can only take features away |
+| `timeout` | milliseconds | How long `ready` waits for the view. Default 20 000 |
+| `title` | string | The frame's `title`. Default "WareTrack" |
+
+Of `network`, `inside`, `select` and `site`, the first one given in that order is used. `viewUrl(options)`
+returns the URL without creating anything.
+
+#### `WareTrackClient`
+
+`embed` returns one. To drive an iframe you made yourself, construct it directly:
+`new WareTrackClient(frame, { origin?, timeout? })`. The client sends only to the origin of the frame's `src`
+and listens only to messages from that frame and that origin.
+
+| Member | What it does |
+| --- | --- |
+| `ready` | A promise that resolves once the view has answered for the first time. The client does not wait for the view's `ready` event; it asks for the state until something answers, so it does not matter when the host starts listening |
+| `getState()`, `select(ref)`, `goToSite(site)`, `showNetwork()`, `enterSite(site)`, `exitSite()`, `setLanguage(lang)`, `setTheme(theme)`, `setLens(lens)`, `setTour(on)`, `command(command)`, `tools()`, `callTool(name, input)` | The methods of [the host API](#the-host-api), each returning a promise. Each waits for `ready`, and rejects if the view does not answer within 8 seconds |
+| `call(method, ...params)` | Calls a host API method by name |
+| `on(event, handler)` | Subscribes to `selection`, `site` or `alerts`; returns the function that unsubscribes |
+| `frame`, `origin` | The iframe, and the one origin the client talks to |
+| `destroy()` | Stops listening and rejects anything still waiting. The frame is left in place |
+
+A call rejects when the view refuses it (an unknown method, for instance). A command that the owner of the
+world rejects is not a refusal of the call: `command()` resolves with `{ ok: false, reason }`.
+
+#### The `<ware-track>` element
+
+Importing the module also registers a custom element, for hosts that would rather write markup:
+
+```html
+<script type="module" src="https://yard.example.com/sdk/waretrack-embed.js"></script>
+
+<ware-track src="https://yard.example.com/" ui="compact" site="WH-03" style="height: 480px"></ware-track>
+
+<script type="module">
+  const yard = document.querySelector('ware-track')
+  yard.addEventListener('waretrack:ready', async () => console.log(await yard.client.getState()))
+  yard.addEventListener('waretrack:selection', (e) => console.log('selected', e.detail))
+</script>
+```
+
+| Part | Detail |
+| --- | --- |
+| Attributes | `src` (required), `ui`, `source`, `site`, `inside`, `network` (present or absent), `select` (`kind:id`), `lang`, `theme`, `lens`, `disable` (comma-separated feature names), `title` |
+| `client` property | The `WareTrackClient` |
+| DOM events | `waretrack:ready`, `waretrack:error` (detail: the error), `waretrack:selection`, `waretrack:site`, `waretrack:alerts` (detail: the event's data) |
+
+The element is displayed as a block and, like the container of `embed`, needs a height. Attributes are read
+once, when the element is connected; changing one afterwards has no effect, so use `client` to move the view.
+Removing the element destroys the client and the frame. `defineElement(tag)` registers the element under
+another name.
 
 ### The host API
 
-`window.WareTrack` is installed when the app mounts. The same methods are available over `postMessage` from
-a framing page, except `on`, which is replaced by events posted to the parent.
+The SDK is a wrapper around one small API (`HostApi` in `src/embed/bridge.ts`). In the page that runs the
+view it is `window.WareTrack`, installed when the app mounts. From a framing page it is the same methods over
+[postMessage](#the-postmessage-protocol), except `on`, which is replaced by events posted to the parent.
 
 | Method | Returns | What it does |
 | --- | --- | --- |
@@ -492,11 +751,14 @@ a framing page, except `on`, which is replaced by events posted to the parent.
 | `enterSite(id)` | `boolean` | Steps inside a site's building. `false` for an unknown id |
 | `exitSite()` | nothing | Steps back out to the yard |
 | `setTour(on)` | nothing | Starts or stops the unattended tour |
-| `command(command)` | `Promise<CommandResult>` | Sends an operator command (the `Command` type from Part A) to whoever owns the world, exactly as the detail cards do |
+| `command(command)` | `Promise<CommandResult>` | Sends an operator command (the `Command` type from Part A) to whoever owns the world, exactly as the detail cards do. In a read-only view it resolves with `{ ok: false, reason: 'forbidden' }` |
+| `tools()` | `ToolSpec[]` | The API as tool definitions for a language model; see [Tools for an assistant](#tools-for-an-assistant) |
+| `callTool(name, input)` | `Promise<ToolResult>` | Runs one of those tools |
 | `on(event, handler)` | unsubscribe function | Subscribes to an event. In-page only |
 
 `enterSite` and `exitSite` run a short transition, so the `inside` field of the state changes about a
-quarter of a second after the call.
+quarter of a second after the call. `enterSite` returns `false` for an unknown site and when the `interior`
+feature is off.
 
 Events:
 
@@ -589,7 +851,8 @@ which comes to a few kilobytes of JSON.
 
 ### The postMessage protocol
 
-Every message is an object with `waretrack: 1`.
+This is what the SDK speaks. A host that cannot load the SDK can speak it directly. Every message is an
+object with `waretrack: 1`.
 
 Request, from the framing page to the view. `params` is the array of arguments, in order:
 
@@ -619,7 +882,11 @@ gives `null`:
 ```
 
 Note the two levels: the outer `ok` says the call was made, the inner one says whether the command was
-accepted.
+accepted. `callTool` has the same two levels:
+
+```json
+{ "waretrack": 1, "id": 10, "method": "callTool", "params": ["find", { "query": "bluepeak", "kind": "truck" }] }
+```
 
 Event, from the view to the framing page:
 
@@ -628,7 +895,7 @@ Event, from the view to the framing page:
 ```
 
 Callable methods are `getState`, `select`, `goToSite`, `showNetwork`, `setLanguage`, `setTheme`, `setLens`,
-`enterSite`, `exitSite`, `setTour` and `command`.
+`enterSite`, `exitSite`, `setTour`, `command`, `tools` and `callTool`.
 
 ### Origin trust
 
@@ -636,19 +903,27 @@ The view answers a message only if all of these hold:
 
 - it comes from the window that directly frames the view (`window.parent`);
 - it has `waretrack: 1` and a string `method`;
-- its origin is the view's own origin, or one of the origins listed in `VITE_EMBED_ORIGINS` when the view was
-  built.
+- its origin is the view's own origin, or one of the trusted origins.
 
 Anything else is ignored without a reply. Origins are matched whole: scheme, host and port, no prefixes and
 no sub-domain wildcards.
+
+Trusted origins can be listed in two places, and the two lists are added together:
 
 ```
 VITE_EMBED_ORIGINS=https://erp.example.com,https://crm.example.com
 ```
 
-The list is a build-time setting and deliberately not a URL parameter. The framing page chooses the URL of
-the frame, so a parameter would let any page that frames the view name itself as trusted. A trusted origin
-can send operator commands, so list only hosts that are allowed to operate the yard.
+at build time, or in the deployment config, which needs no rebuild:
+
+```json
+{ "embedOrigins": ["https://erp.example.com", "https://crm.example.com"] }
+```
+
+The list is deliberately not a URL parameter. The framing page chooses the URL of the frame, so a parameter
+would let any page that frames the view name itself as trusted. A trusted origin can send operator commands
+(unless the view is read-only), so list only hosts that are allowed to operate the yard, and treat write
+access to `waretrack.config.json` on the server accordingly.
 
 The bridge decides who may *talk* to the view. It does not decide who may *display* it. To stop other sites
 from framing the view at all, serve the built app with a `Content-Security-Policy` header as well:
@@ -661,119 +936,301 @@ The reference server does not set this header; add it in whatever serves `dist/`
 
 ### Handshake
 
+The SDK takes care of this. For a host that speaks the protocol itself:
+
 The bridge is installed when the app mounts, which is a moment after the frame's document has loaded. A
 message posted before that is lost, and it gets no reply. Events are posted to the parent only once the view
 knows which origin to address them to, which is:
 
 - immediately, if the parent is on the view's own origin;
-- immediately, if exactly one origin is listed in `VITE_EMBED_ORIGINS`;
+- immediately, if exactly one origin is trusted;
 - otherwise, from the first trusted message the parent sends.
 
-So a host should wait for `ready` and also be prepared not to receive it:
+So the reliable handshake is the one the SDK uses: send `getState` and repeat it until a reply arrives. That
+both finds out that the view is up and tells the view where to send events.
 
 ```js
-const origin = 'https://waretrack.example.com'
+const origin = 'https://yard.example.com'
 const frame = document.getElementById('yard')
 const pending = new Map()
 let seq = 0
 
-function call(method, ...params) {
+function call(method, params = [], timeout = 8000) {
   return new Promise((resolve, reject) => {
     const id = ++seq
-    pending.set(id, { resolve, reject })
+    const timer = setTimeout(() => pending.delete(id) && reject(new Error(`${method} timed out`)), timeout)
+    pending.set(id, { resolve, reject, timer })
     frame.contentWindow.postMessage({ waretrack: 1, id, method, params }, origin)
-    setTimeout(() => pending.delete(id) && reject(new Error(`${method} timed out`)), 4000)
   })
 }
 
 window.addEventListener('message', (e) => {
   if (e.source !== frame.contentWindow || e.origin !== origin || e.data?.waretrack !== 1) return
   const m = e.data
-  if (m.id && pending.has(m.id)) {
-    const p = pending.get(m.id)
+  const waiting = pending.get(m.id)
+  if (waiting) {
     pending.delete(m.id)
-    return m.ok ? p.resolve(m.result) : p.reject(new Error(m.error))
-  }
-  if (m.event === 'ready') start()
-  else if (m.event) onEvent(m.event, m.data)
+    clearTimeout(waiting.timer)
+    m.ok ? waiting.resolve(m.result) : waiting.reject(new Error(m.error))
+  } else if (m.event) onEvent(m.event, m.data) // selection, site, alerts
 })
 
-// If `ready` was missed or never sent, the first call that gets an answer does the same job.
-frame.addEventListener('load', () => setTimeout(start, 1500))
-```
-
-Here `start` is the host's own function, guarded so that it runs once, and `onEvent` handles `selection`,
-`site` and `alerts`. A host that cannot rely on `ready` at all can instead repeat `getState` until a reply
-arrives.
-
-### Worked example
-
-`public/embed-demo.html` is a complete stand-in host application in one file, written without a framework.
-It is served at `/embed-demo.html`: `http://localhost:5173/embed-demo.html` under `npm run dev`, and
-`http://localhost:8787/embed-demo.html` under `npm run serve` or the Docker image.
-
-It frames the view with `./?ui=compact` and uses the handshake above. Buttons call `goToSite`,
-`showNetwork`, `enterSite` and `exitSite`, `setTheme` and `setLanguage`. Two lists, alerts and trucks, are
-drawn from `getState()`, refreshed every two seconds and on every event, and clicking a row calls `select`.
-The last event received is shown as JSON. Because the host page and the view share an origin there, it works
-without `VITE_EMBED_ORIGINS`.
-
-### Driving it from an AI assistant
-
-No AI integration ships with WareTrack. The host API is designed so that adding one is straightforward: an
-assistant that lives in the host product can be given the state as context and the methods as tools.
-
-**State as context.** `getState()` is a self-describing summary in plain JSON with stable ids, so it can be
-placed in a model's context as it is. A question such as "which bay at Northgate is free?" can be answered
-from `docks` alone: entries with `site: "WH-02"`, `closed: false` and `truck: null`. Alerts come with a
-stable `code`, a `ref` to the entity concerned and a sentence in `text`.
-
-**Methods as tools.** Each method takes a small, flat set of arguments and returns a plain result, which is
-the shape tool or function definitions take. An illustrative mapping:
-
-| Tool name | Arguments | Calls | What it does |
-| --- | --- | --- | --- |
-| `get_yard_state` | none | `getState()` | Returns the summary of sites, docks, trucks, forklifts and alerts |
-| `show_entity` | `kind`, `id` | `select({ kind, id })` | Selects something and moves the camera to it; reports whether it exists |
-| `go_to_site` | `site` | `goToSite(site)` | Moves the view to a site |
-| `show_network` | none | `showNetwork()` | Zooms out to all sites |
-| `step_inside` | `site` | `enterSite(site)` | Shows the inside of a site's building |
-| `back_to_yard` | none | `exitSite()` | Returns to the yard |
-| `set_dock_closed` | `dockId`, `closed` | `command({ type: 'dock.setClosed', ... })` | Closes a bay to new trucks, or reopens it |
-| `set_truck_held` | `truckId`, `held` | `command({ type: 'truck.setHeld', ... })` | Holds a truck at the gate, or releases it |
-| `depart_truck_now` | `truckId` | `command({ type: 'truck.departNow', ... })` | Sends a part-worked truck away |
-| `set_forklift_resting` | `forkliftId`, `resting` | `command({ type: 'forklift.setResting', ... })` | Stands a forklift down, or puts it back on call |
-
-One of them written out as a tool definition with a JSON Schema for its arguments. The field that holds the
-schema is called `input_schema` or `parameters`, depending on the API:
-
-```json
-{
-  "name": "set_truck_held",
-  "description": "Hold an inbound truck at the gate, or release a held one. Only a truck that has not passed the gate can be held. Returns { ok: true } if accepted, or { ok: false, reason } where reason is not_found, invalid_state, invalid or network.",
-  "input_schema": {
-    "type": "object",
-    "properties": {
-      "truckId": { "type": "string", "description": "Truck id from get_yard_state, for example TRK-2287" },
-      "held": { "type": "boolean", "description": "true to hold the truck, false to release it" }
-    },
-    "required": ["truckId", "held"]
+async function ready(deadline = Date.now() + 20000) {
+  for (;;) {
+    try {
+      return await call('getState', [], 700)
+    } catch (error) {
+      if (Date.now() > deadline) throw error
+    }
   }
 }
 ```
 
-The host executes a tool call by calling the method, in the page or over `postMessage`, and returns the
-result to the model unchanged. Three properties of the API help here:
+`onEvent` is the host's own function.
 
-- Results are explicit. A command that does not apply comes back as `{ ok: false, reason: 'invalid_state' }`
-  rather than failing silently, so the model can tell the user why.
-- Ids are checked. `select`, `goToSite` and `enterSite` return `false` for something that does not exist,
-  and a command returns `not_found`.
-- Repeating a set-style command is harmless.
+### Worked example
 
-Things the host remains responsible for:
+`embed-demo.html`, at the root of the repository, is a complete stand-in host application in one file,
+written without a framework. It is a second entry of the Vite build, so it is served at `/embed-demo.html`:
+`http://localhost:5173/embed-demo.html` under `npm run dev`, and `http://localhost:8787/embed-demo.html` under
+`npm run serve` or the Docker image.
 
-- The navigation tools only move the camera. The four command tools change operational state, and in live
-  mode they change it in the backend. Decide which of them a model may call without a person confirming.
-- The view has no notion of users or permissions. Whatever may reach the bridge may send commands.
-- Accepted is not done. After a command, read the state again before telling the user what happened.
+It imports the SDK, calls `embed` with `ui: 'compact'`, and waits for `ready`. Buttons call `goToSite`,
+`showNetwork`, `enterSite` and `exitSite`, `setTheme` and `setLanguage`. Two lists, alerts and trucks, are
+drawn from `getState()`, refreshed every two seconds and on every event, and clicking a row calls `select`.
+The last event received is shown as JSON, starting with the names returned by `tools()`. The client is also
+put on `window.yard`, to try from the browser console. Because the host page and the view share an origin
+there, it works without any trusted origins being listed.
+
+### Tools for an assistant
+
+No assistant ships with WareTrack. What ships is the host API described as tools: named calls with a JSON
+Schema for their arguments, which is the form a language model's tool or function calling takes. An assistant
+that lives in the host product can be handed these and can then read the yard, point the view at things and,
+if allowed, operate it.
+
+`tools()` returns the definitions and `callTool(name, input)` runs one. Both are on `window.WareTrack`, on the
+SDK client, and callable over `postMessage`.
+
+```ts
+interface ToolSpec {
+  name: string
+  description: string
+  input_schema: JsonSchema                 // type: 'object', properties, required, additionalProperties: false
+  effect: 'read' | 'view' | 'operation'
+}
+
+type ToolResult = { ok: true; result: unknown } | { ok: false; error: string }
+```
+
+`effect` says what calling the tool does, so that a host can decide what needs a person's say-so:
+
+| `effect` | Meaning |
+| --- | --- |
+| `read` | Looks. Changes nothing |
+| `view` | Changes what is on screen. Changes nothing in the business |
+| `operation` | Changes what happens in the yard. In live mode, that means in the backend |
+
+The tools (`VIEW_TOOLS` in `src/embed/tools.ts` and `OPERATION_TOOLS` in `src/protocol/tools.ts`):
+
+| Tool | Arguments | Effect | What it does |
+| --- | --- | --- | --- |
+| `get_state` | none | read | Returns the [state summary](#the-state-summary) |
+| `find` | `query` (string), optional `kind` | read | Finds things by any text that identifies them: an id, a site name, a carrier, a driver, a shipment number, a product. Returns up to 12 hits, each `{ ref, code, text }`, where `ref` is what `select` takes |
+| `select` | `kind`, `id` | view | Selects something: the camera glides to it and its detail card opens |
+| `clear_selection` | none | view | Clears the selection |
+| `go_to_site` | `site` | view | Moves the view to a site, out in its yard |
+| `show_network` | none | view | Zooms out to all sites |
+| `enter_building` | `site` | view | Steps inside a site's building |
+| `exit_building` | none | view | Steps back out to the yard |
+| `set_dock_closed` | `dock_id`, `closed` | operation | Closes a bay to new trucks, or reopens it |
+| `set_truck_held` | `truck_id`, `held` | operation | Holds an inbound truck at the gate, or releases it |
+| `depart_truck_now` | `truck_id` | operation | Sends a part-worked truck away with what it has |
+| `set_forklift_resting` | `forklift_id`, `resting` | operation | Stands a forklift down to recharge, or puts it back on call |
+
+`kind` is one of `site`, `truck`, `forklift`, `pallet`, `dock`, `charger`, `container`; `site` is one of
+`WH-01` to `WH-05`. `find` searches sites, trucks, docks, forklifts, pallets and containers; it is the same
+search as the search box (`src/sim/search.ts`).
+
+How `callTool` behaves:
+
+- It never throws. An unknown tool, a missing or mistyped argument, an unknown field, or something that does
+  not exist comes back as `{ ok: false, error }` with a message a model can act on, for example
+  `no truck with id "TRK-0000"; use find to look it up`.
+- Input is checked against the tool's schema before anything runs (`checkInput`).
+- An operation tool is turned into the command it stands for (`toCommand`) and sent the same way a button
+  sends it. An accepted command answers `{ ok: true, result: 'accepted; the change will appear in get_state
+  shortly' }`. A rejected one answers `{ ok: false, error: 'rejected: invalid_state' }`, with the contract's
+  reason.
+- In a [read-only](#read-only-mode) view `tools()` leaves the operation tools out, and one called by name
+  all the same answers `rejected: forbidden`.
+
+Model APIs take the definitions without the `effect` field. `toAnthropicTools` and `toOpenAITools` in
+`src/protocol/tools.ts` produce the two common shapes (`{ name, description, input_schema }`, and
+`{ type: 'function', function: { name, description, parameters } }`). The SDK module exports both.
+
+#### A loop, as a sketch
+
+The following shows the shape of an assistant loop with the Anthropic Messages API. It is a sketch that has
+not been run. It also puts two things in one place that a real product keeps apart: the model call belongs on
+the host's server, where the API key is, and the tool calls happen in the page that holds the view.
+
+```js
+import Anthropic from '@anthropic-ai/sdk'
+
+const client = new Anthropic()
+const specs = await yard.tools() // yard is the SDK client, or window.WareTrack
+const tools = toAnthropicTools(specs) // from the SDK module: drops `effect`, which the API does not take
+const effect = Object.fromEntries(specs.map((tool) => [tool.name, tool.effect]))
+
+const messages = [{ role: 'user', content: 'Which bay is free at Northgate? Show me.' }]
+
+for (;;) {
+  const response = await client.messages.create({ model: 'claude-opus-5-5', max_tokens: 16000, tools, messages })
+  messages.push({ role: 'assistant', content: response.content })
+  if (response.stop_reason !== 'tool_use') break // the model has answered, or stopped for another reason
+
+  const results = []
+  for (const block of response.content) {
+    if (block.type !== 'tool_use') continue
+    // Anything that changes the yard waits for a person.
+    const allowed = effect[block.name] !== 'operation' || (await askThePerson(block.name, block.input))
+    const answer = allowed ? await yard.callTool(block.name, block.input) : { ok: false, error: 'the operator declined' }
+    results.push({ type: 'tool_result', tool_use_id: block.id, content: JSON.stringify(answer), is_error: !answer.ok })
+  }
+  messages.push({ role: 'user', content: results }) // every result of the turn in one message
+}
+```
+
+`askThePerson` is the host's own confirmation step. Recommendations for a real one:
+
+- Ask a person before running any tool whose `effect` is `operation`. Tools with `read` and `view` effects
+  cannot change the business and can run unattended.
+- The view has no notion of users or permissions. Whatever may reach the host API may call the operation
+  tools, unless the view is read-only. Who is allowed to do what is for the host and the backend to decide.
+- Accepted is not done. After an operation tool, the model should call `get_state` again before telling the
+  user what happened; the tool's answer says so.
+- For an assistant that only answers questions, embed the view read-only, or offer the model only the tools
+  whose effect is not `operation`.
+
+## Part C: use it from an MCP client
+
+### What it is
+
+`server/mcp.ts` is a [Model Context Protocol](https://modelcontextprotocol.io) server. It gives an assistant
+that has no 3D view (Claude Code, Claude Desktop, Codex, anything that speaks MCP) the yard to reason about
+and the four operator commands to act with.
+
+It talks to the backend contract over HTTP: `GET /snapshot` to read and `POST /commands` to act. It does not
+talk to the browser view, so it works with no view open and it cannot move a camera. A view in live mode and
+the MCP server pointed at the same backend see the same yard, and a command sent through one shows up in the
+other.
+
+The protocol itself is in `server/mcpCore.ts`, which touches neither a process nor a network and is what the
+tests exercise. `server/mcp.ts` puts it on stdio: one JSON-RPC message per line in, one per line out.
+Anything meant for a person goes to stderr.
+
+### Running it
+
+Build it once. The result is a single file with no dependencies beyond Node.js:
+
+```bash
+npm run build:mcp    # writes dist-mcp/mcp.js
+```
+
+It needs a backend to talk to. With the reference backend, in another terminal:
+
+```bash
+npm run api          # http://localhost:8787/api/v1
+```
+
+Then register the server with the MCP client, giving the absolute path to the built file. For Claude Code:
+
+```bash
+claude mcp add waretrack -- node /absolute/path/to/dist-mcp/mcp.js
+```
+
+For a client that is configured with a JSON file, the entry has this general shape:
+
+```json
+{
+  "mcpServers": {
+    "waretrack": {
+      "command": "node",
+      "args": ["/absolute/path/to/dist-mcp/mcp.js"],
+      "env": {
+        "WARETRACK_API": "http://localhost:8787/api/v1",
+        "WARETRACK_READ_ONLY": "1"
+      }
+    }
+  }
+}
+```
+
+Options, as flags or environment variables:
+
+| Flag | Environment variable | Default | Effect |
+| --- | --- | --- | --- |
+| `--api <url>` | `WARETRACK_API` | `http://localhost:8787/api/v1` | Base URL of the backend contract |
+| `--read-only` | `WARETRACK_READ_ONLY=1` | off | Offer the read tools only |
+
+`npm run mcp` builds the server and runs it, which is convenient for trying it by hand. Do not use it as the
+command in an MCP client: npm prints its own lines on stdout, and stdout is the protocol. Point the client at
+`node dist-mcp/mcp.js`.
+
+To check that it starts, without any client:
+
+```bash
+printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | node dist-mcp/mcp.js
+```
+
+### Tools
+
+| Tool | Arguments | Effect | What it does |
+| --- | --- | --- | --- |
+| `get_yard_overview` | optional `site` | read | A summary of the backend's snapshot: the clock; each site's fill, stock, on-time figure, low-stock products, trucks docked and inbound, closed bays; every truck, dock and forklift; the eight latest events |
+| `list_trucks` | optional `site`, optional `status` (`enroute`, `gate`, `docking`, `docked`) | read | The trucks, filtered |
+| `find_free_docks` | optional `site` | read | The ids of bays that are open and have no truck on them or booked for them |
+| `set_dock_closed` | `dock_id`, `closed` | operation | Closes a bay to new trucks, or reopens it |
+| `set_truck_held` | `truck_id`, `held` | operation | Holds an inbound truck at the gate, or releases it |
+| `depart_truck_now` | `truck_id` | operation | Sends a part-worked truck away with what it has |
+| `set_forklift_resting` | `forklift_id`, `resting` | operation | Stands a forklift down to recharge, or puts it back on call |
+
+The four operation tools are the same definitions the view offers (`OPERATION_TOOLS` in
+`src/protocol/tools.ts`). The read tools are different from the view's, because they summarise a backend
+snapshot (`summariseSnapshot`) and not the view's state: truck statuses here are the contract's (`docked`,
+not `working`), and there are no alerts, which only the view derives.
+
+Results are text. A read tool returns JSON as text. An accepted command returns "Accepted. The change will
+show in get_yard_overview shortly." A rejected command, a bad argument and an unreachable backend each come
+back as a tool result marked as an error, with a message the model can read, not as a protocol error.
+
+Each tool is listed with a title and hints: the read tools are marked read-only, and every tool except
+`depart_truck_now` is marked idempotent.
+
+### Offering the read tools only
+
+With `--read-only` (or `WARETRACK_READ_ONLY=1`) the server lists the three read tools only, and a call to an
+operation tool answers "Unknown tool". Like the view's read-only mode, this limits what this server offers.
+It is not access control on the backend.
+
+### Protocol details
+
+- JSON-RPC 2.0 over stdio, one message per line. A batch is answered as a batch.
+- Methods: `initialize`, `ping`, `tools/list`, `tools/call`. Notifications are accepted and not answered. Any
+  other method answers "Method not found".
+- Protocol revisions `2025-06-18`, `2025-03-26` and `2024-11-05`. The server agrees to the one the client asks
+  for if it is one of these, and otherwise offers the newest.
+- It offers tools only: no resources and no prompts.
+- It sends no credentials to the backend and has no authentication of its own. Run it on the machine of the
+  person using it, against a backend that person may use. See [SECURITY.md](../SECURITY.md).
+
+### What has and has not been verified
+
+- Unit tests (`server/mcp.test.ts`) cover the handshake, the tool list, read-only mode, each read tool,
+  rejected commands, bad arguments, an unreachable backend, and the HTTP client against the contract's status
+  codes.
+- The built server has been driven over stdio with JSON-RPC against the reference backend.
+- It has not yet been tried inside Claude Desktop, Claude Code or Codex. The `claude mcp add` line above is
+  the one in the header of `server/mcp.ts`, and the `mcpServers` example is the general shape such
+  configuration takes; neither has been run against a real client.

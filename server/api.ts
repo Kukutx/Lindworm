@@ -8,7 +8,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
  *   GET  /api/v1/snapshot   full state
  *   GET  /api/v1/stream     server-sent events, one contract Message per event
  *   POST /api/v1/commands   an operator Command → CommandResult
- *                           200 accepted · 400 malformed · 404 no such entity · 409 not applicable now
+ *                           200 accepted · 400 malformed · 403 not allowed · 404 no such entity · 409 not applicable now
  *   GET  /api/v1/health     { ok, clients, seq }
  *
  * Reference server only, not part of the contract:
@@ -27,7 +27,7 @@ const PUBLISH_MS = 250
 const HEARTBEAT_MS = 15_000
 const MAX_BODY = 16 * 1024
 
-const STATUS: Record<string, number> = { invalid: 400, not_found: 404, invalid_state: 409 }
+const STATUS: Record<string, number> = { invalid: 400, forbidden: 403, not_found: 404, invalid_state: 409 }
 
 export interface Api {
   /** Handles a request whose path is relative to the mount point (`/snapshot`, not `/api/v1/snapshot`). Returns false if it is not ours. */

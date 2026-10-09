@@ -1,0 +1,51 @@
+import { createInterface } from 'node:readline'
+import { createMcpServer, httpBackend } from './mcpCore.ts'
+
+/**
+ * The MCP server on stdio: one JSON-RPC message per line in, one per line out.
+ * Anything it has to say to a person goes to stderr, because stdout is the
+ * protocol.
+ *
+ *   npm run build:mcp
+ *   node dist-mcp/mcp.js --api http://localhost:8787/api/v1
+ *
+ * Options, as flags or environment variables:
+ *
+ *   --api, WARETRACK_API        the backend's base URL (default http://localhost:8787/api/v1)
+ *   --read-only, WARETRACK_READ_ONLY=1
+ *                               offer the read tools only, no operator commands
+ *
+ * To use it from Claude Code, with the reference backend running (`npm run api`):
+ *
+ *   claude mcp add waretrack -- node /absolute/path/to/dist-mcp/mcp.js
+ */
+const flag = (name: string) => {
+  const i = process.argv.indexOf(`--${name}`)
+  return i > 0 ? (process.argv[i + 1] ?? '') : undefined
+}
+const api = flag('api') || process.env.WARETRACK_API || 'http://localhost:8787/api/v1'
+const readOnly = process.argv.includes('--read-only') || process.env.WARETRACK_READ_ONLY === '1'
+
+const server = createMcpServer(httpBackend(api), { readOnly, version: process.env.npm_package_version ?? '0.1.0' })
+console.error(`waretrack MCP server · backend ${api}${readOnly ? ' · read-only' : ''}`)
+
+const send = (message: unknown) => process.stdout.write(`${JSON.stringify(message)}\n`)
+
+createInterface({ input: process.stdin }).on('line', (line) => {
+  if (!line.trim()) return
+  let message: unknown
+  try {
+    message = JSON.parse(line)
+  } catch {
+    send({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } })
+    return
+  }
+  // A batch is answered as a batch; anything else one for one.
+  const all = Array.isArray(message) ? message : [message]
+  Promise.all(all.map((m) => server.handle(m))).then((answers) => {
+    const replies = answers.filter((a) => a !== null)
+    if (Array.isArray(message)) {
+      if (replies.length) send(replies)
+    } else if (replies[0]) send(replies[0])
+  })
+})

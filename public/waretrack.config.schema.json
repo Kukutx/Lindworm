@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "WareTrack deployment configuration",
+  "description": "Settings for one deployment of the view. Save as waretrack.config.json beside index.html. Every field is optional; see src/app/config.ts for how they combine with build settings and the URL.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "brand": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "name": { "type": "string", "description": "Product name shown in the top bar and the page title." } }
+    },
+    "user": {
+      "description": "Who is signed in, for the top bar. null hides the account chip.",
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name"],
+          "properties": { "name": { "type": "string" }, "role": { "type": "string" } }
+        }
+      ]
+    },
+    "language": { "enum": ["en", "zh"], "description": "Starting language. A reader who has already chosen one keeps theirs." },
+    "theme": { "enum": ["light", "dark"], "description": "Starting theme. A reader who has already chosen one keeps theirs." },
+    "source": { "enum": ["demo", "live"], "description": "demo runs the built-in simulation; live follows the backend at apiBase." },
+    "apiBase": { "type": "string", "description": "Base URL of the backend, for example https://erp.example.com/api/v1." },
+    "ui": { "enum": ["full", "compact", "none"], "description": "How much interface to draw around the scene." },
+    "features": {
+      "type": "object",
+      "description": "Parts of the interface and capabilities. false switches one off for everybody; a URL can switch more off but never back on.",
+      "additionalProperties": false,
+      "properties": {
+        "topbar": { "type": "boolean" },
+        "search": { "type": "boolean" },
+        "notifications": { "type": "boolean" },
+        "account": { "type": "boolean" },
+        "kpi": { "type": "boolean" },
+        "detail": { "type": "boolean" },
+        "controls": { "type": "boolean" },
+        "minimap": { "type": "boolean" },
+        "tracker": { "type": "boolean" },
+        "operations": { "type": "boolean" },
+        "timeline": { "type": "boolean" },
+        "interior": { "type": "boolean", "description": "Stepping inside a building." },
+        "tour": { "type": "boolean" },
+        "capture": { "type": "boolean", "description": "Screenshot and full screen." },
+        "actions": { "type": "boolean", "description": "Operator commands. false makes the view read-only." }
+      }
+    },
+    "sites": {
+      "type": "object",
+      "description": "Display names for the sites.",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^WH-0[1-5]$": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "name": { "type": "string" }, "address": { "type": "string" }, "kind": { "type": "string" } }
+        }
+      }
+    },
+    "embedOrigins": {
+      "type": "array",
+      "description": "Origins allowed to drive the view from a frame, in addition to its own.",
+      "items": { "type": "string", "pattern": "^https?://[^/]+$" }
+    }
+  }
+}

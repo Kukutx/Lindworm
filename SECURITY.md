@@ -2,14 +2,17 @@
 
 ## What this project is
 
-WareTrack is a browser front end plus a *reference* backend. The reference backend (`server/`, backed by
-`src/backend/mockBackend.ts`) exists so the view can be developed and demonstrated against a real HTTP API. It
-runs a simulation and holds no real data.
+WareTrack is a browser front end, a *reference* backend, an embedding SDK and an MCP server. The reference
+backend (`server/`, backed by `src/backend/mockBackend.ts`) exists so the view can be developed and
+demonstrated against a real HTTP API. It runs a simulation and holds no real data.
 
-## What the reference backend does not do
+None of these parts authenticates anyone. Access control belongs to the backend that holds the real data and
+to the product that embeds the view. The sections below say what each part does and does not protect.
+
+## The reference backend
 
 - It has no authentication and no authorisation. Anyone who can reach it can read the state and send
-  commands.
+  commands. It never answers `403`.
 - The standalone server answers cross-origin requests from any origin by default
   (`Access-Control-Allow-Origin: *`; set `CORS_ORIGIN` to narrow it).
 - It exposes `POST /api/v1/debug/drop`, which closes every open stream. It is there to exercise reconnection
@@ -26,21 +29,77 @@ Do not deploy the reference backend as it is on a network you do not control. A 
 implements the same routes (see [docs/INTEGRATION.md](docs/INTEGRATION.md)) over its own records and adds
 authentication, authorisation and transport security.
 
-## The front end
+## Configuration and the URL
 
-- The client sends no credentials or tokens to the backend and has no notion of users or roles. The name in
-  the top bar is a placeholder.
+Settings come from the build, from the deployment's `waretrack.config.json` and from the URL
+(`src/app/config.ts`). The URL is under the control of whoever opens or frames the page, so it is the least
+trusted of the three.
+
+- A URL can switch features off (`?features=-actions`). It cannot switch on a feature that the `features`
+  map of the deployment config switched off, and names without a leading minus are ignored.
+- A URL cannot name a trusted origin, and cannot change the API base, the brand, the user or the site names.
+- A URL can ask for less interface than the deployment draws (`?ui=compact`, `?ui=none`), never for more:
+  `?ui=full` does nothing to a deployment configured with `"ui": "compact"`.
+- A URL can choose the data source (`?source=demo` or `?source=live`) only where the deployment config does
+  not set `source`. A deployment that must never show demo data should set `"source": "live"`.
+- A feature that is off is off for every caller: the buttons, the keyboard, the URL, a host page and an
+  assistant's tools all go through the same check.
+- `waretrack.config.json` can list trusted origins and so decides who may drive the view. Protect write
+  access to it as you would protect the application's code. The same goes for anything that can set
+  `window.WARETRACK_CONFIG` before the app loads.
+
+## Read-only mode is not access control
+
+With the `actions` feature off, the view hides its action buttons and answers every command with
+`{ ok: false, reason: 'forbidden' }` without sending it, whether the command came from a button, the host
+API, a tool call or `postMessage`.
+
+This is a convenience of the view. It stops this view from sending commands. It does not stop anyone who can
+reach the backend from calling `POST /api/v1/commands` directly, and when it was set through the URL it can
+be undone by whoever controls the URL. A backend that must not accept commands from some callers has to
+enforce that itself; the contract gives it `403` with `forbidden` to say so, and the view shows that as a
+refusal.
+
+The signed-in user shown in the top bar is a label taken from the configuration. Nothing checks it.
+
+## The embed bridge and the SDK
+
+- The client sends no credentials or tokens to the backend and has no notion of users or roles.
 - The embed bridge (`src/embed/bridge.ts`) answers `postMessage` calls only when they come from the window
-  that directly frames the view, and only when that window's origin is the view's own origin or one listed in
-  `VITE_EMBED_ORIGINS` when the view was built. Messages from any other origin are ignored without a reply.
-  The list is fixed at build time on purpose: a URL parameter would let any page that frames the view declare
-  itself trusted.
-- A trusted host can send operator commands through the bridge. Treat the list of embed origins as a list of
-  parties allowed to operate the yard.
+  that directly frames the view, and only when that window's origin is the view's own origin or a trusted
+  one. Trusted origins are listed in `VITE_EMBED_ORIGINS` at build time or in `embedOrigins` in the
+  deployment config. Messages from any other origin are ignored without a reply. Origins are compared whole.
+- The list is deliberately not a URL parameter: a URL parameter would let any page that frames the view
+  declare itself trusted.
+- A trusted host can send operator commands through the bridge, directly or as tool calls, unless the view
+  is read-only. Treat the list of trusted origins as a list of parties allowed to operate the yard.
+- The SDK client (`sdk/index.ts`) sends only to the origin of the frame it was given and accepts messages
+  only from that frame and that origin.
 - The bridge does not stop other sites from displaying the view in a frame. If that matters, serve the built
   app with a `Content-Security-Policy: frame-ancestors` header that names the allowed hosts. The reference
   server does not set one.
 - Development builds expose the world and the store on `window.__wt` for debugging. Production builds do not.
+
+## Tools and assistants
+
+`tools()` and `callTool()` let a language model drive the view. Each tool declares an `effect`: `read`,
+`view` or `operation`. Operation tools send operator commands. The view does not ask anyone for confirmation
+and does not know who is asking; a host that connects a model should ask a person before running a tool
+whose effect is `operation`, and should treat the model's tool input as untrusted. `callTool` checks input
+against the tool's schema and never executes anything other than the fixed set of tools.
+
+## The MCP server
+
+`server/mcp.ts` is a local process that an MCP client starts and talks to over stdio.
+
+- It has no authentication of its own. Whoever can start it, or write to its stdin, can use every tool it
+  offers.
+- It sends no credentials to the backend. It can reach whatever the machine it runs on can reach at the URL
+  given by `--api` or `WARETRACK_API`.
+- With the default tools it can send the four operator commands. `--read-only` (or `WARETRACK_READ_ONLY=1`)
+  removes them from this server; like the view's read-only mode, that is not access control on the backend.
+- Run it locally, on the machine of the person using the assistant, against a backend that person is allowed
+  to use, or behind the backend's own authentication. Do not expose it as a network service.
 
 ## Reporting a vulnerability
 

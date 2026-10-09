@@ -67,6 +67,8 @@ const server = createServer(async (req, res) => {
       res.writeHead(200, {
         'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream',
         'Cache-Control': immutable ? 'public, max-age=31536000, immutable' : 'no-cache',
+        // The embedding SDK is meant to be imported by pages on other origins.
+        ...(path.startsWith('/sdk/') ? { 'Access-Control-Allow-Origin': '*' } : {}),
       })
       if (req.method === 'HEAD') res.end()
       else createReadStream(file).pipe(res)

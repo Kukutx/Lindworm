@@ -20,5 +20,5 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["server/standalone.ts"]
+  "include": ["server/standalone.ts", "server/mcp.ts", "server/mcpCore.ts", "server/mcp.test.ts"]
 }

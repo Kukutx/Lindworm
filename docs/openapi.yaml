@@ -145,6 +145,16 @@ paths:
               schema:
                 $ref: '#/components/schemas/CommandRejected'
               example: { ok: false, reason: invalid }
+        '403':
+          description: |
+            Whoever asked is not allowed to do this. The reference backend has no access rules and never
+            answers 403 itself; the status is reserved for a backend that enforces its own permissions, and
+            the client shows it as a refusal rather than a broken link.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandRejected'
+              example: { ok: false, reason: forbidden }
         '404':
           description: The dock, truck or forklift does not exist (any more).
           content:
@@ -647,8 +657,10 @@ components:
         - `not_found`: the dock, truck or forklift does not exist (any more). HTTP 404.
         - `invalid_state`: it exists, but the action does not apply right now. HTTP 409.
         - `invalid`: the request itself is malformed. HTTP 400.
+        - `forbidden`: whoever asked is not allowed to do this, by the backend's own access rules. HTTP 403.
+          A view set up read-only also answers its own callers with this reason, without sending anything.
         - `network`: the request never reached the backend. Produced by the client; a server never sends it.
-      enum: [not_found, invalid_state, invalid, network]
+      enum: [not_found, invalid_state, invalid, forbidden, network]
 
     CommandAccepted:
       type: object

@@ -3,15 +3,44 @@
 [English](README.md)
 
 WareTrack 是一个仓储作业的 3D 视图：五个站点连成一片连续的场区，卡车、叉车、装卸泊位和库存随背后的业务状态
-实时变化。它既可以跑内置的演示仿真，也可以通过一份很小的 HTTP 协议跟随物流后端；还可以嵌入到别的产品里，由宿主
-页面通过一套 API 来驱动。技术栈是 React 19、TypeScript、React Three Fiber、three.js、Tailwind CSS v4、Zustand
-和 Vite。场景里的所有物体都是程序化生成的几何体，没有任何模型文件。
+实时变化。它既可以跑内置的演示仿真，也可以通过一份很小的 HTTP 协议跟随物流后端。它被打包成一个模块：可以按
+部署进行配置，通过 SDK 嵌入别的产品，由宿主 API 驱动，也可以作为一组工具交给 AI 助手使用。技术栈是 React 19、
+TypeScript、React Three Fiber、three.js、Tailwind CSS v4、Zustand 和 Vite。场景里的所有物体都是程序化生成的
+几何体，没有任何模型文件。
 
 <!-- screenshots -->
-## 截图
+![场区视图，打开了泊位时间轴](docs/images/yard.jpg)
 
-图片放在 `docs/images/` 目录下，目前还没有提交。
+*场区视图，打开了泊位时间轴。*
+
+![Northgate DC 内部](docs/images/interior.jpg)
+
+*Northgate DC 内部，按真实比例绘制。*
+
+![深色主题下的全网总览](docs/images/network-dark.jpg)
+
+*深色主题下的全网总览。*
+
+![模拟的宿主页面](docs/images/embed-demo.jpg)
+
+*模拟的宿主页面（`/embed-demo.html`）通过 SDK 驱动视图。*
 <!-- /screenshots -->
+
+## 作为模块使用
+
+接入方式有三种，另外有一种方式决定一个部署展示什么。
+
+| 接入方式 | 适用场景 | 用到的东西 |
+| --- | --- | --- |
+| iframe 加 SDK | 想把视图放进自己某个页面的产品 | `sdk/waretrack-embed.js` 里的 `embed(container, options)` 或 `<ware-track>` 元素 |
+| 宿主 API 与工具 | 由宿主驱动视图，或让 AI 助手来驱动 | `getState()`、`select()`、`command()` 等方法；面向语言模型的 `tools()` 和 `callTool()` |
+| MCP 服务器 | 完全没有视图的 AI 助手 | `dist-mcp/mcp.js`，它对接的是后端协议 |
+
+**配置。** 一个部署可以在 `index.html` 旁边放一份 `waretrack.config.json`，设置品牌名、登录用户、站点名称、
+初始语言和主题、数据源、受信任的源以及功能开关，无需重新构建。每个面板和每项能力都是一个有名字的功能，可以
+单独关掉；关掉 `actions` 后视图就是只读的。URL 只能关闭功能，不能打开功能。
+
+下面对每一项做简要说明，完整内容见 [docs/INTEGRATION.md](docs/INTEGRATION.md)（英文）。
 
 ## 能做什么
 
@@ -45,6 +74,7 @@ npm run dev
 | --- | --- |
 | `http://localhost:5173/` | 演示模式：仿真在浏览器里运行 |
 | `http://localhost:5173/?source=live` | 同一个视图，跟随开发服务器挂载在 `/api/v1` 的参考后端 |
+| `http://localhost:5173/embed-demo.html` | 一个模拟的宿主页面，通过 SDK 嵌入视图 |
 
 用两个标签页打开实时地址，看到的是同一个场区，因为这时仿真运行在服务器上。
 
@@ -73,7 +103,8 @@ npm run dev
 | 全屏按钮 | 进入或退出全屏 |
 
 可选中的对象：站点、泊位、卡车、叉车、托盘、充电桩和海运集装箱。把鼠标悬停在作业面板的某一行上，场景里对应的
-对象会高亮。铃铛图标打开告警和动态记录。在输入框里打字时，或按住 Ctrl、Alt、Cmd 时，快捷键不生效。
+对象会高亮。铃铛图标打开告警和动态记录。在输入框里打字时，或按住 Ctrl、Alt、Cmd 时，快捷键不生效。某项功能被
+关掉后，对应的控件就不存在了：例如在 `?ui=compact` 下没有小地图、搜索和巡视按钮，`M` 和 `T` 也不起作用。
 
 ## 对接后端
 
@@ -94,10 +125,11 @@ npm run api      # 只启动参考 API：http://localhost:8787/api/v1
 npm run serve    # 参考 API 加上构建好的应用：http://localhost:8787/?source=live
 ```
 
-要对接其他后端，在构建时设置 `VITE_WORLD_SOURCE=live` 和 `VITE_API_BASE=https://host/api/v1`，或者在地址后
-加上 `?source=live`。协议细节、状态码、示例报文以及如何编写其他传输方式，见
-[docs/INTEGRATION.md](docs/INTEGRATION.md)（英文）；同一套 API 的 OpenAPI 描述在
-[docs/openapi.yaml](docs/openapi.yaml)。
+要对接其他后端，可以在部署配置里设置 `"source": "live"` 和 `"apiBase"`，或者在构建时设置
+`VITE_WORLD_SOURCE=live` 和 `VITE_API_BASE=https://host/api/v1`，或者在地址后加上 `?source=live`。协议细节、
+状态码、示例报文以及如何编写其他传输方式，见
+[docs/INTEGRATION.md](docs/INTEGRATION.md#part-a-backend-contract)；同一套 API 的 OpenAPI 描述在
+[docs/openapi.yaml](docs/openapi.yaml)，有一个测试会拿它和代码核对。
 
 ### Docker
 
@@ -109,60 +141,126 @@ docker run --rm -p 8787:8787 waretrack
 ```
 
 之后应用位于 `http://localhost:8787/?source=live`。不带这个参数时，同一个页面会在浏览器里运行演示。构建时
-设置项（`VITE_WORLD_SOURCE`、`VITE_API_BASE`、`VITE_EMBED_ORIGINS`）可以通过 `--build-arg` 传入。
+设置项（`VITE_WORLD_SOURCE`、`VITE_API_BASE`、`VITE_EMBED_ORIGINS`）可以通过 `--build-arg` 传入。部署配置可以
+挂载到 `/app/dist/waretrack.config.json`。镜像里不包含 MCP 服务器。
+
+## 配置
+
+设置来自四层，后一层覆盖前一层：内置默认值、构建时变量、部署的 `waretrack.config.json`（或者一个
+`window.WARETRACK_CONFIG` 对象），以及 URL。
+
+```json
+{
+  "$schema": "./waretrack.config.schema.json",
+  "brand": { "name": "Acme Yard" },
+  "user": { "name": "Li Wei", "role": "Dispatch Lead" },
+  "language": "zh",
+  "source": "live",
+  "features": { "tour": false, "actions": false },
+  "sites": { "WH-01": { "name": "Riverside Hub" } },
+  "embedOrigins": ["https://erp.example.com"]
+}
+```
+
+把它保存在 `index.html` 旁边；`public/waretrack.config.example.json` 可以作为起点，
+`public/waretrack.config.schema.json` 描述了每一个字段。
+
+- **功能开关。** `topbar`、`search`、`notifications`、`account`、`kpi`、`detail`、`controls`、`minimap`、
+  `tracker`、`operations`、`timeline`、`interior`、`tour`、`capture` 和 `actions` 都可以单独关掉。
+  `?ui=compact` 和 `?ui=none` 是两个预设，只保留其中少数几项。
+- **只读。** 关掉 `actions` 后，操作按钮被隐藏，所有指令（无论来自按钮、宿主 API 还是工具）都直接返回
+  `{ ok: false, reason: 'forbidden' }`，不会发出去。这只是视图的一项设置，不是访问控制：权限必须由后端自己
+  把关。
+- **URL 只能收窄。** `?features=-kpi,-actions` 用来关闭功能。URL 里的任何东西都无法打开被部署配置关掉的功能，
+  无法要求比部署配置的 `ui` 预设更多的界面，也无法指定受信任的源。功能一旦关闭，对所有调用方都是关闭的，
+  包括宿主页面和 AI 助手的工具。
+
+细节见 [docs/INTEGRATION.md](docs/INTEGRATION.md#configuration)。
 
 ## 嵌入
 
-`?ui=compact` 只绘制场景、详情卡片和相机控件；`?ui=none` 只绘制场景。宿主页面通过同一套 API 驱动视图，可以
-直接调用，也可以走 `postMessage`。
-
-在用 iframe 嵌入视图的页面里：
+视图运行在 iframe 里。SDK 负责创建这个 iframe，并把 `postMessage` 包装成 Promise 和事件。它是一个没有任何
+依赖的 ES 模块，构建产物是 `dist/sdk/waretrack-embed.js`，所以部署了视图也就同时在 `/sdk/waretrack-embed.js`
+提供了这个脚本。
 
 ```html
-<iframe id="yard" src="https://waretrack.example.com/?ui=compact&site=WH-03"></iframe>
-<script>
-  const origin = 'https://waretrack.example.com'
-  const frame = document.getElementById('yard')
-  let id = 0
-  const call = (method, ...params) => frame.contentWindow.postMessage({ waretrack: 1, id: ++id, method, params }, origin)
+<div id="yard" style="height: 480px"></div>
 
-  window.addEventListener('message', (e) => {
-    if (e.origin !== origin || e.data?.waretrack !== 1) return
-    if (e.data.event === 'ready') call('getState')
-    else if (e.data.event) console.log(e.data.event, e.data.data) // selection、site、alerts
-    else console.log(e.data.id, e.data.ok ? e.data.result : e.data.error)
-  })
+<script type="module">
+  import { embed } from 'https://yard.example.com/sdk/waretrack-embed.js'
+
+  const yard = embed(document.querySelector('#yard'), { src: 'https://yard.example.com/', ui: 'compact', site: 'WH-03' })
+  await yard.ready
+
+  const state = await yard.getState() // 紧凑的 JSON 摘要：站点、泊位、卡车、叉车、告警
+  yard.on('selection', (ref) => console.log('用户选中了', ref))
+  await yard.select({ kind: 'truck', id: state.trucks[0].id })
+
+  const result = await yard.command({ type: 'dock.setClosed', dockId: 'WH-02:Bay 3', closed: true })
+  // { ok: true } 或 { ok: false, reason: 'not_found' | 'invalid_state' | 'invalid' | 'forbidden' | 'network' }
 </script>
 ```
 
-在同一个页面里：
+加载同一个模块后，也可以直接写标签：
 
-```js
-const wt = window.WareTrack
-const state = wt.getState() // 紧凑的 JSON 摘要：站点、泊位、卡车、叉车、告警
-wt.select({ kind: 'truck', id: state.trucks[0].id })
-const result = await wt.command({ type: 'dock.setClosed', dockId: 'WH-02:Bay 3', closed: true })
-// { ok: true } 或 { ok: false, reason: 'not_found' | 'invalid_state' | 'invalid' | 'network' }
+```html
+<ware-track src="https://yard.example.com/" ui="compact" site="WH-03" style="height: 480px"></ware-track>
 ```
 
-跨源的宿主页面只有在构建视图时被列入 `VITE_EMBED_ORIGINS` 才会得到应答。只有恰好列出一个源时，`ready` 事件
-才会发给跨源的父页面；通用的握手方式、全部方法、事件和深链接参数见
+在运行视图的页面自身里，同一套 API 就是 `window.WareTrack`。
+
+需要了解的几点：
+
+- 跨源的宿主页面只有在它的源受信任时才会得到应答：要么列在部署配置的 `embedOrigins` 里，要么在构建时列在
+  `VITE_EMBED_ORIGINS` 里。否则 `ready` 会在超时后被拒绝。
+- SDK 目前不附带类型声明，类型定义在 `sdk/index.ts` 里。
+- 参考服务器会为 `/sdk/` 下的文件发送 CORS 响应头，所以跨源页面可以直接从它那里 import 这个模块。换成
+  别的 Web 服务器时，要么给这个路径加上该响应头，要么把 `waretrack-embed.js` 复制到宿主应用里。
+
+`embed-demo.html` 是一个使用 SDK 的模拟宿主应用：它以 `ui: 'compact'` 嵌入视图，可以切换站点、进入仓库、
+切换主题和语言，并根据 `getState()` 列出卡车和告警。访问路径是 `/embed-demo.html`。全部选项、方法和事件，
+`<ware-track>` 的属性，以及底层的 `postMessage` 协议，见
 [docs/INTEGRATION.md](docs/INTEGRATION.md#part-b-embedding)。
 
-应用自带一个完整示例：`public/embed-demo.html` 是一个模拟的宿主应用，访问路径是 `/embed-demo.html`（开发时为
-`http://localhost:5173/embed-demo.html`）。它用 `?ui=compact` 嵌入视图，通过 `postMessage` 驱动它（切换站点、
-全网总览、选中对象、进入仓库、主题、语言），并根据 `getState()` 列出卡车和告警。
+## 交给 AI 助手使用
+
+WareTrack 本身不带任何 AI 助手，但有两样东西让接入一个助手变得很省事。
+
+**视图里的工具。** `tools()` 把宿主 API 以工具定义的形式返回（名称、描述、JSON Schema，以及取值为 `read`、
+`view` 或 `operation` 的 `effect`），`callTool(name, input)` 执行其中一个，返回的结果可以原样交还给模型。
+一共十二个：`get_state`、`find`、`select`、`clear_selection`、`go_to_site`、`show_network`、
+`enter_building`、`exit_building`，以及四个操作类工具 `set_dock_closed`、`set_truck_held`、
+`depart_truck_now` 和 `set_forklift_resting`。对于 `effect` 为 `operation` 的工具，宿主应当先征得人的同意
+再执行。
+
+**不需要视图的 MCP 服务器。** `server/mcp.ts` 通过标准输入输出把场区提供给任何 MCP 客户端。它对接的是后端
+协议，而不是浏览器。
+
+```bash
+npm run api          # 在一个终端里启动一个可对接的后端
+npm run build:mcp    # 生成 dist-mcp/mcp.js
+claude mcp add waretrack -- node /absolute/path/to/dist-mcp/mcp.js
+```
+
+它提供的工具是 `get_yard_overview`、`list_trucks`、`find_free_docks` 以及同样的四个操作类工具；加上
+`--read-only` 就不提供操作类工具，`--api` 用来指向别的后端。
+
+助手循环的示意代码、工具表以及 MCP 的细节，见
+[docs/INTEGRATION.md](docs/INTEGRATION.md#tools-for-an-assistant)。
 
 ## 脚本
 
 | 脚本 | 作用 |
 | --- | --- |
 | `npm run dev` | Vite 开发服务器，端口 5173（可用 `PORT` 修改），并在 `/api/v1` 提供参考 API |
-| `npm run build` | 类型检查后把应用构建到 `dist/` |
+| `npm run build` | 类型检查，把应用和演示宿主页面构建到 `dist/`，然后构建 SDK |
+| `npm run build:sdk` | 把嵌入 SDK 构建到 `dist/sdk/waretrack-embed.js` |
 | `npm run build:api` | 把独立的参考服务器打包到 `dist-api/` |
+| `npm run build:mcp` | 把 MCP 服务器打包到 `dist-mcp/mcp.js` |
 | `npm run api` | 构建并只运行参考 API，端口 8787 |
-| `npm run serve` | 构建两者，并从 8787 端口同时提供应用和 API |
-| `npm run typecheck` | 对应用、服务器和配置文件执行 `tsc -b` |
+| `npm run serve` | 构建应用和 API，并从 8787 端口同时提供 |
+| `npm run mcp` | 构建并在标准输入输出上运行 MCP 服务器，用于手动试用 |
+| `npm run typecheck` | 对应用、SDK、服务器和配置文件执行 `tsc -b` |
 | `npm run lint` | oxlint |
 | `npm test` | 运行一次 Vitest |
 | `npm run test:watch` | 以监听模式运行 Vitest |
@@ -170,37 +268,44 @@ const result = await wt.command({ type: 'dock.setClosed', dockId: 'WH-02:Bay 3',
 | `npm run preview` | 用 Vite 的预览服务器提供构建产物（不含 API） |
 
 独立服务器支持 `--port`（或 `PORT`，默认 8787）、`--static`（或 `STATIC_DIR`）和 `CORS_ORIGIN`（默认 `*`）。
+MCP 服务器支持 `--api`（或 `WARETRACK_API`，默认 `http://localhost:8787/api/v1`）和 `--read-only`（或
+`WARETRACK_READ_ONLY=1`）。
 
 ## 目录结构
 
 ```
 src/
-  app/            启动配置（来自 URL 和构建时设置），以及视图与 URL 之间的编解码
+  app/            配置（默认值、构建、部署配置、URL），以及视图与 URL 之间的编解码
   backend/        参考后端的逻辑：把仿真发布为协议消息
   components/
     ui/           各个面板：顶栏与搜索、KPI 卡片、详情面板、作业面板与泊位时间轴、通知、相机控件、
                   小地图、运单追踪、轻提示、帧率读数
     warehouse/    各类实体的详情卡片
   data/           客户端主数据：站点及其场区布局、承运商、产品
-  embed/          宿主 API：window.WareTrack 和 postMessage 协议
+  embed/          宿主 API（bridge.ts：window.WareTrack 和 postMessage）及其工具（tools.ts）
   hooks/          巡视模式和界面缩放
   i18n/           t() 和中文词典
-  protocol/       后端协议：快照、流消息、指令、Feed 接口
+  protocol/       后端协议（contract.ts：快照、流消息、指令、Feed），以及视图和 MCP 服务器共用的
+                  操作类工具（tools.ts）
   scene/          3D 部分：画布与帧循环、相机、程序化建模工具与模型、建筑、材质与贴花、叠加层
     interior/     真实比例的库房：平面布置和场景
-  sim/            world：状态、仿真、数据源与 feed、指令、告警、泊位历史、文案
+  sim/            world：状态、仿真、数据源与 feed、指令、告警、泊位历史、搜索（search.ts）、文案
   store/          Zustand 界面状态
   types/          领域类型
-server/           协议的 HTTP 实现：路由、Vite 开发插件、独立的 Node 服务器及其静态文件解析
-public/           原样提供的文件：图标，以及 embed-demo.html（演示嵌入 API 的模拟宿主页面）
-docs/             架构说明、集成指南、OpenAPI 描述
+sdk/              嵌入 SDK：embed()、WareTrackClient、<ware-track> 元素
+server/           协议的 HTTP 实现（路由、Vite 开发插件、独立的 Node 服务器及其静态文件解析），
+                  以及 MCP 服务器（mcpCore.ts、mcp.ts）
+public/           原样提供的文件：图标、部署配置示例及其 JSON Schema
+embed-demo.html   一个模拟的宿主页面，通过 SDK 嵌入视图
+docs/             架构说明、集成指南、OpenAPI 描述、截图
 ```
 
 各部分如何配合，见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)（英文）。
 
 ## 现状
 
-版本 0.1.0。演示模式和对接参考后端两种方式都已完整可用。目前还做不到的：
+版本 0.1.0，模块化打包的部分（配置、SDK、工具、MCP 服务器）尚未发布，见 [CHANGELOG.md](CHANGELOG.md)。演示
+模式和对接参考后端两种方式都已完整可用。目前还做不到的：
 
 - 参考后端是一个仿真，没有身份认证，没有持久化，也没有真实数据。
 - 站点的几何信息（门、泊位、充电桩）是客户端数据，位于 `src/data/sites.ts`，协议暂时不传输这部分。场区里的
@@ -210,7 +315,13 @@ docs/             架构说明、集成指南、OpenAPI 描述
 - 实时模式下，泊位时间轴的历史从视图连接的那一刻开始。演示模式会回填一个合理的上午。
 - 在两条时钟消息之间，客户端按“每 5 秒真实时间等于 1 分钟仿真时间”推进
   （`src/sim/world.ts` 中的 `SECONDS_PER_SIM_MINUTE`）。
-- 没有历史回放，没有身份认证和角色；顶栏里的登录用户只是占位。移动端布局比较基础。
+- 没有历史回放，没有身份认证和角色。顶栏里显示的用户只是来自配置的一个标签，只读模式是视图的一项设置而不是
+  权限。移动端布局比较基础。
+- 一个页面里只有一个 world，所以一个 iframe 对应一个视图。同一个宿主页面上要放两个视图，就用两个 iframe。
+- SDK 暂时不附带类型声明（`.d.ts`）。
+- MCP 服务器有单元测试覆盖，并且已经通过标准输入输出对着参考后端实际驱动过；但还没有在 Claude Desktop、
+  Claude Code 或 Codex 里试过。
+- Docker 镜像和 CI 工作流都还没有实际运行过。
 - 尚未在不同机器上做过帧率基准测试。在地址后加上 `?stats` 可以看到帧率、帧时间、绘制调用数和三角形数。
 
 ## 参与贡献

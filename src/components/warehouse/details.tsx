@@ -2,6 +2,7 @@ import { ArrowUpRight, Bot, DoorOpen, LogOut, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { CARRIERS, PRODUCTS } from '../../data/catalog'
 import { SITES, SITE_ORDER } from '../../data/sites'
+import { has } from '../../app/config'
 import { t } from '../../i18n'
 import type { CommandResult } from '../../protocol/contract'
 import type { ThumbKey } from '../../scene/thumbnails'
@@ -93,6 +94,8 @@ function Meter({ value, tone, children }: { value: number; tone: 'blue' | 'green
 
 /** Row of operator actions at the foot of a card. */
 function Actions({ children, hint }: { children: ReactNode; hint?: string }) {
+  // A read-only view offers no actions at all, rather than buttons that refuse.
+  if (!has('actions')) return null
   return (
     <div className="flex items-center gap-[9px] pt-[9px] pb-[2px]">
       {children}
@@ -250,7 +253,7 @@ export function SiteDetail({ id }: { id: SiteId }) {
           <span className="tnum w-[26px] text-right text-[10.5px] text-ink-2">{Math.round(lead.battery)}%</span>
         </div>
       )}
-      <EnterButton id={id} />
+      {has('interior') && <EnterButton id={id} />}
     </>
   )
 }

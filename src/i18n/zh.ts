@@ -13,6 +13,7 @@ export const zh: Record<string, string> = {
   'Choose site': '选择站点',
   'Operations Manager': '运营经理',
   Site: '站点',
+  Dock: '车位',
   Truck: '卡车',
   Forklift: '叉车',
   Pallet: '托盘',
@@ -42,6 +43,7 @@ export const zh: Record<string, string> = {
   'Not possible right now — its status has changed': '当前无法执行 — 状态已发生变化',
   'Could not reach the backend — nothing was changed': '无法连接后端 — 未做任何更改',
   'The request was not understood': '请求无法识别',
+  'You are not allowed to do that here': '当前没有执行该操作的权限',
 
   // 指标卡
   'Stock on hand': '在库库存',

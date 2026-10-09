@@ -2,6 +2,7 @@ import { motion } from 'framer-motion'
 import { ChevronRight } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { CARRIERS } from '../../data/catalog'
+import { has } from '../../app/config'
 import { t } from '../../i18n'
 import { dockLabel, dockStatus, dockTruck, forkliftActivity, forkliftStatus, siteStats, truckMinutesLeft, truckStatus, type Status } from '../../sim/view'
 import { useStore, useTick, type OpsTab } from '../../store/useStore'
@@ -63,7 +64,7 @@ export function OpsPanel() {
     { key: 'docks', label: t('Docks'), count: `${s.busy}/${s.docks.length}` },
     { key: 'forklifts', label: t('Forklifts'), count: `${s.working}/${s.forklifts.length}` },
     { key: 'trucks', label: t('Trucks'), count: String(s.trucks.length) },
-    { key: 'timeline', label: t('Timeline'), count: '' },
+    ...(has('timeline') ? [{ key: 'timeline' as const, label: t('Timeline'), count: '' }] : []),
   ]
   const trucks = [...s.trucks].sort((a, b) => ORDER[a.phase] - ORDER[b.phase] || a.id.localeCompare(b.id))
   const inbound = trucks.filter((tr) => tr.phase === 'enroute' || tr.phase === 'gate')

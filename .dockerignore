@@ -2,6 +2,7 @@
 node_modules
 dist
 dist-api
+dist-mcp
 coverage
 
 # Not needed to build.

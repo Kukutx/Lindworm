@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion'
 import { Camera, DoorOpen, House, LogOut, Maximize, Minimize, Minus, Play, Plus, RotateCcw, RotateCw, Square } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
-import { config } from '../../app/config'
+import { has } from '../../app/config'
 import { t } from '../../i18n'
 import { rotateBy, zoomBy } from '../../scene/camera'
 import { captureScene } from '../../scene/capture'
@@ -120,16 +120,20 @@ export function CameraControls() {
           <LogOut size={14} strokeWidth={2.2} />
         </Btn>
       ) : (
-        <Btn title={t('Step inside this building (I)')} disabled={overview} onClick={() => useStore.getState().enterSite(useStore.getState().activeSite)}>
-          <DoorOpen size={15} strokeWidth={2.1} />
+        has('interior') && (
+          <Btn title={t('Step inside this building (I)')} disabled={overview} onClick={() => useStore.getState().enterSite(useStore.getState().activeSite)}>
+            <DoorOpen size={15} strokeWidth={2.1} />
+          </Btn>
+        )
+      )}
+      {(has('tour') || has('capture')) && <Rule />}
+      {has('tour') && (
+        <Btn title={tour ? t('Stop the tour (T)') : t('Tour every site (T)')} active={tour} onClick={() => useStore.getState().setTour(!tour)}>
+          {tour ? <Square size={12} strokeWidth={2.6} fill="currentColor" /> : <Play size={13} strokeWidth={2.4} />}
         </Btn>
       )}
-      {config.ui === 'full' && (
+      {has('capture') && (
         <>
-          <Rule />
-          <Btn title={tour ? t('Stop the tour (T)') : t('Tour every site (T)')} active={tour} onClick={() => useStore.getState().setTour(!tour)}>
-            {tour ? <Square size={12} strokeWidth={2.6} fill="currentColor" /> : <Play size={13} strokeWidth={2.4} />}
-          </Btn>
           <Btn title={t('Save a screenshot')} onClick={still}>
             <Camera size={14} strokeWidth={2.1} />
           </Btn>

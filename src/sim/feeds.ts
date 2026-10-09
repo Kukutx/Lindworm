@@ -21,8 +21,8 @@ export function httpFeed(base = '/api/v1'): Feed {
     },
     async send(command) {
       const res = await fetch(`${base}/commands`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(command) })
-      // 200 carries { ok: true }; 400, 404 and 409 carry { ok: false, reason }. Anything else is a broken link.
-      if (res.ok || res.status === 400 || res.status === 404 || res.status === 409) return res.json()
+      // 200 carries { ok: true }; 400, 403, 404 and 409 carry { ok: false, reason }. Anything else is a broken link.
+      if (res.ok || [400, 403, 404, 409].includes(res.status)) return res.json()
       throw new Error(`command failed: ${res.status}`)
     },
   }

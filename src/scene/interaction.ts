@@ -1,4 +1,5 @@
 import type { ThreeEvent } from '@react-three/fiber'
+import { has } from '../app/config'
 import { useStore } from '../store/useStore'
 import type { EntityRef, SiteId } from '../types'
 import { cam } from './camera'
@@ -51,7 +52,7 @@ export function pickable(target: EntityRef | (() => EntityRef | null)) {
       const ref = get()
       if (!ref) return
       // Double-clicking a building walks in; anything else is zoomed in on.
-      if (ref.kind === 'site') useStore.getState().enterSite(ref.id as SiteId)
+      if (ref.kind === 'site' && has('interior')) useStore.getState().enterSite(ref.id as SiteId)
       else useStore.getState().focusSelection()
     },
   }

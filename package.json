@@ -10,10 +10,13 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && npm run build:sdk",
+    "build:sdk": "vite build --config vite.sdk.config.ts",
     "build:api": "vite build --ssr server/standalone.ts --outDir dist-api --emptyOutDir",
+    "build:mcp": "vite build --ssr server/mcp.ts --outDir dist-mcp --emptyOutDir",
     "api": "npm run build:api && node dist-api/standalone.js",
     "serve": "npm run build && npm run build:api && node dist-api/standalone.js --static dist",
+    "mcp": "npm run build:mcp && node dist-mcp/mcp.js",
     "typecheck": "tsc -b",
     "lint": "oxlint",
     "test": "vitest run",
@@ -43,6 +46,7 @@
     "tailwindcss": "^4.3.3",
     "typescript": "~6.0.2",
     "vite": "^8.3.0",
-    "vitest": "^5.0.3"
+    "vitest": "^5.0.3",
+    "yaml": "^2.9.1"
   }
 }

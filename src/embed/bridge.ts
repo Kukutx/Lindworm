@@ -1,14 +1,17 @@
-import { config } from '../app/config'
+import { config, has } from '../app/config'
 import { CARRIERS } from '../data/catalog'
 import { SITES, SITE_ORDER } from '../data/sites'
 import type { Lang } from '../i18n'
 import type { Command, CommandResult } from '../protocol/contract'
 import { computeAlerts, type Alert } from '../sim/alerts'
+import { send } from '../sim/actions'
 import { worldSource } from '../sim/source'
 import { alertText, fmtClock, siteStats, truckMinutesLeft } from '../sim/view'
 import { world } from '../sim/world'
 import { useStore, type Projection, type Theme } from '../store/useStore'
 import type { EntityRef, SiteId } from '../types'
+import { TOOLS, callTool, type ToolResult } from './tools'
+import type { ToolSpec } from '../protocol/tools'
 
 /**
  * The view as a component of something larger.
@@ -68,6 +71,9 @@ export interface HostApi {
   setTour(on: boolean): void
   /** An operator action, exactly as the detail cards send it. */
   command(command: Command): Promise<CommandResult>
+  /** The API as tool definitions for a language model, and the way to run one (see `tools.ts`). */
+  tools(): ToolSpec[]
+  callTool(name: string, input?: unknown): Promise<ToolResult>
   /** Subscribes to an event; returns the function that unsubscribes. */
   on<K extends keyof BridgeEvents>(event: K, handler: (data: BridgeEvents[K]) => void): () => void
 }
@@ -177,13 +183,16 @@ export function createHostApi(): { api: HostApi; emit: <K extends keyof BridgeEv
       if (lens === 'perspective' || lens === 'isometric') store().setProjection(lens)
     },
     enterSite(id) {
-      if (!(id in SITES)) return false
+      if (!(id in SITES) || !has('interior')) return false
       store().enterSite(id)
       return true
     },
     exitSite: () => store().exitSite(),
     setTour: (on) => store().setTour(!!on),
-    command: (command) => worldSource().command(command),
+    command: (command) => send(command),
+    // A read-only view does not offer what it would only refuse.
+    tools: () => (has('actions') ? TOOLS : TOOLS.filter((tool) => tool.effect !== 'operation')),
+    callTool: (name, input) => callTool(api, name, input),
     on(event, handler) {
       handlers[event].add(handler)
       return () => handlers[event].delete(handler)
@@ -199,7 +208,7 @@ export function createHostApi(): { api: HostApi; emit: <K extends keyof BridgeEv
 }
 
 /** Methods a framing page may call. `on` is replaced by events posted to the parent. */
-const REMOTE: ReadonlySet<string> = new Set(['getState', 'select', 'goToSite', 'showNetwork', 'setLanguage', 'setTheme', 'setLens', 'enterSite', 'exitSite', 'setTour', 'command'])
+const REMOTE: ReadonlySet<string> = new Set(['getState', 'select', 'goToSite', 'showNetwork', 'setLanguage', 'setTheme', 'setLens', 'enterSite', 'exitSite', 'setTour', 'command', 'tools', 'callTool'])
 
 /** True for the page's own origin and for the origins the build was told to trust. */
 export const trusted = (origin: string, own: string, allowed: readonly string[]) => origin === own || allowed.includes(origin)

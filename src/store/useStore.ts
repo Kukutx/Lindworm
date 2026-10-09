@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { has, type Theme } from '../app/config'
 import { getLang, setLang as applyLang, type Lang } from '../i18n'
 import { SITES } from '../data/sites'
 import { HOME_AZIMUTH, INDOOR, OVERVIEW, cam, flyTo, overviewZoom, panelShift } from '../scene/camera'
@@ -11,7 +12,7 @@ export type OpsTab = 'docks' | 'forklifts' | 'trucks' | 'timeline'
 /** Simulation rate: 0 pauses the world, the camera and panels stay live. */
 export type SimSpeed = 0 | 1 | 2 | 4
 export type Projection = 'perspective' | 'isometric'
-export type Theme = 'light' | 'dark'
+export type { Theme }
 
 /** A short message that slides in and leaves by itself. */
 export interface Toast {
@@ -226,7 +227,7 @@ export const useStore = create<UIState>((set, get) => ({
   },
 
   enterSite: (id) => {
-    if (get().inside === id || get().veil) return
+    if (!has('interior') || get().inside === id || get().veil) return
     // Draw the curtain, change the set behind it, open again.
     set({ veil: true, tour: false })
     setTimeout(() => {
@@ -254,6 +255,7 @@ export const useStore = create<UIState>((set, get) => ({
   },
 
   setTour: (tour) => {
+    if (tour && !has('tour')) return
     if (get().tour !== tour) set({ tour })
   },
 

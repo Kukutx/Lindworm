@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { config } from './app/config'
+import { config, has } from './app/config'
 import { formatView, parseView } from './app/urlState'
 import { CameraControls } from './components/ui/CameraControls'
 import { DetailPanel } from './components/ui/DetailPanel'
@@ -45,7 +45,7 @@ function useShortcuts() {
           break
         case 'm':
         case 'M':
-          s.toggleMap()
+          if (has('minimap')) s.toggleMap()
           break
         case 'p':
         case 'P':
@@ -54,11 +54,11 @@ function useShortcuts() {
         case 'i':
         case 'I':
           if (s.inside) s.exitSite()
-          else if (!s.overview) s.enterSite(s.activeSite)
+          else if (!s.overview && has('interior')) s.enterSite(s.activeSite)
           break
         case 't':
         case 'T':
-          s.setTour(!s.tour)
+          if (has('tour')) s.setTour(!s.tour)
           break
         case '0':
           s.goOverview()
@@ -178,9 +178,9 @@ export default function App() {
 
   const veil = useStore((s) => s.veil)
   const inside = useStore((s) => s.inside)
-  const full = config.ui === 'full'
   // Without the top bar the remaining panels move up into its place.
-  const lift = full ? 0 : TOP_BAR
+  const lift = has('topbar') ? 0 : TOP_BAR
+  const anything = config.ui !== 'none'
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-app">
@@ -191,16 +191,16 @@ export default function App() {
       <div className="pointer-events-none absolute inset-0 bg-app transition-opacity duration-200" style={{ opacity: veil ? 1 : 0 }} />
       {/* The interface is laid out for 1440 px and scaled to the window; below
           that width the panels restack through container queries. */}
-      {config.ui !== 'none' && (
+      {anything && (
         <div className="@container pointer-events-none absolute left-0 origin-top-left" style={{ top: -lift * scale, width: `${100 / scale}vw`, height: `calc(${100 / scale}vh + ${lift}px)`, zoom: scale }}>
-          {full && <TopBar />}
-          {full && <KpiCards />}
-          <CameraControls />
-          <DetailPanel />
-          {full && !inside && <MiniMap />}
+          {has('topbar') && <TopBar />}
+          {has('kpi') && <KpiCards />}
+          {has('controls') && <CameraControls />}
+          {has('detail') && <DetailPanel />}
+          {has('minimap') && !inside && <MiniMap />}
           {inside && <InsideBanner />}
-          {full && <ShipmentTracker />}
-          {full && <OpsPanel />}
+          {has('tracker') && <ShipmentTracker />}
+          {has('operations') && <OpsPanel />}
           <Toasts />
           {config.stats && <PerfStats />}
         </div>

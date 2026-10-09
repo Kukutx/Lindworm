@@ -5,6 +5,78 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+WareTrack packaged as a module: configurable per deployment, embeddable through an SDK, and usable by an
+assistant through tools and an MCP server.
+
+### Added
+
+#### Configuration
+
+- Settings resolved from four layers, each overriding the one before: defaults, build-time variables, the
+  deployment's `waretrack.config.json` (or `window.WARETRACK_CONFIG`), and the URL (`src/app/config.ts`).
+- A deployment config with `brand.name`, `user`, `language`, `theme`, `source`, `apiBase`, `ui`, `features`,
+  `sites` (display names) and `embedOrigins`, with an example and a JSON Schema in `public/`.
+- Feature switches for every panel and capability: `topbar`, `search`, `notifications`, `account`, `kpi`,
+  `detail`, `controls`, `minimap`, `tracker`, `operations`, `timeline`, `interior`, `tour`, `capture`,
+  `actions`. `ui=compact` and `ui=none` are presets over them.
+- `?features=-name,-name` to switch features off from the URL. A URL cannot switch a feature on and cannot
+  name a trusted origin.
+- Read-only mode: with `actions` off, the action buttons are hidden and every command answers
+  `{ ok: false, reason: 'forbidden' }` without being sent.
+- Trusted embed origins can be listed in the deployment config as well as in `VITE_EMBED_ORIGINS`.
+
+#### Embedding SDK
+
+- `sdk/index.ts`, built by `npm run build:sdk` to `dist/sdk/waretrack-embed.js`: `embed(container, options)`,
+  `WareTrackClient` (a handshake that does not depend on the `ready` event, promise methods for the whole
+  host API, `on`, `destroy`), `viewUrl`, and a `<ware-track>` custom element with `waretrack:*` DOM events.
+  No type declarations are emitted yet.
+
+#### Tools for assistants
+
+- Tool definitions with an `effect` of `read`, `view` or `operation`: eight view tools (`get_state`, `find`,
+  `select`, `clear_selection`, `go_to_site`, `show_network`, `enter_building`, `exit_building`) in
+  `src/embed/tools.ts` and four operation tools (`set_dock_closed`, `set_truck_held`, `depart_truck_now`,
+  `set_forklift_resting`) in `src/protocol/tools.ts`.
+- `tools()` and `callTool(name, input)` on the host API, also callable over `postMessage`. `callTool` checks
+  input against the schema and answers a bad call instead of throwing.
+- `toAnthropicTools` and `toOpenAITools` to convert the definitions, and `summariseSnapshot` to reduce a
+  snapshot to what a model needs.
+- A shared search (`src/sim/search.ts`) behind both the search box and the `find` tool; it now also finds
+  dock bays.
+
+#### MCP server
+
+- `server/mcpCore.ts` and `server/mcp.ts`: a Model Context Protocol server on stdio over the backend
+  contract, with `get_yard_overview`, `list_trucks`, `find_free_docks` and the four operation tools.
+  `npm run build:mcp` writes `dist-mcp/mcp.js`; `npm run mcp` builds and runs it. `--api` / `WARETRACK_API`
+  selects the backend and `--read-only` / `WARETRACK_READ_ONLY=1` leaves the operation tools out.
+
+#### Contract
+
+- `forbidden` as a `RejectReason`, carried by HTTP `403`, for a backend that enforces its own access rules.
+  The HTTP feed and the MCP server's HTTP client treat `403` as an answer, not as a broken link.
+
+#### Engineering
+
+- Tests for configuration, tools, the SDK, the MCP server, what a backend reports that the build does not
+  know, and `docs/openapi.yaml` against the code. `yaml` added as a development dependency for the last.
+- `engines.node` set to `>=22.12`.
+- Screenshots in `docs/images/`.
+
+### Changed
+
+- The demo host page is now `embed-demo.html` at the repository root, a second entry of the Vite build that
+  uses the SDK. It is still served at `/embed-demo.html`.
+- `npm run build` also builds the SDK.
+- A truck from a carrier the build does not know is drawn in the first carrier's livery, and an inventory
+  line for an unknown product is left out, each reported once on the console, instead of failing.
+- The tour can be started from inside a building; it walks back out to the yard first.
+- The Docker runtime stage no longer installs `node_modules`: the server bundle imports only Node built-ins.
+- The top bar shows the configured brand name and user.
+
 ## [0.1.0] - 2026-10-09
 
 First public version.
@@ -65,8 +137,8 @@ First public version.
   whose origin is listed in `VITE_EMBED_ORIGINS`; `ready`, `selection`, `site` and `alerts` events; a compact
   `getState()` summary.
 - `?ui=full`, `?ui=compact` and `?ui=none` to choose how much interface is drawn around the scene.
-- `public/embed-demo.html`, a stand-in host application served at `/embed-demo.html` that frames the view and
-  drives it over `postMessage`.
+- A stand-in host application served at `/embed-demo.html` that frames the view and drives it over
+  `postMessage`.
 - Static-file serving in the standalone server that never leaves the served folder (`server/static.ts`).
 - An OpenAPI 3.1 description of the reference API (`docs/openapi.yaml`).
 

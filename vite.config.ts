@@ -70,6 +70,8 @@ export default defineConfig({
     // app, so it and the other libraries get files of their own: they load in
     // parallel on a first visit and stay cached across releases.
     rolldownOptions: {
+      // The app, and the stand-in host page that shows how to embed it.
+      input: ['index.html', 'embed-demo.html'],
       output: {
         codeSplitting: {
           groups: [

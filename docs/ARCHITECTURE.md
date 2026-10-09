@@ -4,6 +4,53 @@ This document describes how WareTrack fits together: where state lives, who may 
 produced, and how the interface and the 3D scene stay in step. File paths are relative to the repository
 root. For the wire format and the host API see [INTEGRATION.md](INTEGRATION.md).
 
+## Module boundaries
+
+WareTrack is meant to be one part of a larger product, so it has three kinds of boundary and keeps them
+apart: where data comes in, how it is controlled, and how it is configured.
+
+```
+   configuration (src/app/config.ts)
+   defaults -> build env -> waretrack.config.json -> URL (may only switch features off)
+                                  |
+                                  v
+                       +---------------------+
+    data in            |        view         |            control
+                       |                     |
+   backend ----------->|  world              |<---------- host API (src/embed/bridge.ts)
+   contract, through   |  scene and panels   |            getState, select, command, on ...
+   a Feed              |                     |            tools(), callTool()
+   (src/protocol/      +---------------------+                     ^
+    contract.ts)                                                   | postMessage
+       ^                                                           |
+       |                                                  SDK (sdk/index.ts): iframe, promises,
+       | the same contract, over HTTP                     events, <ware-track>
+       |                                                           ^
+   MCP server (server/mcp.ts) <--- stdio, JSON-RPC ---+            |
+   no view involved                                   |       host page
+                                                      |            |
+                                               assistant, MCP client, tool calls
+```
+
+- **Data in.** The only way operational state enters the view is the backend contract, through a `Feed`
+  (or the built-in demo, which stands in for one). Nothing else writes `world`. See the next section.
+- **Control.** A host drives the view through the host API: in the same page as `window.WareTrack`, from a
+  framing page over `postMessage`, usually through the SDK. The API can look (`getState`), point the view
+  (`select`, `goToSite`, `enterSite`) and send operator commands (`command`), which leave through the same
+  `WorldSource` as a button press. It cannot write state directly.
+- **Tools.** The same capabilities are described once more as tools for a language model: named calls with a
+  JSON Schema and an `effect` of `read`, `view` or `operation`. The four operation tools are defined beside
+  the contract (`src/protocol/tools.ts`) because they are the contract's commands; the view adds the tools
+  that read its state and move its camera (`src/embed/tools.ts`).
+- **Configuration.** What a deployment shows and allows is data, resolved once at start-up by
+  `resolveConfig`, a pure function of the deployment config, the build environment and the URL. Components
+  ask `has(feature)`.
+- **The MCP server stands beside the view, not behind it.** `server/mcp.ts` offers the operation tools, and
+  read tools of its own, to an assistant with no view. It reaches the backend over the same contract and
+  never talks to a browser. `server/mcpCore.ts` holds the protocol with no process or network in it.
+
+There is one `world` per page, so one view per page. A host that wants two views uses two iframes.
+
 ## The one rule: everything reads `world`, one thing writes it
 
 All operational state lives in a single plain mutable object, `world`, in `src/sim/world.ts`: sites, docks,
@@ -24,7 +71,8 @@ interface WorldSource {
 }
 ```
 
-The source is chosen once in `src/main.tsx`, before React mounts, and never changes while the page is open.
+The source is chosen once in `boot()` in `src/main.tsx`, after the configuration has been loaded and before
+React mounts, and never changes while the page is open.
 Because of this split, nothing in the scene or the panels knows or cares whether the yard is simulated or
 real.
 
@@ -52,8 +100,9 @@ real.
                                   |  derived, never stored in world:
                                   |  alerts.ts, history.ts, view.ts, wording.ts
 
-   operator action:  detail card or bridge  ->  sim/actions.ts  ->  worldSource().command()
+   operator action:  detail card, host API or tool  ->  send() in sim/actions.ts  ->  worldSource().command()
                      demo: applied to world at once        live: sent to the backend, comes back on the stream
+                     read-only view: send() answers { ok: false, reason: 'forbidden' } and sends nothing
 ```
 
 ## Two authorities
@@ -144,9 +193,11 @@ There are no model files. Everything is built in code when it is first needed.
 - **Picking.** `pickable()` in `src/scene/interaction.ts` returns pointer handlers that set hover and
   selection in the store. A click that ends a drag is treated as a pan, not a selection. A double-click on a
   building steps inside it; on anything else it zooms in.
-- **Bundles.** The production build is split by `build.rolldownOptions.output.codeSplitting` in
-  `vite.config.ts`: a `three` chunk, a `vendor` chunk for the other libraries, and the app itself, so the
-  libraries load in parallel and stay cached across releases.
+- **Bundles.** The production build has two entries, `index.html` and `embed-demo.html`, and is split by
+  `build.rolldownOptions.output.codeSplitting` in `vite.config.ts`: a `three` chunk, a `vendor` chunk for
+  the other libraries, and the app itself, so the libraries load in parallel and stay cached across
+  releases. The SDK, the reference server and the MCP server are separate builds (`build:sdk`, `build:api`,
+  `build:mcp`).
 
 ### Camera
 
@@ -183,8 +234,14 @@ outside React: UI code nudges the goal values (`flyTo`, `zoomBy`, `rotateBy`, `p
 - **Scaling.** The interface is laid out for a 1440 px wide window and scaled to the actual width, between
   0.6 and 1.5 (`src/hooks/useUiScale.ts`). Below 1340 px of layout width the panels restack through container
   queries.
-- **How much interface.** `src/app/config.ts` reads `?ui=full|compact|none` once at start-up and `App.tsx`
-  mounts panels accordingly.
+- **Configuration and features.** `src/app/config.ts` settles the settings once at start-up from four
+  layers: defaults, build-time variables, the deployment's `waretrack.config.json` (or
+  `window.WARETRACK_CONFIG`), and the URL. `resolveConfig` is pure, so the precedence rules are tested
+  directly. The result includes a map of features (`FEATURES`): a `ui` preset gives the starting set, the
+  deployment config can switch features off, and `?features=-name` can switch more off but none on.
+  `App.tsx` and the panels mount what `has(feature)` allows. `boot()` in `src/main.tsx` applies the rest:
+  the brand in the page title, the customer's site names, and a starting language and theme if the reader
+  has not chosen one. Details are in [INTEGRATION.md](INTEGRATION.md#configuration).
 - **The view in the URL.** `src/app/urlState.ts` parses and formats the deep-link parameters. `App.tsx`
   applies them on load and then keeps the address bar describing the current view with
   `history.replaceState`.
@@ -241,9 +298,9 @@ Two things are worked out from `world` instead of being reported by anyone, so t
 and a backend.
 
 **Alerts** (`src/sim/alerts.ts`). `computeAlerts()` scans the world and returns what needs attention, most
-severe first, with a lost connection ahead of everything else. An alert has a stable id for as long as its cause lasts and disappears when the cause does. The
-only memory is when each cause was first seen, which is what lets an alert escalate with age. Thresholds are
-in `ALERT_RULES`.
+severe first, with a lost connection ahead of everything else. An alert has a stable id for as long as its
+cause lasts and disappears when the cause does. The only memory is when each cause was first seen, which is
+what lets an alert escalate with age. Thresholds are in `ALERT_RULES`.
 
 | Code | Raised when | Severity |
 | --- | --- | --- |
@@ -270,15 +327,44 @@ simulation's sequence is not disturbed. In live mode the record starts when the 
 
 `src/embed/bridge.ts` installs `window.WareTrack` when the app mounts and, when the view is framed, answers
 the same calls over `postMessage`. It is a thin layer over the store and the active source: `getState()`
-summarises `world`, the navigation methods call store actions, and `command()` calls
-`worldSource().command()`, the same path the detail cards use. `public/embed-demo.html` is a stand-in host
-page that exercises it, served at `/embed-demo.html`. See [INTEGRATION.md](INTEGRATION.md#part-b-embedding).
+summarises `world`, the navigation methods call store actions, and `command()` calls `send()` in
+`src/sim/actions.ts`, the same path the detail cards use, so a read-only view refuses commands from every
+direction.
+
+- **Tools.** `tools()` returns `TOOLS` from `src/embed/tools.ts` and `callTool()` runs one against the host
+  API itself, so a tool can do nothing the API cannot. Input is checked against the tool's schema
+  (`checkInput`), an operation tool is turned into its command (`toCommand`), and a bad call is answered,
+  never thrown. `find` uses `searchWorld` in `src/sim/search.ts`, the same search as the search box.
+- **SDK.** `sdk/index.ts` is the host's side of the `postMessage` protocol: `embed()` makes the iframe,
+  `WareTrackClient` turns messages into promises and events, and `<ware-track>` wraps both as a custom
+  element. It imports only types from `src/`, and `vite.sdk.config.ts` builds it as a dependency-free ES
+  module into `dist/sdk/waretrack-embed.js`, so a deployment of the view also serves the script that embeds
+  it. No type declarations are emitted yet.
+- **Demo host.** `embed-demo.html` at the repository root is a stand-in host page that uses the SDK. It is a
+  second entry of the Vite build (`build.rolldownOptions.input` in `vite.config.ts`) and is served at
+  `/embed-demo.html`.
+
+See [INTEGRATION.md](INTEGRATION.md#part-b-embedding).
+
+## The MCP server
+
+`server/mcpCore.ts` implements the Model Context Protocol's tool methods (`initialize`, `ping`,
+`tools/list`, `tools/call`) as a function from one JSON-RPC message to one answer. It is handed a `Backend`
+with two methods, `snapshot()` and `command()`, so it can be tested without a process or a network.
+`httpBackend` in the same file is that interface over the contract's HTTP endpoints. `server/mcp.ts` reads
+lines from stdin, writes answers to stdout and keeps everything else on stderr.
+
+Its read tools summarise a backend snapshot with `summariseSnapshot` in `src/protocol/tools.ts`; its
+operation tools are the same `OPERATION_TOOLS` the view offers. `npm run build:mcp` bundles it into
+`dist-mcp/mcp.js`, which imports nothing but Node built-ins. See
+[INTEGRATION.md](INTEGRATION.md#part-c-use-it-from-an-mcp-client).
 
 ## Tests
 
-Tests are Vitest suites in a Node environment (`vitest.config.ts`, which includes `src/**/*.test.ts` and
-`server/**/*.test.ts`); the logic under test has no DOM in it. The simulation modules are singletons, so
-tests that need a clean world reset the module registry and import them afresh.
+Tests are Vitest suites in a Node environment (`vitest.config.ts`, which includes `src/**/*.test.ts`,
+`server/**/*.test.ts` and `sdk/**/*.test.ts`); the logic under test has no DOM in it, and the few tests that
+need a `window` stub one. The simulation modules are singletons, so tests that need a clean world reset the
+module registry and import them afresh. There are fifteen test files:
 
 | File | Covers |
 | --- | --- |
@@ -288,7 +374,13 @@ tests that need a clean world reset the module registry and import them afresh.
 | `src/sim/derived.test.ts` | Alert rules, escalation and clearing; bay history, seeding and booking estimates |
 | `src/scene/interior/plan.test.ts` | Every dock is a door, everything stands inside the hall, doors do not overlap, aisles are clear, the layout is deterministic |
 | `src/app/urlState.test.ts` | Parsing, formatting and round-tripping the view in the URL |
+| `src/app/config.test.ts` | Configuration: defaults, the precedence of the four layers, presets, that a URL can switch features off but not on and cannot name a trusted origin, customer names, and that the schema and the example file in `public/` agree with the code |
 | `src/embed/bridge.test.ts` | The host API: the `getState()` summary survives JSON, `select` and navigation refuse what does not exist, unknown settings are ignored, commands report their result, event subscription, the origin-trust rule |
+| `src/embed/tools.test.ts` | Tools: well-formed definitions with unique names, conversion to the Anthropic and OpenAI shapes, reading, finding and pointing, a bad call answered instead of thrown, operation tools mapped one to one onto commands, and no command sent from a read-only view |
+| `sdk/index.test.ts` | The SDK: the URL a view opens on, the handshake, calls and their answers, a refused call, events and unsubscribing, messages from other windows or origins ignored, the timeout, `destroy` |
+| `src/sim/remote.test.ts` | What a backend reports that the build does not know: an unknown carrier is drawn in the fallback livery, an unknown product is left out, an entity with no place is ignored |
+| `src/protocol/openapi.test.ts` | `docs/openapi.yaml` against the code: it parses, has the contract's routes and the command status codes, lists the same ids and states, resolves every reference, and requires nothing of a snapshot that the reference backend does not send |
+| `server/mcp.test.ts` | The MCP server: handshake and protocol version, requests and notifications, the tool list and its hints, read-only mode, the read tools, rejected commands and bad arguments as readable tool errors, an unreachable backend, and the HTTP backend against the contract's status codes |
 | `server/static.test.ts` | Static-file resolution: real files, the app-shell fallback, and that no path escapes the served folder |
 | `src/i18n/i18n.test.ts` | Translation coverage, unused entries, placeholders, fallback |
 

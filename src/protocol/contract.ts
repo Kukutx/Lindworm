@@ -13,7 +13,7 @@ import type { CarrierId, EntityRef, ProductKey, SiteId } from '../types'
  *   GET  /api/v1/snapshot   → Snapshot           full state, sent on connect and after a reconnect
  *   GET  /api/v1/stream     → SSE of Message      one JSON message per `data:` line
  *   POST /api/v1/commands   ← Command            operator actions → CommandResult (200 accepted,
- *                                                404/409/400 rejected); the change arrives on the stream
+ *                                                400/403/404/409 rejected); the change arrives on the stream
  *
  * Every message is a whole entity ("here is truck X as it stands now"), never
  * a field-level diff, so messages are idempotent and may be replayed or
@@ -167,9 +167,11 @@ export type Command =
  *   invalid_state  it exists, but the action does not apply right now
  *                  (holding a truck that is already on its bay, say)
  *   invalid        the request itself is malformed
+ *   forbidden      whoever asked is not allowed to do this (a backend's own
+ *                  access rules, or a view that was set up read-only)
  *   network        never reached the backend — produced by the client, not sent by a server
  */
-export type RejectReason = 'not_found' | 'invalid_state' | 'invalid' | 'network'
+export type RejectReason = 'not_found' | 'invalid_state' | 'invalid' | 'forbidden' | 'network'
 
 /**
  * The answer to a command. `ok` means "accepted", not "done": the change

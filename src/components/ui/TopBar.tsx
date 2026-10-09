@@ -1,13 +1,14 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { ChevronDown, ChevronRight, Moon, Search, Sun } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { CARRIERS } from '../../data/catalog'
 import { SITES, SITE_ORDER } from '../../data/sites'
+import { config, has } from '../../app/config'
 import { t, type Lang } from '../../i18n'
-import { productName, siteStats } from '../../sim/view'
+import { searchWorld, type Hit } from '../../sim/search'
+import { siteStats } from '../../sim/view'
 import { world } from '../../sim/world'
 import { useLang, useStore, useTick } from '../../store/useStore'
-import type { EntityRef, SiteId } from '../../types'
+import type { EntityKind, SiteId } from '../../types'
 import { Avatar, Logo } from './icons'
 import { Notifications } from './Notifications'
 import { cx } from './cx'
@@ -20,24 +21,29 @@ export function TopBar() {
     <header className="pointer-events-auto absolute inset-x-0 top-0 z-30 flex h-16 items-center border-b border-edge bg-bar pr-[30px] pl-[48px] shadow-[0_1px_0_rgb(26_40_92/0.04),0_6px_22px_-12px_rgb(31_50_120/0.28)] backdrop-blur-xl">
       <div className="flex w-[222px] shrink-0 items-center gap-[11px] @max-[1240px]:w-auto @max-[1240px]:pr-[22px]">
         <Logo size={27} />
-        <span className="text-[19px] font-semibold tracking-[-0.02em] text-ink">WareTrack</span>
+        <span className="truncate text-[19px] font-semibold tracking-[-0.02em] text-ink">{config.brand.name}</span>
       </div>
-      <GlobalSearch />
+      {has('search') ? <GlobalSearch /> : <span className="flex-1" />}
       <div className="ml-auto flex shrink-0 items-center pl-[14px]">
         <SiteSelector />
         <SimClock />
         <LangToggle />
         <ThemeToggle />
-        <Notifications />
-        <span className="mx-[14px] h-7 w-px bg-line" />
-        <button className="flex items-center gap-[10px] rounded-xl py-1 pr-1 pl-1 text-left hover:bg-hover">
-          <Avatar size={36} />
-          <span className="w-[118px] leading-tight @max-[1240px]:hidden">
-            <span className="block text-[13px] font-semibold text-ink">Alex Chen</span>
-            <span className="block text-[11px] text-mute">{t('Operations Manager')}</span>
-          </span>
-          <ChevronDown size={15} strokeWidth={2.2} className="text-ink-2" />
-        </button>
+        {has('notifications') && <Notifications />}
+        {has('account') && config.user && (
+          <>
+            <span className="mx-[14px] h-7 w-px bg-line" />
+            <button className="flex items-center gap-[10px] rounded-xl py-1 pr-1 pl-1 text-left hover:bg-hover">
+              <Avatar size={36} />
+              <span className="w-[118px] leading-tight @max-[1240px]:hidden">
+                <span className="block truncate text-[13px] font-semibold text-ink">{config.user.name}</span>
+                {/* The built-in role is ours to translate; a deployment's own is shown as given. */}
+                {config.user.role && <span className="block truncate text-[11px] text-mute">{config.user.role === 'Operations Manager' ? t('Operations Manager') : config.user.role}</span>}
+              </span>
+              <ChevronDown size={15} strokeWidth={2.2} className="text-ink-2" />
+            </button>
+          </>
+        )}
       </div>
     </header>
   )
@@ -193,29 +199,24 @@ function SiteSelector() {
 /* ---------------------------------------------------------------- */
 /*  Global search                                                     */
 /* ---------------------------------------------------------------- */
-interface Hit {
-  ref: EntityRef
-  code: string
-  text: string
-  kind: string
-}
-
-function search(q: string): Hit[] {
-  const needle = q.trim().toLowerCase()
-  if (!needle) return []
-  const hits: Hit[] = []
-  const add = (ref: EntityRef, code: string, text: string, kind: string) => {
-    if (`${code} ${text}`.toLowerCase().includes(needle)) hits.push({ ref, code, text, kind })
+/** What kind of thing a result is, in the interface language. */
+const kindLabel = (kind: EntityKind) => {
+  switch (kind) {
+    case 'site':
+      return t('Site')
+    case 'truck':
+      return t('Truck')
+    case 'forklift':
+      return t('Forklift')
+    case 'pallet':
+      return t('Pallet')
+    case 'dock':
+      return t('Dock')
+    case 'charger':
+      return t('Charger')
+    case 'container':
+      return t('Container')
   }
-  for (const id of SITE_ORDER) add({ kind: 'site', id }, id, SITES[id].name, t('Site'))
-  for (const tr of world.trucks) {
-    if (tr.phase === 'scheduled') continue
-    add({ kind: 'truck', id: tr.id }, tr.id, `${CARRIERS[tr.carrier].name} · ${tr.driver} · #${tr.shipmentId}`, t('Truck'))
-  }
-  for (const f of world.forklifts) add({ kind: 'forklift', id: f.id }, f.id, `${f.operator} · ${f.siteId}`, t('Forklift'))
-  for (const p of world.pallets) add({ kind: 'pallet', id: p.id }, p.id, `${productName(p.product)} · ${p.siteId}`, t('Pallet'))
-  for (const c of world.containers) add({ kind: 'container', id: c.id }, c.id, `${c.line} · ${c.siteId}`, t('Container'))
-  return hits.slice(0, 7)
 }
 
 function GlobalSearch() {
@@ -225,7 +226,7 @@ function GlobalSearch() {
   const input = useRef<HTMLInputElement>(null)
   const select = useStore((s) => s.select)
   // Not memoised: the results are worded in the current language and the world keeps moving.
-  const hits = search(q)
+  const hits = searchWorld(q)
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -291,7 +292,7 @@ function GlobalSearch() {
                   }}
                   onPointerEnter={() => setCursor(i)}
                 >
-                  <span className="w-[58px] text-[9.5px] font-bold tracking-[0.07em] text-brand uppercase">{h.kind}</span>
+                  <span className="w-[58px] text-[9.5px] font-bold tracking-[0.07em] text-brand uppercase">{kindLabel(h.ref.kind)}</span>
                   <span className="text-[12px] font-semibold text-ink">{h.code}</span>
                   <span className="truncate text-[11.5px] text-mute">{h.text}</span>
                 </button>

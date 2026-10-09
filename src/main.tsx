@@ -2,21 +2,52 @@ import '@fontsource-variable/inter'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
-import { config } from './app/config'
+import { config, loadConfig } from './app/config'
+import { SITES } from './data/sites'
 import './index.css'
 import { repaintDecals } from './scene/materials'
 import { httpFeed } from './sim/feeds'
 import { seedHistory } from './sim/history'
 import { createLiveSource, setWorldSource, worldSource } from './sim/source'
+import { world } from './sim/world'
+import { useStore } from './store/useStore'
+import type { SiteId } from './types'
 
-// The built-in demo runs by default. `?source=live` (or VITE_WORLD_SOURCE=live)
-// follows a backend that speaks the contract in `src/protocol/contract.ts`;
-// in development the Vite server itself provides one at /api/v1. A build that
-// is live by default can still be opened on the demo with `?source=demo`.
-if (config.live) setWorldSource(createLiveSource(httpFeed(config.apiBase)))
-worldSource().start()
-// The demo opens mid-morning, so give its bays a morning to look back on.
-if (!worldSource().live) seedHistory()
+/**
+ * Applies the deployment's settings, then starts the world. The built-in demo
+ * runs by default; `source: 'live'` (or `?source=live`) follows a backend that
+ * speaks the contract in `src/protocol/contract.ts`, which in development the
+ * Vite server itself provides at /api/v1.
+ */
+async function boot() {
+  await loadConfig()
+  document.title = `${config.brand.name} — Warehouse Operations`
+
+  // Site names are the customer's, not ours.
+  for (const [id, labels] of Object.entries(config.sites)) {
+    const site = SITES[id as SiteId]
+    if (!site || !labels) continue
+    for (const target of [site, world.sites[id as SiteId]]) Object.assign(target, labels)
+  }
+
+  // A deployment may set the starting language and theme; a choice the reader has already made wins.
+  const chosen = (key: string) => {
+    try {
+      return localStorage.getItem(key) !== null
+    } catch {
+      return false
+    }
+  }
+  const store = useStore.getState()
+  if (config.language && !chosen('waretrack.lang')) store.setLang(config.language)
+  if (config.theme && !chosen('waretrack.theme')) useStore.setState({ theme: config.theme })
+
+  if (config.live) setWorldSource(createLiveSource(httpFeed(config.apiBase)))
+  worldSource().start()
+  // The demo opens mid-morning, so give its bays a morning to look back on.
+  if (!worldSource().live) seedHistory()
+}
+const booted = boot()
 
 // Signage and liveries are painted onto canvases with the brand face. Give it
 // a moment to arrive so the first frame is right; if it turns up later (slow
@@ -29,7 +60,7 @@ const fonts = Promise.all([
 const patience = new Promise((resolve) => setTimeout(resolve, 1200))
 const start = document.visibilityState === 'hidden' ? Promise.resolve() : Promise.race([fonts, patience])
 
-start.then(() => {
+Promise.all([booted, start]).then(() => {
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <App />
