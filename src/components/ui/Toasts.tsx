@@ -10,7 +10,7 @@ const TONE: Record<Toast['tone'], { color: string; Icon: typeof Info }> = {
   blue: { color: '#2f5cea', Icon: Info },
 }
 
-/** Short-lived messages: a refused command, a copied link, a saved picture. */
+/** Short-lived messages: a refused command, a saved screenshot. */
 export function Toasts() {
   const toasts = useStore((s) => s.toasts)
   const dismiss = useStore((s) => s.dismissToast)

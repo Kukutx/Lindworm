@@ -6,8 +6,9 @@ import type { SiteId } from '../../types'
  *
  * The yard view draws its buildings as miniatures so that five sites and
  * their traffic fit on one screen; a truck there is nearly as long as a shed.
- * Step inside and the proportions are the real ones: an 80 m hall, 3.5 m
- * aisles, racking five pallets high, and a forklift that looks small in it.
+ * Step inside and the proportions are the real ones: a hall 50 to 86 m wide,
+ * 3.5 m aisles, racking four to eight pallets high, and a forklift that looks
+ * small in it.
  *
  * Coordinates are the hall's own, in metres: origin at the centre of the
  * floor, x across, z towards the dock doors (the front wall is at +depth/2).

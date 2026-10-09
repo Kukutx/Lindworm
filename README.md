@@ -1,137 +1,239 @@
 # WareTrack
 
-An isometric 3D warehouse operations dashboard — a logistics network you manage like a strategy game.
-React, TypeScript, React Three Fiber, Tailwind CSS and Framer Motion on Vite. Every object in the scene is
-procedural Three.js geometry; nothing is downloaded at runtime.
+[简体中文](README.zh-CN.md)
+
+WareTrack is a 3D view of warehouse operations: five sites in one continuous yard, with trucks, forklifts,
+dock bays and stock that move as the state behind them changes. It runs on a built-in demo simulation or
+follows a logistics backend over a small HTTP contract, and it can be embedded in another product and driven
+through a host API. It is built with React 19, TypeScript, React Three Fiber, three.js, Tailwind CSS v4,
+Zustand and Vite. Every object in the scene is procedural geometry; there are no model files.
+
+<!-- screenshots -->
+## Screenshots
+
+Images go in `docs/images/`. None are checked in yet.
+<!-- /screenshots -->
+
+## What you can do
+
+- **Watch the yard.** Five sites share one city grid. Trucks arrive by road, check in at the gate, reverse
+  onto a bay, are loaded or unloaded pallet by pallet by forklifts, and leave. Forklifts return to their
+  chargers when the work is done.
+- **Step inside a building.** The yard draws buildings as miniatures so that five sites fit on one screen.
+  Inside, a hall is drawn at true scale: racking filled according to the site's stock, a door for every dock,
+  trucks backed up to the doors and forklifts working between them.
+- **Act as the operator.** Close or reopen a bay, hold a truck at the gate and release it, send a part-worked
+  truck away, stand a forklift down to recharge. A button stays busy until the owner of the state has
+  answered; a refusal is shown as a message that says why, and an accepted action appears in the scene and in
+  the activity feed.
+- **See what needs attention.** Alerts are derived from the state of the world (held trucks, stalled bays,
+  low batteries, low stock, full sites, a lost connection) and clear by themselves.
+- **Read the dock timeline.** Per bay: who was there, who is there now and until about when, who is booked
+  next.
+- **Move around.** Network overview with a live status card per site, a minimap, global search, and a camera
+  with a perspective and a true isometric lens.
+- **Share a view.** The address bar always describes the current view (site, selection, tab, lens, interior),
+  so a link reopens it.
+- **Leave it running.** Tour mode visits the network and each site in turn until someone touches the view.
+- **Screenshot** the scene as a PNG, switch between **light and dark**, and between **English and 中文**.
+- **Touch.** One finger pans; two fingers pinch to zoom and twist to turn.
+
+## Quick start
+
+Requires Node.js 22.12 or newer.
 
 ```bash
 npm install
-npm run dev      # http://localhost:5173
-npm run build    # type-check + production bundle
-npm run lint
+npm run dev
 ```
 
-## What is in the scene
+| URL | What runs |
+| --- | --- |
+| `http://localhost:5173/` | The demo: the simulation runs in the browser |
+| `http://localhost:5173/?source=live` | The same view following the reference backend that the dev server mounts at `/api/v1` |
 
-Five sites share one continuous city: Riverside Hub (depot), Northgate DC, Eastport Cold Chain,
-Southfield Cross-Dock and Westgate Robotics Hub. Trucks arrive by road, check in at the gate, reverse onto
-their bay, are loaded or unloaded pallet by pallet by forklifts, and leave. Southfield loads outbound trucks at
-doors on its side wall; Eastport works from a raised dock. Forklifts return to their
-chargers when the truck is done. The panels read that same simulation a few times a second.
+Open the live URL in two tabs and both show the same yard, because the simulation then runs on the server.
 
 ## Controls
 
 | Input | Action |
 | --- | --- |
 | Drag, arrow keys | Pan |
-| Wheel, `+` / `−` | Zoom |
+| Wheel, `+` / `-` | Zoom |
 | Right-drag, Shift-drag, `Q` / `E`, rotate buttons | Turn the scene (elevation is fixed) |
+| One finger; two fingers | Pan; pinch to zoom and twist to turn |
 | Click an object | Select it: detail card, world label, camera glide |
-| Double-click an object | Zoom in on it |
-| Click open ground, `Esc` | Clear the selection |
-| Arrow button on a truck or forklift card, `F` | Follow it |
-| `1`–`5`, `0` | Jump to a site, or the network overview |
-| `H` | Home view of the active site |
-| `Space`, speed buttons | Pause the simulation, or run it at 1×, 2× or 4× |
+| Double-click a building | Step inside it |
+| Double-click anything else | Zoom in on it |
+| Click open ground, `Esc` | Clear the selection. With nothing selected inside a building, `Esc` steps back out |
+| Arrow button on a truck or forklift card, `F` | Follow it (in the yard) |
+| `1`–`5`, `0` | Jump to a site, or to the network overview |
+| `H`, home button | Home view of the active site |
+| `I`, door button, "Step inside" on the site card | Step inside the active site's building, and back out to the yard |
+| `T`, play button | Start or stop the tour. Any other key, click or wheel movement also stops it |
+| `Space`, speed buttons | Pause or resume the demo, or run it at 1×, 2× or 4×. Not available in live mode |
 | `M` | Show or hide the network minimap (click or drag on it to fly there) |
 | `P`, lens button | Switch between the perspective lens and true isometric |
-| `/` | Global search |
+| `/` | Focus the search box; `↑` `↓` `Enter` choose a result, `Esc` leaves it |
+| Camera button | Save a PNG of the scene |
+| Full-screen button | Enter or leave full screen |
 
 Selectable: sites, dock bays, trucks, forklifts, pallets, chargers and sea containers. Hovering a row in the
-operations panel highlights the same object in the scene. The bell opens the live activity feed.
+operations panel highlights the same object in the scene. The bell opens the alerts and the activity feed.
+Keyboard shortcuts are ignored while typing in a field or while Ctrl, Alt or Cmd is held.
 
-## Running the yard
+## Run it against a backend
 
-The detail cards carry operator actions that change the live simulation and are logged in the activity feed:
-
-- **Dock bay** — close it to new trucks (the truck already assigned still finishes), or reopen it.
-- **Truck** — hold an inbound truck at the gate and release it; send a part-worked truck on its way early.
-- **Forklift** — stand it down to recharge (another one takes over the job), or put it back on call.
-
-Each site opens from the side its yard reads best: Northgate and Westgate are viewed a quarter-turn round
-from the others.
-
-Below 1340 px of layout width the panels restack (KPI cards in a column, operations above the tracker), so the
-dashboard stays usable in a narrow window.
-
-## Layout
-
-```
-src/
-  types/        domain models (Warehouse, Dock, Truck, Forklift, Pallet, Shipment, InventoryItem, …)
-  data/         mock master data: sites and their yard layouts, carriers, products
-  sim/          the live world: seeding, routes, truck and forklift state machines, world sources,
-                commands, view helpers and wording
-  protocol/     the backend contract: snapshot, stream messages, commands
-  backend/      reference backend that speaks the contract (dev only)
-  i18n/         interface language: t() and the Chinese dictionary
-  store/        UI state (selection, hover, active site, tabs, language)
-  scene/        3D: WarehouseScene, Warehouse, Truck, Forklift, Pallet, Container, Environment,
-                camera rig, procedural models, buildings, materials, overlays
-  components/
-    ui/         top bar, KPI cards, detail panel, shipment tracker, operations panel, camera controls
-    warehouse/  detail cards per entity type
-  hooks/
-```
-
-Rendering stays cheap by baking each model into a single vertex-coloured mesh, sharing one material across
-them, and instancing everything repeated (trees, markings, fences, containers).
-
-## Language
-
-The `EN / 中` switch in the top bar changes the interface language; the choice is remembered, and a first
-visit follows the browser's language. English text is the key (`t('Stock on hand')`), Chinese lives in
-`src/i18n/zh.ts`, and everything the interface says about the live world is worded in one file,
-`src/sim/wording.ts`. Business data — site names, carriers, people, bay labels — is shown as it comes.
-
-## From demo to live data
-
-The scene and every panel only read the `world` object in `src/sim/world.ts`. What writes it is a
-`WorldSource` (`src/sim/source.ts`). There are two:
-
-- `demoSource` — the built-in simulation. It decides everything itself (`world.authority = 'local'`).
-- `createLiveSource(feed)` — follows a backend (`world.authority = 'remote'`). The backend decides what
-  happens; the browser only drives the vehicles so the picture catches up with the reported state.
-
-### The contract
-
-`src/protocol/contract.ts` is the whole agreement between the two sides, and the file a backend team
-implements against:
+Everything on screen reads one `world` object; a `WorldSource` is the only thing that writes it. In live mode
+the source follows a backend that implements three endpoints:
 
 | Endpoint | Purpose |
 | --- | --- |
-| `GET /api/v1/snapshot` | Everything, once: sites, docks, chargers, forklifts, trucks, recent events, the clock |
-| `GET /api/v1/stream` | Server-sent events: one JSON `Message` per change, each with a rising `seq` |
-| `POST /api/v1/commands` | An operator `Command`: close a bay, hold or release a truck, depart now, rest a forklift |
+| `GET /api/v1/snapshot` | Full business state, taken on connect and after every reconnect |
+| `GET /api/v1/stream` | Server-sent events: one whole-entity JSON message per change, each with a rising `seq` |
+| `POST /api/v1/commands` | An operator command; the answer says whether it was accepted, the change arrives on the stream |
 
-Design rules worth keeping when the real backend is built:
+The backend reports business state only (which truck is at which dock, how many pallets are done, whether a
+bay is closed). It never sends coordinates; the client animates vehicles until the picture matches.
 
-- **Business state only.** The backend reports *that* a truck is `enroute`, `gate`, `docking`, `docked` or
-  `departed`, and how many pallets are done — never coordinates. The client owns the choreography.
-- **Whole entities, idempotent.** Every message carries the full current state of one truck, dock or
-  forklift, so a repeated or late message is harmless and a reconnect is just a new snapshot.
-- **Commands are requests.** The client changes nothing locally; it shows the result when it comes back on
-  the stream.
-- **Events are a code plus parameters** (`truck.docked`, `{ truck, dock, site }`), worded on the client, so
-  the feed follows the interface language.
-
-### Trying it
-
-The dev server ships a reference backend (`src/backend/mockBackend.ts`, mounted by `server/mockApi.ts`) that
-runs the same simulation on the server and speaks the contract over real HTTP:
-
-```
-http://localhost:5173/?source=live
+```bash
+npm run api      # reference API alone on http://localhost:8787/api/v1
+npm run serve    # reference API plus the built app: http://localhost:8787/?source=live
 ```
 
-The clock chip turns into a connection indicator (Live / Connecting / Offline) and the speed control goes
-away, because the backend's clock is not the browser's to change. For another backend set
-`VITE_WORLD_SOURCE=live` and `VITE_API_BASE=https://host/api/v1`; for another transport (WebSocket, MQTT)
-implement the three-method `Feed` interface next to `httpFeed` in `src/sim/feeds.ts`.
+To follow another backend, set `VITE_WORLD_SOURCE=live` and `VITE_API_BASE=https://host/api/v1` at build
+time, or add `?source=live` to the URL. The contract, status codes, example payloads and how to write another
+transport are in [docs/INTEGRATION.md](docs/INTEGRATION.md); the same API is described in
+[docs/openapi.yaml](docs/openapi.yaml).
 
-Not in the contract yet: site geometry (doors, bays, chargers, staging slots, raised docks) is still client
-data in `src/data/sites.ts`, and pallets and containers are seeded locally rather than reported.
+### Docker
 
-In development `window.__wt` exposes the world; in the demo `__wt.step(20)` fast-forwards the simulation
-20 seconds. Open the dev URL with `?bg` to keep the frame loop running while the tab is in the background,
-and set `PORT` to serve on something other than 5173.
+The image builds the app and the reference backend and serves both from one port.
+
+```bash
+docker build -t waretrack .
+docker run --rm -p 8787:8787 waretrack
+```
+
+The app is then at `http://localhost:8787/?source=live`. Without the parameter the same page runs the demo in
+the browser. The build-time settings (`VITE_WORLD_SOURCE`, `VITE_API_BASE`, `VITE_EMBED_ORIGINS`) can be
+passed with `--build-arg`.
+
+## Embed it
+
+`?ui=compact` draws the scene with the detail card and camera controls; `?ui=none` draws the scene alone. A
+host page drives the view through one API, either directly or over `postMessage`.
+
+From a page that frames the view:
+
+```html
+<iframe id="yard" src="https://waretrack.example.com/?ui=compact&site=WH-03"></iframe>
+<script>
+  const origin = 'https://waretrack.example.com'
+  const frame = document.getElementById('yard')
+  let id = 0
+  const call = (method, ...params) => frame.contentWindow.postMessage({ waretrack: 1, id: ++id, method, params }, origin)
+
+  window.addEventListener('message', (e) => {
+    if (e.origin !== origin || e.data?.waretrack !== 1) return
+    if (e.data.event === 'ready') call('getState')
+    else if (e.data.event) console.log(e.data.event, e.data.data) // selection, site, alerts
+    else console.log(e.data.id, e.data.ok ? e.data.result : e.data.error)
+  })
+</script>
+```
+
+In the same page:
+
+```js
+const wt = window.WareTrack
+const state = wt.getState() // compact JSON summary: sites, docks, trucks, forklifts, alerts
+wt.select({ kind: 'truck', id: state.trucks[0].id })
+const result = await wt.command({ type: 'dock.setClosed', dockId: 'WH-02:Bay 3', closed: true })
+// { ok: true } or { ok: false, reason: 'not_found' | 'invalid_state' | 'invalid' | 'network' }
+```
+
+A framing page on another origin is only answered if that origin was listed in `VITE_EMBED_ORIGINS` when the
+view was built. The `ready` event reaches a cross-origin parent only when exactly one origin is listed; the
+general handshake, every method, the events and the deep-link parameters are in
+[docs/INTEGRATION.md](docs/INTEGRATION.md#part-b-embedding).
+
+A worked example ships with the app: `public/embed-demo.html` is a stand-in host application, served at
+`/embed-demo.html` (`http://localhost:5173/embed-demo.html` in development). It frames the view with
+`?ui=compact`, drives it over `postMessage` (sites, network, selection, step inside, theme, language) and
+lists trucks and alerts from `getState()`.
+
+## Scripts
+
+| Script | What it does |
+| --- | --- |
+| `npm run dev` | Vite dev server on port 5173 (set `PORT` to change it), with the reference API at `/api/v1` |
+| `npm run build` | Type-check, then build the app into `dist/` |
+| `npm run build:api` | Bundle the standalone reference server into `dist-api/` |
+| `npm run api` | Build and run the reference API alone on port 8787 |
+| `npm run serve` | Build both and serve the app and the API from port 8787 |
+| `npm run typecheck` | `tsc -b` over the app, the server and the config files |
+| `npm run lint` | oxlint |
+| `npm test` | Vitest, once |
+| `npm run test:watch` | Vitest in watch mode |
+| `npm run check` | Type-check, lint, test and build, in that order |
+| `npm run preview` | Serve the built app with Vite's preview server (no API) |
+
+The standalone server takes `--port` (or `PORT`, default 8787), `--static` (or `STATIC_DIR`) and
+`CORS_ORIGIN` (default `*`).
+
+## Project layout
+
+```
+src/
+  app/            start-up settings read from the URL and the build, and the view-in-URL codec
+  backend/        reference backend logic: the simulation published as contract messages
+  components/
+    ui/           panels: top bar and search, KPI cards, detail panel, operations panel and dock timeline,
+                  notifications, camera controls, minimap, shipment tracker, toasts, frame-rate readout
+    warehouse/    detail cards per entity type
+  data/           client master data: sites and their yard layouts, carriers, products
+  embed/          the host API: window.WareTrack and the postMessage protocol
+  hooks/          tour mode and interface scaling
+  i18n/           t() and the Chinese dictionary
+  protocol/       the backend contract: snapshot, stream messages, commands, the Feed interface
+  scene/          3D: canvas and frame loop, camera rig, procedural kit and models, buildings, materials
+                  and decals, overlays
+    interior/     the true-scale hall: floor plan and scene
+  sim/            the world: state, simulation, sources and feeds, commands, alerts, bay history, wording
+  store/          Zustand store for interface state
+  types/          domain types
+server/           HTTP face of the contract: routes, the Vite dev plugin, the standalone Node server and its
+                  static-file resolution
+public/           files served as they are: icons and embed-demo.html, a stand-in host page for the embed API
+docs/             architecture, integration guide, OpenAPI description
+```
+
+How the pieces fit together is described in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Status
+
+Version 0.1.0. The view works end to end in demo mode and against the reference backend. What it is not, yet:
+
+- The reference backend is a simulation. It has no authentication, no persistence and no real data.
+- Site geometry (doors, bays, chargers) is client data in `src/data/sites.ts`; the contract does not carry it
+  yet. Pallets in the yard and sea containers are seeded locally, not reported by a backend.
+- Indoors, which truck a forklift serves and whether it is charging come from the live world. The path it
+  drives between that truck's door and the racking is played out by the view and is illustrative.
+- In live mode the dock timeline's history starts when the view connects. The demo back-fills a plausible
+  morning.
+- The client assumes one simulated minute per five real seconds between clock messages
+  (`SECONDS_PER_SIM_MINUTE` in `src/sim/world.ts`).
+- There is no history replay and no authentication or roles; the signed-in user in the top bar is a
+  placeholder. The mobile layout is basic.
+- Frame rate has not been benchmarked across machines. Add `?stats` to the URL for a readout of frames per
+  second, frame time, draw calls and triangles.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Changes are listed in [CHANGELOG.md](CHANGELOG.md); security notes
+are in [SECURITY.md](SECURITY.md).
+
+## License
+
+[MIT](LICENSE). Copyright (c) 2026 Kukutx.

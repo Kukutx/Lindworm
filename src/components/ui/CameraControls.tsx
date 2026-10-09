@@ -127,7 +127,7 @@ export function CameraControls() {
       {config.ui === 'full' && (
         <>
           <Rule />
-          <Btn title={tour ? t('Stop the tour (T)') : t('Tour every site (T)')} active={tour} disabled={!!inside} onClick={() => useStore.getState().setTour(!tour)}>
+          <Btn title={tour ? t('Stop the tour (T)') : t('Tour every site (T)')} active={tour} onClick={() => useStore.getState().setTour(!tour)}>
             {tour ? <Square size={12} strokeWidth={2.6} fill="currentColor" /> : <Play size={13} strokeWidth={2.4} />}
           </Btn>
           <Btn title={t('Save a screenshot')} onClick={still}>

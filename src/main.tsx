@@ -2,6 +2,7 @@ import '@fontsource-variable/inter'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
+import { config } from './app/config'
 import './index.css'
 import { repaintDecals } from './scene/materials'
 import { httpFeed } from './sim/feeds'
@@ -10,9 +11,9 @@ import { createLiveSource, setWorldSource, worldSource } from './sim/source'
 
 // The built-in demo runs by default. `?source=live` (or VITE_WORLD_SOURCE=live)
 // follows a backend that speaks the contract in `src/protocol/contract.ts`;
-// in development the Vite server itself provides one at /api/v1.
-const wantsLive = new URLSearchParams(location.search).get('source') === 'live' || import.meta.env.VITE_WORLD_SOURCE === 'live'
-if (wantsLive) setWorldSource(createLiveSource(httpFeed(import.meta.env.VITE_API_BASE || '/api/v1')))
+// in development the Vite server itself provides one at /api/v1. A build that
+// is live by default can still be opened on the demo with `?source=demo`.
+if (config.live) setWorldSource(createLiveSource(httpFeed(config.apiBase)))
 worldSource().start()
 // The demo opens mid-morning, so give its bays a morning to look back on.
 if (!worldSource().live) seedHistory()

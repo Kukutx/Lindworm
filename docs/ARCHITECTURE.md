@@ -1,0 +1,295 @@
+# Architecture
+
+This document describes how WareTrack fits together: where state lives, who may change it, how a frame is
+produced, and how the interface and the 3D scene stay in step. File paths are relative to the repository
+root. For the wire format and the host API see [INTEGRATION.md](INTEGRATION.md).
+
+## The one rule: everything reads `world`, one thing writes it
+
+All operational state lives in a single plain mutable object, `world`, in `src/sim/world.ts`: sites, docks,
+chargers, trucks, forklifts, pallets, containers, shipments, the activity feed, the clock, and two fields
+that say who is in charge (`authority`) and how the connection is doing (`link`).
+
+- The 3D scene and every panel only **read** `world`.
+- A `WorldSource` (`src/sim/source.ts`) is the only thing that **writes** it.
+
+```ts
+interface WorldSource {
+  readonly name: string
+  readonly live: boolean          // true when a backend owns time: pause and fast-forward do not apply
+  start(): void                   // once, before the first frame
+  step(dt: number): void          // every frame
+  command(c: Command): Promise<CommandResult>
+  stop?(): void
+}
+```
+
+The source is chosen once in `src/main.tsx`, before React mounts, and never changes while the page is open.
+Because of this split, nothing in the scene or the panels knows or cares whether the yard is simulated or
+real.
+
+```
+                 demo                                         live
+   +---------------------------+            +------------------------------------+
+   | demoSource                |            | createLiveSource(feed)             |
+   |   start = primeWorld      |            |   Feed.snapshot()   GET  /snapshot |
+   |   step  = stepWorld       |            |   Feed.subscribe()  SSE  /stream   |<--> backend
+   |   command = applyCommand  |            |   Feed.send()       POST /commands |
+   +-------------+-------------+            +-----------------+------------------+
+                 |                                            |
+                 | decides and animates                       | remote.ts records what was reported,
+                 |                                            | stepWorld only animates
+                 v                                            v
+   +-----------------------------------------------------------------------------+
+   | world  (src/sim/world.ts)        authority: 'local' | 'remote'              |
+   +-------+----------------------+----------------------+-----------------------+
+           |                      |                      |
+           | every frame          | on the tick (~5 Hz)  | on demand
+           v                      v                      v
+     3D scene              panels (React)          embed bridge
+     src/scene/*           src/components/*        getState(), events
+                                  ^
+                                  |  derived, never stored in world:
+                                  |  alerts.ts, history.ts, view.ts, wording.ts
+
+   operator action:  detail card or bridge  ->  sim/actions.ts  ->  worldSource().command()
+                     demo: applied to world at once        live: sent to the backend, comes back on the stream
+```
+
+## Two authorities
+
+`world.authority` says who makes business decisions.
+
+| | `local` (demo) | `remote` (live) |
+| --- | --- | --- |
+| Source | `demoSource` | `createLiveSource(feed)` |
+| Who decides when a truck turns up, leaves the gate, or counts a pallet as done | `stepWorld` in `src/sim/simulation.ts` | The backend; `src/sim/remote.ts` records what it reports |
+| Who moves vehicles on screen | `stepWorld` | `stepWorld` (the same code) |
+| Clock | Derived from elapsed time; can be paused or run at 2× and 4× | Set by `clock` messages, ticking locally in between |
+| Commands | `applyCommand` mutates `world` immediately | Sent through the feed; nothing changes locally until the stream says so |
+| `world.link` | `demo` | `connecting`, `live` or `offline` |
+
+`stepWorld` does two jobs. *Choreography* (driving trucks along their routes, shuttling forklifts, raising
+forks) always runs. *Decisions* run only while `authority` is `local`. Under `remote` the backend reports
+business state only, with no coordinates, so an update never moves a vehicle directly: `remote.ts` stores
+the reported status on the truck (`truck.status`, `truck.done`), and the choreography plays until the picture
+agrees. Details of that catching-up:
+
+- A truck that is behind its reported status moves at 2.3 times its normal speed (`HURRY`).
+- A forklift never visibly handles a pallet the backend has not confirmed. `truck.moved` (pallets handled on
+  screen) trails `truck.done` (pallets reported). When it is two or more behind, the forklift works faster.
+- A snapshot is the exception. `applySnapshot` puts everything where it belongs immediately: docked trucks on
+  their bays, inbound trucks as far along the approach as their `etaMinutes` says, working forklifts at the
+  door.
+- Each bay has one reusable truck slot. A new visit reported for a bay whose previous truck is still driving
+  away waits in a `pending` map until the slot is free.
+
+The live source (`createLiveSource` in `src/sim/source.ts`) handles synchronisation. Every time the feed
+reports that the link is up it takes a fresh snapshot; messages that arrive before the snapshot has been
+applied are buffered and replayed; any message with `seq` at or below the last one applied is dropped. A
+failed command send becomes `{ ok: false, reason: 'network' }` rather than an exception.
+
+The reference backend is the same simulation running on the server. `src/backend/mockBackend.ts` runs
+`stepWorld` with local authority and publishes only what a real system would know, as contract messages.
+`server/api.ts` puts HTTP around it, and is mounted both by the Vite dev plugin (`server/mockApi.ts`) and by
+the standalone server (`server/standalone.ts`). The standalone server can also serve the built app; the
+mapping from a request path to a file is `resolveStatic` in `server/static.ts`, which serves a real file
+inside the folder as itself, falls back to `index.html` so deep links work, and never returns a path outside
+the folder.
+
+## The frame loop
+
+`SimDriver` in `src/scene/WarehouseScene.tsx` is a component inside the React Three Fiber canvas. Its
+`useFrame` callback does this every frame:
+
+1. Records frame time, draw calls and triangles for the `?stats` readout (`src/scene/capture.ts`).
+2. Advances the world through the active source.
+   - Live: the picture must cover real elapsed time even when frames are slow or the tab was asleep, so it
+     takes as many fixed steps of at most 0.1 s as needed, bounded at 3 s per frame.
+   - Demo: it calls `step(dt)` once per unit of speed, so 2× and 4× run whole extra steps and 0 pauses.
+     `stepWorld` clamps each step to 0.1 s.
+3. Calls `recordHistory()` so the dock timeline sees every arrival and departure.
+4. Every 0.2 s it calls `bump()` on the store, which increments `tick`.
+
+Scene components read `world` directly in their own `useFrame` callbacks and write to three.js objects by
+ref (`src/scene/Truck.tsx`, `Forklift.tsx`, `StatusLights.tsx`). Positions never pass through React state, so
+a moving truck causes no React re-render. Panels do the opposite: they re-render on the tick, about five
+times a second, and read `world` during render.
+
+In development `SimDriver` also exposes `window.__wt` (`world`, `cam`, `store`, `step(seconds)`, `frame()`,
+`info`). `__wt.step(20)` fast-forwards the active source 20 seconds. Opening the dev URL with `?bg` keeps the
+frame loop running while the tab is in the background (a dev-only script injected by `vite.config.ts`).
+
+## Rendering
+
+There are no model files. Everything is built in code when it is first needed.
+
+- **The kit.** `Kit` in `src/scene/kit.ts` collects coloured boxes, cylinders and spheres and merges them
+  into one `BufferGeometry` with a per-vertex colour attribute. A whole truck or forklift is therefore one
+  mesh and one draw call. Models are defined in `src/scene/models.ts` and memoised; buildings in
+  `src/scene/buildings.ts`.
+- **One shared material.** Every merged model is drawn with the same vertex-coloured material (`mats().vc`
+  in `src/scene/materials.ts`). The remaining materials are a small fixed set for cladding, glazing, ground
+  and road, some with small repeating canvas textures.
+- **Instancing.** Things that repeat are `InstancedMesh`es: ground markings, trees, fence posts and panels,
+  parked trailers and background containers (`src/scene/staticWorld.ts`), status lights over doors and
+  chargers, the chevrons of a selected truck's route, and the loads on the racks indoors.
+- **Static world.** Ground, roads, the surrounding city and site yards are built once by `buildStaticWorld()`
+  and mounted as a single object (`src/scene/Environment.tsx`).
+- **Decals.** Signage, trailer liveries, door tags and roof marks are drawn onto 2D canvases and used as
+  textures (`materials.ts`). They are painted before the brand font may have loaded, so each one remembers
+  how it was drawn and `repaintDecals()` redraws them when the font arrives (`src/main.tsx`).
+- **Thumbnails.** The pictures in the panels are the same models rendered into small PNGs by a second,
+  offscreen renderer (`src/scene/thumbnails.ts`).
+- **Picking.** `pickable()` in `src/scene/interaction.ts` returns pointer handlers that set hover and
+  selection in the store. A click that ends a drag is treated as a pan, not a selection. A double-click on a
+  building steps inside it; on anything else it zooms in.
+- **Bundles.** The production build is split by `build.rolldownOptions.output.codeSplitting` in
+  `vite.config.ts`: a `three` chunk, a `vendor` chunk for the other libraries, and the app itself, so the
+  libraries load in parallel and stay cached across releases.
+
+### Camera
+
+The camera is custom, not an orbit control. Its state is a plain object, `cam`, in `src/scene/camera.ts`,
+outside React: UI code nudges the goal values (`flyTo`, `zoomBy`, `rotateBy`, `panBy`) and `CameraRig`
+(`src/scene/CameraRig.tsx`) eases the live values toward them every frame.
+
+- Elevation is fixed at 33°, so the view can never flip. Azimuth turns freely.
+- Two lenses share the same framing: a perspective camera with a narrow 15° field of view, and an
+  orthographic camera for true isometric. Both show the focus point at the same number of pixels per metre,
+  so switching lens does not move the picture.
+- Framing is tuned for a 1440 × 900 window and scaled to the actual one.
+- The rig also keeps the shadow frustum wrapped around what is on screen, moves the light in whole shadow-map
+  texels so shadow edges do not crawl while panning, computes where the screen corners meet the ground for
+  the minimap, and decides which site is active from what is at the centre of the view.
+- Input is handled on the canvas: drag, wheel, right-drag or Shift-drag, and touch (one finger pans, two
+  pinch and twist).
+
+## The interface layer
+
+- **Store.** `src/store/useStore.ts` is a single Zustand store for interface state only: active site,
+  overview flag, selection, hover, follow, operations tab, simulation speed, minimap, lens, language, theme,
+  which building is entered, the tour flag, toasts and the tick. Operational state is not copied into it.
+- **Heartbeat.** A component that shows live data calls `useTick()`, which subscribes it to `tick`. A
+  component that has wording but no live data calls `useLang()` instead.
+- **Reading helpers.** `src/sim/view.ts` holds the numbers and positions (minutes left, site roll-ups, where
+  an entity is in world space). `src/sim/wording.ts` holds everything the interface says about the live
+  world. Panels call these rather than computing their own.
+- **Theme tokens.** Every interface colour is a CSS custom property defined in the `@theme` block of
+  `src/index.css`, which Tailwind v4 turns into utilities (`bg-card`, `text-ink`, `border-line`). The dark
+  theme is a second set of values under `:root[data-theme='dark']`; `App.tsx` sets the attribute from the
+  store. The scene follows through `src/scene/theme.ts`: the models keep their colours and only the lighting
+  changes.
+- **Scaling.** The interface is laid out for a 1440 px wide window and scaled to the actual width, between
+  0.6 and 1.5 (`src/hooks/useUiScale.ts`). Below 1340 px of layout width the panels restack through container
+  queries.
+- **How much interface.** `src/app/config.ts` reads `?ui=full|compact|none` once at start-up and `App.tsx`
+  mounts panels accordingly.
+- **The view in the URL.** `src/app/urlState.ts` parses and formats the deep-link parameters. `App.tsx`
+  applies them on load and then keeps the address bar describing the current view with
+  `history.replaceState`.
+- **Persistence.** Language, theme, lens and minimap visibility are remembered in `localStorage` under
+  `waretrack.*` keys. Nothing else is stored.
+
+## Internationalisation
+
+`src/i18n/index.ts` exports `t(text, params?)`. The English string is the key, gettext style:
+`t('Stock on hand')` returns the string itself in English and its entry from `src/i18n/zh.ts` in Chinese,
+falling back to English when an entry is missing. `{name}` placeholders are filled from the second argument.
+
+Three decisions keep translation tractable:
+
+- All wording about the live world is in one file, `src/sim/wording.ts`.
+- The activity feed and the alerts are stored as a code plus parameters and worded at render time
+  (`eventText`, `alertText`), so they follow the interface language and a backend never sends prose.
+- Business data (site names, carriers, people, bay labels) is shown as it comes and is not translated.
+
+`src/i18n/i18n.test.ts` reads the source files as text and fails if a string passed to `t()` has no Chinese
+entry, if an entry is unused, or if the placeholders of an entry differ from its key.
+
+## The interior
+
+Stepping inside a building swaps the yard for a hall. It is a separate space, not a closer view of the same
+geometry, for a reason of scale. The yard draws its buildings as miniatures so that five sites and their
+traffic fit on one screen: a truck there is 8.8 m long and the smallest building is 22 m wide. A real
+warehouse is far larger than the vehicles in it, and the interior shows that: halls from 50 × 36 m to
+86 × 50 m, 3.5 m aisles, and racking three to eight beam levels high depending on the building style.
+
+- **Plan.** `src/scene/interior/plan.ts` lays a hall out from a site's docks and chargers: a door and a
+  staging lane per dock, double rows of racking with an aisle on either side, a cross aisle between racking
+  and staging, and chargers along one wall. It contains no three.js, is deterministic, and is checked by
+  `plan.test.ts`. Every door and charger indoors carries the id the rest of the system knows it by.
+- **Scene.** `src/scene/interior/InteriorScene.tsx` draws the plan at `INDOOR` (`x: 0, z: -6000`), its own
+  patch of ground far from the yard, so the two never share a frame. The yard stays mounted but hidden, so it
+  is exactly as it was left.
+- **What is live.** Rack fill follows the site's `stock / capacity`, each product gets a share of the racking
+  in proportion to its units, and a product that is low leaves its racks visibly thin. Each door shows its
+  dock's state: a light for closed, working or arriving, a shutter that lifts while the truck is being
+  worked, and the truck itself once it is reversing in or docked. Clicking a door or a truck selects the same
+  dock or truck as in the yard.
+- **What is illustrative.** The yard simulation does not model the hall. Which truck a forklift serves, and
+  whether it is charging, come from `world`; the trips it makes between that truck's door and a rack aisle
+  are generated in `IndoorForklift` and do not correspond to reported pallet movements.
+- **Transition.** `enterSite` and `exitSite` in the store draw a curtain (`veil`), swap the camera between
+  the yard and the hall behind it, and lift it again. Entering a building ends a running tour. Indoors the
+  camera is confined to the hall, follow is disabled, and the minimap is hidden. Starting a tour from indoors
+  walks back out to the yard first.
+
+## Derived state
+
+Two things are worked out from `world` instead of being reported by anyone, so the same code serves the demo
+and a backend.
+
+**Alerts** (`src/sim/alerts.ts`). `computeAlerts()` scans the world and returns what needs attention, most
+severe first, with a lost connection ahead of everything else. An alert has a stable id for as long as its cause lasts and disappears when the cause does. The
+only memory is when each cause was first seen, which is what lets an alert escalate with age. Thresholds are
+in `ALERT_RULES`.
+
+| Code | Raised when | Severity |
+| --- | --- | --- |
+| `link.offline` | The connection to the backend is down | critical |
+| `truck.held` | A truck is held at the gate | warning; critical after 10 minutes |
+| `truck.stalled` | A docked truck has work left and no forklift, for 3 minutes | warning |
+| `dock.closed` | A bay is closed to new trucks | info |
+| `forklift.battery` | A forklift away from its charger is below 20% | warning; critical below 10% |
+| `stock.low` | A product at a site is marked `Low Stock` | warning |
+| `site.full` | A site is at 90% of capacity or more | warning |
+
+Alerts feed the bell in the top bar, the `alerts` array in `getState()` and the bridge's `alerts` event. The
+badge counts warnings and criticals only.
+
+**Bay history** (`src/sim/history.ts`). `recordHistory()` runs every frame and keeps one entry per truck
+visit per dock: it opens a visit when a truck is on the bay, updates its pallet count, and closes it when the
+truck leaves. It keeps up to 24 visits per dock and drops those that ended more than 180 minutes ago.
+`bookingsOf()` adds trucks that are on their way, with an estimate of when they will hold the bay
+(2.4 minutes per pallet). The Timeline tab (`src/components/ui/DockTimeline.tsx`) draws 70 minutes back and
+30 ahead. In the demo `seedHistory()` back-fills a plausible morning with its own random generator, so the
+simulation's sequence is not disturbed. In live mode the record starts when the view connects.
+
+## Embedding
+
+`src/embed/bridge.ts` installs `window.WareTrack` when the app mounts and, when the view is framed, answers
+the same calls over `postMessage`. It is a thin layer over the store and the active source: `getState()`
+summarises `world`, the navigation methods call store actions, and `command()` calls
+`worldSource().command()`, the same path the detail cards use. `public/embed-demo.html` is a stand-in host
+page that exercises it, served at `/embed-demo.html`. See [INTEGRATION.md](INTEGRATION.md#part-b-embedding).
+
+## Tests
+
+Tests are Vitest suites in a Node environment (`vitest.config.ts`, which includes `src/**/*.test.ts` and
+`server/**/*.test.ts`); the logic under test has no DOM in it. The simulation modules are singletons, so
+tests that need a clean world reset the module registry and import them afresh.
+
+| File | Covers |
+| --- | --- |
+| `src/sim/commands.test.ts` | Each operator command: accepted, idempotent, `not_found`, `invalid`, `invalid_state`, and its effect over time |
+| `src/sim/simulation.test.ts` | Invariants of the demo over two simulated hours; no truck is booked on a closed bay |
+| `src/sim/source.test.ts` | A backend and a client in one process: snapshot on connect, following arrivals and departures, buffering and de-duplication, resync after a dropped link, command results; the reference backend's gap-free sequence numbers and whole-entity messages |
+| `src/sim/derived.test.ts` | Alert rules, escalation and clearing; bay history, seeding and booking estimates |
+| `src/scene/interior/plan.test.ts` | Every dock is a door, everything stands inside the hall, doors do not overlap, aisles are clear, the layout is deterministic |
+| `src/app/urlState.test.ts` | Parsing, formatting and round-tripping the view in the URL |
+| `src/embed/bridge.test.ts` | The host API: the `getState()` summary survives JSON, `select` and navigation refuse what does not exist, unknown settings are ignored, commands report their result, event subscription, the origin-trust rule |
+| `server/static.test.ts` | Static-file resolution: real files, the app-shell fallback, and that no path escapes the served folder |
+| `src/i18n/i18n.test.ts` | Translation coverage, unused entries, placeholders, fallback |
+
+There are no rendering or browser tests.

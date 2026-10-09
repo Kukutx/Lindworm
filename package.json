@@ -2,7 +2,12 @@
   "name": "waretrack",
   "private": true,
   "version": "0.1.0",
+  "description": "Isometric 3D warehouse operations view: a live yard of trucks, forklifts and stock, driven by a demo simulation or a logistics backend.",
+  "license": "MIT",
   "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
@@ -39,7 +44,5 @@
     "typescript": "~6.0.2",
     "vite": "^8.3.0",
     "vitest": "^5.0.3"
-  },
-  "description": "Isometric 3D warehouse operations view: a live yard of trucks, forklifts and stock, driven by a demo simulation or a logistics backend.",
-  "license": "MIT"
+  }
 }

@@ -1,0 +1,26 @@
+# Dependencies and build output are produced inside the image.
+node_modules
+dist
+dist-api
+coverage
+
+# Not needed to build.
+.git
+.gitattributes
+.gitignore
+.github
+.claude
+.vscode
+.idea
+docs
+*.md
+LICENSE
+Dockerfile
+.dockerignore
+
+# Local settings and logs must not leak into an image.
+.env
+.env.*
+*.local
+*.log
+.DS_Store

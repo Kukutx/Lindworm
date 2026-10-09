@@ -1,5 +1,6 @@
-import type { ForkliftState, Message, Snapshot, TruckState } from '../protocol/contract'
-import type { Truck } from '../types'
+import { CARRIERS, PRODUCTS } from '../data/catalog'
+import type { ForkliftState, Message, SiteState, Snapshot, TruckState } from '../protocol/contract'
+import type { CarrierId, Truck } from '../types'
 import { sampleLeg } from './path'
 import { SECONDS_PER_SIM_MINUTE, arrivalLegs, findCharger, findDock, findForklift, world } from './world'
 
@@ -26,6 +27,30 @@ export const takePending = (dockId: string) => {
 /** True once the backend has told us which forklift serves which truck; until then we pick locally. */
 export const tasksKnown = () => tasks
 
+/**
+ * Liveries and product artwork are built into the view, so a carrier or a
+ * product it has never heard of cannot be drawn as itself. Rather than fail,
+ * an unknown carrier wears the house livery and an unknown product is left
+ * out of the inventory list; both are reported once on the console.
+ */
+const FALLBACK_CARRIER = Object.keys(CARRIERS)[0] as CarrierId
+const warned = new Set<string>()
+function unknown(kind: string, id: string) {
+  const key = `${kind}:${id}`
+  if (warned.has(key)) return
+  warned.add(key)
+  console.warn(`[waretrack] the backend sent ${kind} "${id}", which this build does not know`)
+}
+
+function siteFields(s: SiteState): SiteState {
+  const inventory = (s.inventory ?? []).filter((item) => {
+    if (item.product in PRODUCTS) return true
+    unknown('product', String(item.product))
+    return false
+  })
+  return { ...s, inventory }
+}
+
 function business(t: Truck, s: TruckState) {
   t.status = s.status
   t.held = s.held
@@ -33,7 +58,8 @@ function business(t: Truck, s: TruckState) {
   t.total = s.palletsTotal
   t.capacity = s.capacity
   t.flow = s.flow
-  t.carrier = s.carrier
+  if (!(s.carrier in CARRIERS)) unknown('carrier', String(s.carrier))
+  t.carrier = s.carrier in CARRIERS ? s.carrier : FALLBACK_CARRIER
   t.driver = s.driver
   t.plate = s.plate
   t.shipmentId = s.shipment.id
@@ -131,7 +157,7 @@ export function applyMessage(m: Message) {
     }
     case 'site': {
       const s = world.sites[m.site.id]
-      if (s) Object.assign(s, m.site)
+      if (s) Object.assign(s, siteFields(m.site))
       break
     }
     case 'event':
@@ -161,7 +187,7 @@ export function applySnapshot(s: Snapshot) {
     Object.assign(f, { state: 'charging', truckId: null, task: null, carrying: null, lift: 0, speed: 0, heading: 0, x: f.homeX, z: f.homeZ })
   }
 
-  for (const site of s.sites) if (world.sites[site.id]) Object.assign(world.sites[site.id], site)
+  for (const site of s.sites) if (world.sites[site.id]) Object.assign(world.sites[site.id], siteFields(site))
   for (const dock of s.docks) applyMessage({ type: 'dock', dock })
   for (const charger of s.chargers) applyMessage({ type: 'charger', charger })
   for (const forklift of s.forklifts) applyForklift(forklift)

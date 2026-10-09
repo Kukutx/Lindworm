@@ -1,0 +1,689 @@
+openapi: 3.1.0
+
+info:
+  title: WareTrack reference API
+  version: 0.1.0
+  summary: The contract between the WareTrack 3D view and a logistics backend.
+  description: |
+    The HTTP face of the contract in `src/protocol/contract.ts` (`API_VERSION = 'v1'`), as served by the
+    reference backend in `server/api.ts`.
+
+    The backend owns business state: which truck is at which dock, how many pallets are done, whether a bay
+    is closed, what a forklift is assigned to. It sends no coordinates; the client animates vehicles so that
+    the picture matches the reported state.
+
+    Every stream message is a whole entity, never a field-level diff, so messages are idempotent and may be
+    replayed or coalesced. Times are minutes since local midnight at the site (09:40 is 580) and may be
+    fractional.
+
+    The reference backend is a simulation with no authentication and no real data. See `SECURITY.md`.
+  license:
+    name: MIT
+    identifier: MIT
+
+servers:
+  - url: http://localhost:8787
+    description: Standalone reference server (`npm run api`, `npm run serve`, or the Docker image)
+  - url: http://localhost:5173
+    description: Vite dev server (`npm run dev`), which mounts the same routes
+
+tags:
+  - name: contract
+    description: What a backend implements for the view to follow it.
+  - name: reference server
+    description: Conveniences of the reference server. Not part of the contract; the view never calls them.
+
+paths:
+  /api/v1/snapshot:
+    get:
+      tags: [contract]
+      operationId: getSnapshot
+      summary: Full state
+      description: |
+        Everything the backend owns, at one moment. The client takes a snapshot when the stream opens and
+        again after every reconnect, then ignores stream messages whose `seq` is not greater than the
+        snapshot's.
+      responses:
+        '200':
+          description: The current state.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Snapshot'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/v1/stream:
+    get:
+      tags: [contract]
+      operationId: getStream
+      summary: Changes as they happen
+      description: |
+        Server-sent events. Each event is one `data:` line holding a JSON-encoded `Sequenced` message
+        (see the `Sequenced` schema); events carry no `event:` or `id:` field. `seq` increases by one per
+        message.
+
+        The reference server starts the stream with `retry: 2000` and a `: connected` comment, publishes at
+        most every 250 ms, sends a `clock` message once per simulated minute, sends an entity only when its
+        state has changed, and sends a `: keep-alive` comment every 15 seconds.
+
+        There is no replay: a client that reconnects takes a new snapshot instead.
+      responses:
+        '200':
+          description: An open event stream.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                description: A sequence of server-sent events, each carrying one JSON `Sequenced` message.
+              example: |
+                retry: 2000
+                : connected
+
+                data: {"type":"clock","clock":584.01,"seq":118}
+
+                data: {"type":"dock","dock":{"id":"WH-01:Bay 1","closed":true,"trucksToday":6},"seq":119}
+
+                : keep-alive
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/v1/commands:
+    post:
+      tags: [contract]
+      operationId: postCommand
+      summary: An operator action
+      description: |
+        A statement of intent. The backend decides and answers whether the request was accepted; the change
+        itself arrives on the stream. Asking for a state that already holds (closing a closed bay) is
+        accepted and changes nothing, so a retried command is harmless.
+
+        The reference server reads at most 16 KiB of body.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Command'
+            examples:
+              closeBay:
+                summary: Close a bay to new trucks
+                value: { type: dock.setClosed, dockId: 'WH-01:Bay 1', closed: true }
+              holdTruck:
+                summary: Hold a truck at the gate
+                value: { type: truck.setHeld, truckId: TRK-2287, held: true }
+              departNow:
+                summary: Send a part-worked truck away
+                value: { type: truck.departNow, truckId: TRK-2051 }
+              restForklift:
+                summary: Stand a forklift down to recharge
+                value: { type: forklift.setResting, forkliftId: FL-01, resting: true }
+      responses:
+        '200':
+          description: Accepted. This means "accepted", not "done".
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandAccepted'
+              example: { ok: true }
+        '400':
+          description: |
+            The request is malformed: the body is not JSON or is too large, `type` is unknown, or a field
+            has the wrong type.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandRejected'
+              example: { ok: false, reason: invalid }
+        '404':
+          description: The dock, truck or forklift does not exist (any more).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandRejected'
+              example: { ok: false, reason: not_found }
+        '409':
+          description: |
+            The entity exists, but the action does not apply right now: holding a truck that has passed the
+            gate, or sending away a truck that is not docked or has nothing left to do.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandRejected'
+              example: { ok: false, reason: invalid_state }
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/v1/health:
+    get:
+      tags: [reference server]
+      operationId: getHealth
+      summary: Liveness
+      responses:
+        '200':
+          description: The server is up.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+              example: { ok: true, clients: 2, seq: 1734 }
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/v1/debug/drop:
+    post:
+      tags: [reference server]
+      operationId: dropStreams
+      summary: Close every open stream
+      description: |
+        Reference server only, to exercise reconnection in the client. Not part of the contract; do not
+        implement it in a production backend.
+      x-reference-server-only: true
+      responses:
+        '200':
+          description: How many streams were closed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [dropped]
+                properties:
+                  dropped:
+                    type: integer
+                    minimum: 0
+              example: { dropped: 2 }
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+components:
+  responses:
+    ServerError:
+      description: The reference server failed internally. The client treats any such answer as a broken link.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [ok, error]
+            properties:
+              ok:
+                type: boolean
+                const: false
+              error:
+                type: string
+
+  schemas:
+    SiteId:
+      type: string
+      description: Must match the site layout the client is configured with.
+      enum: [WH-01, WH-02, WH-03, WH-04, WH-05]
+
+    CarrierId:
+      type: string
+      enum: [waretrack, nordline, cargoviva, bluepeak]
+
+    ProductKey:
+      type: string
+      enum: [cardboard, container, helmet, tape, led, chair, gloves, peas, water]
+
+    EntityKind:
+      type: string
+      enum: [site, dock, charger, truck, forklift, pallet, container]
+
+    EntityRef:
+      type: object
+      required: [kind, id]
+      properties:
+        kind:
+          $ref: '#/components/schemas/EntityKind'
+        id:
+          type: string
+
+    TruckStatus:
+      type: string
+      description: Lifecycle of one truck visit to a dock. `departed` is terminal.
+      enum: [enroute, gate, docking, docked, departed]
+
+    ShipmentState:
+      type: object
+      required: [id, customer, destination, confirmedAt, pickedAt, loadedAt, transitAt]
+      properties:
+        id:
+          type: string
+        customer:
+          type: string
+        destination:
+          type: string
+        confirmedAt:
+          type: number
+          description: Minutes since midnight.
+        pickedAt:
+          type: number
+          description: Minutes since midnight.
+        loadedAt:
+          type: number
+          description: Minutes since midnight.
+        transitAt:
+          type: number
+          description: Minutes since midnight.
+
+    TruckState:
+      type: object
+      required: [id, siteId, dockId, carrier, driver, plate, flow, status, held, palletsDone, palletsTotal, capacity, shipment]
+      properties:
+        id:
+          type: string
+        siteId:
+          $ref: '#/components/schemas/SiteId'
+        dockId:
+          type: string
+          description: The bay this visit is booked on. One live visit per dock at a time.
+        carrier:
+          $ref: '#/components/schemas/CarrierId'
+        driver:
+          type: string
+        plate:
+          type: string
+        flow:
+          type: string
+          description: Inbound trucks are unloaded at the site, outbound trucks are loaded.
+          enum: [inbound, outbound]
+        status:
+          $ref: '#/components/schemas/TruckStatus'
+        held:
+          type: boolean
+          description: 'Held at the gate by an operator: do not proceed to the bay.'
+        palletsDone:
+          type: number
+        palletsTotal:
+          type: number
+        capacity:
+          type: number
+          description: Pallet positions in the trailer.
+        etaMinutes:
+          type: number
+          description: Minutes until arrival at the gate, while `enroute`.
+        shipment:
+          $ref: '#/components/schemas/ShipmentState'
+
+    DockState:
+      type: object
+      required: [id, closed, trucksToday]
+      properties:
+        id:
+          type: string
+        closed:
+          type: boolean
+          description: Closed to new bookings by an operator.
+        trucksToday:
+          type: number
+
+    ForkliftState:
+      type: object
+      required: [id, battery, movesToday, status, truckId]
+      properties:
+        id:
+          type: string
+        battery:
+          type: number
+          minimum: 0
+          maximum: 100
+        movesToday:
+          type: number
+        status:
+          type: string
+          enum: [charging, working, resting]
+        truckId:
+          type: [string, 'null']
+          description: The truck it is serving while `working`.
+        operator:
+          type: string
+
+    ChargerState:
+      type: object
+      required: [id, sessionsToday, energyToday]
+      properties:
+        id:
+          type: string
+        sessionsToday:
+          type: number
+        energyToday:
+          type: number
+
+    InventoryItem:
+      type: object
+      required: [product, units, status]
+      properties:
+        product:
+          $ref: '#/components/schemas/ProductKey'
+        units:
+          type: number
+        status:
+          type: string
+          enum: [In Stock, Low Stock]
+
+    SiteState:
+      type: object
+      required: [id, stock, capacity, outboundToday, putAwaysToday, onTime, inventory]
+      properties:
+        id:
+          $ref: '#/components/schemas/SiteId'
+        stock:
+          type: number
+        capacity:
+          type: number
+        outboundToday:
+          type: number
+        putAwaysToday:
+          type: number
+        onTime:
+          type: number
+          description: On-time delivery over the last 30 days, percent.
+        inventory:
+          type: array
+          items:
+            $ref: '#/components/schemas/InventoryItem'
+
+    EventCode:
+      type: string
+      enum:
+        - truck.inbound
+        - truck.gate
+        - truck.docked
+        - truck.left
+        - truck.held
+        - truck.released
+        - truck.early
+        - stock.low
+        - dock.closed
+        - dock.reopened
+        - forklift.rest
+        - forklift.recall
+
+    EventState:
+      type: object
+      description: |
+        Activity-feed entry. The backend sends a code and its parameters, not prose, so the client can word
+        it in the operator's language.
+      required: [id, at, code, params, tone, ref]
+      properties:
+        id:
+          type: number
+          description: Monotonically increasing; the client de-duplicates on it.
+        at:
+          type: number
+          description: Minutes since midnight.
+        code:
+          $ref: '#/components/schemas/EventCode'
+        params:
+          type: object
+          additionalProperties:
+            type: [string, number]
+        tone:
+          type: string
+          enum: [green, blue, amber]
+        ref:
+          $ref: '#/components/schemas/EntityRef'
+          description: What the entry is about; clicking it selects this.
+
+    Snapshot:
+      type: object
+      required: [version, seq, clock, sites, docks, chargers, forklifts, trucks, events]
+      properties:
+        version:
+          type: string
+          const: v1
+        seq:
+          type: number
+          description: Sequence number of the last stream message already reflected in this snapshot.
+        clock:
+          type: number
+          description: Minutes since midnight.
+        sites:
+          type: array
+          items:
+            $ref: '#/components/schemas/SiteState'
+        docks:
+          type: array
+          items:
+            $ref: '#/components/schemas/DockState'
+        chargers:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChargerState'
+        forklifts:
+          type: array
+          items:
+            $ref: '#/components/schemas/ForkliftState'
+        trucks:
+          type: array
+          description: Every visit that has not departed.
+          items:
+            $ref: '#/components/schemas/TruckState'
+        events:
+          type: array
+          description: Most recent first.
+          items:
+            $ref: '#/components/schemas/EventState'
+
+    ClockMessage:
+      type: object
+      required: [type, clock]
+      properties:
+        type:
+          type: string
+          const: clock
+        clock:
+          type: number
+
+    TruckMessage:
+      type: object
+      required: [type, truck]
+      properties:
+        type:
+          type: string
+          const: truck
+        truck:
+          $ref: '#/components/schemas/TruckState'
+
+    DockMessage:
+      type: object
+      required: [type, dock]
+      properties:
+        type:
+          type: string
+          const: dock
+        dock:
+          $ref: '#/components/schemas/DockState'
+
+    ForkliftMessage:
+      type: object
+      required: [type, forklift]
+      properties:
+        type:
+          type: string
+          const: forklift
+        forklift:
+          $ref: '#/components/schemas/ForkliftState'
+
+    ChargerMessage:
+      type: object
+      required: [type, charger]
+      properties:
+        type:
+          type: string
+          const: charger
+        charger:
+          $ref: '#/components/schemas/ChargerState'
+
+    SiteMessage:
+      type: object
+      required: [type, site]
+      properties:
+        type:
+          type: string
+          const: site
+        site:
+          $ref: '#/components/schemas/SiteState'
+
+    EventMessage:
+      type: object
+      required: [type, event]
+      properties:
+        type:
+          type: string
+          const: event
+        event:
+          $ref: '#/components/schemas/EventState'
+
+    Message:
+      description: One change, as a whole entity.
+      oneOf:
+        - $ref: '#/components/schemas/ClockMessage'
+        - $ref: '#/components/schemas/TruckMessage'
+        - $ref: '#/components/schemas/DockMessage'
+        - $ref: '#/components/schemas/ForkliftMessage'
+        - $ref: '#/components/schemas/ChargerMessage'
+        - $ref: '#/components/schemas/SiteMessage'
+        - $ref: '#/components/schemas/EventMessage'
+      discriminator:
+        propertyName: type
+        mapping:
+          clock: '#/components/schemas/ClockMessage'
+          truck: '#/components/schemas/TruckMessage'
+          dock: '#/components/schemas/DockMessage'
+          forklift: '#/components/schemas/ForkliftMessage'
+          charger: '#/components/schemas/ChargerMessage'
+          site: '#/components/schemas/SiteMessage'
+          event: '#/components/schemas/EventMessage'
+
+    Sequenced:
+      description: |
+        A message as it travels on the stream. `seq` increases by one per message; after loading a snapshot
+        the client ignores anything with `seq <= snapshot.seq`.
+      allOf:
+        - $ref: '#/components/schemas/Message'
+        - type: object
+          required: [seq]
+          properties:
+            seq:
+              type: number
+
+    DockSetClosed:
+      type: object
+      required: [type, dockId, closed]
+      properties:
+        type:
+          type: string
+          const: dock.setClosed
+        dockId:
+          type: string
+        closed:
+          type: boolean
+
+    TruckSetHeld:
+      type: object
+      required: [type, truckId, held]
+      properties:
+        type:
+          type: string
+          const: truck.setHeld
+        truckId:
+          type: string
+        held:
+          type: boolean
+
+    TruckDepartNow:
+      type: object
+      required: [type, truckId]
+      properties:
+        type:
+          type: string
+          const: truck.departNow
+        truckId:
+          type: string
+
+    ForkliftSetResting:
+      type: object
+      required: [type, forkliftId, resting]
+      properties:
+        type:
+          type: string
+          const: forklift.setResting
+        forkliftId:
+          type: string
+        resting:
+          type: boolean
+
+    Command:
+      description: An operator action. Each is a statement of intent; the backend decides and publishes the outcome.
+      oneOf:
+        - $ref: '#/components/schemas/DockSetClosed'
+        - $ref: '#/components/schemas/TruckSetHeld'
+        - $ref: '#/components/schemas/TruckDepartNow'
+        - $ref: '#/components/schemas/ForkliftSetResting'
+      discriminator:
+        propertyName: type
+        mapping:
+          dock.setClosed: '#/components/schemas/DockSetClosed'
+          truck.setHeld: '#/components/schemas/TruckSetHeld'
+          truck.departNow: '#/components/schemas/TruckDepartNow'
+          forklift.setResting: '#/components/schemas/ForkliftSetResting'
+
+    RejectReason:
+      type: string
+      description: |
+        Why a command was not carried out.
+
+        - `not_found`: the dock, truck or forklift does not exist (any more). HTTP 404.
+        - `invalid_state`: it exists, but the action does not apply right now. HTTP 409.
+        - `invalid`: the request itself is malformed. HTTP 400.
+        - `network`: the request never reached the backend. Produced by the client; a server never sends it.
+      enum: [not_found, invalid_state, invalid, network]
+
+    CommandAccepted:
+      type: object
+      required: [ok]
+      properties:
+        ok:
+          type: boolean
+          const: true
+
+    CommandRejected:
+      type: object
+      required: [ok, reason]
+      properties:
+        ok:
+          type: boolean
+          const: false
+        reason:
+          $ref: '#/components/schemas/RejectReason'
+
+    CommandResult:
+      description: The answer to a command. `ok` means "accepted", not "done".
+      oneOf:
+        - $ref: '#/components/schemas/CommandAccepted'
+        - $ref: '#/components/schemas/CommandRejected'
+
+    Health:
+      type: object
+      required: [ok, clients, seq]
+      properties:
+        ok:
+          type: boolean
+        clients:
+          type: integer
+          minimum: 0
+          description: Open streams.
+        seq:
+          type: number
+          description: Sequence number of the last message published.
