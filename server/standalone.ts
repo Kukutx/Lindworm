@@ -1,8 +1,9 @@
-import { createReadStream, existsSync, statSync } from 'node:fs'
+import { createReadStream, existsSync } from 'node:fs'
 import { createServer } from 'node:http'
-import { extname, join, normalize, resolve } from 'node:path'
+import { extname, resolve } from 'node:path'
 import { createMockBackend } from '../src/backend/mockBackend.ts'
 import { createApi } from './api.ts'
+import { resolveStatic } from './static.ts'
 
 /**
  * The reference backend as its own process, with no Vite involved:
@@ -61,14 +62,11 @@ const server = createServer(async (req, res) => {
   }
 
   if (STATIC_DIR && (req.method === 'GET' || req.method === 'HEAD')) {
-    // Resolve inside STATIC_DIR only; anything that is not a file falls back to the app shell.
-    const wanted = normalize(join(STATIC_DIR, decodeURIComponent(path)))
-    const file = wanted.startsWith(STATIC_DIR) && existsSync(wanted) && statSync(wanted).isFile() ? wanted : join(STATIC_DIR, 'index.html')
+    const { file, immutable } = resolveStatic(STATIC_DIR, path)
     if (existsSync(file)) {
-      const hashed = file.includes(`${join(STATIC_DIR, 'assets')}`)
       res.writeHead(200, {
         'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream',
-        'Cache-Control': hashed ? 'public, max-age=31536000, immutable' : 'no-cache',
+        'Cache-Control': immutable ? 'public, max-age=31536000, immutable' : 'no-cache',
       })
       if (req.method === 'HEAD') res.end()
       else createReadStream(file).pipe(res)

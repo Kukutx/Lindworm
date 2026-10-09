@@ -1,6 +1,6 @@
 import type { ThreeEvent } from '@react-three/fiber'
 import { useStore } from '../store/useStore'
-import type { EntityRef } from '../types'
+import type { EntityRef, SiteId } from '../types'
 import { cam } from './camera'
 
 let canvasEl: HTMLElement | null = null
@@ -48,7 +48,11 @@ export function pickable(target: EntityRef | (() => EntityRef | null)) {
     },
     onDoubleClick: (e: ThreeEvent<MouseEvent>) => {
       e.stopPropagation()
-      if (get()) useStore.getState().focusSelection()
+      const ref = get()
+      if (!ref) return
+      // Double-clicking a building walks in; anything else is zoomed in on.
+      if (ref.kind === 'site') useStore.getState().enterSite(ref.id as SiteId)
+      else useStore.getState().focusSelection()
     },
   }
 }
