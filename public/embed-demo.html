@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>WareTrack — embedding demo</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #121a30;
+        --mute: #6f7890;
+        --line: #e3e7f1;
+        --tile: #f3f5fb;
+        --brand: #2f5cea;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+      }
+      body {
+        display: grid;
+        grid-template-columns: 340px 1fr;
+        font: 13px/1.45 system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+        color: var(--ink);
+        background: #fff;
+      }
+      aside {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        border-right: 1px solid var(--line);
+      }
+      header {
+        padding: 16px 18px 12px;
+        border-bottom: 1px solid var(--line);
+      }
+      h1 {
+        margin: 0 0 4px;
+        font-size: 15px;
+      }
+      header p {
+        margin: 0;
+        color: var(--mute);
+        font-size: 12px;
+      }
+      section {
+        padding: 12px 18px;
+        border-bottom: 1px solid var(--line);
+      }
+      h2 {
+        margin: 0 0 8px;
+        font-size: 11px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--mute);
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      button {
+        font: inherit;
+        padding: 5px 10px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: #fff;
+        color: var(--ink);
+        cursor: pointer;
+      }
+      button:hover {
+        background: var(--tile);
+      }
+      button.on {
+        border-color: var(--brand);
+        color: var(--brand);
+      }
+      ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      li button {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        width: 100%;
+        margin-bottom: 4px;
+        text-align: left;
+      }
+      li small {
+        color: var(--mute);
+        white-space: nowrap;
+      }
+      .scroll {
+        flex: 1;
+        min-height: 0;
+        overflow: auto;
+      }
+      pre {
+        margin: 0;
+        padding: 10px 12px;
+        max-height: 150px;
+        overflow: auto;
+        border-radius: 8px;
+        background: #10162a;
+        color: #c9d4f5;
+        font: 11px/1.5 ui-monospace, Consolas, monospace;
+      }
+      .dot {
+        display: inline-block;
+        width: 7px;
+        height: 7px;
+        margin-right: 6px;
+        border-radius: 50%;
+        vertical-align: 1px;
+      }
+      iframe {
+        width: 100%;
+        height: 100%;
+        border: 0;
+      }
+      #status {
+        color: var(--mute);
+      }
+    </style>
+  </head>
+  <body>
+    <!--
+      A stand-in for the product WareTrack is embedded in: an ERP screen, a CRM
+      side panel, an assistant. Everything it knows about the yard it asks the
+      view for; everything it does to the view it does through the same small
+      API. See docs/INTEGRATION.md for the protocol.
+    -->
+    <aside>
+      <header>
+        <h1>Host application</h1>
+        <p>Drives the embedded 3D view over <code>postMessage</code>. <span id="status">Connecting…</span></p>
+      </header>
+      <section>
+        <h2>View</h2>
+        <div class="row" id="sites"></div>
+        <div class="row" style="margin-top: 6px">
+          <button data-call="showNetwork">Network</button>
+          <button id="enter">Step inside</button>
+          <button id="theme">Dark</button>
+          <button id="lang">中文</button>
+        </div>
+      </section>
+      <section>
+        <h2>Needs attention</h2>
+        <ul id="alerts"></ul>
+      </section>
+      <div class="scroll">
+        <section>
+          <h2>Trucks</h2>
+          <ul id="trucks"></ul>
+        </section>
+      </div>
+      <section>
+        <h2>Last message from the view</h2>
+        <pre id="log">—</pre>
+      </section>
+    </aside>
+    <iframe id="view" src="./?ui=compact" title="WareTrack"></iframe>
+
+    <script>
+      const frame = document.getElementById('view')
+      const $ = (id) => document.getElementById(id)
+      const pending = new Map()
+      let seq = 0
+      let state = null
+
+      /** Calls a method of the view and resolves with its result. */
+      function call(method, ...params) {
+        return new Promise((resolve, reject) => {
+          const id = ++seq
+          pending.set(id, { resolve, reject })
+          // The view is served from this origin, so that is where the message is addressed.
+          frame.contentWindow.postMessage({ waretrack: 1, id, method, params }, location.origin)
+          setTimeout(() => pending.delete(id) && reject(new Error(method + ' timed out')), 4000)
+        })
+      }
+
+      window.addEventListener('message', (e) => {
+        // Only the frame we created, only from where we loaded it.
+        if (e.source !== frame.contentWindow || e.origin !== location.origin || e.data?.waretrack !== 1) return
+        const m = e.data
+        if (m.id && pending.has(m.id)) {
+          const p = pending.get(m.id)
+          pending.delete(m.id)
+          return m.ok ? p.resolve(m.result) : p.reject(new Error(m.error))
+        }
+        if (m.event) {
+          $('log').textContent = JSON.stringify({ event: m.event, data: m.data }, null, 1).slice(0, 600)
+          if (m.event === 'ready') start()
+          else refresh()
+        }
+      })
+
+      const SEVERITY = { critical: '#e04848', warning: '#e08a1e', info: '#6f7890' }
+
+      function render() {
+        if (!state) return
+        $('status').textContent = `${state.source} · ${state.clock}`
+        $('sites').replaceChildren(
+          ...state.sites.map((s) => {
+            const b = document.createElement('button')
+            b.textContent = s.id
+            b.title = `${s.name} · ${s.fillPercent}% full`
+            b.className = !state.view.network && state.view.site === s.id ? 'on' : ''
+            b.onclick = () => call('goToSite', s.id).then(refresh)
+            return b
+          }),
+        )
+        $('enter').textContent = state.view.inside ? 'Back to the yard' : 'Step inside'
+        $('theme').textContent = state.theme === 'dark' ? 'Light' : 'Dark'
+        $('lang').textContent = state.language === 'zh' ? 'English' : '中文'
+
+        const item = (label, note, ref, color) => {
+          const li = document.createElement('li')
+          const b = document.createElement('button')
+          const left = document.createElement('span')
+          if (color) {
+            const dot = document.createElement('span')
+            dot.className = 'dot'
+            dot.style.background = color
+            left.append(dot)
+          }
+          left.append(label)
+          const right = document.createElement('small')
+          right.textContent = note
+          b.append(left, right)
+          const sel = state.view.selection
+          if (ref && sel && sel.kind === ref.kind && sel.id === ref.id) b.className = 'on'
+          b.onclick = () => ref && call('select', ref).then(refresh)
+          li.append(b)
+          return li
+        }
+        $('alerts').replaceChildren(...(state.alerts.length ? state.alerts.slice(0, 4).map((a) => item(a.text, a.since, a.ref, SEVERITY[a.severity])) : [item('Nothing needs attention', '', null)]))
+        $('trucks').replaceChildren(...state.trucks.map((t) => item(`${t.id} · ${t.carrier}`, `${t.site} · ${t.status} ${t.palletsDone}/${t.palletsTotal}`, { kind: 'truck', id: t.id })))
+      }
+
+      async function refresh() {
+        try {
+          state = await call('getState')
+          render()
+        } catch (error) {
+          $('status').textContent = String(error.message)
+        }
+      }
+
+      let started = false
+      function start() {
+        if (started) return
+        started = true
+        refresh()
+        setInterval(refresh, 2000)
+      }
+      // The ready event is posted once; if this script missed it, the first call finds the view all the same.
+      frame.addEventListener('load', () => setTimeout(start, 1500))
+
+      document.querySelector('[data-call="showNetwork"]').onclick = () => call('showNetwork').then(refresh)
+      $('enter').onclick = () => (state?.view.inside ? call('exitSite') : call('enterSite', state.view.site)).then(() => setTimeout(refresh, 600))
+      $('theme').onclick = () => call('setTheme', state?.theme === 'dark' ? 'light' : 'dark').then(refresh)
+      $('lang').onclick = () => call('setLanguage', state?.language === 'zh' ? 'en' : 'zh').then(refresh)
+    </script>
+  </body>
+</html>
