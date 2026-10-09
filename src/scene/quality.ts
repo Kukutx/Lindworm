@@ -28,7 +28,7 @@ const ORDER: Quality[] = ['low', 'medium', 'high']
 
 /** Thresholds, in one place so they can be read and tuned. */
 export const GOVERNOR = {
-  /** Frames per second below which a second counts as slow, and above which as comfortable. */
+  /** Frames per second below which a second counts as slow, and above which as comfortable, on a display of 60 Hz or more. On a slower one both scale down with it. */
   slowFps: 42,
   fastFps: 57,
   /** Slow seconds in a row before stepping down. */
@@ -61,10 +61,20 @@ export class Governor {
   private patience = GOVERNOR.patience
   private sinceRaise = Infinity
 
-  /** `ceiling` is the best tier it may use: a device or a deployment can cap it. */
-  constructor(start: Quality = 'high', ceiling: Quality = 'high') {
+  private slowFps: number
+  private fastFps: number
+
+  /**
+   * `ceiling` is the best tier it may use: a device or a deployment can cap it.
+   * `refreshHz` is what the display can show at all: on a 30 Hz panel 30 frames
+   * a second is perfect, not slow, and nothing will ever reach 57.
+   */
+  constructor(start: Quality = 'high', ceiling: Quality = 'high', refreshHz = 60) {
     this.ceiling = ceiling
     this.quality = ORDER.indexOf(start) > ORDER.indexOf(ceiling) ? ceiling : start
+    const hz = Number.isFinite(refreshHz) && refreshHz > 0 ? refreshHz : 60
+    this.slowFps = Math.min(GOVERNOR.slowFps, hz * 0.7)
+    this.fastFps = Math.min(GOVERNOR.fastFps, hz * 0.95)
   }
 
   /** Feed it every frame's duration in seconds. Returns the new tier when it changes, otherwise null. */
@@ -87,8 +97,8 @@ export class Governor {
       return null
     }
 
-    this.slow = fps < GOVERNOR.slowFps ? this.slow + 1 : 0
-    this.fast = fps > GOVERNOR.fastFps ? this.fast + 1 : 0
+    this.slow = fps < this.slowFps ? this.slow + 1 : 0
+    this.fast = fps > this.fastFps ? this.fast + 1 : 0
     const at = ORDER.indexOf(this.quality)
 
     if (this.slow >= GOVERNOR.slowSeconds && at > 0) {
@@ -111,3 +121,29 @@ export class Governor {
 }
 
 export const isQualityMode = (value: unknown): value is QualityMode => value === 'auto' || value === 'high' || value === 'medium' || value === 'low'
+
+/**
+ * How often the display refreshes, measured from the browser's own frame
+ * callbacks before anything heavy is drawn. Resolves with 60 where it cannot
+ * be measured (a hidden tab, or no answer within the time allowed).
+ */
+export function measureRefreshRate(frames = 14, timeoutMs = 450): Promise<number> {
+  return new Promise((resolve) => {
+    if (typeof requestAnimationFrame !== 'function') return resolve(60)
+    const stamps: number[] = []
+    const giveUp = setTimeout(() => resolve(60), timeoutMs)
+    const tick = (now: number) => {
+      stamps.push(now)
+      if (stamps.length <= frames) return void requestAnimationFrame(tick)
+      clearTimeout(giveUp)
+      const gaps = stamps.slice(1).map((t, i) => t - stamps[i]).sort((a, b) => a - b)
+      // The median gap: one dropped frame at start-up must not halve the answer.
+      const hz = 1000 / gaps[Math.floor(gaps.length / 2)]
+      resolve(hz > 20 && hz < 400 ? hz : 60)
+    }
+    requestAnimationFrame(tick)
+  })
+}
+
+/** What `measureRefreshRate` found, once it has run. The governor reads this. */
+export const display = { refreshHz: 60 }

@@ -1,5 +1,5 @@
 import { CircleAlert, RotateCw } from 'lucide-react'
-import { Component, useState, type ErrorInfo, type ReactNode } from 'react'
+import { Component, useEffect, useState, type ErrorInfo, type ReactNode } from 'react'
 import { t } from '../../i18n'
 import { useLang, useStore } from '../../store/useStore'
 
@@ -80,6 +80,10 @@ export function SceneGuard({ children }: { children: ReactNode }) {
   const [available] = useState(webglAvailable)
   const [attempt, setAttempt] = useState(0)
   const graphics = useStore((s) => s.graphics)
+  // A host asking for the state should hear it too.
+  useEffect(() => {
+    if (!available) useStore.setState({ graphics: 'failed' })
+  }, [available])
 
   if (!available) {
     return <Notice title={t('This browser cannot show the 3D view')} detail={t('WebGL is switched off or not supported here. Turn on hardware acceleration in the browser settings, or open the page in a current browser.')} />

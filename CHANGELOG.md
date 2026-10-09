@@ -7,8 +7,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-WareTrack packaged as a module: configurable per deployment, embeddable through an SDK, and usable by an
-assistant through tools and an MCP server.
+### Fixed after review
+
+- English can be reworded through `messages.en`; `messages` no longer creates a language as a side effect.
+- A browser with no WebGL is reported as `view.graphics: 'failed'`, not only shown on screen.
+- Extension modules can be named in the config file (`extensions`), so a deployment does not have to edit
+  `index.html`.
+- A read-only view refuses an added tool whose effect is `operation`, as it refuses the built-in ones.
+- The governor measures the display's refresh rate at start-up and scales its thresholds on displays slower
+  than 60 Hz.
+- A carrier or product that is rejected is named in a console warning; a failing alert rule is reported once.
+
+WareTrack packaged as a module: configurable and extensible per deployment, embeddable through an SDK, and
+usable by an assistant through tools and an MCP server. The view also adapts its rendering cost to the
+device and says what is wrong when it cannot draw.
 
 ### Added
 
@@ -32,7 +44,11 @@ assistant through tools and an MCP server.
 - `sdk/index.ts`, built by `npm run build:sdk` to `dist/sdk/waretrack-embed.js`: `embed(container, options)`,
   `WareTrackClient` (a handshake that does not depend on the `ready` event, promise methods for the whole
   host API, `on`, `destroy`), `viewUrl`, and a `<ware-track>` custom element with `waretrack:*` DOM events.
-  No type declarations are emitted yet.
+- Type declarations for the SDK: `npm run build:sdk` also writes `dist/sdk/waretrack-embed.d.ts` and
+  `dist/sdk/types/` (`tsconfig.sdk.json`), and `package.json` has an `exports` entry for `./sdk`.
+- The SDK exports `toAnthropicTools` and `toOpenAITools`, and a compile-time check (`COVERS_HOST_API`) that
+  the client offers every method of the host API.
+- The host API's types in a file of their own, `src/embed/api.ts`.
 
 #### Tools for assistants
 
@@ -54,6 +70,52 @@ assistant through tools and an MCP server.
   `npm run build:mcp` writes `dist-mcp/mcp.js`; `npm run mcp` builds and runs it. `--api` / `WARETRACK_API`
   selects the backend and `--read-only` / `WARETRACK_READ_ONLY=1` leaves the operation tools out.
 
+#### Extension points
+
+- Through the config file: `catalog` (carriers and products of the deployment's own; a truck of an added
+  carrier is painted in its colour with its name, and added carriers also drive in the demo), `languages`
+  (further languages, listed by the language switch, with untranslated strings falling back to English),
+  `messages` (rewording of an existing language) and `alerts` (thresholds of the built-in alert rules).
+- Through a script: functions on `window.WARETRACK_EXTENSIONS` receive an API with `addAlertRule`,
+  `addTool`, `addCarrier`, `addProduct`, `addLanguage` and `alertRules`. An extension or a rule that throws
+  is logged and skipped.
+- Sites can be switched off: `"sites": { "WH-04": { "enabled": false } }` removes a site from the
+  deployment. Its block becomes ordinary city, the world is built for the sites that remain, and nothing
+  lists, counts, draws or accepts it. Entity ids stay what they are with every site on.
+- Carrier and product ids are open string types. `docs/EXTENDING.md` describes all of the above and what
+  cannot be extended without changing the source.
+
+#### Performance
+
+- Three rendering tiers (`high`, `medium`, `low`) that cap the pixel ratio and size the shadow map, chosen
+  with `quality` in the config file or `?quality=`. With `auto`, the default, a governor steps down after
+  three slow seconds and back up cautiously, waiting longer after a step up that did not hold.
+- Static building parts are merged by material when a site is built. Draw calls, including the shadow
+  pass: yard view 236 to 162, network overview 1149 to 598.
+- The scene stops rendering while it is off screen and, in live mode, takes the backend's state again when
+  it comes back after more than five seconds (`WorldSource.resync`).
+- `?stats` also shows the tier in force and the time to the first frame. `__wt.bench(frames)` in development
+  builds times frames back to back.
+- `docs/PERFORMANCE.md`, with the measurements that exist and how to take your own.
+
+#### Reliability and accessibility
+
+- A browser without WebGL gets an explanation instead of a blank view; a scene that throws is replaced by a
+  notice with "Try again"; a lost graphics context is covered with "Restoring the 3D view…" and restored.
+  `getState().view.graphics` reports `ok`, `lost` or `failed`.
+- With `prefers-reduced-motion`, the camera cuts instead of gliding, panels and pulses do not animate, and
+  the tour does not drift.
+- Keyboard focus is always visible, and `?` opens a card listing the keyboard shortcuts the deployment
+  offers.
+
+#### Reference server
+
+- CORS headers for `/sdk/`, so the SDK can be imported by pages on other origins.
+- `X-Content-Type-Options: nosniff` on every static file and `Referrer-Policy: no-referrer` on pages.
+- `--frame-ancestors` (or `FRAME_ANCESTORS`) sends `Content-Security-Policy: frame-ancestors ...` on pages.
+  A list with an invalid entry becomes `frame-ancestors 'none'`.
+- Static-file resolution and these headers in `server/static.ts`, with tests.
+
 #### Contract
 
 - `forbidden` as a `RejectReason`, carried by HTTP `403`, for a backend that enforces its own access rules.
@@ -62,7 +124,9 @@ assistant through tools and an MCP server.
 #### Engineering
 
 - Tests for configuration, tools, the SDK, the MCP server, what a backend reports that the build does not
-  know, and `docs/openapi.yaml` against the code. `yaml` added as a development dependency for the last.
+  know, the rendering governor, extensions, a deployment with some of the sites, and `docs/openapi.yaml`
+  against the code. `yaml` added as a development dependency for the last. 137 tests in 18 files.
+- The CI workflow also builds the MCP server.
 - `engines.node` set to `>=22.12`.
 - Screenshots in `docs/images/`.
 
@@ -71,6 +135,11 @@ assistant through tools and an MCP server.
 - The demo host page is now `embed-demo.html` at the repository root, a second entry of the Vite build that
   uses the SDK. It is still served at `/embed-demo.html`.
 - `npm run build` also builds the SDK.
+- From a URL, `ui` can only ask for less interface than the deployment draws, and `?source=` is ignored when
+  the deployment config sets `source`.
+- A feature that is off is off for every caller: with `interior` off `enterSite()` returns `false`, with
+  `tour` off `setTour(true)` does nothing, and a read-only view leaves the operation tools out of `tools()`.
+- `index.html` has a meta description and a `noscript` line.
 - A truck from a carrier the build does not know is drawn in the first carrier's livery, and an inventory
   line for an unknown product is left out, each reported once on the console, instead of failing.
 - The tour can be started from inside a building; it walks back out to the yard first.

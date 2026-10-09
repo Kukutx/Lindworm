@@ -61,7 +61,7 @@ describe('what a deployment can add through its config file', () => {
       resolveConfig(
         {
           languages: { ja: { label: '日本語', locale: 'ja-JP', messages: { 'Stock on hand': '在庫', '{n} sites': '{n} 拠点' } } },
-          messages: { zh: { 'Stock on hand': '现有库存' }, en: { Docks: 'Bays' } },
+          messages: { zh: { 'Stock on hand': '现有库存' }, en: { Docks: 'Bays' }, fr: { Docks: 'Quais' } },
         },
         {},
         '',
@@ -84,8 +84,12 @@ describe('what a deployment can add through its config file', () => {
     // A language nobody registered is not switched to.
     i18n.setLang('fr')
     expect(i18n.getLang()).toBe('zh')
+    // English is reworded like any other language; what is not reworded stays as written.
     i18n.setLang('en')
+    expect(i18n.t('Docks')).toBe('Bays')
     expect(i18n.t('Stock on hand')).toBe('Stock on hand')
+    // Rewording does not create a language: French was given words but never registered.
+    expect(i18n.languages().map((l) => l.code)).toEqual(['en', 'zh', 'ja'])
   })
 
   it('alert thresholds change, and nonsense is ignored', async () => {
@@ -130,7 +134,10 @@ describe('what a deployment can add with a script', () => {
       throw new Error('bad rule')
     })
     expect(alerts.computeAlerts().some((a) => a.code === 'stock.low')).toBe(true)
-    expect(error).toHaveBeenCalled()
+    // Alerts are worked out several times a second; the failure is reported once.
+    alerts.computeAlerts()
+    alerts.computeAlerts()
+    expect(error).toHaveBeenCalledTimes(1)
     remove()
     error.mockClear()
     alerts.computeAlerts()
@@ -165,6 +172,37 @@ describe('what a deployment can add with a script', () => {
     extensionApi.addTool({ ...tools.TOOLS[0] }, () => 'hijacked')
     expect(tools.TOOLS.length).toBe(before)
     expect(await api.callTool('get_state')).toMatchObject({ ok: true, result: { sites: expect.any(Array) } })
+  })
+
+  it('a tool that changes the yard is refused in a read-only view, built in or not', async () => {
+    const { api, extensionApi, resolveConfig } = await fresh()
+    const { config } = await import('./config')
+    let ran = 0
+    extensionApi.addTool({ name: 'reroute_truck', description: 'Sends a truck to another site. Changes what happens in the yard.', input_schema: { type: 'object', properties: {}, additionalProperties: false }, effect: 'operation' }, () => ++ran)
+    expect(await api.callTool('reroute_truck')).toEqual({ ok: true, result: 1 })
+
+    Object.assign(config, resolveConfig({ features: { actions: false } }, {}, ''))
+    expect(api.tools().some((tool) => tool.name === 'reroute_truck')).toBe(false)
+    expect(await api.callTool('reroute_truck')).toEqual({ ok: false, error: 'rejected: forbidden' })
+    expect(ran).toBe(1)
+  })
+
+  it('modules named in the config are loaded and run; one that fails is skipped', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { catalog, loadExtensionModules, runExtensions } = await fresh()
+    const asked: string[] = []
+    const loaded = await loadExtensionModules(['./rules.js', './missing.js', './empty.js'], async (url) => {
+      asked.push(url)
+      if (url.endsWith('missing.js')) throw new Error('404')
+      if (url.endsWith('empty.js')) return {}
+      return { default: (wt: import('./extensions').ExtensionApi) => wt.addCarrier('yto', { name: 'YTO', color: '#5b2d90' }) }
+    })
+    expect(asked).toEqual(['./rules.js', './missing.js', './empty.js'])
+    expect(loaded).toHaveLength(1)
+    runExtensions(loaded)
+    expect(catalog.CARRIERS.yto?.name).toBe('YTO')
+    expect(error).toHaveBeenCalledTimes(2)
+    error.mockRestore()
   })
 
   it('one broken extension does not stop the others', async () => {

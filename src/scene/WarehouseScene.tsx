@@ -14,7 +14,7 @@ import { Environment } from './Environment'
 import { Forklifts } from './Forklift'
 import { Overlays } from './Overlays'
 import { InteriorScene } from './interior/InteriorScene'
-import { Governor, TIERS } from './quality'
+import { Governor, TIERS, display } from './quality'
 import { horizonColor } from './theme'
 import { Pallets } from './Pallet'
 import { StatusLights } from './StatusLights'
@@ -112,7 +112,7 @@ function QualityRig() {
   const governor = useMemo(() => {
     // The dev-only `?bg` switch pumps frames unevenly in a hidden tab, which says nothing about the device.
     const unjudged = import.meta.env.DEV && new URLSearchParams(location.search).has('bg') && !new URLSearchParams(location.search).has('quality')
-    return config.quality === 'auto' && !unjudged ? new Governor('high') : null
+    return config.quality === 'auto' && !unjudged ? new Governor('high', 'high', display.refreshHz) : null
   }, [])
 
   useEffect(() => {

@@ -42,6 +42,11 @@ data source, trusted origins and feature switches in a `waretrack.config.json` b
 rebuild. Every panel and capability is a named feature that can be switched off; switching off `actions`
 makes the view read-only. A URL can switch features off but never on.
 
+**Extension.** In the same config file a deployment can switch off the sites it does not have and add
+carriers and products of its own, further languages, rewording and alert thresholds. With a small script it
+can add alert rules and assistant tools. What can
+and cannot be extended without changing the source is in [docs/EXTENDING.md](docs/EXTENDING.md).
+
 Each of these is covered below in brief and in [docs/INTEGRATION.md](docs/INTEGRATION.md) in full.
 
 ## What you can do
@@ -67,6 +72,18 @@ Each of these is covered below in brief and in [docs/INTEGRATION.md](docs/INTEGR
 - **Leave it running.** Tour mode visits the network and each site in turn until someone touches the view.
 - **Screenshot** the scene as a PNG, switch between **light and dark**, and between **English and 中文**.
 - **Touch.** One finger pans; two fingers pinch to zoom and twist to turn.
+
+What the view does for itself:
+
+- **It adapts its cost to the device.** Three rendering tiers trade shadow quality and resolution for frame
+  rate, and by default a governor moves between them according to how long frames are taking. Rendering
+  stops while the view is off screen. See [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
+- **It says what is wrong.** A browser without WebGL gets an explanation instead of a blank rectangle. A
+  scene that fails is replaced by a notice with a "Try again" button. A lost graphics context is covered with
+  "Restoring the 3D view…" and picked up again when the browser restores it.
+- **It respects reduced motion and the keyboard.** With the system's reduced-motion setting on, the camera
+  cuts instead of gliding, panels and pulses do not animate, and the tour does not drift. Keyboard focus is
+  always visible, and `?` lists the shortcuts.
 
 ## Quick start
 
@@ -98,7 +115,7 @@ Open the live URL in two tabs and both show the same yard, because the simulatio
 | Double-click anything else | Zoom in on it |
 | Click open ground, `Esc` | Clear the selection. With nothing selected inside a building, `Esc` steps back out |
 | Arrow button on a truck or forklift card, `F` | Follow it (in the yard) |
-| `1`–`5`, `0` | Jump to a site, or to the network overview |
+| `1`–`5`, `0` | Jump to the first to fifth site of the deployment, or to the network overview |
 | `H`, home button | Home view of the active site |
 | `I`, door button, "Step inside" on the site card | Step inside the active site's building, and back out to the yard |
 | `T`, play button | Start or stop the tour. Any other key, click or wheel movement also stops it |
@@ -106,6 +123,7 @@ Open the live URL in two tabs and both show the same yard, because the simulatio
 | `M` | Show or hide the network minimap (click or drag on it to fly there) |
 | `P`, lens button | Switch between the perspective lens and true isometric |
 | `/` | Focus the search box; `↑` `↓` `Enter` choose a result, `Esc` leaves it |
+| `?` | Show or hide a card listing the keyboard shortcuts this deployment offers. `Esc` or a click outside closes it |
 | Camera button | Save a PNG of the scene |
 | Full-screen button | Enter or leave full screen |
 
@@ -151,13 +169,16 @@ docker run --rm -p 8787:8787 waretrack
 
 The app is then at `http://localhost:8787/?source=live`. Without the parameter the same page runs the demo in
 the browser. The build-time settings (`VITE_WORLD_SOURCE`, `VITE_API_BASE`, `VITE_EMBED_ORIGINS`) can be
-passed with `--build-arg`. A deployment config can be mounted at `/app/dist/waretrack.config.json`. The image
-does not contain the MCP server.
+passed with `--build-arg`. A deployment config can be mounted at `/app/dist/waretrack.config.json`. To say
+who may put the app in a frame, pass a CSP source list at run time:
+`docker run -e FRAME_ANCESTORS="'self' https://erp.example.com" -p 8787:8787 waretrack`. The image does not
+contain the MCP server.
 
 ## Configure it
 
-Settings come from four layers, each overriding the one before: built-in defaults, build-time variables, the
-deployment's `waretrack.config.json` (or a `window.WARETRACK_CONFIG` object), and the URL.
+Settings come from four layers: built-in defaults, build-time variables, the deployment's
+`waretrack.config.json` (or a `window.WARETRACK_CONFIG` object), and the URL. Each overrides the one before,
+except that the URL may only narrow what the deployment allows.
 
 ```json
 {
@@ -183,16 +204,22 @@ Save it beside `index.html`; `public/waretrack.config.example.json` is a startin
   the view, not access control: a backend must enforce its own permissions.
 - **The URL can only narrow.** `?features=-kpi,-actions` switches features off. Nothing in the URL can switch
   on a feature the deployment config switched off, ask for more interface than the deployment's `ui` preset
-  draws, or name a trusted origin. A feature that is off is off for every caller, a host page and an
-  assistant's tools included.
+  draws, or name a trusted origin. `?source=` is honoured only where the deployment config does not set
+  `source`. A feature that is off is off for every caller, a host page and an assistant's tools included.
+- **Fewer sites.** `"sites": { "WH-04": { "enabled": false } }` removes a site from the deployment: its
+  block becomes ordinary city and nothing lists, counts, draws or accepts it. The remaining sites keep their
+  ids, and so do their docks, forklifts and pallets.
+- **More fields.** `quality` pins or frees the rendering tier ([docs/PERFORMANCE.md](docs/PERFORMANCE.md));
+  `catalog`, `languages`, `messages` and `alerts` add carriers, products, languages, wording and alert
+  thresholds ([docs/EXTENDING.md](docs/EXTENDING.md)).
 
 The details are in [docs/INTEGRATION.md](docs/INTEGRATION.md#configuration).
 
 ## Embed it
 
 The view runs in an iframe. The SDK makes the frame and turns `postMessage` into promises and events. It is
-one dependency-free ES module, built to `dist/sdk/waretrack-embed.js`, so a deployment of the view also
-serves it at `/sdk/waretrack-embed.js`.
+one dependency-free ES module, built to `dist/sdk/waretrack-embed.js` with its type declarations beside it,
+so a deployment of the view also serves it at `/sdk/waretrack-embed.js`.
 
 ```html
 <div id="yard" style="height: 480px"></div>
@@ -224,7 +251,8 @@ Things to know:
 
 - A host page on another origin is answered only if its origin is trusted: listed in `embedOrigins` in the
   deployment config, or in `VITE_EMBED_ORIGINS` at build time. Otherwise `ready` rejects after its timeout.
-- The SDK ships without type declarations for now; the types are in `sdk/index.ts`.
+- Type declarations are built with the SDK: `dist/sdk/waretrack-embed.d.ts` and the `dist/sdk/types/`
+  folder it refers to. Keep them together when copying the SDK elsewhere.
 - The reference server sends CORS headers for `/sdk/`, so a page on another origin can import the module
   from it. Behind another web server, add the header for that path or copy `waretrack-embed.js` into the host
   application.
@@ -243,7 +271,8 @@ Schema, and an `effect` of `read`, `view` or `operation`), and `callTool(name, i
 a form that can go straight back to a model. There are twelve: `get_state`, `find`, `select`,
 `clear_selection`, `go_to_site`, `show_network`, `enter_building`, `exit_building`, and the four operations
 `set_dock_closed`, `set_truck_held`, `depart_truck_now` and `set_forklift_resting`. A host should ask a person
-before running a tool whose effect is `operation`.
+before running a tool whose effect is `operation`. A read-only view leaves the operations out of the list,
+and a deployment can add tools of its own.
 
 **An MCP server without a view.** `server/mcp.ts` offers the yard to any MCP client over stdio. It talks to
 the backend contract, not to a browser.
@@ -266,7 +295,7 @@ A sketch of an assistant loop, the tool tables and the MCP details are in
 | --- | --- |
 | `npm run dev` | Vite dev server on port 5173 (set `PORT` to change it), with the reference API at `/api/v1` |
 | `npm run build` | Type-check, build the app and the demo host page into `dist/`, then build the SDK |
-| `npm run build:sdk` | Build the embedding SDK into `dist/sdk/waretrack-embed.js` |
+| `npm run build:sdk` | Build the embedding SDK into `dist/sdk/waretrack-embed.js`, and its type declarations into `dist/sdk/waretrack-embed.d.ts` and `dist/sdk/types/` |
 | `npm run build:api` | Bundle the standalone reference server into `dist-api/` |
 | `npm run build:mcp` | Bundle the MCP server into `dist-mcp/mcp.js` |
 | `npm run api` | Build and run the reference API alone on port 8787 |
@@ -279,52 +308,65 @@ A sketch of an assistant loop, the tool tables and the MCP details are in
 | `npm run check` | Type-check, lint, test and build, in that order |
 | `npm run preview` | Serve the built app with Vite's preview server (no API) |
 
-The standalone server takes `--port` (or `PORT`, default 8787), `--static` (or `STATIC_DIR`) and
-`CORS_ORIGIN` (default `*`). The MCP server takes `--api` (or `WARETRACK_API`, default
+The standalone server takes `--port` (or `PORT`, default 8787), `--static` (or `STATIC_DIR`),
+`--frame-ancestors` (or `FRAME_ANCESTORS`, a CSP source list naming who may frame the app; not sent by
+default) and `CORS_ORIGIN` (default `*`). The MCP server takes `--api` (or `WARETRACK_API`, default
 `http://localhost:8787/api/v1`) and `--read-only` (or `WARETRACK_READ_ONLY=1`).
 
 ## Project layout
 
 ```
 src/
-  app/            configuration (defaults, build, deployment config, URL) and the view-in-URL codec
+  app/            configuration (config.ts: defaults, build, deployment config, URL), extension points
+                  (extensions.ts), the reduced-motion preference (motion.ts) and the view-in-URL codec
   backend/        reference backend logic: the simulation published as contract messages
   components/
     ui/           panels: top bar and search, KPI cards, detail panel, operations panel and dock timeline,
-                  notifications, camera controls, minimap, shipment tracker, toasts, frame-rate readout
+                  notifications, camera controls, minimap, shipment tracker, toasts, frame-rate readout,
+                  the shortcuts card, and SceneGuard.tsx, which stands in when the scene cannot be drawn
     warehouse/    detail cards per entity type
   data/           client master data: sites and their yard layouts, carriers, products
-  embed/          the host API (bridge.ts: window.WareTrack and postMessage) and its tools (tools.ts)
+  embed/          the host API: its types (api.ts), its implementation over window.WareTrack and
+                  postMessage (bridge.ts), and its tools (tools.ts)
   hooks/          tour mode and interface scaling
   i18n/           t() and the Chinese dictionary
   protocol/       the backend contract (contract.ts: snapshot, stream messages, commands, Feed) and the
                   operation tools shared by the view and the MCP server (tools.ts)
   scene/          3D: canvas and frame loop, camera rig, procedural kit and models, buildings, materials
-                  and decals, overlays
+                  and decals, overlays, rendering tiers and their governor (quality.ts)
     interior/     the true-scale hall: floor plan and scene
   sim/            the world: state, simulation, sources and feeds, commands, alerts, bay history, search
                   (search.ts), wording
   store/          Zustand store for interface state
   types/          domain types
 sdk/              the embedding SDK: embed(), WareTrackClient, the <ware-track> element
+tsconfig.sdk.json the build of the SDK's type declarations
 server/           HTTP face of the contract (routes, the Vite dev plugin, the standalone Node server and its
                   static-file resolution) and the MCP server (mcpCore.ts, mcp.ts)
 public/           files served as they are: icons, the example deployment config and its JSON Schema
 embed-demo.html   a stand-in host page that embeds the view through the SDK
-docs/             architecture, integration guide, OpenAPI description, screenshots
+docs/             architecture, integration, extending, performance, OpenAPI description, screenshots
 ```
 
-How the pieces fit together is described in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+| Document | What it covers |
+| --- | --- |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the pieces fit together |
+| [docs/INTEGRATION.md](docs/INTEGRATION.md) | The backend contract, configuration, embedding, tools, the MCP server |
+| [docs/EXTENDING.md](docs/EXTENDING.md) | What a deployment can add without changing the source, and what it cannot |
+| [docs/PERFORMANCE.md](docs/PERFORMANCE.md) | What a frame costs, the rendering tiers, what was measured and how to measure |
+| [docs/openapi.yaml](docs/openapi.yaml) | The reference API as OpenAPI 3.1 |
 
 ## Status
 
-Version 0.1.0, with the module packaging (configuration, SDK, tools, MCP server) not yet released; see
-[CHANGELOG.md](CHANGELOG.md). The view works end to end in demo mode and against the reference backend. What
+Version 0.1.0, with the module packaging (configuration, SDK, tools, MCP server, extension points) not yet
+released; see [CHANGELOG.md](CHANGELOG.md). The view works end to end in demo mode and against the reference backend. What
 it is not, yet:
 
 - The reference backend is a simulation. It has no authentication, no persistence and no real data.
-- Site geometry (doors, bays, chargers) is client data in `src/data/sites.ts`; the contract does not carry it
-  yet. Pallets in the yard and sea containers are seeded locally, not reported by a backend.
+- The build knows five sites. A deployment can rename them and switch some off, but it cannot add, move or
+  re-lay-out one: their geometry (doors, bays, chargers) and building styles are code in
+  `src/data/sites.ts` and `src/scene/buildings.ts`, and the contract does not carry them. Pallets in the yard
+  and sea containers are seeded locally, not reported by a backend.
 - Indoors, which truck a forklift serves and whether it is charging come from the live world. The path it
   drives between that truck's door and the racking is played out by the view and is illustrative.
 - In live mode the dock timeline's history starts when the view connects. The demo back-fills a plausible
@@ -335,12 +377,13 @@ it is not, yet:
   the configuration, and read-only mode is a setting of the view, not a permission. The mobile layout is
   basic.
 - There is exactly one world per page, so one view per iframe. Two views on one host page are two iframes.
-- The SDK ships no type declarations (`.d.ts`) yet.
 - The MCP server is covered by unit tests and has been driven over stdio against the reference backend. It
   has not yet been tried inside Claude Desktop, Claude Code or Codex.
 - The Docker image and the CI workflow have not been run yet.
-- Frame rate has not been benchmarked across machines. Add `?stats` to the URL for a readout of frames per
-  second, frame time, draw calls and triangles.
+- Frame time has been measured on one machine with integrated graphics, once, before the building meshes
+  were merged and the rendering tiers were added; it has not been re-measured since, and nothing has been
+  measured on other hardware. The figures and how to measure on your own machine (`?stats`, `__wt.bench()`)
+  are in [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
 
 ## Contributing
 

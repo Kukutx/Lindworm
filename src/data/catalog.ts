@@ -46,13 +46,19 @@ const LOOKS: readonly string[] = ['cardboard', 'blue', 'white']
 
 /** Adds a carrier to the catalogue, or replaces one. Its trucks are painted from these fields. */
 export function registerCarrier(id: string, input: CarrierInput) {
-  if (!id || !input?.name || !HEX.test(input.color ?? '')) return
+  if (!id || !input?.name || !HEX.test(input.color ?? '')) {
+    console.warn(`[waretrack] carrier "${id}" was not added: it needs a name and a colour like #d0021b`)
+    return
+  }
   CARRIERS[id] = { id, name: input.name, legal: input.legal ?? input.name, tagline: input.tagline ?? '', color: input.color, cab: HEX.test(input.cab ?? '') ? input.cab! : '#f4f5f8' }
 }
 
 /** Adds a product to the catalogue, or replaces one. */
 export function registerProduct(key: string, input: ProductInput) {
-  if (!key || !input?.name) return
+  if (!key || !input?.name) {
+    console.warn(`[waretrack] product "${key}" was not added: it needs a name`)
+    return
+  }
   const look = (LOOKS.includes(input.look ?? '') ? input.look : 'cardboard') as PalletLook
   PRODUCTS[key] = { key, name: input.name, sku: input.sku ?? key.toUpperCase(), category: input.category ?? 'General', look, icon: look, unitKg: typeof input.unitKg === 'number' && input.unitKg > 0 ? input.unitKg : 1 }
 }

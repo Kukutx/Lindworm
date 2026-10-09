@@ -11,7 +11,7 @@ apart: where data comes in, how it is controlled, and how it is configured.
 
 ```
    configuration (src/app/config.ts)
-   defaults -> build env -> waretrack.config.json -> URL (may only switch features off)
+   defaults -> build env -> waretrack.config.json -> URL (may only narrow)
                                   |
                                   v
                        +---------------------+
@@ -45,6 +45,16 @@ apart: where data comes in, how it is controlled, and how it is configured.
 - **Configuration.** What a deployment shows and allows is data, resolved once at start-up by
   `resolveConfig`, a pure function of the deployment config, the build environment and the URL. Components
   ask `has(feature)`.
+- **Extension.** What a deployment adds of its own goes through one file, `src/app/extensions.ts`. Data
+  (carriers, products, languages, wording, alert thresholds) comes from the config file; behaviour (alert
+  rules, tools) from functions on `window.WARETRACK_EXTENSIONS`. Both are applied once in `boot()`, before
+  the world starts. Each lands in a registry that the rest of the code already reads: `CARRIERS` and
+  `PRODUCTS` in `src/data/catalog.ts`, the language registry in `src/i18n/index.ts`, `ALERT_RULES` and the
+  custom rules in `src/sim/alerts.ts`, `TOOLS` in `src/embed/tools.ts`. See [EXTENDING.md](EXTENDING.md).
+- **Sites.** The build knows five sites (`ALL_SITES` in `src/data/sites.ts`). A deployment can switch some
+  off; everything that lists, counts or draws sites goes through `SITE_ORDER`, which `enableSites` narrows,
+  and `boot()` then rebuilds the world for the sites that remain (`resetWorld`). Docks, forklifts and
+  pallets keep the ids they would have with every site on. Layouts and building styles are still code.
 - **The MCP server stands beside the view, not behind it.** `server/mcp.ts` offers the operation tools, and
   read tools of its own, to an assistant with no view. It reaches the backend over the same contract and
   never talks to a browser. `server/mcpCore.ts` holds the protocol with no process or network in it.
@@ -68,6 +78,7 @@ interface WorldSource {
   step(dt: number): void          // every frame
   command(c: Command): Promise<CommandResult>
   stop?(): void
+  resync?(): void                 // take the backend's whole state again, after the view has been away
 }
 ```
 
@@ -144,7 +155,8 @@ The reference backend is the same simulation running on the server. `src/backend
 the standalone server (`server/standalone.ts`). The standalone server can also serve the built app; the
 mapping from a request path to a file is `resolveStatic` in `server/static.ts`, which serves a real file
 inside the folder as itself, falls back to `index.html` so deep links work, and never returns a path outside
-the folder.
+the folder. `securityHeaders` in the same file decides the response headers: `nosniff` on every file, a
+referrer policy on pages, and `frame-ancestors` when the server was told who may frame the app.
 
 ## The frame loop
 
@@ -160,13 +172,27 @@ the folder.
 3. Calls `recordHistory()` so the dock timeline sees every arrival and departure.
 4. Every 0.2 s it calls `bump()` on the store, which increments `tick`.
 
+Three more things sit beside `SimDriver` in the same file:
+
+- `QualityRig` applies the rendering tier (a cap on the pixel ratio; `CameraRig` sizes the shadow map from
+  the same tier) and, when `quality` is `auto`, feeds every frame's duration to the `Governor` in
+  `src/scene/quality.ts`, which steps the tier down when frames are slow and cautiously back up.
+- `useOnScreen` watches the canvas with an `IntersectionObserver`. While no part of it is on screen the
+  canvas runs with `frameloop='never'`, so nothing is rendered or stepped. When it comes back after more
+  than five seconds, a live source is asked to `resync()`.
+- A listener for `webglcontextlost` and `webglcontextrestored` records the state of the graphics context in
+  the store (`graphics`), which `SceneGuard` and `getState()` read.
+
+What a frame costs and what has been measured is in [PERFORMANCE.md](PERFORMANCE.md).
+
 Scene components read `world` directly in their own `useFrame` callbacks and write to three.js objects by
 ref (`src/scene/Truck.tsx`, `Forklift.tsx`, `StatusLights.tsx`). Positions never pass through React state, so
 a moving truck causes no React re-render. Panels do the opposite: they re-render on the tick, about five
 times a second, and read `world` during render.
 
 In development `SimDriver` also exposes `window.__wt` (`world`, `cam`, `store`, `step(seconds)`, `frame()`,
-`info`). `__wt.step(20)` fast-forwards the active source 20 seconds. Opening the dev URL with `?bg` keeps the
+`bench(frames)`, `gl`, `scene`, `info`). `__wt.step(20)` fast-forwards the active source 20 seconds and
+`__wt.bench()` renders frames back to back, waiting for the GPU after each. Opening the dev URL with `?bg` keeps the
 frame loop running while the tab is in the background (a dev-only script injected by `vite.config.ts`).
 
 ## Rendering
@@ -185,6 +211,13 @@ There are no model files. Everything is built in code when it is first needed.
   chargers, the chevrons of a selected truck's route, and the loads on the racks indoors.
 - **Static world.** Ground, roads, the surrounding city and site yards are built once by `buildStaticWorld()`
   and mounted as a single object (`src/scene/Environment.tsx`).
+- **Merged buildings.** A site building is assembled from a hundred or so parts. `mergeStatic` in
+  `src/scene/buildings.ts` bakes every part that shares a material, shadow flags and vertex attributes into
+  one geometry when the building is built, leaving only the roller doors, which move, as meshes of their
+  own. Each mesh that casts a shadow is drawn twice, so this roughly halved the draw calls of the network
+  overview (1149 to 598).
+- **Tiers.** `TIERS` in `src/scene/quality.ts` defines three levels of pixel-ratio cap and shadow-map size;
+  `low` has no shadows.
 - **Decals.** Signage, trailer liveries, door tags and roof marks are drawn onto 2D canvases and used as
   textures (`materials.ts`). They are painted before the brand font may have loaded, so each one remembers
   how it was drawn and `repaintDecals()` redraws them when the font arrives (`src/main.tsx`).
@@ -242,6 +275,17 @@ outside React: UI code nudges the goal values (`flyTo`, `zoomBy`, `rotateBy`, `p
   `App.tsx` and the panels mount what `has(feature)` allows. `boot()` in `src/main.tsx` applies the rest:
   the brand in the page title, the customer's site names, and a starting language and theme if the reader
   has not chosen one. Details are in [INTEGRATION.md](INTEGRATION.md#configuration).
+- **When the scene cannot be drawn.** `src/components/ui/SceneGuard.tsx` stands between the page and the
+  canvas. Without WebGL it shows an explanation in place of the scene. It is an error boundary, so a scene
+  that throws is replaced by a notice with a "Try again" button that remounts it, while the panels stay up.
+  While the graphics context is lost it covers the scene until the browser restores it. The store's
+  `graphics` field (`ok`, `lost`, `failed`) records the last two and is reported in `getState().view`.
+- **Motion and focus.** `src/app/motion.ts` exposes the system's reduced-motion setting. With it on, the
+  camera rig cuts to its goal instead of easing, the tour does not drift, framer-motion animations are
+  skipped (`MotionConfig` in `App.tsx`), and a block at the end of `src/index.css` cuts CSS animations and
+  transitions to nothing. Vehicles still move, because that is the data. A `:focus-visible` rule keeps
+  keyboard focus visible everywhere. `?` opens `ShortcutsHelp`, which lists the shortcuts this deployment
+  actually offers.
 - **The view in the URL.** `src/app/urlState.ts` parses and formats the deep-link parameters. `App.tsx`
   applies them on load and then keeps the address bar describing the current view with
   `history.replaceState`.
@@ -251,8 +295,14 @@ outside React: UI code nudges the goal values (`flyTo`, `zoomBy`, `rotateBy`, `p
 ## Internationalisation
 
 `src/i18n/index.ts` exports `t(text, params?)`. The English string is the key, gettext style:
-`t('Stock on hand')` returns the string itself in English and its entry from `src/i18n/zh.ts` in Chinese,
-falling back to English when an entry is missing. `{name}` placeholders are filled from the second argument.
+`t('Stock on hand')` returns the string itself in English and its entry from the current language's
+dictionary otherwise, falling back to English when an entry is missing. `{name}` placeholders are filled
+from the second argument.
+
+English and Chinese are built in (`src/i18n/zh.ts`). Languages are held in a registry: `registerLanguage`
+adds one, or lays more entries over one that exists, and the language switch lists whatever is registered.
+A deployment registers its own through the config file, so `Lang` is an open string type and `isLang` is
+the test for "a language this page has".
 
 Three decisions keep translation tractable:
 
@@ -315,6 +365,10 @@ what lets an alert escalate with age. Thresholds are in `ALERT_RULES`.
 Alerts feed the bell in the top bar, the `alerts` array in `getState()` and the bridge's `alerts` event. The
 badge counts warnings and criticals only.
 
+A deployment can change the thresholds from its config file and add rules of its own with `addAlertRule`.
+A custom rule is called with the world and a `raise` function after the built-in rules; what it raises has
+the code `custom`, an id prefixed with `custom:`, and its own text. A rule that throws is logged and skipped.
+
 **Bay history** (`src/sim/history.ts`). `recordHistory()` runs every frame and keeps one entry per truck
 visit per dock: it opens a visit when a truck is on the bay, updates its pallet count, and closes it when the
 truck leaves. It keeps up to 24 visits per dock and drops those that ended more than 180 minutes ago.
@@ -325,7 +379,9 @@ simulation's sequence is not disturbed. In live mode the record starts when the 
 
 ## Embedding
 
-`src/embed/bridge.ts` installs `window.WareTrack` when the app mounts and, when the view is framed, answers
+The host API is declared in `src/embed/api.ts`, a file of types only, so that the SDK and its type
+declarations can be built from it without pulling the application in. `src/embed/bridge.ts` implements it:
+it installs `window.WareTrack` when the app mounts and, when the view is framed, answers
 the same calls over `postMessage`. It is a thin layer over the store and the active source: `getState()`
 summarises `world`, the navigation methods call store actions, and `command()` calls `send()` in
 `src/sim/actions.ts`, the same path the detail cards use, so a read-only view refuses commands from every
@@ -334,12 +390,16 @@ direction.
 - **Tools.** `tools()` returns `TOOLS` from `src/embed/tools.ts` and `callTool()` runs one against the host
   API itself, so a tool can do nothing the API cannot. Input is checked against the tool's schema
   (`checkInput`), an operation tool is turned into its command (`toCommand`), and a bad call is answered,
-  never thrown. `find` uses `searchWorld` in `src/sim/search.ts`, the same search as the search box.
+  never thrown. `find` uses `searchWorld` in `src/sim/search.ts`, the same search as the search box. A
+  read-only view leaves operation tools out of `tools()`. `addTool` lets a deployment register a tool with
+  a handler, which is listed and checked like the built-in ones.
 - **SDK.** `sdk/index.ts` is the host's side of the `postMessage` protocol: `embed()` makes the iframe,
   `WareTrackClient` turns messages into promises and events, and `<ware-track>` wraps both as a custom
-  element. It imports only types from `src/`, and `vite.sdk.config.ts` builds it as a dependency-free ES
-  module into `dist/sdk/waretrack-embed.js`, so a deployment of the view also serves the script that embeds
-  it. No type declarations are emitted yet.
+  element. Apart from types it imports only the two pure tool converters from `src/protocol/tools.ts`, and
+  `vite.sdk.config.ts` builds it as a dependency-free ES module into `dist/sdk/waretrack-embed.js`, so a
+  deployment of the view also serves the script that embeds it. `tsconfig.sdk.json` then emits its type
+  declarations into `dist/sdk/types/`, with `dist/sdk/waretrack-embed.d.ts` as the entry. `COVERS_HOST_API`
+  in the SDK is a compile-time check that the client offers every method a framing page may call.
 - **Demo host.** `embed-demo.html` at the repository root is a stand-in host page that uses the SDK. It is a
   second entry of the Vite build (`build.rolldownOptions.input` in `vite.config.ts`) and is served at
   `/embed-demo.html`.
@@ -364,7 +424,7 @@ operation tools are the same `OPERATION_TOOLS` the view offers. `npm run build:m
 Tests are Vitest suites in a Node environment (`vitest.config.ts`, which includes `src/**/*.test.ts`,
 `server/**/*.test.ts` and `sdk/**/*.test.ts`); the logic under test has no DOM in it, and the few tests that
 need a `window` stub one. The simulation modules are singletons, so tests that need a clean world reset the
-module registry and import them afresh. There are fifteen test files:
+module registry and import them afresh. There are 18 test files with 137 tests:
 
 | File | Covers |
 | --- | --- |
@@ -381,7 +441,10 @@ module registry and import them afresh. There are fifteen test files:
 | `src/sim/remote.test.ts` | What a backend reports that the build does not know: an unknown carrier is drawn in the fallback livery, an unknown product is left out, an entity with no place is ignored |
 | `src/protocol/openapi.test.ts` | `docs/openapi.yaml` against the code: it parses, has the contract's routes and the command status codes, lists the same ids and states, resolves every reference, and requires nothing of a snapshot that the reference backend does not send |
 | `server/mcp.test.ts` | The MCP server: handshake and protocol version, requests and notifications, the tool list and its hints, read-only mode, the read tools, rejected commands and bad arguments as readable tool errors, an unreachable backend, and the HTTP backend against the contract's status codes |
-| `server/static.test.ts` | Static-file resolution: real files, the app-shell fallback, and that no path escapes the served folder |
+| `server/static.test.ts` | Static-file resolution: real files, the app-shell fallback, and that no path escapes the served folder. Response headers: `nosniff`, the referrer policy, and `frame-ancestors`, including a bad list failing closed |
+| `src/scene/quality.test.ts` | The rendering tiers and the governor: it leaves a smooth view alone, steps down within seconds when frames are slow, ignores pauses and its own hitches, climbs back one tier at a time, respects its ceiling, and backs off after a step up that does not hold |
+| `src/app/extensions.test.ts` | What a deployment adds: carriers and products with defaults and checks, an added carrier driving in the demo, languages and rewording, alert thresholds, a custom alert rule, a rule that throws, a custom tool, and one broken extension not stopping the others |
+| `src/sim/sites.test.ts` | A deployment with some of the sites: the world is built for those only, ids keep their meaning, alerts and search stay within them, an unknown selection keeps every site, and the opening scene is rebuilt identically |
 | `src/i18n/i18n.test.ts` | Translation coverage, unused entries, placeholders, fallback |
 
 There are no rendering or browser tests.

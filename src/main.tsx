@@ -3,13 +3,14 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
 import { config, loadConfig } from './app/config'
-import { applyConfigExtensions, runExtensions } from './app/extensions'
+import { applyConfigExtensions, loadExtensionModules, runExtensions } from './app/extensions'
 import { ALL_SITES, SITES, SITE_ORDER, enableSites, hasSite } from './data/sites'
 import { cam } from './scene/camera'
 import { resetAlerts } from './sim/alerts'
 import './index.css'
 import { restoreLang } from './i18n'
 import { repaintDecals } from './scene/materials'
+import { display, measureRefreshRate } from './scene/quality'
 import { httpFeed } from './sim/feeds'
 import { resetHistory, seedHistory } from './sim/history'
 import { createLiveSource, setWorldSource, worldSource } from './sim/source'
@@ -24,10 +25,12 @@ import type { SiteId } from './types'
  * Vite server itself provides at /api/v1.
  */
 async function boot() {
+  // Measured while nothing is on screen yet, alongside the config request.
+  const refresh = measureRefreshRate().then((hz) => (display.refreshHz = hz))
   await loadConfig()
   // What the deployment adds — carriers, products, languages, rules, tools — before anything uses them.
   applyConfigExtensions(config)
-  runExtensions()
+  runExtensions([...((globalThis as { WARETRACK_EXTENSIONS?: unknown[] }).WARETRACK_EXTENSIONS ?? []), ...(await loadExtensionModules(config.extensions))])
   document.title = `${config.brand.name} — Warehouse Operations`
 
   // Which sites this deployment has. The world was seeded for all of them, so it is built again for these.
@@ -66,6 +69,7 @@ async function boot() {
   store.setLang(restoreLang(config.language))
   if (config.theme && !chosen('waretrack.theme')) useStore.setState({ theme: config.theme })
 
+  await refresh
   if (config.live) setWorldSource(createLiveSource(httpFeed(config.apiBase)))
   worldSource().start()
   // The demo opens mid-morning, so give its bays a morning to look back on.

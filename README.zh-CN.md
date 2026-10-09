@@ -40,6 +40,10 @@ TypeScript、React Three Fiber、three.js、Tailwind CSS v4、Zustand 和 Vite�
 初始语言和主题、数据源、受信任的源以及功能开关，无需重新构建。每个面板和每项能力都是一个有名字的功能，可以
 单独关掉；关掉 `actions` 后视图就是只读的。URL 只能关闭功能，不能打开功能。
 
+**扩展。** 在同一份配置文件里，部署可以关掉自己没有的站点，加入自己的承运商和产品、更多语言、改写文案、
+调整告警阈值；再配一小段脚本，还可以加入告警规则和供 AI 助手使用的工具。不改源码能扩展什么、不能扩展
+什么，见 [docs/EXTENDING.md](docs/EXTENDING.md)（英文）。
+
 下面对每一项做简要说明，完整内容见 [docs/INTEGRATION.md](docs/INTEGRATION.md)（英文）。
 
 ## 能做什么
@@ -60,6 +64,15 @@ TypeScript、React Three Fiber、three.js、Tailwind CSS v4、Zustand 和 Vite�
 - **无人值守播放。** 巡视模式会依次展示全网和各个站点，直到有人触碰视图。
 - 把场景**截图**保存为 PNG，在**浅色 / 深色**主题之间切换，在 **English / 中文**之间切换。
 - **触屏手势。** 单指平移；双指捏合缩放、旋转转动场景。
+
+视图自己会做的事：
+
+- **按设备调整开销。** 三档渲染质量在阴影精度、分辨率和帧率之间取舍；默认由一个调节器根据实际的帧耗时在
+  三档之间切换。视图不在屏幕上时停止渲染。见 [docs/PERFORMANCE.md](docs/PERFORMANCE.md)（英文）。
+- **出问题时说清楚。** 浏览器不支持 WebGL 时显示一段说明，而不是一块空白。场景出错时换成一条提示，并带
+  “重试”按钮。图形上下文丢失时盖上“正在恢复 3D 视图…”，等浏览器恢复后继续。
+- **尊重“减少动态效果”和键盘操作。** 系统开启减少动态效果后，相机直接切换而不是滑动，面板和脉冲不再做
+  动画，巡视时场景不再缓慢转动。键盘焦点始终可见，按 `?` 可以列出快捷键。
 
 ## 快速开始
 
@@ -91,7 +104,7 @@ npm run dev
 | 双击其他对象 | 拉近到该对象 |
 | 单击空地、`Esc` | 取消选中。在室内且没有选中任何对象时，`Esc` 退回场区 |
 | 卡车或叉车卡片上的箭头按钮、`F` | 跟随它（仅场区内） |
-| `1`–`5`、`0` | 跳到某个站点，或全网总览 |
+| `1`–`5`、`0` | 跳到本部署的第一到第五个站点，或全网总览 |
 | `H`、主页按钮 | 回到当前站点的默认视角 |
 | `I`、门形按钮、站点卡片上的“进入仓库”按钮 | 进入当前站点的仓库内部，或退回场区 |
 | `T`、播放按钮 | 开始或停止巡视。其他任意按键、点击或滚轮操作也会停止巡视 |
@@ -99,6 +112,7 @@ npm run dev
 | `M` | 显示或隐藏全网小地图（在上面单击或拖动即可飞过去） |
 | `P`、镜头按钮 | 在透视镜头和真等轴测之间切换 |
 | `/` | 聚焦搜索框；`↑` `↓` `Enter` 选择结果，`Esc` 退出 |
+| `?` | 显示或隐藏一张卡片，列出本部署可用的键盘快捷键。按 `Esc` 或点击卡片外面即可关闭 |
 | 相机按钮 | 把场景保存为 PNG |
 | 全屏按钮 | 进入或退出全屏 |
 
@@ -142,12 +156,14 @@ docker run --rm -p 8787:8787 waretrack
 
 之后应用位于 `http://localhost:8787/?source=live`。不带这个参数时，同一个页面会在浏览器里运行演示。构建时
 设置项（`VITE_WORLD_SOURCE`、`VITE_API_BASE`、`VITE_EMBED_ORIGINS`）可以通过 `--build-arg` 传入。部署配置可以
-挂载到 `/app/dist/waretrack.config.json`。镜像里不包含 MCP 服务器。
+挂载到 `/app/dist/waretrack.config.json`。要指定谁可以把应用放进 iframe，在运行时传入一份 CSP 源列表：
+`docker run -e FRAME_ANCESTORS="'self' https://erp.example.com" -p 8787:8787 waretrack`。镜像里不包含 MCP
+服务器。
 
 ## 配置
 
-设置来自四层，后一层覆盖前一层：内置默认值、构建时变量、部署的 `waretrack.config.json`（或者一个
-`window.WARETRACK_CONFIG` 对象），以及 URL。
+设置来自四层：内置默认值、构建时变量、部署的 `waretrack.config.json`（或者一个
+`window.WARETRACK_CONFIG` 对象），以及 URL。后一层覆盖前一层，但 URL 只能在部署允许的范围内收窄。
 
 ```json
 {
@@ -172,15 +188,21 @@ docker run --rm -p 8787:8787 waretrack
   `{ ok: false, reason: 'forbidden' }`，不会发出去。这只是视图的一项设置，不是访问控制：权限必须由后端自己
   把关。
 - **URL 只能收窄。** `?features=-kpi,-actions` 用来关闭功能。URL 里的任何东西都无法打开被部署配置关掉的功能，
-  无法要求比部署配置的 `ui` 预设更多的界面，也无法指定受信任的源。功能一旦关闭，对所有调用方都是关闭的，
-  包括宿主页面和 AI 助手的工具。
+  无法要求比部署配置的 `ui` 预设更多的界面，也无法指定受信任的源。只有在部署配置没有设置 `source` 时，
+  `?source=` 才起作用。功能一旦关闭，对所有调用方都是关闭的，包括宿主页面和 AI 助手的工具。
+- **减少站点。** `"sites": { "WH-04": { "enabled": false } }` 会把一个站点从部署里去掉：它所在的街区变成
+  普通的城市街区，任何地方都不再列出、统计、绘制或接受它。其余站点的编号不变，它们的泊位、叉车和托盘的
+  编号也不变。
+- **更多字段。** `quality` 用来固定或放开渲染档位（[docs/PERFORMANCE.md](docs/PERFORMANCE.md)）；
+  `catalog`、`languages`、`messages` 和 `alerts` 用来加入承运商、产品、语言、文案和告警阈值
+  （[docs/EXTENDING.md](docs/EXTENDING.md)）。
 
 细节见 [docs/INTEGRATION.md](docs/INTEGRATION.md#configuration)。
 
 ## 嵌入
 
 视图运行在 iframe 里。SDK 负责创建这个 iframe，并把 `postMessage` 包装成 Promise 和事件。它是一个没有任何
-依赖的 ES 模块，构建产物是 `dist/sdk/waretrack-embed.js`，所以部署了视图也就同时在 `/sdk/waretrack-embed.js`
+依赖的 ES 模块，构建产物是 `dist/sdk/waretrack-embed.js`（类型声明就在它旁边），所以部署了视图也就同时在 `/sdk/waretrack-embed.js`
 提供了这个脚本。
 
 ```html
@@ -213,7 +235,8 @@ docker run --rm -p 8787:8787 waretrack
 
 - 跨源的宿主页面只有在它的源受信任时才会得到应答：要么列在部署配置的 `embedOrigins` 里，要么在构建时列在
   `VITE_EMBED_ORIGINS` 里。否则 `ready` 会在超时后被拒绝。
-- SDK 目前不附带类型声明，类型定义在 `sdk/index.ts` 里。
+- 类型声明随 SDK 一起构建：`dist/sdk/waretrack-embed.d.ts` 以及它引用的 `dist/sdk/types/` 目录。把 SDK
+  复制到别处时，请让两者保持在一起。
 - 参考服务器会为 `/sdk/` 下的文件发送 CORS 响应头，所以跨源页面可以直接从它那里 import 这个模块。换成
   别的 Web 服务器时，要么给这个路径加上该响应头，要么把 `waretrack-embed.js` 复制到宿主应用里。
 
@@ -231,7 +254,7 @@ WareTrack 本身不带任何 AI 助手，但有两样东西让接入一个助手
 一共十二个：`get_state`、`find`、`select`、`clear_selection`、`go_to_site`、`show_network`、
 `enter_building`、`exit_building`，以及四个操作类工具 `set_dock_closed`、`set_truck_held`、
 `depart_truck_now` 和 `set_forklift_resting`。对于 `effect` 为 `operation` 的工具，宿主应当先征得人的同意
-再执行。
+再执行。只读视图不会列出操作类工具；部署也可以加入自己的工具。
 
 **不需要视图的 MCP 服务器。** `server/mcp.ts` 通过标准输入输出把场区提供给任何 MCP 客户端。它对接的是后端
 协议，而不是浏览器。
@@ -254,7 +277,7 @@ claude mcp add waretrack -- node /absolute/path/to/dist-mcp/mcp.js
 | --- | --- |
 | `npm run dev` | Vite 开发服务器，端口 5173（可用 `PORT` 修改），并在 `/api/v1` 提供参考 API |
 | `npm run build` | 类型检查，把应用和演示宿主页面构建到 `dist/`，然后构建 SDK |
-| `npm run build:sdk` | 把嵌入 SDK 构建到 `dist/sdk/waretrack-embed.js` |
+| `npm run build:sdk` | 把嵌入 SDK 构建到 `dist/sdk/waretrack-embed.js`，并把类型声明生成到 `dist/sdk/waretrack-embed.d.ts` 和 `dist/sdk/types/` |
 | `npm run build:api` | 把独立的参考服务器打包到 `dist-api/` |
 | `npm run build:mcp` | 把 MCP 服务器打包到 `dist-mcp/mcp.js` |
 | `npm run api` | 构建并只运行参考 API，端口 8787 |
@@ -267,7 +290,8 @@ claude mcp add waretrack -- node /absolute/path/to/dist-mcp/mcp.js
 | `npm run check` | 依次执行类型检查、lint、测试和构建 |
 | `npm run preview` | 用 Vite 的预览服务器提供构建产物（不含 API） |
 
-独立服务器支持 `--port`（或 `PORT`，默认 8787）、`--static`（或 `STATIC_DIR`）和 `CORS_ORIGIN`（默认 `*`）。
+独立服务器支持 `--port`（或 `PORT`，默认 8787）、`--static`（或 `STATIC_DIR`）、`--frame-ancestors`（或
+`FRAME_ANCESTORS`，一份 CSP 源列表，指定谁可以把应用放进 iframe；默认不发送）和 `CORS_ORIGIN`（默认 `*`）。
 MCP 服务器支持 `--api`（或 `WARETRACK_API`，默认 `http://localhost:8787/api/v1`）和 `--read-only`（或
 `WARETRACK_READ_ONLY=1`）。
 
@@ -275,41 +299,53 @@ MCP 服务器支持 `--api`（或 `WARETRACK_API`，默认 `http://localhost:878
 
 ```
 src/
-  app/            配置（默认值、构建、部署配置、URL），以及视图与 URL 之间的编解码
+  app/            配置（config.ts：默认值、构建、部署配置、URL）、扩展点（extensions.ts）、
+                  “减少动态效果”偏好（motion.ts），以及视图与 URL 之间的编解码
   backend/        参考后端的逻辑：把仿真发布为协议消息
   components/
     ui/           各个面板：顶栏与搜索、KPI 卡片、详情面板、作业面板与泊位时间轴、通知、相机控件、
-                  小地图、运单追踪、轻提示、帧率读数
+                  小地图、运单追踪、轻提示、帧率读数、快捷键卡片，以及在场景无法绘制时顶替它的
+                  SceneGuard.tsx
     warehouse/    各类实体的详情卡片
   data/           客户端主数据：站点及其场区布局、承运商、产品
-  embed/          宿主 API（bridge.ts：window.WareTrack 和 postMessage）及其工具（tools.ts）
+  embed/          宿主 API：类型（api.ts）、基于 window.WareTrack 和 postMessage 的实现（bridge.ts），
+                  以及它的工具（tools.ts）
   hooks/          巡视模式和界面缩放
   i18n/           t() 和中文词典
   protocol/       后端协议（contract.ts：快照、流消息、指令、Feed），以及视图和 MCP 服务器共用的
                   操作类工具（tools.ts）
-  scene/          3D 部分：画布与帧循环、相机、程序化建模工具与模型、建筑、材质与贴花、叠加层
+  scene/          3D 部分：画布与帧循环、相机、程序化建模工具与模型、建筑、材质与贴花、叠加层、
+                  渲染档位及其调节器（quality.ts）
     interior/     真实比例的库房：平面布置和场景
   sim/            world：状态、仿真、数据源与 feed、指令、告警、泊位历史、搜索（search.ts）、文案
   store/          Zustand 界面状态
   types/          领域类型
 sdk/              嵌入 SDK：embed()、WareTrackClient、<ware-track> 元素
+tsconfig.sdk.json SDK 类型声明的构建配置
 server/           协议的 HTTP 实现（路由、Vite 开发插件、独立的 Node 服务器及其静态文件解析），
                   以及 MCP 服务器（mcpCore.ts、mcp.ts）
 public/           原样提供的文件：图标、部署配置示例及其 JSON Schema
 embed-demo.html   一个模拟的宿主页面，通过 SDK 嵌入视图
-docs/             架构说明、集成指南、OpenAPI 描述、截图
+docs/             架构说明、集成指南、扩展说明、性能说明、OpenAPI 描述、截图
 ```
 
-各部分如何配合，见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)（英文）。
+| 文档（均为英文） | 内容 |
+| --- | --- |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 各部分如何配合 |
+| [docs/INTEGRATION.md](docs/INTEGRATION.md) | 后端协议、配置、嵌入、工具、MCP 服务器 |
+| [docs/EXTENDING.md](docs/EXTENDING.md) | 不改源码时部署能加入什么，不能加入什么 |
+| [docs/PERFORMANCE.md](docs/PERFORMANCE.md) | 一帧的开销、渲染档位、测过什么以及怎么自己测 |
+| [docs/openapi.yaml](docs/openapi.yaml) | 参考 API 的 OpenAPI 3.1 描述 |
 
 ## 现状
 
-版本 0.1.0，模块化打包的部分（配置、SDK、工具、MCP 服务器）尚未发布，见 [CHANGELOG.md](CHANGELOG.md)。演示
+版本 0.1.0，模块化打包的部分（配置、SDK、工具、MCP 服务器、扩展点）尚未发布，见 [CHANGELOG.md](CHANGELOG.md)。演示
 模式和对接参考后端两种方式都已完整可用。目前还做不到的：
 
 - 参考后端是一个仿真，没有身份认证，没有持久化，也没有真实数据。
-- 站点的几何信息（门、泊位、充电桩）是客户端数据，位于 `src/data/sites.ts`，协议暂时不传输这部分。场区里的
-  托盘和海运集装箱由本地生成，并非后端上报。
+- 构建产物认识五个站点。部署可以给它们改名、关掉其中几个，但不能新增、移动或重新布局：站点的几何信息
+  （门、泊位、充电桩）和建筑样式是写在 `src/data/sites.ts` 和 `src/scene/buildings.ts` 里的代码，协议也不
+  传输这部分。场区里的托盘和海运集装箱由本地生成，并非后端上报。
 - 在室内，叉车服务哪辆卡车、是否在充电，来自实时的 world；它在卡车所在的门和货架之间行驶的路线由视图自行
   演绎，仅作示意。
 - 实时模式下，泊位时间轴的历史从视图连接的那一刻开始。演示模式会回填一个合理的上午。
@@ -318,11 +354,12 @@ docs/             架构说明、集成指南、OpenAPI 描述、截图
 - 没有历史回放，没有身份认证和角色。顶栏里显示的用户只是来自配置的一个标签，只读模式是视图的一项设置而不是
   权限。移动端布局比较基础。
 - 一个页面里只有一个 world，所以一个 iframe 对应一个视图。同一个宿主页面上要放两个视图，就用两个 iframe。
-- SDK 暂时不附带类型声明（`.d.ts`）。
 - MCP 服务器有单元测试覆盖，并且已经通过标准输入输出对着参考后端实际驱动过；但还没有在 Claude Desktop、
   Claude Code 或 Codex 里试过。
 - Docker 镜像和 CI 工作流都还没有实际运行过。
-- 尚未在不同机器上做过帧率基准测试。在地址后加上 `?stats` 可以看到帧率、帧时间、绘制调用数和三角形数。
+- 帧耗时只在一台集成显卡的机器上测过一次，而且是在合并建筑网格、加入渲染档位之前；此后没有重新测过，
+  也没有在其他硬件上测过。具体数字以及如何在自己的机器上测量（`?stats`、`__wt.bench()`）见
+  [docs/PERFORMANCE.md](docs/PERFORMANCE.md)。
 
 ## 参与贡献
 

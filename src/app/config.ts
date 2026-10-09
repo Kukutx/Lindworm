@@ -83,6 +83,8 @@ export interface WareTrackConfig {
   messages?: Record<string, Record<string, string>>
   /** Thresholds of the built-in alert rules (see `ALERT_RULES` in `src/sim/alerts.ts`). */
   alerts?: Record<string, number>
+  /** ES modules to load at start-up, each default-exporting an extension function (see `app/extensions.ts`). */
+  extensions?: string[]
 }
 
 export interface AppConfig {
@@ -104,6 +106,7 @@ export interface AppConfig {
   languages: NonNullable<WareTrackConfig['languages']>
   messages: NonNullable<WareTrackConfig['messages']>
   alerts: NonNullable<WareTrackConfig['alerts']>
+  extensions: string[]
 }
 
 const ALL_ON = Object.fromEntries(FEATURES.map((f) => [f, true])) as Record<Feature, boolean>
@@ -167,6 +170,7 @@ export function resolveConfig(file: WareTrackConfig, env: Record<string, string 
     languages: record(file.languages),
     messages: record(file.messages),
     alerts: record(file.alerts),
+    extensions: Array.isArray(file.extensions) ? file.extensions.filter((url): url is string => typeof url === 'string' && url.length > 0) : [],
   }
 }
 

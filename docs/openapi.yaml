@@ -239,10 +239,16 @@ components:
 
     CarrierId:
       type: string
+      description: |
+        The carriers built into the view. On the wire `carrier` is an open string: a deployment can add
+        carriers of its own to the view's catalogue (docs/EXTENDING.md), and a backend may send those ids.
       enum: [waretrack, nordline, cargoviva, bluepeak]
 
     ProductKey:
       type: string
+      description: |
+        The products built into the view. On the wire `product` is an open string: a deployment can add
+        products of its own to the view's catalogue (docs/EXTENDING.md), and a backend may send those keys.
       enum: [cardboard, container, helmet, tape, led, chair, gloves, peas, water]
 
     EntityKind:

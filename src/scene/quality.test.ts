@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { GOVERNOR, Governor, TIERS, isQualityMode } from './quality'
+import { GOVERNOR, Governor, TIERS, isQualityMode, measureRefreshRate } from './quality'
 
 /** Runs the governor at a steady frame rate for a while; returns every tier change it made. */
 function run(g: Governor, fps: number, seconds: number) {
@@ -76,6 +76,21 @@ describe('quality governor', () => {
     expect(g.quality).toBe('medium')
   })
 
+  it('judges against the display it is on', () => {
+    // On a 30 Hz panel, 30 frames a second is all there is: not slow, and reason enough to climb.
+    const slowPanel = new Governor('medium', 'high', 30)
+    expect(run(slowPanel, 30, GOVERNOR.settle + GOVERNOR.patience + 2)).toEqual(['high'])
+    expect(run(slowPanel, 30, 120)).toEqual([])
+    // But half of that is slow there too.
+    expect(run(slowPanel, 15, GOVERNOR.settle + GOVERNOR.slowSeconds + 2)).toEqual(['medium'])
+
+    // On a fast panel the bar is not raised: 60 is still comfortable.
+    const fastPanel = new Governor('medium', 'high', 144)
+    expect(run(fastPanel, 60, GOVERNOR.settle + GOVERNOR.patience + 2)).toEqual(['high'])
+    // Nonsense for a refresh rate falls back to 60.
+    expect(run(new Governor('high', 'high', Number.NaN), 60, 60)).toEqual([])
+  })
+
   it('learns from a step up that does not hold, instead of flapping', () => {
     const g = new Governor('medium')
     // A machine that manages 60 on medium and 30 on high.
@@ -96,5 +111,28 @@ describe('quality governor', () => {
     expect(raises).toBeLessThanOrEqual(7)
     // It spends nearly all of that time on the tier that works.
     expect(g.quality).toBe('medium')
+  })
+})
+
+describe('measuring the display', () => {
+  it('assumes 60 Hz where there are no frame callbacks to measure', async () => {
+    expect(await measureRefreshRate()).toBe(60)
+  })
+
+  it('takes the median frame gap, so a dropped frame does not halve the answer', async () => {
+    const original = globalThis.requestAnimationFrame
+    let now = 0
+    let n = 0
+    // A 120 Hz display that drops one frame on the way.
+    globalThis.requestAnimationFrame = ((callback: FrameRequestCallback) => {
+      now += n++ === 5 ? 1000 / 60 : 1000 / 120
+      queueMicrotask(() => callback(now))
+      return n
+    }) as typeof requestAnimationFrame
+    try {
+      expect(Math.round(await measureRefreshRate())).toBe(120)
+    } finally {
+      globalThis.requestAnimationFrame = original
+    }
   })
 })

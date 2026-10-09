@@ -27,8 +27,9 @@ Things that help while developing:
 
 | Helper | What it does |
 | --- | --- |
-| `window.__wt` | Dev builds only. `__wt.world`, `__wt.cam`, `__wt.store`, `__wt.step(20)` to fast-forward 20 seconds, `__wt.frame()` to render one frame |
-| `?stats` | Frame rate, frame time, draw calls and triangles |
+| `window.__wt` | Dev builds only. `__wt.world`, `__wt.cam`, `__wt.store`, `__wt.step(20)` to fast-forward 20 seconds, `__wt.frame()` to render one frame, `__wt.bench(120)` to time frames back to back |
+| `?stats` | Frame rate, frame time, draw calls, triangles, the rendering tier and the time to the first frame |
+| `?quality=high`, `medium`, `low` | Pin the rendering tier, so the governor does not change it under you |
 | `?bg` | Dev server only. Keeps the frame loop running while the tab is in the background |
 | `PORT` environment variable | Port for `npm run dev` (default 5173) |
 | `npm run test:watch` | Vitest in watch mode |
@@ -52,8 +53,13 @@ Things that help while developing:
   `worldSource().command()` from anywhere else.
 - **What a deployment shows is configuration.** A new panel or capability gets a feature switch, and the URL
   may only take features away.
-- **The SDK and the MCP server have no dependencies.** `sdk/index.ts` imports only types from `src/`, and the
-  server bundles import only Node built-ins. Keep it that way.
+- **The SDK and the MCP server have no dependencies.** `sdk/index.ts` imports types from `src/`, and nothing
+  that runs except the two pure converters in `src/protocol/tools.ts`; the server bundles import only Node
+  built-ins. Keep it that way. The host API's types live in `src/embed/api.ts`, which must stay free of
+  anything that runs, because the SDK's type declarations are generated from it.
+- **Extend before you fork.** If a change is a carrier, a product, a language, a threshold, an alert rule or
+  a tool for one deployment, it does not belong in the source: see [docs/EXTENDING.md](docs/EXTENDING.md).
+  Change the source when the extension point itself is missing.
 
 ## Code conventions
 
@@ -107,6 +113,28 @@ second value for the dark theme and a hex class does not. Colours that are data,
 site's accent, are applied with an inline `style`. If you need a new interface colour, add a token to both
 the `@theme` block and the `:root[data-theme='dark']` block.
 
+### Motion, focus and failure
+
+- Motion that only decorates must respect the reduced-motion setting. CSS animations and transitions are
+  switched off globally by the `prefers-reduced-motion` block at the end of `src/index.css`, and framer-motion
+  follows it through `MotionConfig` in `src/App.tsx`. Motion driven from JavaScript has to ask
+  `reducedMotion()` in `src/app/motion.ts`, as the camera rig and the tour do. Vehicles keep moving: that is
+  the data.
+- Do not remove focus outlines. `:focus-visible` in `src/index.css` draws the ring for keyboard focus.
+- A new keyboard shortcut goes in `useShortcuts` in `src/App.tsx` and in the list in
+  `src/components/ui/ShortcutsHelp.tsx`, behind the same feature check in both.
+- The scene is wrapped in `SceneGuard`. Anything that can fail while drawing should fail there, not take the
+  panels down.
+
+### Rendering cost
+
+- Static parts of a building are merged by material when the site is built (`mergeStatic` in
+  `src/scene/buildings.ts`). A new part that shares a material joins a merged mesh by itself; a part that
+  moves must be listed in `userData.shutters`, or it will be baked in place.
+- Anything that costs GPU time in proportion to quality belongs behind a tier in `TIERS`
+  (`src/scene/quality.ts`). If you change what a frame costs, measure before and after as described in
+  [docs/PERFORMANCE.md](docs/PERFORMANCE.md), and say on what hardware.
+
 ### Tests
 
 Tests live next to the code as `*.test.ts` (under `src/`, `server/` and `sdk/`) and run in a Node
@@ -135,7 +163,9 @@ deployment config's schema and example in `public/` (`src/app/config.test.ts`).
 
 ### Add an alert rule
 
-Alerts are derived from the world in `src/sim/alerts.ts`; nothing reports them.
+Alerts are derived from the world in `src/sim/alerts.ts`; nothing reports them. This recipe is for a rule
+that belongs in the product. A rule for one deployment is added with a script and needs no change here; see
+[docs/EXTENDING.md](docs/EXTENDING.md#an-alert-rule).
 
 1. Add the code to the `AlertCode` union.
 2. Put any threshold in `ALERT_RULES`, not inline.
@@ -202,8 +232,10 @@ Do not add a way to switch a feature on from the URL. The URL is chosen by whoev
 
 ### Add a tool
 
-A tool is a named call with a JSON Schema for its arguments, offered to a language model. First decide which
-kind it is, because that decides where it lives:
+A tool is a named call with a JSON Schema for its arguments, offered to a language model. This recipe is
+for a tool that belongs in the product; a deployment adds its own with `addTool`
+([docs/EXTENDING.md](docs/EXTENDING.md#a-tool)). First decide which kind it is, because that decides where
+it lives:
 
 | The tool | Lives in | `effect` | Offered by |
 | --- | --- | --- | --- |
@@ -221,7 +253,8 @@ For an operation tool:
 
 For a view tool:
 
-1. If the host API cannot already do it, add the method to `HostApi` in `src/embed/bridge.ts`, to the
+1. If the host API cannot already do it, add the method to the `HostApi` type in `src/embed/api.ts`, to its
+   implementation in `src/embed/bridge.ts`, to the
    `REMOTE` set if a framing page may call it, and to `WareTrackClient` in `sdk/index.ts`. The last one is
    enforced: `COVERS_HOST_API` in that file stops compiling while the client lacks a method of the API.
 2. Add the `ToolSpec` to `VIEW_TOOLS` and a `case` to `callTool` that calls the host API and returns

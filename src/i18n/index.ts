@@ -93,6 +93,7 @@ export function restoreLang(fallback?: Lang): Lang {
 }
 
 export function t(text: string, params?: Record<string, string | number>): string {
-  const s = lang === 'en' ? text : (dictionaries.get(lang)?.[text] ?? text)
+  // English is the key, so its dictionary is empty unless a deployment has reworded something.
+  const s = dictionaries.get(lang)?.[text] ?? text
   return params ? s.replace(/\{(\w+)\}/g, (_, k: string) => String(params[k] ?? '')) : s
 }

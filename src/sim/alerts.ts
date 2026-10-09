@@ -63,6 +63,8 @@ export interface CustomAlert {
 export type AlertRule = (context: { world: typeof world; raise: (alert: CustomAlert) => void }) => void
 
 const customRules: AlertRule[] = []
+/** Rules that have already been reported as failing: alerts are worked out several times a second. */
+const reported = new WeakSet<AlertRule>()
 
 /** Adds a rule beside the built-in ones. Returns the function that removes it. */
 export function addAlertRule(rule: AlertRule): () => void {
@@ -139,7 +141,8 @@ export function computeAlerts(): Alert[] {
         },
       })
     } catch (error) {
-      console.error('[waretrack] an alert rule failed and was skipped', error)
+      if (!reported.has(rule)) console.error('[waretrack] an alert rule failed and is being skipped', error)
+      reported.add(rule)
     }
   }
 

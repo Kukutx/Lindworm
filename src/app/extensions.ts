@@ -1,6 +1,6 @@
 import { registerCarrier, registerProduct, type CarrierInput, type ProductInput } from '../data/catalog'
 import { addTool, type ToolHandler } from '../embed/tools'
-import { registerLanguage } from '../i18n'
+import { isLang, registerLanguage } from '../i18n'
 import type { ToolSpec } from '../protocol/tools'
 import { ALERT_RULES, addAlertRule, type AlertRule } from '../sim/alerts'
 import type { AppConfig } from './config'
@@ -57,10 +57,32 @@ export function applyConfigExtensions(config: Pick<AppConfig, 'catalog' | 'langu
   for (const [id, carrier] of Object.entries(config.catalog.carriers ?? {})) if (carrier?.name && carrier.color) registerCarrier(id, carrier)
   for (const [key, product] of Object.entries(config.catalog.products ?? {})) if (product?.name) registerProduct(key, product)
   for (const [code, language] of Object.entries(config.languages)) if (language) registerLanguage(code, language)
-  for (const [code, messages] of Object.entries(config.messages)) if (messages) registerLanguage(code, { messages })
+  // Rewording is for a language that exists; a new one is added under `languages`, with a label.
+  for (const [code, messages] of Object.entries(config.messages)) if (messages && isLang(code)) registerLanguage(code, { messages })
   for (const [name, value] of Object.entries(config.alerts)) {
     if (name in ALERT_RULES && typeof value === 'number' && Number.isFinite(value) && value >= 0) ALERT_RULES[name as keyof typeof ALERT_RULES] = value
   }
+}
+
+/**
+ * Loads the extension modules a deployment names in its config (`"extensions":
+ * ["./my-rules.js"]`). Each is an ES module whose default export is an
+ * extension function. They are fetched from where the app is served, or from
+ * wherever the URL says, so the config file decides what code runs: guard it
+ * as you guard the app. One that fails to load is reported and skipped.
+ */
+export async function loadExtensionModules(urls: readonly string[], load: (url: string) => Promise<{ default?: unknown }> = (url) => import(/* @vite-ignore */ url)) {
+  const loaded: Extension[] = []
+  for (const url of urls) {
+    try {
+      const module = await load(typeof document === 'undefined' ? url : new URL(url, document.baseURI).href)
+      if (typeof module.default === 'function') loaded.push(module.default as Extension)
+      else console.error(`[waretrack] the extension at ${url} has no default export to run`)
+    } catch (error) {
+      console.error(`[waretrack] the extension at ${url} could not be loaded and was skipped`, error)
+    }
+  }
+  return loaded
 }
 
 /** Runs the deployment's extension scripts. One that throws is reported and skipped; the view still starts. */

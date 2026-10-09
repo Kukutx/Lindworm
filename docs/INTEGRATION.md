@@ -10,9 +10,10 @@ and they are independent of each other.
 - [Part C](#part-c-use-it-from-an-mcp-client) is for an assistant that has no view at all: an MCP server over
   the same backend contract.
 
-The types quoted here are in `src/protocol/contract.ts` (Part A), `src/app/config.ts`, `src/embed/bridge.ts`,
-`src/embed/tools.ts` and `sdk/index.ts` (Part B), and `server/mcpCore.ts` (Part C). When this document and the
-code disagree, the code is right.
+The types quoted here are in `src/protocol/contract.ts` (Part A), `src/app/config.ts`, `src/embed/api.ts`,
+`src/protocol/tools.ts` and `sdk/index.ts` (Part B), and `server/mcpCore.ts` (Part C). When this document and
+the code disagree, the code is right. What a deployment can add of its own (carriers, products, languages,
+alert rules, tools) is in [EXTENDING.md](EXTENDING.md).
 
 ## Part A: backend contract
 
@@ -162,11 +163,12 @@ does not know is ignored.
 | Forklift | `FL-<nn>`, numbered across sites in order | `FL-07` |
 | Truck, shipment | Free; the backend's own | `TRK-2148`, `SHP-78448` |
 
-`carrier` should be one of the carrier ids in `src/data/catalog.ts` (`waretrack`, `nordline`, `cargoviva`,
-`bluepeak`) and `product` one of its product keys, because liveries and pallet looks are keyed on them. The
-view does not fail on anything else: a truck with an unknown carrier is drawn in the first carrier's livery,
-an inventory line with an unknown product is left out of the list, and each is reported once on the browser
-console (`src/sim/remote.ts`). Adding a carrier or a product to the catalogue is a client change.
+`carrier` and `product` are open strings. The view draws the ones in its catalogue: the built-in carriers
+(`waretrack`, `nordline`, `cargoviva`, `bluepeak`) and products in `src/data/catalog.ts`, plus any that the
+deployment has added through `catalog` in its config file, which needs no rebuild (see
+[EXTENDING.md](EXTENDING.md#carriers-and-products)). The view does not fail on anything still unknown: a
+truck with an unknown carrier is drawn in the first carrier's livery, an inventory line with an unknown
+product is left out of the list, and each is reported once on the browser console (`src/sim/remote.ts`).
 
 ### Stream messages
 
@@ -334,8 +336,8 @@ all: the client derives them from state (see [ARCHITECTURE.md](ARCHITECTURE.md#d
 | `VITE_WORLD_SOURCE=live` | Build time | Follow a backend by default in this build |
 | `VITE_API_BASE` | Build time | Base URL of the contract endpoints. Default `/api/v1`, the same origin as the app |
 
-The URL overrides the deployment config, which overrides the build; see [Configuration](#configuration).
-The base URL cannot be set from the URL of the page.
+For `source`, the deployment config wins over the URL, and the URL over the build; see
+[Configuration](#configuration). The base URL cannot be set from the URL of the page.
 
 Build-time settings are ordinary Vite environment variables, for example in a `.env.local` file:
 
@@ -352,9 +354,14 @@ npm run serve    # http://localhost:8787/?source=live      built app and referen
 npm run api      # http://localhost:8787/api/v1            the reference API alone
 ```
 
-The standalone server takes `--port` or `PORT` (default 8787), `--static` or `STATIC_DIR` (a folder of static
-files to serve as well, none by default) and `CORS_ORIGIN` (the value of `Access-Control-Allow-Origin`,
-default `*`).
+The standalone server takes these options, as flags or environment variables:
+
+| Flag | Environment variable | Default | Effect |
+| --- | --- | --- | --- |
+| `--port` | `PORT` | 8787 | Port to listen on |
+| `--static` | `STATIC_DIR` | none | A folder of static files to serve as well, such as `dist` |
+| `--frame-ancestors` | `FRAME_ANCESTORS` | not sent | Who may put the app in a frame, as a CSP source list; see [Origin trust](#origin-trust) |
+| | `CORS_ORIGIN` | `*` | The value of `Access-Control-Allow-Origin` on the API |
 
 If the backend is on another origin it must allow cross-origin `GET` requests and a `POST` with
 `Content-Type: application/json`, which is preflighted. The client sends no cookies, tokens or other
@@ -447,8 +454,9 @@ backend without any network, which is also a convenient way to test a backend ad
   real seconds (`SECONDS_PER_SIM_MINUTE` in `src/sim/world.ts`), which is the rate the reference backend
   runs at. The same constant converts `etaMinutes` into a position along the approach road. A backend that
   runs in real time needs that constant changed.
-- **Carriers and products.** The sets the view can draw are fixed in `src/data/catalog.ts`. Others are shown
-  with the fallbacks described under [Identifiers](#identifiers).
+- **Carriers and products.** The contract carries their ids only. Names, liveries and pallet looks come from
+  the view's catalogue, which a deployment extends in its config file; anything not in it is shown with the
+  fallbacks described under [Identifiers](#identifiers).
 
 ## Part B: embedding
 
@@ -467,7 +475,7 @@ come from four places, each overriding the one before:
 | 1. Defaults | Built in | | Everything on, the demo, `/api/v1`, brand "WareTrack" |
 | 2. Build | `VITE_WORLD_SOURCE`, `VITE_API_BASE`, `VITE_EMBED_ORIGINS` | `npm run build` | Source, API base, trusted origins |
 | 3. Deployment | `waretrack.config.json` beside `index.html`, or a `window.WARETRACK_CONFIG` object set before the app loads | Each page load | Every field below |
-| 4. URL | `?source=`, `?ui=`, `?features=`, `?stats` | Each page load | Source, `ui` preset, features to switch off, the frame-rate readout |
+| 4. URL | `?source=`, `?ui=`, `?features=`, `?quality=`, `?stats` | Each page load | Source where the deployment has not set it, less interface, features to switch off, rendering quality, the frame-rate readout |
 
 The deployment config is the layer to use for anything that differs per customer or per environment, because
 it needs no rebuild. The app fetches `waretrack.config.json` once at start-up, before anything is drawn. A
@@ -494,7 +502,9 @@ the build. To start from the example, save a copy as `waretrack.config.json` in 
   "sites": {
     "WH-01": { "name": "Riverside Hub", "address": "12 Riverside Dr, Newark NJ" }
   },
-  "embedOrigins": ["https://erp.example.com"]
+  "embedOrigins": ["https://erp.example.com"],
+  "quality": "auto",
+  "alerts": { "batteryWarning": 25 }
 }
 ```
 
@@ -504,16 +514,44 @@ Every field is optional:
 | --- | --- | --- |
 | `brand.name` | string | Product name in the top bar and the page title. The logo mark and the lettering painted in the scene do not change |
 | `user` | `{ name, role? }` or `null` | Who the account chip in the top bar shows. `null` hides the chip. The default is a placeholder |
-| `language` | `en`, `zh` | Starting language. Used only if the reader has not already chosen one in this browser |
+| `language` | `en`, `zh`, or a code added under `languages` | Starting language. Used only if the reader has not already chosen one in this browser |
 | `theme` | `light`, `dark` | Starting theme, on the same condition |
 | `source` | `demo`, `live` | Run the demo, or follow a backend |
 | `apiBase` | string | Base URL of the backend contract. Overrides `VITE_API_BASE` |
 | `ui` | `full`, `compact`, `none` | Default [preset](#presets) |
 | `features` | `{ name: boolean }` | Switches features off; see below |
-| `sites` | `{ "WH-01": { name?, address?, kind? } }` | Display names of the sites, which are the customer's |
+| `sites` | `{ "WH-01": { name?, address?, kind?, enabled? } }` | Display names of the sites, which are the customer's, and `"enabled": false` for a site the deployment does not have; see [Sites](#sites) |
 | `embedOrigins` | string array | Origins allowed to drive the view from a frame, added to those in `VITE_EMBED_ORIGINS` |
+| `quality` | `auto`, `high`, `medium`, `low` | Rendering tier. `auto`, the default, adapts to the device; a tier name pins it. `?quality=` overrides it for one page load. See [PERFORMANCE.md](PERFORMANCE.md) |
+| `catalog` | `{ carriers: { id: {...} }, products: { key: {...} } }` | Carriers and products of the deployment's own, beside the built-in ones |
+| `languages` | `{ code: { label?, locale?, messages? } }` | Languages beyond English and Chinese |
+| `messages` | `{ code: { "English string": "replacement" } }` | Rewording for a language that exists |
+| `alerts` | `{ name: number }` | Thresholds of the built-in alert rules |
+| `extensions` | array of URLs | ES modules loaded at start-up, each default-exporting an extension function. See [EXTENDING.md](EXTENDING.md#loading-a-script) |
 
-Values the app does not recognise are ignored.
+Values the app does not recognise are ignored. The last four fields, what each accepts and what is checked,
+are described in [EXTENDING.md](EXTENDING.md).
+
+#### Sites
+
+The build knows five sites, `WH-01` to `WH-05`. `sites` renames them and switches off the ones a deployment
+does not have:
+
+```json
+{ "sites": { "WH-02": { "name": "Suzhou DC" }, "WH-04": { "enabled": false } } }
+```
+
+A site that is switched off is gone for every part of the view. Its block is drawn as ordinary city; the
+world is built without its docks, forklifts, trucks and pallets; the site selector, minimap, KPI cards,
+network overview, tour and search do not include it; `?site=` and `?inside=` for it are ignored; and
+`goToSite()` and `enterSite()` return `false` for it. The view opens on the first site that remains.
+
+The other sites and their entities keep their ids, so a backend's ids keep their meaning: forklift and
+pallet numbering skips the missing sites. Messages from a backend about a switched-off site are ignored.
+Switching every site off keeps them all.
+
+Sites cannot be added, moved or given another layout from the config file; see
+[EXTENDING.md](EXTENDING.md#what-cannot-be-extended-without-changing-the-source-yet).
 
 #### Features
 
@@ -560,7 +598,8 @@ A feature is on only if every layer leaves it on:
 | `none` | `interior`, `actions` | A host that draws its own interface and drives the view through the API. Nothing is drawn over the scene at all |
 
 Camera and navigation shortcuts work under every preset. `M`, `T` and `I` follow the `minimap`, `tour` and
-`interior` features, so under `compact` and `none` the first two do nothing.
+`interior` features, so under `compact` and `none` the first two do nothing. `?` opens a card that lists the
+shortcuts the deployment offers; it is part of the interface layer, so it is not shown under `none`.
 
 #### What the URL can and cannot do
 
@@ -612,13 +651,14 @@ never an error.
 | `tab` | `docks`, `forklifts`, `trucks`, `timeline` | Tab of the operations panel |
 | `lens` | `iso` or `isometric`; `persp` or `perspective` | Camera lens. Perspective is the default |
 | `inside` | `WH-01` to `WH-05` | Open inside a building |
-| `lang` | `en`, `zh` | Interface language |
+| `lang` | `en`, `zh`, or a language the deployment has added | Interface language |
 | `theme` | `light`, `dark` | Theme |
 | `tour` | present, `1` or `true` | Start the unattended tour |
 | `ui` | `full`, `compact`, `none` | Preset; see [Presets](#presets) |
 | `features` | `-name,-name` | Features to switch off; see [Features](#features) |
 | `source` | `live`, `demo` | Follow a backend, or run the demo |
-| `stats` | present | Show the frame-rate readout (not under `ui=none`) |
+| `quality` | `auto`, `high`, `medium`, `low` | Rendering tier for this page load; see [PERFORMANCE.md](PERFORMANCE.md) |
+| `stats` | present | Show the frame-rate readout, with the tier in force and the time to the first frame (not under `ui=none`) |
 
 While the page is open the view keeps `site`, `view`, `select`, `tab`, `lens` and `inside` in the address bar
 up to date with `history.replaceState`, and leaves every other parameter as it was. Language and theme are
@@ -632,7 +672,9 @@ stored in the browser, then the deployment config, then the browser's language a
 
 `sdk/index.ts` is what a host page loads instead of writing `postMessage` by hand: one ES module with no
 dependencies. `npm run build` writes it to `dist/sdk/waretrack-embed.js`, next to the app, so a deployment of
-the view also serves the script that embeds it at `/sdk/waretrack-embed.js`.
+the view also serves the script that embeds it at `/sdk/waretrack-embed.js`. Its type declarations are
+written beside it: `dist/sdk/waretrack-embed.d.ts`, which re-exports the generated files under
+`dist/sdk/types/`.
 
 ```html
 <div id="yard" style="height: 480px"></div>
@@ -653,8 +695,10 @@ Things to know before relying on it:
 
 - The host page's origin still has to be one the view trusts; see [Origin trust](#origin-trust). If it is
   not, `ready` rejects after the timeout with a message that says so.
-- No type declarations are emitted yet: there is no `.d.ts` beside the built file. The types are in
-  `sdk/index.ts`.
+- For TypeScript, keep `waretrack-embed.d.ts` and the `types/` folder next to `waretrack-embed.js` when
+  copying the SDK somewhere, since the first refers to the second. Inside this repository's package the
+  pair is also reachable as `waretrack/sdk` through the `exports` field of `package.json`; the package is
+  marked private and is not published to a registry.
 - The built file exists only after a build. Under `npm run dev`, import `/sdk/index.ts` instead, as
   `embed-demo.html` does.
 - A page on another origin can import the module only if the server sends CORS headers for it. The reference
@@ -678,14 +722,16 @@ height. Each option becomes a URL parameter of the view:
 | `network` | boolean | Open on the network overview |
 | `inside` | site id | Open inside a building |
 | `select` | `{ kind, id }` | Open with something selected |
-| `lang`, `theme` | `en`/`zh`, `light`/`dark` | Language and theme |
+| `lang` | `en`, `zh`, or a language the deployment has added | Language |
+| `theme` | `light`, `dark` | Theme |
 | `lens` | `perspective`, `isometric` | Camera lens |
 | `disable` | array of feature names | Features to switch off, for example `['kpi', 'actions']`. A host can only take features away |
 | `timeout` | milliseconds | How long `ready` waits for the view. Default 20 000 |
 | `title` | string | The frame's `title`. Default "WareTrack" |
 
 Of `network`, `inside`, `select` and `site`, the first one given in that order is used. `viewUrl(options)`
-returns the URL without creating anything.
+returns the URL without creating anything. There is no option for the rendering tier; add `?quality=low`
+to `src` itself, whose own parameters are kept.
 
 #### `WareTrackClient`
 
@@ -734,7 +780,8 @@ another name.
 
 ### The host API
 
-The SDK is a wrapper around one small API (`HostApi` in `src/embed/bridge.ts`). In the page that runs the
+The SDK is a wrapper around one small API. Its types are in `src/embed/api.ts`, a file of types only, and
+its implementation is in `src/embed/bridge.ts`. In the page that runs the
 view it is `window.WareTrack`, installed when the app mounts. From a framing page it is the same methods over
 [postMessage](#the-postmessage-protocol), except `on`, which is replaced by events posted to the parent.
 
@@ -745,14 +792,14 @@ view it is `window.WareTrack`, installed when the app mounts. From a framing pag
 | `select(ref)` | `boolean` | Selects an entity and flies to it. `ref` is `{ kind, id }`; `null` clears the selection. Returns `false` if the entity does not exist. Selecting a site goes to that site |
 | `goToSite(id)` | `boolean` | Flies to a site's home view. `false` for an unknown id |
 | `showNetwork()` | nothing | Zooms out to the network overview |
-| `setLanguage(lang)` | nothing | `'en'` or `'zh'`. Anything else is ignored |
+| `setLanguage(lang)` | nothing | `'en'`, `'zh'`, or a language the deployment has added. Anything else is ignored |
 | `setTheme(theme)` | nothing | `'light'` or `'dark'`. Anything else is ignored |
 | `setLens(lens)` | nothing | `'perspective'` or `'isometric'`. Anything else is ignored |
-| `enterSite(id)` | `boolean` | Steps inside a site's building. `false` for an unknown id |
+| `enterSite(id)` | `boolean` | Steps inside a site's building. `false` for an unknown id, and when the `interior` feature is off |
 | `exitSite()` | nothing | Steps back out to the yard |
-| `setTour(on)` | nothing | Starts or stops the unattended tour |
+| `setTour(on)` | nothing | Starts or stops the unattended tour. Starting does nothing when the `tour` feature is off |
 | `command(command)` | `Promise<CommandResult>` | Sends an operator command (the `Command` type from Part A) to whoever owns the world, exactly as the detail cards do. In a read-only view it resolves with `{ ok: false, reason: 'forbidden' }` |
-| `tools()` | `ToolSpec[]` | The API as tool definitions for a language model; see [Tools for an assistant](#tools-for-an-assistant) |
+| `tools()` | `ToolSpec[]` | The API as tool definitions for a language model; see [Tools for an assistant](#tools-for-an-assistant). A read-only view leaves out the tools whose effect is `operation` |
 | `callTool(name, input)` | `Promise<ToolResult>` | Runs one of those tools |
 | `on(event, handler)` | unsubscribe function | Subscribes to an event. In-page only |
 
@@ -796,9 +843,9 @@ interface StateSummary {
   clockMinutes: number   // the same in minutes since midnight
   source: 'demo' | 'live'
   link: string           // demo | connecting | live | offline
-  language: 'en' | 'zh'
+  language: string       // 'en', 'zh', or a language the deployment has added
   theme: 'light' | 'dark'
-  view: { site: SiteId; network: boolean; inside: SiteId | null; selection: EntityRef | null }
+  view: { site: SiteId; network: boolean; inside: SiteId | null; selection: EntityRef | null; graphics: 'ok' | 'lost' | 'failed' }
   sites: { id; name; kind; fillPercent; stock; capacity; docksBusy; docksTotal; trucksOnSite; trucksInbound; alerts }[]
   docks: { id; site; label; closed; truck }[]
   trucks: { id; site; dock; carrier; flow; status; held; palletsDone; palletsTotal; minutesLeft }[]
@@ -818,7 +865,12 @@ Notes on the values:
   `drop`, `back` or `toCharger`. Treat anything other than `charging` and `toCharger` as working.
 - `sites[].alerts` counts warnings and criticals, not notices.
 - `alerts[].text` is worded in the current interface language. `code` and `severity` (`critical`, `warning`,
-  `info`) are stable. `since` is `"HH:MM"`.
+  `info`) are stable. `since` is `"HH:MM"`. An alert raised by a rule the deployment added has the code
+  `custom` and an id that starts with `custom:`.
+- `view.graphics` says whether the 3D scene is being drawn: `ok`; `lost` while the graphics context is lost
+  and the view is waiting for the browser to restore it; `failed` after the scene threw an error and was
+  replaced by a notice, and in a browser with no WebGL at all, which shows an explanation in place of the
+  scene. A host can use it to tell its user why the picture is not there.
 
 An abbreviated example:
 
@@ -831,7 +883,7 @@ An abbreviated example:
   "link": "demo",
   "language": "en",
   "theme": "light",
-  "view": { "site": "WH-03", "network": false, "inside": null, "selection": { "kind": "truck", "id": "TRK-2148" } },
+  "view": { "site": "WH-03", "network": false, "inside": null, "selection": { "kind": "truck", "id": "TRK-2148" }, "graphics": "ok" },
   "sites": [
     { "id": "WH-01", "name": "Riverside Hub", "kind": "Depot", "fillPercent": 78, "stock": 1410, "capacity": 1800, "docksBusy": 2, "docksTotal": 2, "trucksOnSite": 2, "trucksInbound": 0, "alerts": 1 }
   ],
@@ -926,13 +978,31 @@ would let any page that frames the view name itself as trusted. A trusted origin
 access to `waretrack.config.json` on the server accordingly.
 
 The bridge decides who may *talk* to the view. It does not decide who may *display* it. To stop other sites
-from framing the view at all, serve the built app with a `Content-Security-Policy` header as well:
+from framing the view at all, the pages have to be served with a `Content-Security-Policy` header, which the
+browser enforces:
 
 ```
 Content-Security-Policy: frame-ancestors 'self' https://erp.example.com https://crm.example.com
 ```
 
-The reference server does not set this header; add it in whatever serves `dist/` in production.
+The standalone reference server sends this header when it is told who may frame the app, with
+`--frame-ancestors` or the `FRAME_ANCESTORS` environment variable:
+
+```bash
+node dist-api/standalone.js --static dist --frame-ancestors "'self' https://erp.example.com"
+```
+
+- The value is a CSP source list, separated by spaces or commas. Each entry is `'self'`, `'none'`, `*`, or an
+  `http://` or `https://` origin, which may contain `*` and a port.
+- Without the option the header is not sent, and anyone may frame the app.
+- If any entry is not a valid source, the server sends `frame-ancestors 'none'` instead, so that a mistake
+  closes the door and does not open it. It says so on the console at start-up.
+- The header goes on pages (`.html` files, including the app shell served for deep links). The server also
+  sends `X-Content-Type-Options: nosniff` on every static file and `Referrer-Policy: no-referrer` on pages.
+
+The list of frame ancestors and the list of trusted origins are separate settings and usually name the same
+hosts: the first is enforced by the browser before the view loads, the second by the view for each message.
+Behind another web server, set the header there.
 
 ### Handshake
 
@@ -1023,6 +1093,8 @@ interface ToolSpec {
 type ToolResult = { ok: true; result: unknown } | { ok: false; error: string }
 ```
 
+Both types are in `src/protocol/tools.ts` and are exported by the SDK.
+
 `effect` says what calling the tool does, so that a host can decide what needs a person's say-so:
 
 | `effect` | Meaning |
@@ -1051,6 +1123,12 @@ The tools (`VIEW_TOOLS` in `src/embed/tools.ts` and `OPERATION_TOOLS` in `src/pr
 `kind` is one of `site`, `truck`, `forklift`, `pallet`, `dock`, `charger`, `container`; `site` is one of
 `WH-01` to `WH-05`. `find` searches sites, trucks, docks, forklifts, pallets and containers; it is the same
 search as the search box (`src/sim/search.ts`).
+
+The schemas list all five site ids whichever sites the deployment has. A `go_to_site` call for a site that
+is switched off answers `unknown site`, and `enter_building` answers `cannot step inside that site`.
+
+A deployment can add tools of its own beside these twelve, with a script; they are listed, checked and run
+in the same way. See [EXTENDING.md](EXTENDING.md#a-tool).
 
 How `callTool` behaves:
 

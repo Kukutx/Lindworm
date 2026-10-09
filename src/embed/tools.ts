@@ -1,3 +1,4 @@
+import { has } from '../app/config'
 import { OPERATION_TOOLS, ToolInputError, checkInput, toCommand, type ToolResult, type ToolSpec } from '../protocol/tools'
 import { searchWorld } from '../sim/search'
 import type { EntityKind } from '../types'
@@ -86,6 +87,8 @@ export async function callTool(api: HostApi, name: string, input: unknown): Prom
       return answer.ok ? { ok: true, result: 'accepted; the change will appear in get_state shortly' } : { ok: false, error: `rejected: ${answer.reason}` }
     }
     const a = checkInput(spec, input)
+    // Read-only means read-only: an added tool that changes the yard is refused like the built-in ones.
+    if (spec.effect === 'operation' && !has('actions')) return { ok: false, error: 'rejected: forbidden' }
     const handler = custom.get(name)
     if (handler) return { ok: true, result: (await handler(a, api)) ?? null }
     switch (name) {

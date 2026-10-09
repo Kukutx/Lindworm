@@ -310,6 +310,13 @@
           "description": "Percent of capacity."
         }
       }
+    },
+    "extensions": {
+      "type": "array",
+      "description": "ES modules to load at start-up, each default-exporting a function that receives the extension API. Relative URLs are resolved from the page.",
+      "items": {
+        "type": "string"
+      }
     }
   }
 }

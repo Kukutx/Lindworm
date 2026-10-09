@@ -20,10 +20,20 @@ to the product that embeds the view. The sections below say what each part does 
 - It keeps everything in memory and applies no rate limiting. The only request limit is a 16 KiB cap on a
   command body.
 
-One thing it does take care of: when the standalone server also serves the built app (`--static`), the
-mapping from a request path to a file (`resolveStatic` in `server/static.ts`) never returns a path outside
-the served folder. Traversal and encoded-traversal paths fall back to `index.html`, and
-`server/static.test.ts` covers this.
+What it does take care of, when the standalone server also serves the built app (`--static`):
+
+- The mapping from a request path to a file (`resolveStatic` in `server/static.ts`) never returns a path
+  outside the served folder. Traversal and encoded-traversal paths fall back to `index.html`.
+- Every static file is sent with `X-Content-Type-Options: nosniff`, and every page with
+  `Referrer-Policy: no-referrer` (`securityHeaders` in the same file).
+- Started with `--frame-ancestors "<CSP source list>"`, or with `FRAME_ANCESTORS` set, it sends
+  `Content-Security-Policy: frame-ancestors ...` on pages, so the browser refuses to show the app in a frame
+  on any other site. A list that contains anything that is not a valid source is not passed on: the server
+  sends `frame-ancestors 'none'` instead and says so at start-up, so a mistake in the list closes the door
+  and does not open it. Without the option no such header is sent and anyone may frame the app.
+
+`server/static.test.ts` covers all three. These headers are on static files only, not on the API's
+responses.
 
 Do not deploy the reference backend as it is on a network you do not control. A production backend
 implements the same routes (see [docs/INTEGRATION.md](docs/INTEGRATION.md)) over its own records and adds
@@ -43,7 +53,10 @@ trusted of the three.
 - A URL can choose the data source (`?source=demo` or `?source=live`) only where the deployment config does
   not set `source`. A deployment that must never show demo data should set `"source": "live"`.
 - A feature that is off is off for every caller: the buttons, the keyboard, the URL, a host page and an
-  assistant's tools all go through the same check.
+  assistant's tools all go through the same check. The same holds for a site the deployment has switched
+  off: nothing lists it or accepts it.
+- A URL can choose the rendering quality (`?quality=`), including a higher tier than the deployment config
+  asks for. That costs only the viewer's own machine.
 - `waretrack.config.json` can list trusted origins and so decides who may drive the view. Protect write
   access to it as you would protect the application's code. The same goes for anything that can set
   `window.WARETRACK_CONFIG` before the app loads.
@@ -75,9 +88,10 @@ The signed-in user shown in the top bar is a label taken from the configuration.
   is read-only. Treat the list of trusted origins as a list of parties allowed to operate the yard.
 - The SDK client (`sdk/index.ts`) sends only to the origin of the frame it was given and accepts messages
   only from that frame and that origin.
-- The bridge does not stop other sites from displaying the view in a frame. If that matters, serve the built
-  app with a `Content-Security-Policy: frame-ancestors` header that names the allowed hosts. The reference
-  server does not set one.
+- The bridge does not stop other sites from displaying the view in a frame. If that matters, serve the pages
+  with a `Content-Security-Policy: frame-ancestors` header that names the allowed hosts. The reference server
+  sends one when started with `--frame-ancestors` or `FRAME_ANCESTORS` (see above); behind another web
+  server, set it there. The list of frame ancestors and the list of trusted origins are separate settings.
 - Development builds expose the world and the store on `window.__wt` for debugging. Production builds do not.
 
 ## Tools and assistants
@@ -86,7 +100,28 @@ The signed-in user shown in the top bar is a label taken from the configuration.
 `view` or `operation`. Operation tools send operator commands. The view does not ask anyone for confirmation
 and does not know who is asking; a host that connects a model should ask a person before running a tool
 whose effect is `operation`, and should treat the model's tool input as untrusted. `callTool` checks input
-against the tool's schema and never executes anything other than the fixed set of tools.
+against the tool's schema and never executes anything other than the built-in tools and the tools the
+deployment itself added.
+
+A read-only view leaves operation tools out of `tools()`, and refuses the built-in ones if they are called
+all the same. A tool that a deployment added is run when called by name whatever its declared effect, so its
+handler must make any change through `command()`, which a read-only view refuses.
+
+## The config file and extension scripts are trusted
+
+`waretrack.config.json` and the scripts on `window.WARETRACK_EXTENSIONS` are the deployment's own data and
+code (see [docs/EXTENDING.md](docs/EXTENDING.md)). The view treats them as such:
+
+- An extension script runs in the page with the same privileges as the app. It can read the whole world,
+  register tools that an assistant will call, and do anything else a script on that origin can do. There is
+  no sandbox and no permission model for extensions.
+- The config file can name trusted origins, switch read-only mode off, and change what the interface says.
+  Text from it is shown as text, not as markup.
+- The checks the view applies to both are for mistakes, not for hostile input: a carrier without a usable
+  colour is left out, an extension that throws is skipped.
+
+Protect write access to the config file, to `index.html` and to any extension script as you would protect
+the application's own code. Do not build either from input you do not control.
 
 ## The MCP server
 
