@@ -1,4 +1,4 @@
-import type { Command, Feed, Sequenced } from '../protocol/contract'
+import type { Command, CommandResult, Feed, Sequenced } from '../protocol/contract'
 import { applyCommand } from './commands'
 import { applyMessage, applySnapshot } from './remote'
 import { primeWorld, stepWorld } from './simulation'
@@ -12,7 +12,8 @@ import { world } from './world'
  *
  *   - `start()` runs once before the first frame.
  *   - `step(dt)` runs every frame and moves the world on by `dt` seconds.
- *   - `command(c)` carries an operator action to whoever is in charge.
+ *   - `command(c)` carries an operator action to whoever is in charge and
+ *     resolves with whether it was accepted.
  *
  * Two sources ship: `demoSource`, where the built-in simulation decides
  * everything, and `createLiveSource(feed)`, where a backend decides and the
@@ -24,7 +25,9 @@ export interface WorldSource {
   readonly live: boolean
   start(): void
   step(dt: number): void
-  command(c: Command): void
+  command(c: Command): Promise<CommandResult>
+  /** Stops listening to a backend. The demo has nothing to stop. */
+  stop?(): void
 }
 
 /** Built-in simulation: trucks, forklifts and stock evolve on their own. */
@@ -33,7 +36,7 @@ export const demoSource: WorldSource = {
   live: false,
   start: primeWorld,
   step: stepWorld,
-  command: applyCommand,
+  command: (c) => Promise.resolve(applyCommand(c)),
 }
 
 /** Follows a backend through a feed, resynchronising from a snapshot whenever the link comes up. */
@@ -64,22 +67,26 @@ export function createLiveSource(feed: Feed): WorldSource {
       })
   }
 
+  let unsubscribe: (() => void) | undefined
+
   return {
     name: 'live',
     live: true,
     start() {
       world.authority = 'remote'
       world.link = 'connecting'
-      feed.subscribe(receive, (up) => {
+      unsubscribe = feed.subscribe(receive, (up) => {
         if (up) sync()
         else world.link = 'offline'
       })
     },
-    step: stepWorld,
-    command(c) {
-      // the outcome comes back on the stream; a failed send just leaves things as they were
-      feed.send(c).catch(() => {})
+    stop() {
+      unsubscribe?.()
+      unsubscribe = undefined
     },
+    step: stepWorld,
+    // The change itself comes back on the stream; this only says whether it was accepted.
+    command: (c) => feed.send(c).catch((): CommandResult => ({ ok: false, reason: 'network' })),
   }
 }
 

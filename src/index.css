@@ -8,7 +8,9 @@
   --color-mute: #6f7890;
   --color-faint: #9aa2b6;
   --color-line: #e8ebf3;
+  --color-line-2: #dfe3ee;
   --color-tile: #f1f4fb;
+  --color-card: #ffffff;
   --color-brand: #2f5cea;
   --color-brand-600: #2650d8;
   --color-brand-50: #e9efff;
@@ -45,6 +47,16 @@ body {
 @layer components {
   .tnum {
     font-variant-numeric: tabular-nums;
+  }
+
+  /* Busy mark inside a button that is waiting for an answer. */
+  .spinner {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    border: 1.6px solid currentColor;
+    border-right-color: transparent;
+    animation: spin 0.7s linear infinite;
   }
 
   /* Floating glass card used by every panel. */
@@ -249,4 +261,10 @@ body {
 .thin-scroll::-webkit-scrollbar-thumb {
   background: #d5daea;
   border-radius: 9px;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }

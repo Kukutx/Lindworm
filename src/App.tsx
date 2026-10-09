@@ -5,6 +5,7 @@ import { KpiCards } from './components/ui/KpiCards'
 import { MiniMap } from './components/ui/MiniMap'
 import { OpsPanel } from './components/ui/OpsPanel'
 import { ShipmentTracker } from './components/ui/ShipmentTracker'
+import { Toasts } from './components/ui/Toasts'
 import { TopBar } from './components/ui/TopBar'
 import { SITE_ORDER } from './data/sites'
 import { useUiScale } from './hooks/useUiScale'
@@ -125,6 +126,7 @@ export default function App() {
         <MiniMap />
         <ShipmentTracker />
         <OpsPanel />
+        <Toasts />
       </div>
     </div>
   )

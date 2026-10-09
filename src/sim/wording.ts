@@ -1,6 +1,7 @@
 import { CARRIERS, PRODUCTS } from '../data/catalog'
 import { SITES } from '../data/sites'
 import { t } from '../i18n'
+import type { RejectReason } from '../protocol/contract'
 import type { CarrierId, Charger, Dock, EntityRef, Forklift, OpsEvent, ProductKey, SiteId, Truck } from '../types'
 import { dockLabel, dockTruck, fmtClock, truckMinutesLeft } from './view'
 import { findCharger, findContainer, findDock, findForklift, findPallet, findTruck, world } from './world'
@@ -185,5 +186,19 @@ export function eventText(e: OpsEvent): string {
       return t('{forklift} stood down to recharge · {site}', p)
     case 'forklift.recall':
       return t('{forklift} back on call · {site}', p)
+  }
+}
+
+/** Why the world's owner said no to an operator action. */
+export function rejectText(reason: RejectReason): string {
+  switch (reason) {
+    case 'not_found':
+      return t('That is no longer on site')
+    case 'invalid_state':
+      return t('Not possible right now — its status has changed')
+    case 'network':
+      return t('Could not reach the backend — nothing was changed')
+    default:
+      return t('The request was not understood')
   }
 }

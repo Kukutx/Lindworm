@@ -12,7 +12,8 @@ import type { CarrierId, EntityRef, ProductKey, SiteId } from '../types'
  *
  *   GET  /api/v1/snapshot   → Snapshot           full state, sent on connect and after a reconnect
  *   GET  /api/v1/stream     → SSE of Message      one JSON message per `data:` line
- *   POST /api/v1/commands   ← Command            operator actions; the result arrives on the stream
+ *   POST /api/v1/commands   ← Command            operator actions → CommandResult (200 accepted,
+ *                                                404/409/400 rejected); the change arrives on the stream
  *
  * Every message is a whole entity ("here is truck X as it stands now"), never
  * a field-level diff, so messages are idempotent and may be replayed or
@@ -159,10 +160,29 @@ export type Command =
   | { type: 'truck.departNow'; truckId: string }
   | { type: 'forklift.setResting'; forkliftId: string; resting: boolean }
 
+/**
+ * Why a command was not carried out.
+ *
+ *   not_found      the dock, truck or forklift does not exist (any more)
+ *   invalid_state  it exists, but the action does not apply right now
+ *                  (holding a truck that is already on its bay, say)
+ *   invalid        the request itself is malformed
+ *   network        never reached the backend — produced by the client, not sent by a server
+ */
+export type RejectReason = 'not_found' | 'invalid_state' | 'invalid' | 'network'
+
+/**
+ * The answer to a command. `ok` means "accepted", not "done": the change
+ * itself still arrives on the stream. Asking for a state that already holds
+ * (closing a closed bay) is accepted, so a retried command is harmless.
+ */
+export type CommandResult = { ok: true } | { ok: false; reason: RejectReason }
+
 /** A connection to a backend, whatever the transport. */
 export interface Feed {
   snapshot(): Promise<Snapshot>
   /** Starts delivering messages; returns a function that stops. `onLink` reports connection changes. */
   subscribe(onMessage: (m: Sequenced) => void, onLink?: (up: boolean) => void): () => void
-  send(command: Command): Promise<void>
+  /** Rejects only when the backend could not be reached. */
+  send(command: Command): Promise<CommandResult>
 }

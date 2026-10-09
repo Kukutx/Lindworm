@@ -2,6 +2,7 @@ import {
   API_VERSION,
   type ChargerState,
   type Command,
+  type CommandResult,
   type DockState,
   type ForkliftState,
   type Message,
@@ -98,7 +99,7 @@ export interface MockBackend {
   snapshot(): Snapshot
   /** Everything that changed since the last call, as contract messages. */
   poll(): Sequenced[]
-  command(c: Command): void
+  command(c: Command): CommandResult
 }
 
 export function createMockBackend(): MockBackend {

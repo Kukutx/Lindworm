@@ -6,10 +6,18 @@ import { isMoving, poseOf, siteOf, type Pose } from '../sim/view'
 import { world } from '../sim/world'
 import type { EntityRef, SiteId } from '../types'
 
-export type OpsTab = 'docks' | 'forklifts' | 'trucks'
+export type OpsTab = 'docks' | 'forklifts' | 'trucks' | 'timeline'
 /** Simulation rate: 0 pauses the world, the camera and panels stay live. */
 export type SimSpeed = 0 | 1 | 2 | 4
 export type Projection = 'perspective' | 'isometric'
+export type Theme = 'light' | 'dark'
+
+/** A short message that slides in and leaves by itself. */
+export interface Toast {
+  id: number
+  text: string
+  tone: 'red' | 'amber' | 'green' | 'blue'
+}
 
 interface UIState {
   activeSite: SiteId
@@ -22,6 +30,12 @@ interface UIState {
   mapOpen: boolean
   projection: Projection
   lang: Lang
+  theme: Theme
+  /** Roofs lifted off, so the racking inside each building shows. */
+  xray: boolean
+  /** Unattended tour: the camera visits each site in turn until someone touches the view. */
+  tour: boolean
+  toasts: Toast[]
   /** Bumped a few times a second so panels re-read the live simulation. */
   tick: number
   select: (ref: EntityRef | null, fly?: boolean) => void
@@ -35,6 +49,12 @@ interface UIState {
   toggleMap: () => void
   toggleProjection: () => void
   setLang: (lang: Lang) => void
+  setTheme: (theme: Theme) => void
+  setProjection: (projection: Projection) => void
+  toggleXray: () => void
+  setTour: (tour: boolean) => void
+  toast: (text: string, tone?: Toast['tone']) => void
+  dismissToast: (id: number) => void
   toggleFollow: () => void
   focusSelection: () => void
   bump: () => void
@@ -48,6 +68,25 @@ const readFlag = (key: string) => {
     return false
   }
 }
+const writeFlag = (key: string, on: boolean) => {
+  try {
+    localStorage.setItem(key, on ? '1' : '0')
+  } catch {
+    // private mode: the preference just does not persist
+  }
+}
+
+function initialTheme(): Theme {
+  try {
+    const saved = localStorage.getItem('waretrack.theme')
+    if (saved === 'light' || saved === 'dark') return saved
+  } catch {
+    // no storage: fall through to the system preference
+  }
+  return typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+}
+
+let toastId = 0
 const same = (a: EntityRef | null, b: EntityRef | null) => a?.kind === b?.kind && a?.id === b?.id
 
 /** Zoom used when the camera closes in on a single object. */
@@ -64,6 +103,10 @@ export const useStore = create<UIState>((set, get) => ({
   mapOpen: readFlag('waretrack.map'),
   projection: readFlag('waretrack.isometric') ? 'isometric' : 'perspective',
   lang: getLang(),
+  theme: initialTheme(),
+  xray: false,
+  tour: false,
+  toasts: [],
   tick: 0,
 
   select: (ref, fly = true) => {
@@ -117,11 +160,7 @@ export const useStore = create<UIState>((set, get) => ({
 
   toggleMap: () => {
     const mapOpen = !get().mapOpen
-    try {
-      localStorage.setItem('waretrack.map', mapOpen ? '1' : '0')
-    } catch {
-      // private mode: the preference just does not persist
-    }
+    writeFlag('waretrack.map', mapOpen)
     set({ mapOpen })
   },
 
@@ -131,15 +170,36 @@ export const useStore = create<UIState>((set, get) => ({
     set({ follow: !follow })
   },
 
-  toggleProjection: () => {
-    const projection: Projection = get().projection === 'perspective' ? 'isometric' : 'perspective'
+  toggleProjection: () => get().setProjection(get().projection === 'perspective' ? 'isometric' : 'perspective'),
+
+  setProjection: (projection) => {
+    writeFlag('waretrack.isometric', projection === 'isometric')
+    set({ projection })
+  },
+
+  setTheme: (theme) => {
     try {
-      localStorage.setItem('waretrack.isometric', projection === 'isometric' ? '1' : '0')
+      localStorage.setItem('waretrack.theme', theme)
     } catch {
       // private mode: the preference just does not persist
     }
-    set({ projection })
+    set({ theme })
   },
+
+  toggleXray: () => set((s) => ({ xray: !s.xray })),
+
+  setTour: (tour) => {
+    if (get().tour !== tour) set({ tour })
+  },
+
+  toast: (text, tone = 'red') => {
+    const id = ++toastId
+    // Saying the same thing twice in a row adds nothing.
+    set((s) => ({ toasts: [...s.toasts.filter((x) => x.text !== text).slice(-2), { id, text, tone }] }))
+    setTimeout(() => get().dismissToast(id), 4200)
+  },
+
+  dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((x) => x.id !== id) })),
 
   setLang: (lang) => {
     applyLang(lang)

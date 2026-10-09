@@ -1,12 +1,19 @@
 {
   "name": "waretrack",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:api": "vite build --ssr server/standalone.ts --outDir dist-api --emptyOutDir",
+    "api": "npm run build:api && node dist-api/standalone.js",
+    "serve": "npm run build && npm run build:api && node dist-api/standalone.js --static dist",
+    "typecheck": "tsc -b",
     "lint": "oxlint",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "check": "npm run typecheck && npm run lint && npm run test && npm run build",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -30,6 +37,9 @@
     "oxlint": "^1.81.0",
     "tailwindcss": "^4.3.3",
     "typescript": "~6.0.2",
-    "vite": "^8.3.0"
-  }
+    "vite": "^8.3.0",
+    "vitest": "^5.0.3"
+  },
+  "description": "Isometric 3D warehouse operations view: a live yard of trucks, forklifts and stock, driven by a demo simulation or a logistics backend.",
+  "license": "MIT"
 }

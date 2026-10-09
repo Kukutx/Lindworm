@@ -1,0 +1,78 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import { PRODUCTS } from '../data/catalog'
+import { SITES } from '../data/sites'
+import { setLang, t } from './index'
+import { zh } from './zh'
+
+// Every source file as text, to find the strings that go through t().
+const sources = import.meta.glob<string>(['../**/*.{ts,tsx}', '!../**/*.test.ts'], { query: '?raw', import: 'default', eager: true })
+
+const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort()
+
+/** String literals passed straight to t(): t('…'), t("…"), including both arms of t(cond ? '…' : '…'). */
+function usedKeys() {
+  const keys = new Map<string, string>()
+  const literal = /'((?:[^'\\\n]|\\.)*)'/g
+  for (const [file, code] of Object.entries(sources)) {
+    for (const call of code.matchAll(/\bt\(\s*((?:[^()]|\([^()]*\))*?)(?:,\s*\{|\))/g)) {
+      let head = call[1]
+      if (!head.startsWith("'")) {
+        // t(cond ? 'a' : 'b'): the strings are the two arms, not anything in the condition.
+        if (!/\?\s*'/.test(head)) continue
+        head = head.slice(head.indexOf('?') + 1)
+      }
+      for (const m of head.matchAll(literal)) keys.set(m[1].replace(/\\'/g, "'"), file)
+    }
+  }
+  return keys
+}
+
+/** Values that reach t() through a variable: status enums and catalogue names. */
+const dataKeys = [
+  ...Object.values(PRODUCTS).flatMap((p) => [p.name, p.category]),
+  ...Object.values(SITES).map((s) => s.kind),
+  'In Stock',
+  'Low Stock',
+  'Staged',
+  'Stored',
+  'Ready',
+  'Awaiting pickup',
+  'Stripping',
+]
+
+describe('translations', () => {
+  afterEach(() => setLang('en'))
+
+  it('finds the strings in the source', () => {
+    const keys = usedKeys()
+    expect(keys.size).toBeGreaterThan(150)
+    expect(keys.has('Stock on hand')).toBe(true)
+    expect(keys.has('Loading {truck} at {bay}')).toBe(true)
+  })
+
+  it('has a Chinese entry for every string the interface uses', () => {
+    const missing = [...usedKeys()].filter(([key]) => !(key in zh)).map(([key, file]) => `${key}  (${file})`)
+    expect(missing).toEqual([])
+  })
+
+  it('has a Chinese entry for every status and catalogue name', () => {
+    expect(dataKeys.filter((key) => !(key in zh))).toEqual([])
+  })
+
+  it('keeps the placeholders of each string', () => {
+    const broken = Object.entries(zh).filter(([key, value]) => placeholders(key).join() !== placeholders(value).join())
+    expect(broken).toEqual([])
+  })
+
+  it('has no entry that nothing uses', () => {
+    const used = new Set([...usedKeys().keys(), ...dataKeys])
+    expect(Object.keys(zh).filter((key) => !used.has(key))).toEqual([])
+  })
+
+  it('falls back to English for an unknown string and fills placeholders', () => {
+    expect(t('{n} sites', { n: 5 })).toBe('5 sites')
+    setLang('zh')
+    expect(t('{n} sites', { n: 5 })).toBe('5 个站点')
+    expect(t('Something nobody translated {n}', { n: 2 })).toBe('Something nobody translated 2')
+  })
+})

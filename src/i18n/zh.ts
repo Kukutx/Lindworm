@@ -33,6 +33,13 @@ export const zh: Record<string, string> = {
   Activity: '动态',
   'live · all sites': '实时 · 全部站点',
   Language: '语言',
+  Dismiss: '关闭提示',
+
+  // 操作被拒绝
+  'That is no longer on site': '该对象已不在场内',
+  'Not possible right now — its status has changed': '当前无法执行 — 状态已发生变化',
+  'Could not reach the backend — nothing was changed': '无法连接后端 — 未做任何更改',
+  'The request was not understood': '请求无法识别',
 
   // 指标卡
   'Stock on hand': '在库库存',

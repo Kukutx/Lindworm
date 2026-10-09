@@ -1,8 +1,9 @@
 import { ArrowUpRight, Bot, X } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { CARRIERS, PRODUCTS } from '../../data/catalog'
 import { SITES, SITE_ORDER } from '../../data/sites'
 import { t } from '../../i18n'
+import type { CommandResult } from '../../protocol/contract'
 import type { ThumbKey } from '../../scene/thumbnails'
 import { departNow, toggleBay, toggleHold, toggleRest } from '../../sim/actions'
 import {
@@ -16,6 +17,7 @@ import {
   forkliftStatus,
   productCategory,
   productName,
+  rejectText,
   siteStats,
   truckCargo,
   truckDistanceLeft,
@@ -29,6 +31,7 @@ import {
 import { findCharger, findForklift, world } from '../../sim/world'
 import { useStore } from '../../store/useStore'
 import type { Charger, Container, Dock, EntityRef, Forklift, Pallet, SiteId, Truck } from '../../types'
+import { cx } from '../ui/cx'
 import { FocusGlyph } from '../ui/icons'
 import { Bar, Chip, IconButton, Row, Thumb } from '../ui/primitives'
 
@@ -98,20 +101,39 @@ function Actions({ children, hint }: { children: ReactNode; hint?: string }) {
   )
 }
 
-function Action({ children, onClick, primary }: { children: ReactNode; onClick: () => void; primary?: boolean }) {
+/**
+ * A button that asks the world's owner to do something. It stays busy until
+ * the owner has answered, and says so if the answer is no.
+ */
+function Action({ children, onClick, primary }: { children: ReactNode; onClick: () => Promise<CommandResult>; primary?: boolean }) {
   const bump = useStore((s) => s.bump)
+  const toast = useStore((s) => s.toast)
+  const [busy, setBusy] = useState(false)
+  const alive = useRef(true)
+  useEffect(
+    () => () => {
+      alive.current = false
+    },
+    [],
+  )
   return (
     <button
+      disabled={busy}
+      aria-busy={busy}
       onClick={() => {
-        onClick()
-        bump()
+        setBusy(true)
+        onClick().then((result) => {
+          if (!result.ok) toast(rejectText(result.reason))
+          bump()
+          if (alive.current) setBusy(false)
+        })
       }}
-      className={
-        primary
-          ? 'h-[27px] shrink-0 rounded-[8px] bg-brand px-[11px] text-[11.5px] font-semibold text-white transition-colors hover:bg-brand-600'
-          : 'h-[27px] shrink-0 rounded-[8px] border border-[#dfe3ee] bg-white px-[11px] text-[11.5px] font-semibold text-ink transition-colors hover:bg-[#f2f4fa]'
-      }
+      className={cx(
+        'flex h-[27px] shrink-0 items-center gap-[6px] rounded-[8px] px-[11px] text-[11.5px] font-semibold transition-colors disabled:cursor-default disabled:opacity-60',
+        primary ? 'bg-brand text-white hover:bg-brand-600' : 'border border-line-2 bg-card text-ink hover:bg-tile',
+      )}
     >
+      {busy && <span className="spinner" aria-hidden />}
       {children}
     </button>
   )
