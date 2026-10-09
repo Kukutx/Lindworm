@@ -1,3 +1,4 @@
+import { MotionConfig } from 'framer-motion'
 import { useEffect, useState } from 'react'
 import { config, has } from './app/config'
 import { formatView, parseView } from './app/urlState'
@@ -8,6 +9,7 @@ import { InsideBanner } from './components/ui/InsideBanner'
 import { MiniMap } from './components/ui/MiniMap'
 import { OpsPanel } from './components/ui/OpsPanel'
 import { PerfStats } from './components/ui/PerfStats'
+import { SceneGuard } from './components/ui/SceneGuard'
 import { ShipmentTracker } from './components/ui/ShipmentTracker'
 import { Toasts } from './components/ui/Toasts'
 import { TopBar } from './components/ui/TopBar'
@@ -183,9 +185,13 @@ export default function App() {
   const anything = config.ui !== 'none'
 
   return (
+    // Panels slide and fade in unless the system asks for less motion.
+    <MotionConfig reducedMotion="user">
     <div className="relative h-full w-full overflow-hidden bg-app">
       <div className="absolute inset-0 transition-opacity duration-700" style={{ opacity: ready ? 1 : 0 }}>
-        <WarehouseScene />
+        <SceneGuard>
+          <WarehouseScene />
+        </SceneGuard>
       </div>
       {/* Drawn across the scene while it changes between the yard and a building. */}
       <div className="pointer-events-none absolute inset-0 bg-app transition-opacity duration-200" style={{ opacity: veil ? 1 : 0 }} />
@@ -206,5 +212,6 @@ export default function App() {
         </div>
       )}
     </div>
+    </MotionConfig>
   )
 }

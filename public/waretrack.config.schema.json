@@ -62,6 +62,10 @@
         }
       }
     },
+    "quality": {
+      "enum": ["auto", "high", "medium", "low"],
+      "description": "Rendering quality. auto (the default) adapts to the device; a tier name pins it."
+    },
     "embedOrigins": {
       "type": "array",
       "description": "Origins allowed to drive the view from a frame, in addition to its own.",

@@ -1,6 +1,7 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { SITE_ORDER } from '../data/sites'
+import { config } from '../app/config'
 import { recordHistory } from '../sim/history'
 import { worldSource } from '../sim/source'
 import { world } from '../sim/world'
@@ -13,6 +14,7 @@ import { Environment } from './Environment'
 import { Forklifts } from './Forklift'
 import { Overlays } from './Overlays'
 import { InteriorScene } from './interior/InteriorScene'
+import { Governor, TIERS } from './quality'
 import { horizonColor } from './theme'
 import { Pallets } from './Pallet'
 import { StatusLights } from './StatusLights'
@@ -25,6 +27,7 @@ function SimDriver() {
   const acc = useRef(0)
   const advance = useThree((s) => s.advance)
   const gl = useThree((s) => s.gl)
+  const scene = useThree((s) => s.scene)
 
   // Handy while developing: `__wt.step(20)` fast-forwards the simulation 20 s
   // and `__wt.frame()` renders one frame on demand.
@@ -33,8 +36,40 @@ function SimDriver() {
     const step = (seconds: number) => {
       for (let i = 0; i < seconds * 30; i++) worldSource().step(1 / 30)
     }
-    Object.assign(window, { __wt: { world, cam, store: useStore, step, frame: () => advance(performance.now()), info: gl.info } })
-  }, [advance, gl])
+    /**
+     * Renders `frames` frames back to back and waits for the GPU after each, so
+     * the figure is the real cost of a frame and not the browser's pacing. It
+     * works the same in a throttled background tab.
+     */
+    const bench = (frames = 120) => {
+      const context = gl.getContext()
+      const t0 = performance.now()
+      for (let i = 0; i < frames; i++) {
+        advance(t0 + i * 16.667)
+        context.finish()
+      }
+      const ms = (performance.now() - t0) / frames
+      return { msPerFrame: +ms.toFixed(2), fps: Math.round(1000 / ms), calls: gl.info.render.calls, triangles: gl.info.render.triangles, geometries: gl.info.memory.geometries, textures: gl.info.memory.textures, dpr: gl.getPixelRatio() }
+    }
+    Object.assign(window, { __wt: { world, cam, store: useStore, step, frame: () => advance(performance.now()), bench, gl, scene, info: gl.info } })
+  }, [advance, gl, scene])
+
+  // A lost graphics context (driver reset, GPU switch) is not the end: say so,
+  // let the browser restore it, and carry on. Without preventDefault it stays lost.
+  useEffect(() => {
+    const el = gl.domElement
+    const lost = (e: Event) => {
+      e.preventDefault()
+      useStore.setState({ graphics: 'lost' })
+    }
+    const restored = () => useStore.setState({ graphics: 'ok' })
+    el.addEventListener('webglcontextlost', lost)
+    el.addEventListener('webglcontextrestored', restored)
+    return () => {
+      el.removeEventListener('webglcontextlost', lost)
+      el.removeEventListener('webglcontextrestored', restored)
+    }
+  }, [gl])
 
   // A still of the scene: render a frame and read it back before the buffer is cleared.
   useEffect(() => {
@@ -65,6 +100,49 @@ function SimDriver() {
     }
   })
   return null
+}
+
+/**
+ * Applies the rendering tier, and in `auto` mode lets the governor choose it
+ * from how long frames are actually taking on this device.
+ */
+function QualityRig() {
+  const tier = useStore((s) => s.tier)
+  const setDpr = useThree((s) => s.setDpr)
+  const governor = useMemo(() => {
+    // The dev-only `?bg` switch pumps frames unevenly in a hidden tab, which says nothing about the device.
+    const unjudged = import.meta.env.DEV && new URLSearchParams(location.search).has('bg') && !new URLSearchParams(location.search).has('quality')
+    return config.quality === 'auto' && !unjudged ? new Governor('high') : null
+  }, [])
+
+  useEffect(() => {
+    if (config.quality !== 'auto') useStore.setState({ tier: config.quality })
+  }, [])
+  useEffect(() => {
+    setDpr(Math.max(1, Math.min(window.devicePixelRatio || 1, TIERS[tier].dpr)))
+  }, [tier, setDpr])
+  useFrame((_, dt) => {
+    const next = governor?.frame(dt)
+    if (next) useStore.setState({ tier: next })
+  })
+  return null
+}
+
+/**
+ * True while any part of the element is on screen. A view that has been
+ * scrolled away, or sits in a hidden tab of its host, should cost nothing.
+ */
+function useOnScreen<T extends Element>() {
+  const ref = useRef<T>(null)
+  const [onScreen, setOnScreen] = useState(true)
+  useEffect(() => {
+    const el = ref.current
+    if (!el || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(([entry]) => setOnScreen(entry.isIntersecting))
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+  return [ref, onScreen] as const
 }
 
 /** Backdrop and distance haze, in the colour open ground takes under the current light. */
@@ -103,9 +181,23 @@ function World() {
   )
 }
 
+/** Longest the picture may have stood still before a backend is asked for everything again. */
+const STALE_AFTER = 5000
+
 export function WarehouseScene() {
+  const [wrap, onScreen] = useOnScreen<HTMLDivElement>()
+  // The dev-only `?bg` switch exists to keep rendering while hidden, so it wins.
+  const running = onScreen || new URLSearchParams(location.search).has('bg')
+  const pausedAt = useRef(0)
+  useEffect(() => {
+    if (!running) pausedAt.current = performance.now()
+    else if (pausedAt.current && performance.now() - pausedAt.current > STALE_AFTER) worldSource().resync?.()
+  }, [running])
+
   return (
+    <div ref={wrap} className="h-full w-full">
     <Canvas
+      frameloop={running ? 'always' : 'never'}
       shadows="percentage"
       flat
       dpr={[1, 1.75]}
@@ -117,9 +209,11 @@ export function WarehouseScene() {
       }}
     >
       <Backdrop />
+      <QualityRig />
       <SimDriver />
       <CameraRig />
       <World />
     </Canvas>
+    </div>
   )
 }

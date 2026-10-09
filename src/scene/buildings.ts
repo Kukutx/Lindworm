@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { LAYOUTS, SITES } from '../data/sites'
 import type { SiteId } from '../types'
 import { prism, tiledBox } from './kit'
@@ -392,9 +393,52 @@ function highBay(g: THREE.Group, id: SiteId) {
 
 const BUILDERS = { depot, sawtooth, dc: distribution, cold: coldStore, highbay: highBay }
 
+/**
+ * Collapses a building into as few meshes as it has looks. A site is built
+ * from a hundred or so boxes, panels and trims, each its own draw call (twice
+ * over, with the shadow pass); everything that shares a material and shadow
+ * flags is baked into one geometry instead. The parts that move — the roller
+ * doors in `userData.shutters` — are left as they are.
+ */
+function mergeStatic(g: THREE.Group) {
+  const moving = new Set<THREE.Object3D>((g.userData.shutters as THREE.Mesh[] | undefined) ?? [])
+  const groups = new Map<string, THREE.Mesh[]>()
+  g.updateMatrixWorld(true)
+  g.traverse((o) => {
+    if (!(o instanceof THREE.Mesh) || moving.has(o) || Array.isArray(o.material)) return
+    // Only geometries with the same attributes can be joined.
+    const shape = Object.keys(o.geometry.attributes).sort().join()
+    const key = `${o.material.uuid}|${o.castShadow}|${o.receiveShadow}|${o.renderOrder}|${shape}`
+    let list = groups.get(key)
+    if (!list) groups.set(key, (list = []))
+    list.push(o)
+  })
+
+  for (const list of groups.values()) {
+    if (list.length < 2) continue
+    const parts = list.map((m) => {
+      const part = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()
+      return part.applyMatrix4(m.matrixWorld)
+    })
+    const merged = mergeGeometries(parts, false)
+    for (const part of parts) part.dispose()
+    if (!merged) continue
+    const [first] = list
+    const mesh = new THREE.Mesh(merged, first.material)
+    mesh.castShadow = first.castShadow
+    mesh.receiveShadow = first.receiveShadow
+    mesh.renderOrder = first.renderOrder
+    for (const m of list) m.removeFromParent()
+    g.add(mesh)
+  }
+  // Groups emptied by the merge would still be walked every frame.
+  for (const child of [...g.children]) if (child instanceof THREE.Group && !child.children.length) g.remove(child)
+  return g
+}
+
 /** Static geometry for one site, in site-local coordinates. */
 export function buildSite(id: SiteId) {
   const g = new THREE.Group()
   BUILDERS[SITES[id].style](g, id)
-  return g
+  return mergeStatic(g)
 }

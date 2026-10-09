@@ -4,6 +4,7 @@ import { getLang, setLang as applyLang, type Lang } from '../i18n'
 import { SITES } from '../data/sites'
 import { HOME_AZIMUTH, INDOOR, OVERVIEW, cam, flyTo, overviewZoom, panelShift } from '../scene/camera'
 import { HALLS } from '../scene/interior/plan'
+import type { Quality } from '../scene/quality'
 import { isMoving, poseOf, siteOf, type Pose } from '../sim/view'
 import { world } from '../sim/world'
 import type { EntityRef, SiteId } from '../types'
@@ -37,6 +38,10 @@ interface UIState {
   inside: SiteId | null
   /** Curtain drawn across the scene while it changes between yard and interior. */
   veil: boolean
+  /** The rendering tier in force: pinned by configuration, or chosen by the governor. */
+  tier: Quality
+  /** State of the graphics context: fine, lost and being restored, or failed outright. */
+  graphics: 'ok' | 'lost' | 'failed'
   /** Unattended tour: the camera visits each site in turn until someone touches the view. */
   tour: boolean
   toasts: Toast[]
@@ -125,6 +130,8 @@ export const useStore = create<UIState>((set, get) => ({
   theme: initialTheme(),
   inside: null,
   veil: false,
+  tier: 'high',
+  graphics: 'ok',
   tour: false,
   toasts: [],
   tick: 0,

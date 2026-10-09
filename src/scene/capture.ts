@@ -20,9 +20,12 @@ export const perf = {
   ms: 0,
   calls: 0,
   triangles: 0,
+  /** Milliseconds from navigation to the first rendered frame. */
+  firstFrame: 0,
 }
 
 export function recordFrame(dt: number, calls: number, triangles: number) {
+  if (!perf.firstFrame) perf.firstFrame = Math.round(performance.now())
   if (dt <= 0) return
   const k = perf.fps ? 0.08 : 1
   perf.ms += (dt * 1000 - perf.ms) * k

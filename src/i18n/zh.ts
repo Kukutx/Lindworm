@@ -38,6 +38,14 @@ export const zh: Record<string, string> = {
   'Switch to the light theme': '切换到浅色主题',
   'Switch to the dark theme': '切换到深色主题',
 
+  // 3D 视图不可用
+  'Try again': '重试',
+  'The 3D view stopped': '3D 视图已停止',
+  'Something went wrong while drawing the scene. The data is unaffected; reloading the view usually clears it.': '绘制场景时出错。数据不受影响，重新加载视图通常可以恢复。',
+  'This browser cannot show the 3D view': '当前浏览器无法显示 3D 视图',
+  'WebGL is switched off or not supported here. Turn on hardware acceleration in the browser settings, or open the page in a current browser.': 'WebGL 已关闭或不受支持。请在浏览器设置中开启硬件加速，或使用较新的浏览器打开。',
+  'Restoring the 3D view…': '正在恢复 3D 视图…',
+
   // 操作被拒绝
   'That is no longer on site': '该对象已不在场内',
   'Not possible right now — its status has changed': '当前无法执行 — 状态已发生变化',

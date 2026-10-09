@@ -1,4 +1,5 @@
 import type { Lang } from '../i18n'
+import { isQualityMode, type QualityMode } from '../scene/quality'
 import type { SiteId } from '../types'
 
 /**
@@ -65,6 +66,11 @@ export interface WareTrackConfig {
   sites?: Partial<Record<SiteId, { name?: string; address?: string; kind?: string }>>
   /** Origins allowed to drive the view from a frame, in addition to its own. */
   embedOrigins?: string[]
+  /**
+   * Rendering quality: `auto` (the default) adapts to the device, a tier name
+   * pins it. `?quality=` overrides it for one page load.
+   */
+  quality?: QualityMode
 }
 
 export interface AppConfig {
@@ -81,6 +87,7 @@ export interface AppConfig {
   /** Show the frame-rate readout. */
   stats: boolean
   embedOrigins: string[]
+  quality: QualityMode
 }
 
 const ALL_ON = Object.fromEntries(FEATURES.map((f) => [f, true])) as Record<Feature, boolean>
@@ -135,6 +142,7 @@ export function resolveConfig(file: WareTrackConfig, env: Record<string, string 
     sites: file.sites ?? {},
     stats: q.has('stats'),
     embedOrigins: [...new Set([...origins(env.VITE_EMBED_ORIGINS), ...origins(file.embedOrigins)])],
+    quality: [q.get('quality'), file.quality].find(isQualityMode) ?? 'auto',
   }
 }
 

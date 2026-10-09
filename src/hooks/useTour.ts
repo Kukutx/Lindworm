@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { SITE_ORDER } from '../data/sites'
+import { reducedMotion } from '../app/motion'
 import { cam } from '../scene/camera'
 import { useStore } from '../store/useStore'
 
@@ -36,7 +37,8 @@ export function useTour() {
       frame = requestAnimationFrame(loop)
       const dt = Math.min(0.1, (now - last) / 1000)
       last = now
-      cam.gaz += DRIFT * dt
+      // The slow turn is decoration; the visits are the point.
+      if (!reducedMotion()) cam.gaz += DRIFT * dt
       dwell += dt
       if (dwell >= DWELL) {
         dwell = 0

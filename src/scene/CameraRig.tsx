@@ -3,9 +3,11 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { SITES, SITE_ORDER } from '../data/sites'
 import { poseOf, type Pose } from '../sim/view'
+import { reducedMotion } from '../app/motion'
 import { useStore } from '../store/useStore'
 import { ELEVATION, FOV, ZOOM_MAX, ZOOM_MIN, cam, panBy, panelShift, zoomBy } from './camera'
 import { registerCanvas, syncCursor } from './interaction'
+import { TIERS } from './quality'
 import { LOOKS } from './theme'
 
 /** How far back the orthographic camera sits; any distance gives the same picture. */
@@ -35,6 +37,7 @@ export function CameraRig() {
   const set = useThree((s) => s.set)
   const projection = useStore((s) => s.projection)
   const look = LOOKS[useStore((s) => s.theme)]
+  const shadowMap = TIERS[useStore((s) => s.tier)].shadowMap
   const light = useRef<THREE.DirectionalLight>(null)
   const siteClock = useRef(0)
   const shadowHalf = useRef(0)
@@ -46,6 +49,15 @@ export function CameraRig() {
     cam.perspective = projection === 'perspective'
     set({ camera: cam.perspective ? perspective : isometric })
   }, [projection, perspective, isometric, set])
+
+  // A shadow map is allocated at one size; changing tier means dropping it so the next frame makes a new one.
+  useEffect(() => {
+    const l = light.current
+    if (!l) return
+    l.shadow.map?.dispose()
+    l.shadow.map = null
+    shadowHalf.current = 0
+  }, [shadowMap])
 
   useEffect(() => {
     const el = gl.domElement
@@ -160,12 +172,14 @@ export function CameraRig() {
       cam.gz = Math.max(b.z0, Math.min(b.z1, cam.gz))
       cam.gzoom = Math.max(b.zoomMin, cam.gzoom)
     }
-    const k = 1 - Math.exp(-dt * 4.2)
+    // With reduced motion the camera cuts to where it is going instead of gliding there.
+    const cut = reducedMotion()
+    const k = cut ? 1 : 1 - Math.exp(-dt * 4.2)
     cam.x += (cam.gx - cam.x) * k
     cam.z += (cam.gz - cam.z) * k
-    cam.az += (cam.gaz - cam.az) * (1 - Math.exp(-dt * 6))
+    cam.az += (cam.gaz - cam.az) * (cut ? 1 : 1 - Math.exp(-dt * 6))
     cam.gzoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, cam.gzoom))
-    cam.zoom *= Math.pow(cam.gzoom / cam.zoom, 1 - Math.exp(-dt * 5))
+    cam.zoom *= Math.pow(cam.gzoom / cam.zoom, cut ? 1 : 1 - Math.exp(-dt * 5))
 
     // Both lenses show the focus point at the same scale: `px` pixels per metre.
     const px = cam.zoom * cam.scale
@@ -225,7 +239,7 @@ export function CameraRig() {
         sc.updateProjectionMatrix()
       }
       // Move the light in whole shadow-map texels so shadow edges do not crawl while panning.
-      const texel = (shadowHalf.current * 2) / 4096
+      const texel = (shadowHalf.current * 2) / (shadowMap || 4096)
       const u = cam.x * LIGHT_RIGHT.x + cam.z * LIGHT_RIGHT.z
       const v = cam.x * LIGHT_UP.x + cam.z * LIGHT_UP.z
       const du = Math.round(u / texel) * texel - u
@@ -272,8 +286,8 @@ export function CameraRig() {
         ref={light}
         intensity={look.sun}
         color={look.sunColor}
-        castShadow
-        shadow-mapSize={[4096, 4096]}
+        castShadow={shadowMap > 0}
+        shadow-mapSize={[shadowMap || 512, shadowMap || 512]}
         shadow-camera-near={20}
         shadow-camera-far={700}
         shadow-bias={-0.0004}

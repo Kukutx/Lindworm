@@ -39,7 +39,7 @@ export interface StateSummary {
   link: string
   language: Lang
   theme: Theme
-  view: { site: SiteId; network: boolean; inside: SiteId | null; selection: EntityRef | null }
+  view: { site: SiteId; network: boolean; inside: SiteId | null; selection: EntityRef | null; graphics: 'ok' | 'lost' | 'failed' }
   sites: { id: SiteId; name: string; kind: string; fillPercent: number; stock: number; capacity: number; docksBusy: number; docksTotal: number; trucksOnSite: number; trucksInbound: number; alerts: number }[]
   docks: { id: string; site: SiteId; label: string; closed: boolean; truck: string | null }[]
   /** `status` is enroute | gate | docking | working | departing. */
@@ -91,7 +91,7 @@ export function summarise(): StateSummary {
     link: world.link,
     language: s.lang,
     theme: s.theme,
-    view: { site: s.activeSite, network: s.overview, inside: s.inside, selection: s.selection },
+    view: { site: s.activeSite, network: s.overview, inside: s.inside, selection: s.selection, graphics: s.graphics },
     sites: SITE_ORDER.map((id) => {
       const st = siteStats(id)
       return {

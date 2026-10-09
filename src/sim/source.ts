@@ -28,6 +28,8 @@ export interface WorldSource {
   command(c: Command): Promise<CommandResult>
   /** Stops listening to a backend. The demo has nothing to stop. */
   stop?(): void
+  /** Takes the backend's whole state again, after the view has been away. */
+  resync?(): void
 }
 
 /** Built-in simulation: trucks, forklifts and stock evolve on their own. */
@@ -84,6 +86,7 @@ export function createLiveSource(feed: Feed): WorldSource {
       unsubscribe?.()
       unsubscribe = undefined
     },
+    resync: sync,
     step: stepWorld,
     // The change itself comes back on the stream; this only says whether it was accepted.
     command: (c) => feed.send(c).catch((): CommandResult => ({ ok: false, reason: 'network' })),

@@ -69,9 +69,16 @@ describe('settings', () => {
     expect(resolveConfig({ language: 'fr' as never, theme: 'sepia' as never }, {}, '')).toMatchObject({ language: undefined, theme: undefined })
   })
 
+  it('choose a rendering quality, adapting by default', () => {
+    expect(resolveConfig({}, {}, '').quality).toBe('auto')
+    expect(resolveConfig({ quality: 'low' }, {}, '').quality).toBe('low')
+    expect(resolveConfig({ quality: 'low' }, {}, '?quality=high').quality).toBe('high')
+    expect(resolveConfig({ quality: 'ultra' as never }, {}, '?quality=maximum').quality).toBe('auto')
+  })
+
   it('are described by a schema that names every feature and every field', () => {
     expect(Object.keys(schema.properties.features.properties).sort()).toEqual([...FEATURES].sort())
-    const fields: (keyof WareTrackConfig)[] = ['brand', 'user', 'language', 'theme', 'source', 'apiBase', 'ui', 'features', 'sites', 'embedOrigins']
+    const fields: (keyof WareTrackConfig)[] = ['brand', 'user', 'language', 'theme', 'source', 'apiBase', 'ui', 'features', 'sites', 'embedOrigins', 'quality']
     expect(Object.keys(schema.properties).filter((key) => key !== '$schema').sort()).toEqual([...fields].sort())
   })
 
