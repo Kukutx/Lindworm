@@ -116,6 +116,14 @@ body {
   button {
     cursor: pointer;
   }
+  /* Keyboard focus is always visible; a mouse click does not leave a ring behind. */
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+  :focus:not(:focus-visible) {
+    outline: none;
+  }
   /* The scene handles its own pan, pinch and twist; the browser must not scroll or zoom the page with them. */
   canvas {
     touch-action: none;

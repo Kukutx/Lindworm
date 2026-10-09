@@ -42,6 +42,8 @@ interface UIState {
   tier: Quality
   /** State of the graphics context: fine, lost and being restored, or failed outright. */
   graphics: 'ok' | 'lost' | 'failed'
+  /** The keyboard-shortcut card is open. */
+  help: boolean
   /** Unattended tour: the camera visits each site in turn until someone touches the view. */
   tour: boolean
   toasts: Toast[]
@@ -132,6 +134,7 @@ export const useStore = create<UIState>((set, get) => ({
   veil: false,
   tier: 'high',
   graphics: 'ok',
+  help: false,
   tour: false,
   toasts: [],
   tick: 0,

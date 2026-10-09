@@ -3,7 +3,7 @@ import { createServer } from 'node:http'
 import { extname, resolve } from 'node:path'
 import { createMockBackend } from '../src/backend/mockBackend.ts'
 import { createApi } from './api.ts'
-import { resolveStatic } from './static.ts'
+import { resolveStatic, securityHeaders } from './static.ts'
 
 /**
  * The reference backend as its own process, with no Vite involved:
@@ -15,6 +15,9 @@ import { resolveStatic } from './static.ts'
  *
  *   --port, PORT          port to listen on (default 8787)
  *   --static, STATIC_DIR  folder of static files to serve as well (default: none)
+ *   --frame-ancestors, FRAME_ANCESTORS
+ *                         who may frame the app, as a CSP source list, for example
+ *                         "'self' https://erp.example.com" (default: anyone)
  *   CORS_ORIGIN   value of Access-Control-Allow-Origin (default `*`, since
  *                 this server holds no credentials and no real data)
  *
@@ -28,6 +31,7 @@ const flag = (name: string) => {
 const PORT = Number(flag('port') ?? process.env.PORT) || 8787
 const staticDir = flag('static') ?? process.env.STATIC_DIR
 const STATIC_DIR = staticDir ? resolve(staticDir) : null
+const FRAME_ANCESTORS = flag('frame-ancestors') ?? process.env.FRAME_ANCESTORS
 const CORS_ORIGIN = process.env.CORS_ORIGIN ?? '*'
 const BASE = '/api/v1'
 
@@ -67,6 +71,7 @@ const server = createServer(async (req, res) => {
       res.writeHead(200, {
         'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream',
         'Cache-Control': immutable ? 'public, max-age=31536000, immutable' : 'no-cache',
+        ...securityHeaders({ html: extname(file) === '.html', frameAncestors: FRAME_ANCESTORS }),
         // The embedding SDK is meant to be imported by pages on other origins.
         ...(path.startsWith('/sdk/') ? { 'Access-Control-Allow-Origin': '*' } : {}),
       })
@@ -83,6 +88,8 @@ const server = createServer(async (req, res) => {
 server.listen(PORT, () => {
   console.log(`WareTrack reference backend on http://localhost:${PORT}${BASE}`)
   if (STATIC_DIR) console.log(`Serving ${STATIC_DIR} — open http://localhost:${PORT}/?source=live`)
+  const policy = securityHeaders({ html: true, frameAncestors: FRAME_ANCESTORS })['Content-Security-Policy']
+  if (policy) console.log(`Framing: ${policy}${FRAME_ANCESTORS && policy.endsWith("'none'") && !/'none'/.test(FRAME_ANCESTORS) ? '  (the list given could not be read, so nobody may frame the app)' : ''}`)
 })
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {

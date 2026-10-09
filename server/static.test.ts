@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { resolveStatic } from './static.ts'
+import { resolveStatic, securityHeaders } from './static.ts'
 
 describe('static file resolution', () => {
   let base = ''
@@ -42,5 +42,28 @@ describe('static file resolution', () => {
 
   it('treats a malformed path as not found', () => {
     expect(resolveStatic(root, '/%E0%A4%A').file).toBe(shell())
+  })
+})
+
+describe('response headers', () => {
+  it('always forbid content sniffing, and add page-level ones to pages only', () => {
+    expect(securityHeaders({ html: false })).toEqual({ 'X-Content-Type-Options': 'nosniff' })
+    expect(securityHeaders({ html: true })).toEqual({ 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' })
+  })
+
+  it('say who may frame the app when told', () => {
+    expect(securityHeaders({ html: true, frameAncestors: "'self' https://erp.example.com" })['Content-Security-Policy']).toBe("frame-ancestors 'self' https://erp.example.com")
+    expect(securityHeaders({ html: true, frameAncestors: 'https://a.example.com, https://*.example.org:8443' })['Content-Security-Policy']).toBe('frame-ancestors https://a.example.com https://*.example.org:8443')
+    expect(securityHeaders({ html: true, frameAncestors: "'none'" })['Content-Security-Policy']).toBe("frame-ancestors 'none'")
+  })
+
+  it('close the door on a list they cannot read, rather than leave it open', () => {
+    // A stray semicolon would otherwise let the rest of the string add directives of its own.
+    expect(securityHeaders({ html: true, frameAncestors: "https://ok.example; script-src * 'unsafe-inline'" })['Content-Security-Policy']).toBe("frame-ancestors 'none'")
+    expect(securityHeaders({ html: true, frameAncestors: 'https://erp.example.com;' })['Content-Security-Policy']).toBe("frame-ancestors 'none'")
+    expect(securityHeaders({ html: true, frameAncestors: 'erp.example.com' })['Content-Security-Policy']).toBe("frame-ancestors 'none'")
+    // Nothing configured is not a mistake: no policy, as before.
+    expect(securityHeaders({ html: true, frameAncestors: '   ' })['Content-Security-Policy']).toBeUndefined()
+    expect(securityHeaders({ html: true })['Content-Security-Policy']).toBeUndefined()
   })
 })

@@ -11,6 +11,7 @@ import { OpsPanel } from './components/ui/OpsPanel'
 import { PerfStats } from './components/ui/PerfStats'
 import { SceneGuard } from './components/ui/SceneGuard'
 import { ShipmentTracker } from './components/ui/ShipmentTracker'
+import { ShortcutsHelp } from './components/ui/ShortcutsHelp'
 import { Toasts } from './components/ui/Toasts'
 import { TopBar } from './components/ui/TopBar'
 import { SITE_ORDER } from './data/sites'
@@ -25,7 +26,7 @@ import { useStore } from './store/useStore'
 /** Height of the top bar, which the other panels sit below. */
 const TOP_BAR = 58
 
-/** Keyboard: 1–5 sites, 0 network, arrows pan, +/− zoom, Q/E turn, H home, F follow, M map, P lens, I inside, T tour, Space pause, Esc clear. */
+/** Keyboard: 1–5 sites, 0 network, arrows pan, +/− zoom, Q/E turn, H home, F follow, M map, P lens, I inside, T tour, Space pause, Esc clear, ? this list. */
 function useShortcuts() {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -35,6 +36,9 @@ function useShortcuts() {
       const s = useStore.getState()
       const pan = 90
       switch (e.key) {
+        case '?':
+          useStore.setState({ help: !s.help })
+          break
         case 'Escape':
           // First clears the selection; with nothing selected, steps back out of a building.
           if (s.selection || !s.inside) s.select(null)
@@ -208,6 +212,7 @@ export default function App() {
           {has('tracker') && <ShipmentTracker />}
           {has('operations') && <OpsPanel />}
           <Toasts />
+          <ShortcutsHelp />
           {config.stats && <PerfStats />}
         </div>
       )}

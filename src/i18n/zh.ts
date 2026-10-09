@@ -38,6 +38,24 @@ export const zh: Record<string, string> = {
   'Switch to the light theme': '切换到浅色主题',
   'Switch to the dark theme': '切换到深色主题',
 
+  // 快捷键
+  'Keyboard shortcuts': '键盘快捷键',
+  Pan: '平移',
+  Zoom: '缩放',
+  'Turn the scene': '旋转场景',
+  'Jump to a site': '跳转到站点',
+  'Home view of the site': '回到站点默认视角',
+  'Follow the selected vehicle': '跟随选中的车辆',
+  'Perspective or isometric lens': '透视 / 等距镜头',
+  'Step inside the building, or back out': '进入仓库 / 返回场区',
+  'Show or hide the map': '显示 / 隐藏地图',
+  'Start or stop the tour': '开始 / 停止巡视',
+  'Pause or resume': '暂停 / 继续',
+  Search: '搜索',
+  'Clear the selection': '取消选中',
+  'Show or hide this list': '显示 / 隐藏本列表',
+  'Drag to pan, scroll to zoom, right-drag to turn. Double-click a building to step inside.': '拖动平移，滚轮缩放，右键拖动旋转。双击建筑可进入仓库。',
+
   // 3D 视图不可用
   'Try again': '重试',
   'The 3D view stopped': '3D 视图已停止',
