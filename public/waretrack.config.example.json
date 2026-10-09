@@ -24,5 +24,41 @@
   },
   "embedOrigins": [
     "https://erp.example.com"
-  ]
+  ],
+  "quality": "auto",
+  "catalog": {
+    "carriers": {
+      "sf-express": {
+        "name": "SF Express",
+        "color": "#d0021b",
+        "tagline": "Fast and sure"
+      }
+    },
+    "products": {
+      "tea": {
+        "name": "Green Tea 500 g",
+        "category": "Food",
+        "look": "white"
+      }
+    }
+  },
+  "languages": {
+    "ja": {
+      "label": "日本語",
+      "locale": "ja-JP",
+      "messages": {
+        "Stock on hand": "在庫",
+        "Trucks on site": "構内トラック"
+      }
+    }
+  },
+  "messages": {
+    "zh": {
+      "Stock on hand": "现有库存"
+    }
+  },
+  "alerts": {
+    "batteryWarning": 25,
+    "heldCriticalMinutes": 15
+  }
 }

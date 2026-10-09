@@ -12,8 +12,11 @@ describe('view in the URL', () => {
   })
 
   it('ignores what it does not understand', () => {
-    expect(parseView('?site=WH-99&tab=settings&lens=fisheye&lang=fr&theme=sepia&select=dragon:1&inside=moon&select=truck')).toEqual({})
+    expect(parseView('?site=WH-99&tab=settings&lens=fisheye&lang=F!&theme=sepia&select=dragon:1&inside=moon&select=truck')).toEqual({})
     expect(parseView('')).toEqual({})
+    // A language code is carried as it is; whether the deployment has that language is decided where it is applied.
+    expect(parseView('?lang=ja')).toEqual({ lang: 'ja' })
+    expect(parseView('?lang=pt-BR')).toEqual({ lang: 'pt-BR' })
   })
 
   it('writes only what differs from the default view', () => {

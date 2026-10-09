@@ -53,10 +53,27 @@ export const VIEW_TOOLS: ToolSpec[] = [
   { name: 'exit_building', description: 'Step back out of a building to the yard.', input_schema: none, effect: 'view' },
 ]
 
-/** Everything the view offers: looking, pointing, and the operator commands. */
+/** Everything the view offers: looking, pointing, the operator commands, and whatever a deployment has added. */
 export const TOOLS: ToolSpec[] = [...VIEW_TOOLS, ...OPERATION_TOOLS]
 
 export type ToolResult = { ok: true; result: unknown } | { ok: false; error: string }
+
+/** What a deployment's own tool does: it is given checked input and the host API, and returns what the model should read. */
+export type ToolHandler = (input: Record<string, unknown>, api: HostApi) => unknown | Promise<unknown>
+
+const custom = new Map<string, ToolHandler>()
+
+/**
+ * Adds a tool beside the built-in ones. Its input is checked against its
+ * schema before the handler runs, and whatever the handler returns (or
+ * throws) is turned into an answer. A built-in tool cannot be replaced.
+ */
+export function addTool(spec: ToolSpec, run: ToolHandler) {
+  if (!spec?.name || typeof run !== 'function' || (TOOLS.some((tool) => tool.name === spec.name) && !custom.has(spec.name))) return
+  if (!custom.has(spec.name)) TOOLS.push(spec)
+  else TOOLS[TOOLS.findIndex((tool) => tool.name === spec.name)] = spec
+  custom.set(spec.name, run)
+}
 
 /** Runs a tool against the host API. Never throws: a bad call is an answer too. */
 export async function callTool(api: HostApi, name: string, input: unknown): Promise<ToolResult> {
@@ -69,6 +86,8 @@ export async function callTool(api: HostApi, name: string, input: unknown): Prom
       return answer.ok ? { ok: true, result: 'accepted; the change will appear in get_state shortly' } : { ok: false, error: `rejected: ${answer.reason}` }
     }
     const a = checkInput(spec, input)
+    const handler = custom.get(name)
+    if (handler) return { ok: true, result: (await handler(a, api)) ?? null }
     switch (name) {
       case 'get_state':
         return { ok: true, result: api.getState() }

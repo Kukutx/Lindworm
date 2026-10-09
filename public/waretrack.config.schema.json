@@ -5,49 +5,126 @@
   "type": "object",
   "additionalProperties": false,
   "properties": {
-    "$schema": { "type": "string" },
+    "$schema": {
+      "type": "string"
+    },
     "brand": {
       "type": "object",
       "additionalProperties": false,
-      "properties": { "name": { "type": "string", "description": "Product name shown in the top bar and the page title." } }
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Product name shown in the top bar and the page title."
+        }
+      }
     },
     "user": {
       "description": "Who is signed in, for the top bar. null hides the account chip.",
       "oneOf": [
-        { "type": "null" },
+        {
+          "type": "null"
+        },
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["name"],
-          "properties": { "name": { "type": "string" }, "role": { "type": "string" } }
+          "required": [
+            "name"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "role": {
+              "type": "string"
+            }
+          }
         }
       ]
     },
-    "language": { "enum": ["en", "zh"], "description": "Starting language. A reader who has already chosen one keeps theirs." },
-    "theme": { "enum": ["light", "dark"], "description": "Starting theme. A reader who has already chosen one keeps theirs." },
-    "source": { "enum": ["demo", "live"], "description": "demo runs the built-in simulation; live follows the backend at apiBase." },
-    "apiBase": { "type": "string", "description": "Base URL of the backend, for example https://erp.example.com/api/v1." },
-    "ui": { "enum": ["full", "compact", "none"], "description": "How much interface to draw around the scene." },
+    "language": {
+      "type": "string",
+      "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]+)*$",
+      "description": "Starting language: en, zh, or one added under languages. A reader who has already chosen one keeps theirs."
+    },
+    "theme": {
+      "enum": [
+        "light",
+        "dark"
+      ],
+      "description": "Starting theme. A reader who has already chosen one keeps theirs."
+    },
+    "source": {
+      "enum": [
+        "demo",
+        "live"
+      ],
+      "description": "demo runs the built-in simulation; live follows the backend at apiBase."
+    },
+    "apiBase": {
+      "type": "string",
+      "description": "Base URL of the backend, for example https://erp.example.com/api/v1."
+    },
+    "ui": {
+      "enum": [
+        "full",
+        "compact",
+        "none"
+      ],
+      "description": "How much interface to draw around the scene."
+    },
     "features": {
       "type": "object",
       "description": "Parts of the interface and capabilities. false switches one off for everybody; a URL can switch more off but never back on.",
       "additionalProperties": false,
       "properties": {
-        "topbar": { "type": "boolean" },
-        "search": { "type": "boolean" },
-        "notifications": { "type": "boolean" },
-        "account": { "type": "boolean" },
-        "kpi": { "type": "boolean" },
-        "detail": { "type": "boolean" },
-        "controls": { "type": "boolean" },
-        "minimap": { "type": "boolean" },
-        "tracker": { "type": "boolean" },
-        "operations": { "type": "boolean" },
-        "timeline": { "type": "boolean" },
-        "interior": { "type": "boolean", "description": "Stepping inside a building." },
-        "tour": { "type": "boolean" },
-        "capture": { "type": "boolean", "description": "Screenshot and full screen." },
-        "actions": { "type": "boolean", "description": "Operator commands. false makes the view read-only." }
+        "topbar": {
+          "type": "boolean"
+        },
+        "search": {
+          "type": "boolean"
+        },
+        "notifications": {
+          "type": "boolean"
+        },
+        "account": {
+          "type": "boolean"
+        },
+        "kpi": {
+          "type": "boolean"
+        },
+        "detail": {
+          "type": "boolean"
+        },
+        "controls": {
+          "type": "boolean"
+        },
+        "minimap": {
+          "type": "boolean"
+        },
+        "tracker": {
+          "type": "boolean"
+        },
+        "operations": {
+          "type": "boolean"
+        },
+        "timeline": {
+          "type": "boolean"
+        },
+        "interior": {
+          "type": "boolean",
+          "description": "Stepping inside a building."
+        },
+        "tour": {
+          "type": "boolean"
+        },
+        "capture": {
+          "type": "boolean",
+          "description": "Screenshot and full screen."
+        },
+        "actions": {
+          "type": "boolean",
+          "description": "Operator commands. false makes the view read-only."
+        }
       }
     },
     "sites": {
@@ -58,18 +135,177 @@
         "^WH-0[1-5]$": {
           "type": "object",
           "additionalProperties": false,
-          "properties": { "name": { "type": "string" }, "address": { "type": "string" }, "kind": { "type": "string" } }
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "address": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string"
+            }
+          }
         }
       }
     },
     "quality": {
-      "enum": ["auto", "high", "medium", "low"],
+      "enum": [
+        "auto",
+        "high",
+        "medium",
+        "low"
+      ],
       "description": "Rendering quality. auto (the default) adapts to the device; a tier name pins it."
     },
     "embedOrigins": {
       "type": "array",
       "description": "Origins allowed to drive the view from a frame, in addition to its own.",
-      "items": { "type": "string", "pattern": "^https?://[^/]+$" }
+      "items": {
+        "type": "string",
+        "pattern": "^https?://[^/]+$"
+      }
+    },
+    "catalog": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Carriers and products of your own, beside the built-in ones.",
+      "properties": {
+        "carriers": {
+          "type": "object",
+          "description": "Keyed by carrier id, as the backend sends it.",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "color"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "color": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$",
+                "description": "Livery colour."
+              },
+              "legal": {
+                "type": "string"
+              },
+              "tagline": {
+                "type": "string"
+              },
+              "cab": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              }
+            }
+          }
+        },
+        "products": {
+          "type": "object",
+          "description": "Keyed by product key, as the backend sends it.",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "category": {
+                "type": "string"
+              },
+              "look": {
+                "enum": [
+                  "cardboard",
+                  "blue",
+                  "white"
+                ],
+                "description": "Which pallet model stands for it."
+              },
+              "sku": {
+                "type": "string"
+              },
+              "unitKg": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "languages": {
+      "type": "object",
+      "description": "Languages beyond English and Chinese, keyed by language code.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "What the language switch shows."
+          },
+          "locale": {
+            "type": "string",
+            "description": "BCP 47 tag, for example ja-JP."
+          },
+          "messages": {
+            "type": "object",
+            "description": "English source string to translation.",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "messages": {
+      "type": "object",
+      "description": "Rewording for a language that exists, keyed by language code and then by the English source string.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "string"
+        }
+      }
+    },
+    "alerts": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Thresholds of the built-in alert rules.",
+      "properties": {
+        "heldCriticalMinutes": {
+          "type": "number",
+          "minimum": 0,
+          "description": "A held truck becomes critical after this many minutes at the gate."
+        },
+        "stalledMinutes": {
+          "type": "number",
+          "minimum": 0,
+          "description": "A docked truck with work left and no forklift is reported after this long."
+        },
+        "batteryWarning": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "batteryCritical": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "siteFull": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Percent of capacity."
+        }
+      }
     }
   }
 }

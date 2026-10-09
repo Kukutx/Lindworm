@@ -1,3 +1,4 @@
+import type { CarrierInput, ProductInput } from '../data/catalog'
 import type { Lang } from '../i18n'
 import { isQualityMode, type QualityMode } from '../scene/quality'
 import type { SiteId } from '../types'
@@ -71,6 +72,14 @@ export interface WareTrackConfig {
    * pins it. `?quality=` overrides it for one page load.
    */
   quality?: QualityMode
+  /** Carriers and products of the customer's own, beside the built-in ones. */
+  catalog?: { carriers?: Record<string, CarrierInput>; products?: Record<string, ProductInput> }
+  /** Languages beyond English and Chinese: a label for the switch and the translated strings. */
+  languages?: Record<string, { label?: string; locale?: string; messages?: Record<string, string> }>
+  /** Rewording for a language that exists, keyed by the English source string. */
+  messages?: Record<string, Record<string, string>>
+  /** Thresholds of the built-in alert rules (see `ALERT_RULES` in `src/sim/alerts.ts`). */
+  alerts?: Record<string, number>
 }
 
 export interface AppConfig {
@@ -88,6 +97,10 @@ export interface AppConfig {
   stats: boolean
   embedOrigins: string[]
   quality: QualityMode
+  catalog: NonNullable<WareTrackConfig['catalog']>
+  languages: NonNullable<WareTrackConfig['languages']>
+  messages: NonNullable<WareTrackConfig['messages']>
+  alerts: NonNullable<WareTrackConfig['alerts']>
 }
 
 const ALL_ON = Object.fromEntries(FEATURES.map((f) => [f, true])) as Record<Feature, boolean>
@@ -99,6 +112,9 @@ const PRESET: Record<UiMode, Feature[] | 'all'> = {
   // a host that draws its own interface and drives the view through the API
   none: ['interior', 'actions'],
 }
+
+/** A plain object, or an empty one in its place. */
+const record = <T extends object>(value: T | undefined): T => (value && typeof value === 'object' && !Array.isArray(value) ? value : ({} as T))
 
 const isFeature = (name: string): name is Feature => (FEATURES as readonly string[]).includes(name)
 const origins = (value: unknown): string[] => (Array.isArray(value) ? value : String(value ?? '').split(',')).map((s) => String(s).trim()).filter(Boolean)
@@ -133,7 +149,8 @@ export function resolveConfig(file: WareTrackConfig, env: Record<string, string 
   return {
     brand: { name: file.brand?.name?.trim() || 'WareTrack' },
     user: file.user === null ? null : (file.user ?? { name: 'Alex Chen', role: 'Operations Manager' }),
-    language: file.language === 'en' || file.language === 'zh' ? file.language : undefined,
+    // Whether the language exists is known only once the deployment's own have been registered.
+    language: typeof file.language === 'string' && /^[a-z]{2,3}(-[A-Za-z0-9]+)*$/.test(file.language) ? file.language : undefined,
     theme: file.theme === 'light' || file.theme === 'dark' ? file.theme : undefined,
     live: source === 'live',
     apiBase: file.apiBase || env.VITE_API_BASE || '/api/v1',
@@ -143,6 +160,10 @@ export function resolveConfig(file: WareTrackConfig, env: Record<string, string 
     stats: q.has('stats'),
     embedOrigins: [...new Set([...origins(env.VITE_EMBED_ORIGINS), ...origins(file.embedOrigins)])],
     quality: [q.get('quality'), file.quality].find(isQualityMode) ?? 'auto',
+    catalog: record(file.catalog),
+    languages: record(file.languages),
+    messages: record(file.messages),
+    alerts: record(file.alerts),
   }
 }
 

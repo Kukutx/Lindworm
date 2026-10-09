@@ -3,7 +3,7 @@ import { ChevronDown, ChevronRight, Moon, Search, Sun } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { SITES, SITE_ORDER } from '../../data/sites'
 import { config, has } from '../../app/config'
-import { t, type Lang } from '../../i18n'
+import { languages, t, type Lang } from '../../i18n'
 import { searchWorld, type Hit } from '../../sim/search'
 import { siteStats } from '../../sim/view'
 import { world } from '../../sim/world'
@@ -53,10 +53,8 @@ export function TopBar() {
 function LangToggle() {
   const lang = useStore((s) => s.lang)
   const setLang = useStore((s) => s.setLang)
-  const options: [Lang, string][] = [
-    ['en', 'EN'],
-    ['zh', '中'],
-  ]
+  // Every language the deployment has, built in or added.
+  const options = languages().map((l): [Lang, string] => [l.code, l.label])
   return (
     <div className="ml-[10px] flex h-[28px] items-center rounded-full bg-seg p-[2px]" role="group" aria-label={t('Language')}>
       {options.map(([code, label]) => (

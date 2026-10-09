@@ -1,0 +1,186 @@
+import { beforeAll, describe, expect, it, vi } from 'vitest'
+
+beforeAll(() => {
+  vi.stubGlobal('window', { innerWidth: 1440, innerHeight: 900 })
+})
+
+async function fresh() {
+  vi.resetModules()
+  const { world } = await import('../sim/world')
+  const { primeWorld, stepWorld } = await import('../sim/simulation')
+  const catalog = await import('../data/catalog')
+  const i18n = await import('../i18n')
+  const alerts = await import('../sim/alerts')
+  const wording = await import('../sim/wording')
+  const tools = await import('../embed/tools')
+  const { createHostApi } = await import('../embed/bridge')
+  const extensions = await import('./extensions')
+  const { resolveConfig } = await import('./config')
+  primeWorld()
+  return { world, stepWorld, catalog, i18n, alerts, wording, tools, api: createHostApi().api, resolveConfig, ...extensions }
+}
+
+describe('what a deployment can add through its config file', () => {
+  it('carriers and products join the catalogue with sensible defaults', async () => {
+    const { catalog, resolveConfig, applyConfigExtensions } = await fresh()
+    applyConfigExtensions(
+      resolveConfig(
+        {
+          catalog: {
+            carriers: { 'sf-express': { name: 'SF Express', color: '#d0021b' }, broken: { name: 'No Colour', color: 'red' } },
+            products: { tea: { name: 'Green Tea 500 g', category: 'Food', look: 'white' }, vague: { name: 'Something', look: 'holographic' as never } },
+          },
+        },
+        {},
+        '',
+      ),
+    )
+    expect(catalog.CARRIERS['sf-express']).toEqual({ id: 'sf-express', name: 'SF Express', legal: 'SF Express', tagline: '', color: '#d0021b', cab: '#f4f5f8' })
+    // Not a colour the painter can use: left out rather than drawn wrong.
+    expect(catalog.CARRIERS.broken).toBeUndefined()
+    expect(catalog.addedCarriers()).toEqual(['sf-express'])
+    expect(catalog.PRODUCTS.tea).toMatchObject({ key: 'tea', name: 'Green Tea 500 g', category: 'Food', look: 'white', icon: 'white' })
+    expect(catalog.PRODUCTS.vague).toMatchObject({ look: 'cardboard', category: 'General' })
+  })
+
+  it('an added carrier takes its turn on the road in the demo', async () => {
+    const { world, stepWorld, catalog } = await fresh()
+    catalog.registerCarrier('sf-express', { name: 'SF Express', color: '#d0021b' })
+    const seen = new Set<string>()
+    for (let i = 0; i < 9000; i++) {
+      stepWorld(0.1)
+      if (i % 100 === 0) for (const t of world.trucks) if (t.phase !== 'scheduled') seen.add(t.carrier)
+    }
+    expect(seen.has('sf-express')).toBe(true)
+    expect(seen.has('waretrack')).toBe(true)
+  })
+
+  it('a language is added whole, and an existing one reworded', async () => {
+    const { i18n, resolveConfig, applyConfigExtensions } = await fresh()
+    applyConfigExtensions(
+      resolveConfig(
+        {
+          languages: { ja: { label: '日本語', locale: 'ja-JP', messages: { 'Stock on hand': '在庫', '{n} sites': '{n} 拠点' } } },
+          messages: { zh: { 'Stock on hand': '现有库存' }, en: { Docks: 'Bays' } },
+        },
+        {},
+        '',
+      ),
+    )
+    expect(i18n.languages().map((l) => l.code)).toEqual(['en', 'zh', 'ja'])
+    expect(i18n.isLang('ja')).toBe(true)
+    expect(i18n.isLang('fr')).toBe(false)
+
+    i18n.setLang('ja')
+    expect(i18n.t('Stock on hand')).toBe('在庫')
+    expect(i18n.t('{n} sites', { n: 3 })).toBe('3 拠点')
+    // Not translated yet: English, not a blank.
+    expect(i18n.t('Truck bays')).toBe('Truck bays')
+
+    i18n.setLang('zh')
+    expect(i18n.t('Stock on hand')).toBe('现有库存')
+    expect(i18n.t('Truck bays')).toBe('装卸车位')
+
+    // A language nobody registered is not switched to.
+    i18n.setLang('fr')
+    expect(i18n.getLang()).toBe('zh')
+    i18n.setLang('en')
+    expect(i18n.t('Stock on hand')).toBe('Stock on hand')
+  })
+
+  it('alert thresholds change, and nonsense is ignored', async () => {
+    const { world, alerts, resolveConfig, applyConfigExtensions } = await fresh()
+    applyConfigExtensions(resolveConfig({ alerts: { batteryWarning: 60, stalledMinutes: -1, madeUp: 5, siteFull: 'high' as never } }, {}, ''))
+    expect(alerts.ALERT_RULES.batteryWarning).toBe(60)
+    expect(alerts.ALERT_RULES.stalledMinutes).toBe(3)
+    expect(alerts.ALERT_RULES.siteFull).toBe(90)
+    expect('madeUp' in alerts.ALERT_RULES).toBe(false)
+
+    const forklift = world.forklifts.find((f) => f.state !== 'charging')!
+    forklift.battery = 55
+    expect(alerts.computeAlerts().some((a) => a.code === 'forklift.battery' && a.params.forklift === forklift.id)).toBe(true)
+  })
+})
+
+describe('what a deployment can add with a script', () => {
+  it('an alert rule runs beside the built-in ones and words itself', async () => {
+    const { world, alerts, wording, i18n, runExtensions } = await fresh()
+    runExtensions([
+      (wt: import('./extensions').ExtensionApi) => {
+        wt.addAlertRule(({ world: w, raise }) => {
+          for (const t of w.trucks) if (t.phase === 'working') raise({ id: `on-bay:${t.id}`, severity: 'warning', text: `${t.id} is on a bay`, ref: { kind: 'truck', id: t.id }, siteId: t.siteId })
+        })
+        wt.addLanguage('zh', { messages: { [`${world.trucks.find((t) => t.phase === 'working')!.id} is on a bay`]: '有车在车位上' } })
+      },
+    ])
+    const custom = alerts.computeAlerts().filter((a) => a.code === 'custom')
+    expect(custom.length).toBe(world.trucks.filter((t) => t.phase === 'working').length)
+    expect(custom[0].id.startsWith('custom:on-bay:')).toBe(true)
+    expect(custom[0].severity).toBe('warning')
+    expect(wording.alertText(custom[0])).toMatch(/is on a bay$/)
+    i18n.setLang('zh')
+    expect(custom.map((a) => wording.alertText(a))).toContain('有车在车位上')
+    i18n.setLang('en')
+  })
+
+  it('a rule that throws is skipped and the built-in alerts still come through', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { alerts } = await fresh()
+    const remove = alerts.addAlertRule(() => {
+      throw new Error('bad rule')
+    })
+    expect(alerts.computeAlerts().some((a) => a.code === 'stock.low')).toBe(true)
+    expect(error).toHaveBeenCalled()
+    remove()
+    error.mockClear()
+    alerts.computeAlerts()
+    expect(error).not.toHaveBeenCalled()
+    error.mockRestore()
+  })
+
+  it('a tool is listed, checked and run like a built-in one', async () => {
+    const { tools, api, world, extensionApi } = await fresh()
+    extensionApi.addTool(
+      {
+        name: 'count_trucks',
+        description: 'Counts the trucks at a site that are in a given status.',
+        input_schema: { type: 'object', properties: { site: { type: 'string' }, status: { type: 'string', enum: ['working', 'enroute'] } }, required: ['site'], additionalProperties: false },
+        effect: 'read',
+      },
+      (input, host) => ({ count: host.getState().trucks.filter((t) => t.site === input.site && (!input.status || t.status === input.status)).length }),
+    )
+    expect(api.tools().some((tool) => tool.name === 'count_trucks')).toBe(true)
+    const expected = world.trucks.filter((t) => t.siteId === 'WH-01' && t.phase === 'working').length
+    expect(await api.callTool('count_trucks', { site: 'WH-01', status: 'working' })).toEqual({ ok: true, result: { count: expected } })
+    // Same checks as a built-in tool.
+    expect(await api.callTool('count_trucks', {})).toMatchObject({ ok: false, error: expect.stringContaining('"site" is required') })
+    expect(await api.callTool('count_trucks', { site: 'WH-01', status: 'flying' })).toMatchObject({ ok: false, error: expect.stringContaining('must be one of') })
+
+    // A handler that throws is an answer, not a crash; a built-in tool cannot be replaced.
+    extensionApi.addTool({ name: 'explode', description: 'Always fails, to show what a failing tool looks like.', input_schema: { type: 'object', properties: {}, additionalProperties: false }, effect: 'read' }, () => {
+      throw new Error('boom')
+    })
+    expect(await api.callTool('explode')).toMatchObject({ ok: false, error: expect.stringContaining('boom') })
+    const before = tools.TOOLS.length
+    extensionApi.addTool({ ...tools.TOOLS[0] }, () => 'hijacked')
+    expect(tools.TOOLS.length).toBe(before)
+    expect(await api.callTool('get_state')).toMatchObject({ ok: true, result: { sites: expect.any(Array) } })
+  })
+
+  it('one broken extension does not stop the others', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { catalog, runExtensions } = await fresh()
+    runExtensions([
+      () => {
+        throw new Error('broken extension')
+      },
+      'not a function',
+      (wt: import('./extensions').ExtensionApi) => wt.addCarrier('dhl', { name: 'DHL', color: '#ffcc00' }),
+    ])
+    expect(catalog.CARRIERS.dhl?.name).toBe('DHL')
+    expect(error).toHaveBeenCalledTimes(1)
+    runExtensions(undefined)
+    runExtensions({ not: 'a list' })
+    error.mockRestore()
+  })
+})

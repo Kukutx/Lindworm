@@ -1,4 +1,4 @@
-import { CUSTOMERS, DESTINATIONS, FIRST_NAMES, FORKLIFT_MODEL, LAST_NAMES, PRODUCTS } from '../data/catalog'
+import { CUSTOMERS, DESTINATIONS, FIRST_NAMES, FORKLIFT_MODEL, LAST_NAMES, PRODUCTS, addedCarriers } from '../data/catalog'
 import { LAYOUTS, SITES, SITE_ORDER } from '../data/sites'
 import type { CarrierId, Charger, Container, Dock, EntityRef, Forklift, OpsEvent, Pallet, PathLeg, Shipment, SiteId, Truck, Vec2, Warehouse } from '../types'
 import { buildLeg } from './path'
@@ -167,7 +167,9 @@ const CARRIER_POOL: CarrierId[] = ['waretrack', 'nordline', 'cargoviva', 'bluepe
 export function rollIdentity(t: Truck) {
   delete world.shipments[t.shipmentId]
   t.id = `TRK-${(truckCounter += randInt(3, 28))}`
-  t.carrier = pick(CARRIER_POOL)
+  // Carriers a deployment has added take their turn on the road with the built-in ones.
+  const added = addedCarriers()
+  t.carrier = pick(added.length ? [...CARRIER_POOL, ...added, ...added] : CARRIER_POOL)
   t.driver = makeName()
   t.plate = makePlate()
   t.flow = rand() < 0.55 ? 'inbound' : 'outbound'

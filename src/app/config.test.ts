@@ -66,7 +66,9 @@ describe('settings', () => {
     expect(c.theme).toBe('dark')
     expect(c.sites['WH-02']).toEqual({ name: '苏州配送中心' })
     // Nonsense is ignored rather than passed on.
-    expect(resolveConfig({ language: 'fr' as never, theme: 'sepia' as never }, {}, '')).toMatchObject({ language: undefined, theme: undefined })
+    expect(resolveConfig({ language: 'not a language' as never, theme: 'sepia' as never }, {}, '')).toMatchObject({ language: undefined, theme: undefined })
+    // A language code is carried; whether the deployment has that language is settled when languages are registered.
+    expect(resolveConfig({ language: 'ja' }, {}, '').language).toBe('ja')
   })
 
   it('choose a rendering quality, adapting by default', () => {
@@ -78,7 +80,7 @@ describe('settings', () => {
 
   it('are described by a schema that names every feature and every field', () => {
     expect(Object.keys(schema.properties.features.properties).sort()).toEqual([...FEATURES].sort())
-    const fields: (keyof WareTrackConfig)[] = ['brand', 'user', 'language', 'theme', 'source', 'apiBase', 'ui', 'features', 'sites', 'embedOrigins', 'quality']
+    const fields: (keyof WareTrackConfig)[] = ['brand', 'user', 'language', 'theme', 'source', 'apiBase', 'ui', 'features', 'sites', 'embedOrigins', 'quality', 'catalog', 'languages', 'messages', 'alerts']
     expect(Object.keys(schema.properties).filter((key) => key !== '$schema').sort()).toEqual([...fields].sort())
   })
 

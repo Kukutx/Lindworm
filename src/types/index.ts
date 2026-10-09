@@ -1,5 +1,6 @@
 export type SiteId = 'WH-01' | 'WH-02' | 'WH-03' | 'WH-04' | 'WH-05'
-export type CarrierId = 'waretrack' | 'nordline' | 'cargoviva' | 'bluepeak'
+/** The built-in carriers, or one a deployment has added to the catalogue. */
+export type CarrierId = 'waretrack' | 'nordline' | 'cargoviva' | 'bluepeak' | (string & {})
 export type ProductKey =
   | 'cardboard'
   | 'container'
@@ -10,6 +11,8 @@ export type ProductKey =
   | 'gloves'
   | 'peas'
   | 'water'
+  /** …or one a deployment has added to the catalogue. */
+  | (string & {})
 export type PalletLook = 'cardboard' | 'blue' | 'white'
 export type IconKey = 'cardboard' | 'blue' | 'white' | 'helmet' | 'tape'
 

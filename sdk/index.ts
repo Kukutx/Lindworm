@@ -45,7 +45,8 @@ export interface EmbedOptions {
   /** Open inside a building. */
   inside?: SiteId
   select?: EntityRef
-  lang?: 'en' | 'zh'
+  /** `en`, `zh`, or a language the deployment has added. */
+  lang?: string
   theme?: 'light' | 'dark'
   lens?: 'perspective' | 'isometric'
   /** Features to switch off, for example `['kpi', 'actions']`. A host can only take features away. */
@@ -172,7 +173,7 @@ export class WareTrackClient {
   showNetwork = () => this.call<null>('showNetwork')
   enterSite = (site: SiteId) => this.call<boolean>('enterSite', site)
   exitSite = () => this.call<null>('exitSite')
-  setLanguage = (lang: 'en' | 'zh') => this.call<null>('setLanguage', lang)
+  setLanguage = (lang: string) => this.call<null>('setLanguage', lang)
   setTheme = (theme: 'light' | 'dark') => this.call<null>('setTheme', theme)
   setLens = (lens: 'perspective' | 'isometric') => this.call<null>('setLens', lens)
   setTour = (on: boolean) => this.call<null>('setTour', on)

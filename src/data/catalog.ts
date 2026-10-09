@@ -1,4 +1,4 @@
-import type { Carrier, CarrierId, Product, ProductKey } from '../types'
+import type { Carrier, CarrierId, PalletLook, Product, ProductKey } from '../types'
 
 export const PRODUCTS: Record<ProductKey, Product> = {
   cardboard: { key: 'cardboard', name: 'Cardboard Box (M)', sku: 'PKG-BOX-M', category: 'Packaging', look: 'cardboard', icon: 'cardboard', unitKg: 0.4 },
@@ -18,6 +18,47 @@ export const CARRIERS: Record<CarrierId, Carrier> = {
   cargoviva: { id: 'cargoviva', name: 'Cargoviva', legal: 'Cargoviva', tagline: 'Cargo. Alive.', color: '#f07a26', cab: '#f4f5f8' },
   bluepeak: { id: 'bluepeak', name: 'Bluepeak', legal: 'Bluepeak Foods', tagline: 'Fresh from the peak', color: '#1d2f7c', cab: '#f4f5f8' },
 }
+
+const BUILT_IN_CARRIERS = Object.keys(CARRIERS)
+
+/** What a deployment gives to add a carrier; the rest is filled in. */
+export interface CarrierInput {
+  name: string
+  /** Livery colour, as a CSS hex colour. */
+  color: string
+  legal?: string
+  tagline?: string
+  /** Cab colour; pale by default, as on the built-in fleets. */
+  cab?: string
+}
+
+/** What a deployment gives to add a product. `look` is which of the three pallet models stands for it. */
+export interface ProductInput {
+  name: string
+  category?: string
+  look?: PalletLook
+  sku?: string
+  unitKg?: number
+}
+
+const HEX = /^#[0-9a-f]{6}$/i
+const LOOKS: readonly string[] = ['cardboard', 'blue', 'white']
+
+/** Adds a carrier to the catalogue, or replaces one. Its trucks are painted from these fields. */
+export function registerCarrier(id: string, input: CarrierInput) {
+  if (!id || !input?.name || !HEX.test(input.color ?? '')) return
+  CARRIERS[id] = { id, name: input.name, legal: input.legal ?? input.name, tagline: input.tagline ?? '', color: input.color, cab: HEX.test(input.cab ?? '') ? input.cab! : '#f4f5f8' }
+}
+
+/** Adds a product to the catalogue, or replaces one. */
+export function registerProduct(key: string, input: ProductInput) {
+  if (!key || !input?.name) return
+  const look = (LOOKS.includes(input.look ?? '') ? input.look : 'cardboard') as PalletLook
+  PRODUCTS[key] = { key, name: input.name, sku: input.sku ?? key.toUpperCase(), category: input.category ?? 'General', look, icon: look, unitKg: typeof input.unitKg === 'number' && input.unitKg > 0 ? input.unitKg : 1 }
+}
+
+/** Carriers a deployment has added, which the demo then puts on the road beside the built-in ones. */
+export const addedCarriers = (): CarrierId[] => Object.keys(CARRIERS).filter((id) => !BUILT_IN_CARRIERS.includes(id))
 
 export const FIRST_NAMES = ['Sam', 'Noah', 'Ada', 'Alex', 'Luis', 'Zoe', 'Maya', 'Omar', 'Iris', 'Theo', 'Nina', 'Jonas']
 export const LAST_NAMES = ['Chen', 'Tanaka', 'Larsen', 'Haddad', 'Walsh', 'Patel', 'Okafor', 'Reyes', 'Novak', 'Brandt']

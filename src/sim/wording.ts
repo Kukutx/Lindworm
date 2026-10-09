@@ -224,5 +224,8 @@ export function alertText(a: Alert): string {
       return t('{product} is running low at {site} · {units} units', { ...p, product: PRODUCTS[p.product as ProductKey] ? productName(p.product as ProductKey) : p.product })
     case 'site.full':
       return t('{site} is {pct}% full', p)
+    case 'custom':
+      // A deployment's own alert brings its wording; a translation is used if one has been registered for it.
+      return a.text ? t(a.text) : a.id
   }
 }

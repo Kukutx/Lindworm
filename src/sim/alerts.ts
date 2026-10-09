@@ -17,6 +17,8 @@ export type AlertCode =
   | 'forklift.battery'
   | 'stock.low'
   | 'site.full'
+  /** Raised by a rule a deployment added; it carries its own wording in `text`. */
+  | 'custom'
 
 export interface Alert {
   /** Stable for as long as the cause lasts, so a list can be keyed and de-duplicated on it. */
@@ -29,6 +31,8 @@ export interface Alert {
   siteId: SiteId | null
   /** Clock time (minutes since midnight) the condition was first seen. */
   since: number
+  /** Wording of a custom alert. Built-in ones are worded from their code, in the interface language. */
+  text?: string
 }
 
 /** Thresholds, in one place so a deployment can see and change them. */
@@ -41,6 +45,32 @@ export const ALERT_RULES = {
   batteryCritical: 10,
   /** Percent of capacity. */
   siteFull: 90,
+}
+
+/** What a deployment's own rule reports. */
+export interface CustomAlert {
+  /** Stable while the cause lasts; it is prefixed, so it cannot collide with a built-in alert. */
+  id: string
+  severity: Severity
+  text: string
+  ref?: EntityRef | null
+  siteId?: SiteId | null
+  /** Hold it back until its cause has lasted this many minutes. */
+  minAge?: number
+}
+
+/** A rule looks at the world and raises what it finds. It runs every time alerts are worked out, so keep it cheap. */
+export type AlertRule = (context: { world: typeof world; raise: (alert: CustomAlert) => void }) => void
+
+const customRules: AlertRule[] = []
+
+/** Adds a rule beside the built-in ones. Returns the function that removes it. */
+export function addAlertRule(rule: AlertRule): () => void {
+  customRules.push(rule)
+  return () => {
+    const at = customRules.indexOf(rule)
+    if (at >= 0) customRules.splice(at, 1)
+  }
 }
 
 const RANK: Record<Severity, number> = { critical: 0, warning: 1, info: 2 }
@@ -56,12 +86,12 @@ export function computeAlerts(): Alert[] {
   const live = new Set<string>()
 
   /** `minAge` holds an alert back until its cause has lasted that many minutes. */
-  const raise = (id: string, code: AlertCode, severity: (age: number) => Severity, params: Alert['params'], ref: EntityRef | null, siteId: SiteId | null, minAge = 0) => {
+  const raise = (id: string, code: AlertCode, severity: (age: number) => Severity, params: Alert['params'], ref: EntityRef | null, siteId: SiteId | null, minAge = 0, text?: string) => {
     live.add(id)
     let since = firstSeen.get(id)
     if (since === undefined || since > now) firstSeen.set(id, (since = now))
     const age = now - since
-    if (age >= minAge) out.push({ id, code, severity: severity(age), params, ref, siteId, since })
+    if (age >= minAge) out.push({ id, code, severity: severity(age), params, ref, siteId, since, ...(text === undefined ? {} : { text }) })
   }
 
   if (world.link === 'offline') raise('link', 'link.offline', () => 'critical', {}, null, null)
@@ -94,6 +124,22 @@ export function computeAlerts(): Alert[] {
     if (pct >= ALERT_RULES.siteFull) raise(`full:${id}`, 'site.full', () => 'warning', { site: id, pct }, { kind: 'site', id }, id)
     for (const item of site.inventory) {
       if (item.status === 'Low Stock') raise(`low:${id}:${item.product}`, 'stock.low', () => 'warning', { product: item.product as ProductKey, site: id, units: item.units }, { kind: 'site', id }, id)
+    }
+  }
+
+  // A deployment's own rules. One that throws is skipped, so it cannot take the built-in alerts down with it.
+  for (const rule of customRules) {
+    try {
+      rule({
+        world,
+        raise: (a) => {
+          if (!a || typeof a.id !== 'string' || typeof a.text !== 'string') return
+          const severity: Severity = a.severity === 'critical' || a.severity === 'warning' ? a.severity : 'info'
+          raise(`custom:${a.id}`, 'custom', () => severity, {}, a.ref ?? null, a.siteId ?? null, a.minAge ?? 0, a.text)
+        },
+      })
+    } catch (error) {
+      console.error('[waretrack] an alert rule failed and was skipped', error)
     }
   }
 

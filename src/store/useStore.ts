@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { has, type Theme } from '../app/config'
-import { getLang, setLang as applyLang, type Lang } from '../i18n'
+import { getLang, isLang, setLang as applyLang, type Lang } from '../i18n'
 import { SITES } from '../data/sites'
 import { HOME_AZIMUTH, INDOOR, OVERVIEW, cam, flyTo, overviewZoom, panelShift } from '../scene/camera'
 import { HALLS } from '../scene/interior/plan'
@@ -276,6 +276,7 @@ export const useStore = create<UIState>((set, get) => ({
   dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((x) => x.id !== id) })),
 
   setLang: (lang) => {
+    if (!isLang(lang)) return
     applyLang(lang)
     // Bumping the heartbeat re-words every panel that follows the world.
     set((s) => ({ lang, tick: s.tick + 1 }))

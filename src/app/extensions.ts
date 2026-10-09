@@ -1,0 +1,77 @@
+import { registerCarrier, registerProduct, type CarrierInput, type ProductInput } from '../data/catalog'
+import { addTool, type ToolHandler } from '../embed/tools'
+import { registerLanguage } from '../i18n'
+import type { ToolSpec } from '../protocol/tools'
+import { ALERT_RULES, addAlertRule, type AlertRule } from '../sim/alerts'
+import type { AppConfig } from './config'
+
+/**
+ * The ways the view can be extended without changing its source.
+ *
+ * Data — carriers, products, languages, alert thresholds — comes from the
+ * deployment's config file. Behaviour — a new alert rule, a new tool for an
+ * assistant — needs code, so a deployment loads a script before the app that
+ * pushes a function onto `window.WARETRACK_EXTENSIONS`:
+ *
+ *   <script>
+ *     ;(window.WARETRACK_EXTENSIONS ||= []).push((wt) => {
+ *       wt.addAlertRule(({ world, raise }) => {
+ *         for (const t of world.trucks)
+ *           if (t.phase === 'working' && t.capacity - t.total > 4)
+ *             raise({ id: `underfilled:${t.id}`, severity: 'info', text: `${t.id} is leaving with room to spare`, ref: { kind: 'truck', id: t.id }, siteId: t.siteId })
+ *       })
+ *     })
+ *   </script>
+ *
+ * Extensions run once, at start-up, before the world starts. They are the
+ * deployment's own code and are trusted as much as the app itself.
+ */
+export interface ExtensionApi {
+  /** A carrier the catalogue does not have: its trucks get a livery in its colour, with its name. */
+  addCarrier(id: string, carrier: CarrierInput): void
+  /** A product the catalogue does not have: a name, a category and which of the pallet looks to draw it with. */
+  addProduct(key: string, product: ProductInput): void
+  /** A language, or more wording for one that exists. */
+  addLanguage(code: string, options: { label?: string; locale?: string; messages?: Record<string, string> }): void
+  /** A rule that is run with the built-in ones every time alerts are worked out. */
+  addAlertRule(rule: AlertRule): void
+  /** A tool an assistant can call, listed with the built-in ones by `tools()`. */
+  addTool(spec: ToolSpec, run: ToolHandler): void
+  /** The thresholds of the built-in alert rules, to read or to change. */
+  alertRules: typeof ALERT_RULES
+}
+
+export type Extension = (api: ExtensionApi) => void
+
+export const extensionApi: ExtensionApi = {
+  addCarrier: registerCarrier,
+  addProduct: registerProduct,
+  addLanguage: registerLanguage,
+  addAlertRule,
+  addTool,
+  alertRules: ALERT_RULES,
+}
+
+/** Applies what the config file says about the catalogue, languages and alert thresholds. */
+export function applyConfigExtensions(config: Pick<AppConfig, 'catalog' | 'languages' | 'messages' | 'alerts'>) {
+  for (const [id, carrier] of Object.entries(config.catalog.carriers ?? {})) if (carrier?.name && carrier.color) registerCarrier(id, carrier)
+  for (const [key, product] of Object.entries(config.catalog.products ?? {})) if (product?.name) registerProduct(key, product)
+  for (const [code, language] of Object.entries(config.languages)) if (language) registerLanguage(code, language)
+  for (const [code, messages] of Object.entries(config.messages)) if (messages) registerLanguage(code, { messages })
+  for (const [name, value] of Object.entries(config.alerts)) {
+    if (name in ALERT_RULES && typeof value === 'number' && Number.isFinite(value) && value >= 0) ALERT_RULES[name as keyof typeof ALERT_RULES] = value
+  }
+}
+
+/** Runs the deployment's extension scripts. One that throws is reported and skipped; the view still starts. */
+export function runExtensions(list: unknown = (globalThis as { WARETRACK_EXTENSIONS?: unknown }).WARETRACK_EXTENSIONS) {
+  if (!Array.isArray(list)) return
+  for (const extension of list) {
+    if (typeof extension !== 'function') continue
+    try {
+      ;(extension as Extension)(extensionApi)
+    } catch (error) {
+      console.error('[waretrack] an extension failed to load and was skipped', error)
+    }
+  }
+}

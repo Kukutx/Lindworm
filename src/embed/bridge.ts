@@ -1,7 +1,7 @@
 import { config, has } from '../app/config'
 import { CARRIERS } from '../data/catalog'
 import { SITES, SITE_ORDER } from '../data/sites'
-import type { Lang } from '../i18n'
+import { isLang, type Lang } from '../i18n'
 import type { Command, CommandResult } from '../protocol/contract'
 import { computeAlerts, type Alert } from '../sim/alerts'
 import { send } from '../sim/actions'
@@ -174,7 +174,7 @@ export function createHostApi(): { api: HostApi; emit: <K extends keyof BridgeEv
     },
     showNetwork: () => store().goOverview(),
     setLanguage(lang) {
-      if (lang === 'en' || lang === 'zh') store().setLang(lang)
+      if (isLang(lang)) store().setLang(lang)
     },
     setTheme(theme) {
       if (theme === 'light' || theme === 'dark') store().setTheme(theme)

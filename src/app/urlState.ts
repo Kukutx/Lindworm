@@ -66,7 +66,8 @@ export function parseView(search: string): ViewState {
   if (q.has('tour')) view.tour = flag(q.get('tour'))
 
   const lang = q.get('lang')
-  if (lang === 'en' || lang === 'zh') view.lang = lang
+  // Any language code is carried; whether the deployment has it is decided where it is applied.
+  if (lang && /^[a-z]{2,3}(-[A-Za-z0-9]+)*$/.test(lang)) view.lang = lang
   const theme = q.get('theme')
   if (theme === 'light' || theme === 'dark') view.theme = theme
 

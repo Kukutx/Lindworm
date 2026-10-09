@@ -3,8 +3,10 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
 import { config, loadConfig } from './app/config'
+import { applyConfigExtensions, runExtensions } from './app/extensions'
 import { SITES } from './data/sites'
 import './index.css'
+import { restoreLang } from './i18n'
 import { repaintDecals } from './scene/materials'
 import { httpFeed } from './sim/feeds'
 import { seedHistory } from './sim/history'
@@ -21,6 +23,9 @@ import type { SiteId } from './types'
  */
 async function boot() {
   await loadConfig()
+  // What the deployment adds — carriers, products, languages, rules, tools — before anything uses them.
+  applyConfigExtensions(config)
+  runExtensions()
   document.title = `${config.brand.name} — Warehouse Operations`
 
   // Site names are the customer's, not ours.
@@ -39,7 +44,8 @@ async function boot() {
     }
   }
   const store = useStore.getState()
-  if (config.language && !chosen('waretrack.lang')) store.setLang(config.language)
+  // Languages may have just been registered, so the choice is made again: the reader's, the deployment's, the browser's.
+  store.setLang(restoreLang(config.language))
   if (config.theme && !chosen('waretrack.theme')) useStore.setState({ theme: config.theme })
 
   if (config.live) setWorldSource(createLiveSource(httpFeed(config.apiBase)))
