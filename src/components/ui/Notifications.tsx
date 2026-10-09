@@ -1,21 +1,35 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { Bell } from 'lucide-react'
+import { Bell, CircleCheck } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { t } from '../../i18n'
-import { eventText, fmtClock } from '../../sim/view'
+import { computeAlerts, countUrgent, type Severity } from '../../sim/alerts'
+import { alertText, eventText, fmtClock } from '../../sim/view'
 import { world } from '../../sim/world'
 import { useStore, useTick } from '../../store/useStore'
 import { cx } from './cx'
 
 const DOT = { green: '#22a559', blue: '#2f5cea', amber: '#e08a1e' }
+const SEVERITY: Record<Severity, { color: string; label: () => string }> = {
+  critical: { color: '#e04848', label: () => t('Critical') },
+  warning: { color: '#e08a1e', label: () => t('Warning') },
+  info: { color: '#6f7890', label: () => t('Notice') },
+}
 
-/** Bell with the live activity feed; the badge clears once the list is opened. */
+type Tab = 'alerts' | 'activity'
+
+/**
+ * Bell with two lists: what needs attention now (alerts, which clear when
+ * their cause does) and what has happened (the activity feed).
+ */
 export function Notifications() {
   useTick()
   const [open, setOpen] = useState(false)
+  const [tab, setTab] = useState<Tab>('alerts')
   const [seen, setSeen] = useState(0)
   const ref = useRef<HTMLDivElement>(null)
   const select = useStore((s) => s.select)
+  const alerts = computeAlerts()
+  const urgent = countUrgent(alerts)
   const newest = world.events[0]?.id ?? 0
   const unread = world.events.filter((e) => e.id > seen).length
 
@@ -28,18 +42,29 @@ export function Notifications() {
     return () => window.removeEventListener('pointerdown', close)
   }, [open])
 
+  const show = (next: Tab) => {
+    setTab(next)
+    if (next === 'activity') setSeen(newest)
+  }
+
   return (
-    <div ref={ref} className="relative ml-[22px]">
+    <div ref={ref} className="relative ml-[14px]">
       <button
-        className={cx('relative grid h-8 w-8 place-items-center rounded-lg text-ink-2 hover:bg-[#f1f3f9]', open && 'bg-[#eef1f8]')}
-        aria-label={`${t('Notifications')} · ${unread}`}
+        className={cx('relative grid h-8 w-8 place-items-center rounded-lg text-ink-2 hover:bg-tile', open && 'bg-tile')}
+        aria-label={`${t('Notifications')} · ${urgent}`}
+        aria-expanded={open}
         onClick={() => {
           setOpen((o) => !o)
-          setSeen(newest)
+          // Open on whichever list has something to say.
+          show(alerts.length ? 'alerts' : 'activity')
         }}
       >
         <Bell size={18} strokeWidth={1.9} />
-        {unread > 0 && <span className="absolute top-[3px] right-[4px] h-[8px] w-[8px] rounded-full bg-[#ef4444] ring-2 ring-white" />}
+        {urgent > 0 ? (
+          <span className="tnum absolute top-[1px] right-[0px] grid h-[14px] min-w-[14px] place-items-center rounded-full bg-bad px-[3px] text-[9px] leading-none font-bold text-white ring-2 ring-card">{urgent}</span>
+        ) : (
+          unread > 0 && <span className="absolute top-[3px] right-[4px] h-[8px] w-[8px] rounded-full bg-brand ring-2 ring-card" />
+        )}
       </button>
       <AnimatePresence>
         {open && (
@@ -48,27 +73,73 @@ export function Notifications() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -4, scale: 0.98 }}
             transition={{ duration: 0.16, ease: 'easeOut' }}
-            className="absolute top-[44px] right-[-6px] w-[318px] origin-top-right rounded-[16px] bg-white/97 p-[6px] shadow-pop backdrop-blur-xl"
+            className="pop absolute top-[44px] right-[-6px] w-[330px] origin-top-right rounded-[16px] p-[6px] shadow-pop backdrop-blur-xl"
           >
-            <div className="flex items-baseline justify-between px-[9px] pt-[6px] pb-[5px]">
-              <span className="text-[12.5px] font-bold text-ink">{t('Activity')}</span>
-              <span className="text-[10.5px] text-mute">{t('live · all sites')}</span>
+            <div className="flex items-center justify-between px-[5px] pt-[3px] pb-[6px]">
+              <div className="flex rounded-[9px] bg-seg p-[2px]" role="tablist">
+                {(['alerts', 'activity'] as const).map((key) => (
+                  <button
+                    key={key}
+                    role="tab"
+                    aria-selected={tab === key}
+                    onClick={() => show(key)}
+                    className={cx('flex h-[24px] items-center gap-[5px] rounded-[7px] px-[9px] text-[11.5px] font-semibold transition-all', tab === key ? 'bg-raised text-ink shadow-seg' : 'text-ink-2 hover:text-ink')}
+                  >
+                    {key === 'alerts' ? t('Alerts') : t('Activity')}
+                    {key === 'alerts' && alerts.length > 0 && <span className={cx('tnum text-[10.5px]', urgent ? 'text-bad' : 'text-mute')}>{alerts.length}</span>}
+                  </button>
+                ))}
+              </div>
+              <span className="pr-[4px] text-[10.5px] text-mute">{t('live · all sites')}</span>
             </div>
+
             <div className="thin-scroll max-h-[292px] overflow-y-auto">
-              {world.events.slice(0, 14).map((e) => (
-                <button
-                  key={e.id}
-                  className="flex w-full items-start gap-[9px] rounded-[10px] px-[9px] py-[7px] text-left hover:bg-[#f4f6fb]"
-                  onClick={() => {
-                    select(e.ref)
-                    setOpen(false)
-                  }}
-                >
-                  <span className="mt-[5px] h-[6px] w-[6px] shrink-0 rounded-full" style={{ background: DOT[e.tone] }} />
-                  <span className="min-w-0 flex-1 text-[11.5px] leading-[15px] text-ink-2">{eventText(e)}</span>
-                  <span className="tnum shrink-0 text-[10.5px] leading-[15px] text-mute">{fmtClock(e.at)}</span>
-                </button>
-              ))}
+              {tab === 'alerts' &&
+                (alerts.length ? (
+                  alerts.map((a) => (
+                    <button
+                      key={a.id}
+                      className="flex w-full items-start gap-[9px] rounded-[10px] px-[9px] py-[7px] text-left hover:bg-tile"
+                      onClick={() => {
+                        if (a.ref) select(a.ref)
+                        setOpen(false)
+                      }}
+                    >
+                      <span className="mt-[4px] h-[7px] w-[7px] shrink-0 rounded-full" style={{ background: SEVERITY[a.severity].color }} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[11.5px] leading-[15px] text-ink">{alertText(a)}</span>
+                        <span className="tnum mt-[1px] block text-[10px] leading-[13px] text-mute">
+                          <span style={{ color: SEVERITY[a.severity].color }} className="font-semibold">
+                            {SEVERITY[a.severity].label()}
+                          </span>
+                          {' · '}
+                          {t('since {time}', { time: fmtClock(a.since) })}
+                        </span>
+                      </span>
+                    </button>
+                  ))
+                ) : (
+                  <div className="flex h-[76px] flex-col items-center justify-center gap-[5px] text-[11.5px] text-mute">
+                    <CircleCheck size={18} strokeWidth={2} className="text-ok" />
+                    {t('Nothing needs attention')}
+                  </div>
+                ))}
+
+              {tab === 'activity' &&
+                world.events.slice(0, 14).map((e) => (
+                  <button
+                    key={e.id}
+                    className="flex w-full items-start gap-[9px] rounded-[10px] px-[9px] py-[7px] text-left hover:bg-tile"
+                    onClick={() => {
+                      select(e.ref)
+                      setOpen(false)
+                    }}
+                  >
+                    <span className="mt-[5px] h-[6px] w-[6px] shrink-0 rounded-full" style={{ background: DOT[e.tone] }} />
+                    <span className="min-w-0 flex-1 text-[11.5px] leading-[15px] text-ink-2">{eventText(e)}</span>
+                    <span className="tnum shrink-0 text-[10.5px] leading-[15px] text-mute">{fmtClock(e.at)}</span>
+                  </button>
+                ))}
             </div>
           </motion.div>
         )}

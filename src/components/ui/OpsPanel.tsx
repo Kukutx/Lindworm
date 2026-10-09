@@ -6,6 +6,7 @@ import { t } from '../../i18n'
 import { dockLabel, dockStatus, dockTruck, forkliftActivity, forkliftStatus, siteStats, truckMinutesLeft, truckStatus, type Status } from '../../sim/view'
 import { useStore, useTick, type OpsTab } from '../../store/useStore'
 import type { EntityRef, Truck } from '../../types'
+import { DockTimeline } from './DockTimeline'
 import { DockGlyph } from './icons'
 import { cx } from './cx'
 import { Bar, Chip } from './primitives'
@@ -19,7 +20,7 @@ function Line({ to, head, sub, children, status, tail }: { to: EntityRef; head: 
   const on = selection?.kind === to.kind && selection.id === to.id
   return (
     <button
-      className={cx('flex h-[32px] w-full shrink-0 items-center gap-[8px] border-b border-line pr-[2px] pl-[6px] text-left transition-colors last:border-b-0', on ? 'bg-[#eef2fd]' : 'hover:bg-[#f5f7fc]')}
+      className={cx('flex h-[32px] w-full shrink-0 items-center gap-[8px] border-b border-line pr-[2px] pl-[6px] text-left transition-colors last:border-b-0', on ? 'bg-brand-50' : 'hover:bg-hover')}
       onClick={() => select(to)}
       onPointerEnter={() => setHover(to)}
       onPointerLeave={() => setHover(null)}
@@ -62,6 +63,7 @@ export function OpsPanel() {
     { key: 'docks', label: t('Docks'), count: `${s.busy}/${s.docks.length}` },
     { key: 'forklifts', label: t('Forklifts'), count: `${s.working}/${s.forklifts.length}` },
     { key: 'trucks', label: t('Trucks'), count: String(s.trucks.length) },
+    { key: 'timeline', label: t('Timeline'), count: '' },
   ]
   const trucks = [...s.trucks].sort((a, b) => ORDER[a.phase] - ORDER[b.phase] || a.id.localeCompare(b.id))
   const inbound = trucks.filter((tr) => tr.phase === 'enroute' || tr.phase === 'gate')
@@ -75,15 +77,15 @@ export function OpsPanel() {
     >
       <div className="flex items-center gap-[9px] pb-[7px]">
         <DockGlyph />
-        <div className="flex rounded-[9px] bg-[#eef1f8] p-[2px]">
+        <div className="flex rounded-[9px] bg-seg p-[2px]">
           {tabs.map((item) => (
             <button
               key={item.key}
               onClick={() => setTab(item.key)}
-              className={cx('flex h-[24px] items-center gap-[5px] rounded-[7px] px-[9px] text-[11.5px] font-semibold transition-all', tab === item.key ? 'bg-white text-ink shadow-seg' : 'text-ink-2 hover:text-ink')}
+              className={cx('flex h-[24px] items-center gap-[5px] rounded-[7px] px-[8px] text-[11.5px] font-semibold transition-all', tab === item.key ? 'bg-raised text-ink shadow-seg' : 'text-ink-2 hover:text-ink')}
             >
               {item.label}
-              <span className={cx('tnum text-[10.5px] font-semibold', tab === item.key ? 'text-brand' : 'text-mute')}>{item.count}</span>
+              {item.count && <span className={cx('tnum text-[10.5px] font-semibold', tab === item.key ? 'text-brand' : 'text-mute')}>{item.count}</span>}
             </button>
           ))}
         </div>
@@ -129,6 +131,8 @@ export function OpsPanel() {
             ))}
           </>
         )}
+
+        {tab === 'timeline' && <DockTimeline docks={s.docks} />}
 
         {tab === 'forklifts' &&
           s.forklifts.map((f) => (

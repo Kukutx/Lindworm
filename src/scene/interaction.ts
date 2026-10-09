@@ -15,6 +15,11 @@ export function syncCursor() {
   canvasEl.style.cursor = cam.dragging ? 'grabbing' : useStore.getState().hover ? 'pointer' : 'grab'
 }
 
+/** Pointer hand over something indoors that can be clicked; back to the grab hand otherwise. */
+export function pointCursor(on: boolean) {
+  if (canvasEl && !cam.dragging) canvasEl.style.cursor = on ? 'pointer' : 'grab'
+}
+
 /**
  * Pointer handlers that make a mesh (or group) hoverable and selectable.
  * Pass a getter when the entity behind the mesh can change identity.

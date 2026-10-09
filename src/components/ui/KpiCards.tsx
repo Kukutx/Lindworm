@@ -21,10 +21,10 @@ function Kpi({ icon, label, value, delta, sub, index }: { icon: ReactNode; label
         <span className="mt-[5px] flex items-center gap-[8px]">
           <span className="tnum text-[21px] font-bold tracking-[-0.02em] text-ink">{value}</span>
           <span className="flex items-center gap-[4px]">
-            <span className="grid h-[15px] w-[15px] place-items-center rounded-full bg-[#dcf5e5] text-[#15803d]">
+            <span className="grid h-[15px] w-[15px] place-items-center rounded-full bg-ok-bg text-ok-ink">
               <ArrowUp size={10} strokeWidth={3} />
             </span>
-            <span className="tnum text-[11px] font-semibold text-[#15803d]">{delta}</span>
+            <span className="tnum text-[11px] font-semibold text-ok-ink">{delta}</span>
           </span>
         </span>
         <span className="tnum mt-[5px] block truncate text-[10.5px] text-mute">{sub}</span>

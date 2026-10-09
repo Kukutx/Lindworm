@@ -1,4 +1,4 @@
-import { ArrowUpRight, Bot, X } from 'lucide-react'
+import { ArrowUpRight, Bot, DoorOpen, LogOut, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { CARRIERS, PRODUCTS } from '../../data/catalog'
 import { SITES, SITE_ORDER } from '../../data/sites'
@@ -164,6 +164,26 @@ function Tile({ label, children, bar, tone }: { label: string; children: ReactNo
   )
 }
 
+/** The way into a building, and back out of it. */
+function EnterButton({ id }: { id: SiteId }) {
+  const inside = useStore((s) => s.inside)
+  const enter = useStore((s) => s.enterSite)
+  const exit = useStore((s) => s.exitSite)
+  const here = inside === id
+  return (
+    <button
+      onClick={() => (here ? exit() : enter(id))}
+      className={cx(
+        'mt-[9px] flex h-[30px] w-full items-center justify-center gap-[7px] rounded-[9px] text-[11.5px] font-semibold transition-colors',
+        here ? 'border border-line-2 bg-card text-ink hover:bg-tile' : 'bg-brand text-white hover:bg-brand-600',
+      )}
+    >
+      {here ? <LogOut size={13} strokeWidth={2.3} /> : <DoorOpen size={14} strokeWidth={2.2} />}
+      {here ? t('Back to the yard') : t('Step inside')}
+    </button>
+  )
+}
+
 export function SiteDetail({ id }: { id: SiteId }) {
   const s = siteStats(id)
   const { site, lead } = s
@@ -230,6 +250,7 @@ export function SiteDetail({ id }: { id: SiteId }) {
           <span className="tnum w-[26px] text-right text-[10.5px] text-ink-2">{Math.round(lead.battery)}%</span>
         </div>
       )}
+      <EnterButton id={id} />
     </>
   )
 }
@@ -275,7 +296,7 @@ export function NetworkDetail() {
       {all.map((s) => (
         <button
           key={s.site.id}
-          className="flex h-[38px] w-full items-center gap-[9px] rounded-[9px] border-b border-line px-[4px] text-left last:border-b-0 hover:bg-[#f4f6fb]"
+          className="flex h-[38px] w-full items-center gap-[9px] rounded-[9px] border-b border-line px-[4px] text-left last:border-b-0 hover:bg-hover"
           onClick={() => goToSite(s.site.id)}
           onPointerEnter={() => setHover({ kind: 'site', id: s.site.id })}
           onPointerLeave={() => setHover(null)}

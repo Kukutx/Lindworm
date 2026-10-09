@@ -88,7 +88,7 @@ function Node({ step }: { step: Step }) {
         'relative z-[1] grid place-items-center rounded-full transition-all duration-500',
         current ? 'step-current h-[30px] w-[30px] bg-brand text-white' : 'h-[24px] w-[24px]',
         step.state === 'done' && 'bg-brand text-white shadow-[0_2px_6px_-1px_rgb(47_92_234/0.55)]',
-        step.state === 'pending' && 'bg-[#eceff6] text-[#8d95a9]',
+        step.state === 'pending' && 'bg-seg text-faint',
       )}
     >
       <Icon size={current ? 15 : 12.5} strokeWidth={2.2} />
@@ -126,7 +126,7 @@ export function ShipmentTracker() {
 
       {truck && (
         <button
-          className="flex w-[256px] shrink-0 items-center gap-[10px] rounded-[12px] bg-[#edf1fc] px-[12px] text-left transition-colors hover:bg-[#e4eafb] @max-[930px]:hidden"
+          className="flex w-[256px] shrink-0 items-center gap-[10px] rounded-[12px] bg-brand-50 px-[12px] text-left transition-colors hover:bg-brand-100 @max-[930px]:hidden"
           onClick={() => select({ kind: 'truck', id: truck.id })}
         >
           <Thumb k={`truck:${truck.carrier}`} size={54} pad={0} className="!bg-transparent" />
@@ -151,7 +151,7 @@ function Rail({ steps }: { steps: Step[] }) {
       {steps.map((step, i) => (
         <div key={i} className="relative flex w-[90px] flex-col items-center">
           {i > 0 && (
-            <span className="absolute top-[14px] right-1/2 h-[2.5px] w-[calc(100%+31px)] -translate-y-1/2 rounded-full bg-[#e3e7f1]">
+            <span className="absolute top-[14px] right-1/2 h-[2.5px] w-[calc(100%+31px)] -translate-y-1/2 rounded-full bg-track">
               <span className={cx('block h-full rounded-full bg-brand transition-[width] duration-700', step.state === 'pending' ? 'w-0' : 'w-full')} />
             </span>
           )}

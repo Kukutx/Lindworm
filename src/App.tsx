@@ -1,20 +1,29 @@
 import { useEffect, useState } from 'react'
+import { config } from './app/config'
+import { formatView, parseView } from './app/urlState'
 import { CameraControls } from './components/ui/CameraControls'
 import { DetailPanel } from './components/ui/DetailPanel'
 import { KpiCards } from './components/ui/KpiCards'
+import { InsideBanner } from './components/ui/InsideBanner'
 import { MiniMap } from './components/ui/MiniMap'
 import { OpsPanel } from './components/ui/OpsPanel'
+import { PerfStats } from './components/ui/PerfStats'
 import { ShipmentTracker } from './components/ui/ShipmentTracker'
 import { Toasts } from './components/ui/Toasts'
 import { TopBar } from './components/ui/TopBar'
 import { SITE_ORDER } from './data/sites'
+import { installBridge } from './embed/bridge'
+import { useTour } from './hooks/useTour'
 import { useUiScale } from './hooks/useUiScale'
 import { panBy, rotateBy, zoomBy } from './scene/camera'
 import { WarehouseScene } from './scene/WarehouseScene'
 import { worldSource } from './sim/source'
 import { useStore } from './store/useStore'
 
-/** Keyboard: 1–5 sites, 0 network, arrows pan, +/− zoom, Q/E turn, H home, F follow, M map, P lens, Space pause, Esc clear. */
+/** Height of the top bar, which the other panels sit below. */
+const TOP_BAR = 58
+
+/** Keyboard: 1–5 sites, 0 network, arrows pan, +/− zoom, Q/E turn, H home, F follow, M map, P lens, I inside, T tour, Space pause, Esc clear. */
 function useShortcuts() {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -25,7 +34,9 @@ function useShortcuts() {
       const pan = 90
       switch (e.key) {
         case 'Escape':
-          s.select(null)
+          // First clears the selection; with nothing selected, steps back out of a building.
+          if (s.selection || !s.inside) s.select(null)
+          else s.exitSite()
           break
         case ' ':
           // A backend's clock is not ours to stop.
@@ -39,6 +50,15 @@ function useShortcuts() {
         case 'p':
         case 'P':
           s.toggleProjection()
+          break
+        case 'i':
+        case 'I':
+          if (s.inside) s.exitSite()
+          else if (!s.overview) s.enterSite(s.activeSite)
+          break
+        case 't':
+        case 'T':
+          s.setTour(!s.tour)
           break
         case '0':
           s.goOverview()
@@ -96,38 +116,95 @@ function useShortcuts() {
   }, [])
 }
 
+/**
+ * Links: opens on whatever view the URL describes, then keeps the URL
+ * describing the view, so the address bar can always be copied and shared.
+ */
+function useViewInUrl() {
+  useEffect(() => {
+    const s = useStore.getState()
+    const view = parseView(location.search)
+    if (view.lang) s.setLang(view.lang)
+    if (view.theme) s.setTheme(view.theme)
+    if (view.lens) s.setProjection(view.lens)
+    if (view.tab) s.setTab(view.tab)
+    if (view.network) s.goOverview()
+    else if (view.site) s.goToSite(view.site)
+    if (view.inside) s.enterSite(view.inside)
+    if (view.tour) s.setTour(true)
+
+    // A linked selection can only be honoured once the world holds it; a live
+    // world arrives a moment after the page. Until then the URL is left as it came.
+    let pending = view.select ?? null
+    let written = location.search
+    return useStore.subscribe((state) => {
+      if (pending) {
+        const wanted = pending
+        pending = null
+        if (!window.WareTrack?.select(wanted) && state.tick < 40) pending = wanted
+        return
+      }
+      const next = formatView({ site: state.activeSite, network: state.overview, select: state.selection ?? undefined, tab: state.tab, lens: state.projection, inside: state.inside ?? undefined }, location.search)
+      if (next === written) return
+      written = next
+      history.replaceState(null, '', location.pathname + next + location.hash)
+    })
+  }, [])
+}
+
 export default function App() {
   const scale = useUiScale()
   const [ready, setReady] = useState(false)
   useShortcuts()
+  useTour()
+  // The bridge first: opening on a linked selection goes through it.
+  useEffect(() => installBridge(), [])
+  useViewInUrl()
 
   // World-space pills live inside the canvas layer; hand them the same scale.
   useEffect(() => {
     document.documentElement.style.setProperty('--ui', String(scale))
   }, [scale])
 
+  const theme = useStore((s) => s.theme)
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme
+  }, [theme])
+
   useEffect(() => {
     const id = requestAnimationFrame(() => setReady(true))
     return () => cancelAnimationFrame(id)
   }, [])
 
+  const veil = useStore((s) => s.veil)
+  const inside = useStore((s) => s.inside)
+  const full = config.ui === 'full'
+  // Without the top bar the remaining panels move up into its place.
+  const lift = full ? 0 : TOP_BAR
+
   return (
-    <div className="relative h-full w-full overflow-hidden bg-[#eef1fa]">
+    <div className="relative h-full w-full overflow-hidden bg-app">
       <div className="absolute inset-0 transition-opacity duration-700" style={{ opacity: ready ? 1 : 0 }}>
         <WarehouseScene />
       </div>
+      {/* Drawn across the scene while it changes between the yard and a building. */}
+      <div className="pointer-events-none absolute inset-0 bg-app transition-opacity duration-200" style={{ opacity: veil ? 1 : 0 }} />
       {/* The interface is laid out for 1440 px and scaled to the window; below
           that width the panels restack through container queries. */}
-      <div className="@container pointer-events-none absolute top-0 left-0 origin-top-left" style={{ width: `${100 / scale}vw`, height: `${100 / scale}vh`, zoom: scale }}>
-        <TopBar />
-        <KpiCards />
-        <CameraControls />
-        <DetailPanel />
-        <MiniMap />
-        <ShipmentTracker />
-        <OpsPanel />
-        <Toasts />
-      </div>
+      {config.ui !== 'none' && (
+        <div className="@container pointer-events-none absolute left-0 origin-top-left" style={{ top: -lift * scale, width: `${100 / scale}vw`, height: `calc(${100 / scale}vh + ${lift}px)`, zoom: scale }}>
+          {full && <TopBar />}
+          {full && <KpiCards />}
+          <CameraControls />
+          <DetailPanel />
+          {full && !inside && <MiniMap />}
+          {inside && <InsideBanner />}
+          {full && <ShipmentTracker />}
+          {full && <OpsPanel />}
+          <Toasts />
+          {config.stats && <PerfStats />}
+        </div>
+      )}
     </div>
   )
 }

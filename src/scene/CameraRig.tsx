@@ -6,6 +6,7 @@ import { poseOf, type Pose } from '../sim/view'
 import { useStore } from '../store/useStore'
 import { ELEVATION, FOV, ZOOM_MAX, ZOOM_MIN, cam, panBy, panelShift, zoomBy } from './camera'
 import { registerCanvas, syncCursor } from './interaction'
+import { LOOKS } from './theme'
 
 /** How far back the orthographic camera sits; any distance gives the same picture. */
 const ORTHO_DISTANCE = 420
@@ -33,6 +34,7 @@ export function CameraRig() {
   const gl = useThree((s) => s.gl)
   const set = useThree((s) => s.set)
   const projection = useStore((s) => s.projection)
+  const look = LOOKS[useStore((s) => s.theme)]
   const light = useRef<THREE.DirectionalLight>(null)
   const siteClock = useRef(0)
   const shadowHalf = useRef(0)
@@ -49,12 +51,49 @@ export function CameraRig() {
     const el = gl.domElement
     registerCanvas(el)
     let drag: { x: number; y: number; rotate: boolean; moved: number } | null = null
+    // Fingers on the glass: one pans, two pinch to zoom and twist to turn.
+    const touches = new Map<number, { x: number; y: number }>()
+    let pinch: { distance: number; angle: number } | null = null
+    const span = () => {
+      const [a, b] = [...touches.values()]
+      return { distance: Math.hypot(b.x - a.x, b.y - a.y), angle: Math.atan2(b.y - a.y, b.x - a.x) }
+    }
+    const grab = () => {
+      if (cam.dragging) return
+      cam.dragging = true
+      // taking the wheel ends any follow
+      if (cam.follow) useStore.getState().toggleFollow()
+      useStore.getState().setHover(null)
+      syncCursor()
+    }
 
     const down = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') {
+        touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
+        if (touches.size === 2) {
+          pinch = span()
+          drag = null
+          grab()
+          return
+        }
+      }
       if (e.button !== 0 && e.button !== 2) return
       drag = { x: e.clientX, y: e.clientY, rotate: e.button === 2 || e.shiftKey, moved: 0 }
     }
     const move = (e: PointerEvent) => {
+      if (touches.has(e.pointerId)) {
+        touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
+        if (pinch && touches.size === 2) {
+          const now = span()
+          if (pinch.distance > 0) zoomBy(now.distance / pinch.distance)
+          let turn = now.angle - pinch.angle
+          if (turn > Math.PI) turn -= Math.PI * 2
+          if (turn < -Math.PI) turn += Math.PI * 2
+          cam.az = cam.gaz = cam.az - turn
+          pinch = now
+          return
+        }
+      }
       if (!drag) return
       const dx = e.clientX - drag.x
       const dy = e.clientY - drag.y
@@ -62,18 +101,20 @@ export function CameraRig() {
       drag.y = e.clientY
       drag.moved += Math.abs(dx) + Math.abs(dy)
       if (drag.moved < 5) return
-      if (!cam.dragging) {
-        cam.dragging = true
-        // taking the wheel ends any follow
-        if (cam.follow) useStore.getState().toggleFollow()
-        useStore.getState().setHover(null)
-        syncCursor()
-      }
+      grab()
       if (drag.rotate) cam.az = cam.gaz = cam.az - dx * 0.006
       else panBy(dx, dy)
     }
-    const up = () => {
+    const up = (e: PointerEvent) => {
+      touches.delete(e.pointerId)
+      pinch = null
       drag = null
+      // Lifting one of two fingers leaves the other to carry on panning.
+      const rest = [...touches.values()][0]
+      if (rest) {
+        drag = { x: rest.x, y: rest.y, rotate: false, moved: 5 }
+        return
+      }
       if (cam.dragging) {
         cam.dragging = false
         cam.dragEndedAt = performance.now()
@@ -89,12 +130,14 @@ export function CameraRig() {
     el.addEventListener('pointerdown', down)
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', up)
     el.addEventListener('wheel', wheel, { passive: false })
     el.addEventListener('contextmenu', menu)
     return () => {
       el.removeEventListener('pointerdown', down)
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', up)
       el.removeEventListener('wheel', wheel)
       el.removeEventListener('contextmenu', menu)
     }
@@ -109,6 +152,13 @@ export function CameraRig() {
       const [dx, dz] = panelShift()
       cam.gx = pose.x + dx
       cam.gz = pose.z + dz
+    }
+    // Indoors the view stays over the hall.
+    const b = cam.bounds
+    if (b) {
+      cam.gx = Math.max(b.x0, Math.min(b.x1, cam.gx))
+      cam.gz = Math.max(b.z0, Math.min(b.z1, cam.gz))
+      cam.gzoom = Math.max(b.zoomMin, cam.gzoom)
     }
     const k = 1 - Math.exp(-dt * 4.2)
     cam.x += (cam.gx - cam.x) * k
@@ -193,6 +243,8 @@ export function CameraRig() {
     if (siteClock.current > 0.25) {
       siteClock.current = 0
       const st = useStore.getState()
+      // Indoors there is only the one site to be at.
+      if (cam.bounds) return
       if (!cam.dragging && Math.abs(cam.gx - cam.x) + Math.abs(cam.gz - cam.z) > 6) return
       if (st.overview) {
         if (cam.zoom > 7.5) useStore.setState({ overview: false })
@@ -214,12 +266,12 @@ export function CameraRig() {
 
   return (
     <>
-      <hemisphereLight args={['#f5f8ff', '#c2ccf4', 2.25]} />
-      <ambientLight intensity={0.42} />
+      <hemisphereLight args={[look.sky, look.bounce, look.hemisphere]} />
+      <ambientLight intensity={look.ambient} />
       <directionalLight
         ref={light}
-        intensity={0.66}
-        color="#fff0d4"
+        intensity={look.sun}
+        color={look.sunColor}
         castShadow
         shadow-mapSize={[4096, 4096]}
         shadow-camera-near={20}

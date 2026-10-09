@@ -8,6 +8,11 @@ export const FOV = 15
 export const ZOOM_MIN = 1.5
 export const ZOOM_MAX = 70
 export const OVERVIEW = { x: 0, z: 84, zoom: 4.3 }
+/**
+ * Where a building's interior is drawn: its own patch of ground, far from the
+ * yard, so the two never share a frame.
+ */
+export const INDOOR = { x: 0, z: -6000 }
 
 /**
  * Zoom that fits all five sites between the panels, whatever the window shape.
@@ -42,6 +47,8 @@ export const cam = {
   /** Which lens is live, and where the four screen corners meet the ground (x,z pairs). */
   perspective: true,
   corners: new Float32Array(8),
+  /** While indoors: the rectangle the view may pan within, and the furthest it may zoom out. */
+  bounds: null as { x0: number; x1: number; z0: number; z1: number; zoomMin: number } | null,
 }
 
 /**

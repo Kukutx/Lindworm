@@ -28,35 +28,35 @@ export function SimClock() {
         title={live ? t('Following the operations backend') : t('Built-in demo simulation')}
         className={cx(
           'flex h-[28px] items-center gap-[7px] rounded-full pr-[11px] pl-[10px] transition-colors',
-          tone === 'ok' && 'bg-[#e6f6ec]',
-          tone === 'idle' && 'bg-[#eef0f5]',
-          tone === 'wait' && 'bg-[#fdebd1]',
-          tone === 'down' && 'bg-[#fde4e4]',
+          tone === 'ok' && 'bg-ok-bg',
+          tone === 'idle' && 'bg-seg',
+          tone === 'wait' && 'bg-warn-bg',
+          tone === 'down' && 'bg-bad-bg',
         )}
       >
         <span
           className={cx(
             'h-[7px] w-[7px] rounded-full',
-            tone === 'ok' && 'live-dot bg-[#1fa152] text-[#1fa152]',
-            tone === 'idle' && 'bg-[#9aa2b6]',
-            tone === 'wait' && 'live-dot bg-[#e08a1e] text-[#e08a1e]',
-            tone === 'down' && 'bg-[#e04848]',
+            tone === 'ok' && 'live-dot bg-ok text-ok',
+            tone === 'idle' && 'bg-faint',
+            tone === 'wait' && 'live-dot bg-warn text-warn',
+            tone === 'down' && 'bg-bad',
           )}
         />
         <span
-          className={cx('text-[12px] font-semibold', tone === 'ok' && 'text-[#15803d]', tone === 'idle' && 'text-mute', tone === 'wait' && 'text-[#c2670c]', tone === 'down' && 'text-[#c62828]')}
+          className={cx('text-[12px] font-semibold', tone === 'ok' && 'text-ok-ink', tone === 'idle' && 'text-mute', tone === 'wait' && 'text-warn-ink', tone === 'down' && 'text-bad-ink')}
         >
           {label}
         </span>
         <span className="tnum text-[12px] font-semibold text-ink">{fmtClock(world.clock)}</span>
       </div>
       {!live && (
-        <div className="flex h-[28px] items-center rounded-full bg-[#eef1f8] p-[2px] @max-[1180px]:hidden" role="group" aria-label={t('Simulation speed')}>
+        <div className="flex h-[28px] items-center rounded-full bg-seg p-[2px] @max-[1180px]:hidden" role="group" aria-label={t('Simulation speed')}>
           <button
             title={paused ? t('Resume (Space)') : t('Pause (Space)')}
             aria-label={paused ? t('Resume') : t('Pause')}
             onClick={() => setSpeed(paused ? 1 : 0)}
-            className={cx('grid h-[24px] w-[26px] place-items-center rounded-full transition-colors', paused ? 'bg-white text-brand shadow-seg' : 'text-ink-2 hover:text-ink')}
+            className={cx('grid h-[24px] w-[26px] place-items-center rounded-full transition-colors', paused ? 'bg-raised text-brand shadow-seg' : 'text-ink-2 hover:text-ink')}
           >
             {paused ? <Play size={11} strokeWidth={2.6} fill="currentColor" /> : <Pause size={11} strokeWidth={2.6} fill="currentColor" />}
           </button>
@@ -65,7 +65,7 @@ export function SimClock() {
               key={r}
               title={t('{n}× speed', { n: r })}
               onClick={() => setSpeed(r)}
-              className={cx('tnum h-[24px] rounded-full px-[7px] text-[10.5px] font-semibold transition-colors', speed === r ? 'bg-white text-brand shadow-seg' : 'text-ink-2 hover:text-ink')}
+              className={cx('tnum h-[24px] rounded-full px-[7px] text-[10.5px] font-semibold transition-colors', speed === r ? 'bg-raised text-brand shadow-seg' : 'text-ink-2 hover:text-ink')}
             >
               {r}×
             </button>

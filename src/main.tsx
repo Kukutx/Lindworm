@@ -5,6 +5,7 @@ import App from './App.tsx'
 import './index.css'
 import { repaintDecals } from './scene/materials'
 import { httpFeed } from './sim/feeds'
+import { seedHistory } from './sim/history'
 import { createLiveSource, setWorldSource, worldSource } from './sim/source'
 
 // The built-in demo runs by default. `?source=live` (or VITE_WORLD_SOURCE=live)
@@ -13,6 +14,8 @@ import { createLiveSource, setWorldSource, worldSource } from './sim/source'
 const wantsLive = new URLSearchParams(location.search).get('source') === 'live' || import.meta.env.VITE_WORLD_SOURCE === 'live'
 if (wantsLive) setWorldSource(createLiveSource(httpFeed(import.meta.env.VITE_API_BASE || '/api/v1')))
 worldSource().start()
+// The demo opens mid-morning, so give its bays a morning to look back on.
+if (!worldSource().live) seedHistory()
 
 // Signage and liveries are painted onto canvases with the brand face. Give it
 // a moment to arrive so the first frame is right; if it turns up later (slow

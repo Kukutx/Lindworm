@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest'
+import { formatView, parseView } from './urlState'
+
+describe('view in the URL', () => {
+  it('reads every parameter it knows', () => {
+    expect(parseView('?site=WH-03&tab=timeline&lens=iso&lang=zh&theme=dark&tour=1')).toEqual({ site: 'WH-03', tab: 'timeline', lens: 'isometric', lang: 'zh', theme: 'dark', tour: true })
+    expect(parseView('?view=network')).toEqual({ network: true })
+    expect(parseView('?inside=WH-02')).toEqual({ inside: 'WH-02' })
+    expect(parseView('?select=truck:TRK-2148')).toEqual({ select: { kind: 'truck', id: 'TRK-2148' } })
+    // dock ids contain a colon and a space of their own
+    expect(parseView('?select=dock:WH-01:Bay+1')).toEqual({ select: { kind: 'dock', id: 'WH-01:Bay 1' } })
+  })
+
+  it('ignores what it does not understand', () => {
+    expect(parseView('?site=WH-99&tab=settings&lens=fisheye&lang=fr&theme=sepia&select=dragon:1&inside=moon&select=truck')).toEqual({})
+    expect(parseView('')).toEqual({})
+  })
+
+  it('writes only what differs from the default view', () => {
+    expect(formatView({ site: 'WH-01', tab: 'docks', lens: 'perspective' })).toBe('')
+    expect(formatView({ site: 'WH-04' })).toBe('?site=WH-04')
+    expect(formatView({ site: 'WH-04', network: true })).toBe('?view=network')
+    expect(formatView({ site: 'WH-02', inside: 'WH-02', lens: 'isometric' })).toBe('?lens=iso&inside=WH-02')
+    // a selection already says which site
+    expect(formatView({ site: 'WH-03', select: { kind: 'truck', id: 'TRK-2148' } })).toBe('?select=truck:TRK-2148')
+  })
+
+  it('leaves other parameters alone and never writes language or theme', () => {
+    expect(formatView({ site: 'WH-02' }, '?source=live&ui=compact&lang=zh&site=WH-05&select=truck:OLD')).toBe('?source=live&ui=compact&lang=zh&site=WH-02')
+    expect(formatView({ site: 'WH-01', lang: 'zh', theme: 'dark' })).toBe('')
+  })
+
+  it('round-trips a view', () => {
+    const views = [{ site: 'WH-05' as const, tab: 'trucks' as const }, { network: true }, { select: { kind: 'dock' as const, id: 'WH-04:Out 2' } }, { inside: 'WH-03' as const, lens: 'isometric' as const }]
+    for (const view of views) expect(parseView(formatView(view))).toEqual(view)
+  })
+})

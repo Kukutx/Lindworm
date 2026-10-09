@@ -1,24 +1,29 @@
 import { motion } from 'framer-motion'
-import { House, Minus, Plus, RotateCcw, RotateCw } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { Camera, DoorOpen, House, LogOut, Maximize, Minimize, Minus, Play, Plus, RotateCcw, RotateCw, Square } from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { config } from '../../app/config'
 import { t } from '../../i18n'
 import { rotateBy, zoomBy } from '../../scene/camera'
+import { captureScene } from '../../scene/capture'
 import { useLang, useStore } from '../../store/useStore'
 import { cx } from './cx'
 
-function Btn({ title, onClick, active, children }: { title: string; onClick: () => void; active?: boolean; children: ReactNode }) {
+function Btn({ title, onClick, active, disabled, children }: { title: string; onClick: () => void; active?: boolean; disabled?: boolean; children: ReactNode }) {
   return (
     <button
       title={title}
       aria-label={title}
       aria-pressed={active}
+      disabled={disabled}
       onClick={onClick}
-      className={cx('grid h-[31px] w-full place-items-center rounded-[9px] hover:bg-[#eef1f8] active:bg-[#e3e8f4]', active ? 'text-brand' : 'text-ink')}
+      className={cx('grid h-[31px] w-full place-items-center rounded-[9px] hover:bg-seg active:bg-track disabled:pointer-events-none disabled:opacity-35', active ? 'text-brand' : 'text-ink')}
     >
       {children}
     </button>
   )
 }
+
+const Rule = () => <span className="mx-[6px] my-[3px] h-px bg-line" />
 
 /** A cube drawn receding (perspective) or with parallel edges (isometric). */
 function LensGlyph({ perspective }: { perspective: boolean }) {
@@ -39,13 +44,50 @@ function LensGlyph({ perspective }: { perspective: boolean }) {
   )
 }
 
-/** Zoom, quarter-turn rotation, home and lens — the only camera chrome on screen. */
+function useFullscreen() {
+  const [on, setOn] = useState(false)
+  useEffect(() => {
+    const sync = () => setOn(!!document.fullscreenElement)
+    document.addEventListener('fullscreenchange', sync)
+    return () => document.removeEventListener('fullscreenchange', sync)
+  }, [])
+  const toggle = () => {
+    if (document.fullscreenElement) void document.exitFullscreen()
+    else void document.documentElement.requestFullscreen?.().catch(() => {})
+  }
+  return [on, toggle] as const
+}
+
+/** Saves a still of the 3D scene, named for where and when it was taken. */
+function saveScreenshot(name: string) {
+  const url = captureScene()
+  if (!url) return false
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `${name}.png`
+  a.click()
+  return true
+}
+
+/** Camera and view tools: zoom, turn, home, lens; step inside a building; tour, still, full screen. */
 export function CameraControls() {
   useLang()
   const goHome = useStore((s) => s.goHome)
   const projection = useStore((s) => s.projection)
   const toggleProjection = useStore((s) => s.toggleProjection)
+  const inside = useStore((s) => s.inside)
+  const overview = useStore((s) => s.overview)
+  const tour = useStore((s) => s.tour)
   const perspective = projection === 'perspective'
+  const [fullscreen, toggleFullscreen] = useFullscreen()
+
+  const still = () => {
+    const s = useStore.getState()
+    const where = s.inside ? `${s.inside}-inside` : s.overview ? 'network' : s.activeSite
+    const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')
+    s.toast(saveScreenshot(`waretrack-${where}-${stamp}`) ? t('Screenshot saved') : t('The scene is not ready yet'), 'green')
+  }
+
   return (
     <motion.div
       initial={{ opacity: 0, x: 10 }}
@@ -59,20 +101,43 @@ export function CameraControls() {
       <Btn title={t('Zoom out')} onClick={() => zoomBy(1 / 1.3)}>
         <Minus size={16} strokeWidth={2.1} />
       </Btn>
-      <span className="mx-[6px] my-[3px] h-px bg-line" />
+      <Rule />
       <Btn title={t('Rotate left')} onClick={() => rotateBy(-Math.PI / 4)}>
         <RotateCcw size={14} strokeWidth={2.2} />
       </Btn>
       <Btn title={t('Rotate right')} onClick={() => rotateBy(Math.PI / 4)}>
         <RotateCw size={14} strokeWidth={2.2} />
       </Btn>
-      <Btn title={t('Reset view')} onClick={goHome}>
+      <Btn title={t('Reset view')} onClick={() => (inside ? useStore.getState().focusSelection() : goHome())}>
         <House size={14} strokeWidth={2.2} />
       </Btn>
-      <span className="mx-[6px] my-[3px] h-px bg-line" />
+      <Rule />
       <Btn title={perspective ? t('Perspective lens — switch to isometric (P)') : t('Isometric lens — switch to perspective (P)')} active={perspective} onClick={toggleProjection}>
         <LensGlyph perspective={perspective} />
       </Btn>
+      {inside ? (
+        <Btn title={t('Back to the yard (I)')} active onClick={() => useStore.getState().exitSite()}>
+          <LogOut size={14} strokeWidth={2.2} />
+        </Btn>
+      ) : (
+        <Btn title={t('Step inside this building (I)')} disabled={overview} onClick={() => useStore.getState().enterSite(useStore.getState().activeSite)}>
+          <DoorOpen size={15} strokeWidth={2.1} />
+        </Btn>
+      )}
+      {config.ui === 'full' && (
+        <>
+          <Rule />
+          <Btn title={tour ? t('Stop the tour (T)') : t('Tour every site (T)')} active={tour} disabled={!!inside} onClick={() => useStore.getState().setTour(!tour)}>
+            {tour ? <Square size={12} strokeWidth={2.6} fill="currentColor" /> : <Play size={13} strokeWidth={2.4} />}
+          </Btn>
+          <Btn title={t('Save a screenshot')} onClick={still}>
+            <Camera size={14} strokeWidth={2.1} />
+          </Btn>
+          <Btn title={fullscreen ? t('Leave full screen') : t('Full screen')} active={fullscreen} onClick={toggleFullscreen}>
+            {fullscreen ? <Minimize size={14} strokeWidth={2.2} /> : <Maximize size={14} strokeWidth={2.2} />}
+          </Btn>
+        </>
+      )}
     </motion.div>
   )
 }

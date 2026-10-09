@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { ChevronDown, ChevronRight, Search } from 'lucide-react'
+import { ChevronDown, ChevronRight, Moon, Search, Sun } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { CARRIERS } from '../../data/catalog'
 import { SITES, SITE_ORDER } from '../../data/sites'
@@ -17,7 +17,7 @@ import { SimClock } from './SimClock'
 export function TopBar() {
   useLang()
   return (
-    <header className="pointer-events-auto absolute inset-x-0 top-0 z-30 flex h-16 items-center border-b border-white/70 bg-white/88 pr-[30px] pl-[48px] shadow-[0_1px_0_rgb(26_40_92/0.04),0_6px_22px_-12px_rgb(31_50_120/0.28)] backdrop-blur-xl">
+    <header className="pointer-events-auto absolute inset-x-0 top-0 z-30 flex h-16 items-center border-b border-edge bg-bar pr-[30px] pl-[48px] shadow-[0_1px_0_rgb(26_40_92/0.04),0_6px_22px_-12px_rgb(31_50_120/0.28)] backdrop-blur-xl">
       <div className="flex w-[222px] shrink-0 items-center gap-[11px] @max-[1240px]:w-auto @max-[1240px]:pr-[22px]">
         <Logo size={27} />
         <span className="text-[19px] font-semibold tracking-[-0.02em] text-ink">WareTrack</span>
@@ -27,9 +27,10 @@ export function TopBar() {
         <SiteSelector />
         <SimClock />
         <LangToggle />
+        <ThemeToggle />
         <Notifications />
         <span className="mx-[14px] h-7 w-px bg-line" />
-        <button className="flex items-center gap-[10px] rounded-xl py-1 pr-1 pl-1 text-left hover:bg-[#f4f6fb]">
+        <button className="flex items-center gap-[10px] rounded-xl py-1 pr-1 pl-1 text-left hover:bg-hover">
           <Avatar size={36} />
           <span className="w-[118px] leading-tight @max-[1240px]:hidden">
             <span className="block text-[13px] font-semibold text-ink">Alex Chen</span>
@@ -51,17 +52,30 @@ function LangToggle() {
     ['zh', '中'],
   ]
   return (
-    <div className="ml-[10px] flex h-[28px] items-center rounded-full bg-[#eef1f8] p-[2px]" role="group" aria-label={t('Language')}>
+    <div className="ml-[10px] flex h-[28px] items-center rounded-full bg-seg p-[2px]" role="group" aria-label={t('Language')}>
       {options.map(([code, label]) => (
         <button
           key={code}
           onClick={() => setLang(code)}
-          className={cx('h-[24px] rounded-full px-[8px] text-[10.5px] font-semibold transition-colors', lang === code ? 'bg-white text-brand shadow-seg' : 'text-ink-2 hover:text-ink')}
+          className={cx('h-[24px] rounded-full px-[8px] text-[10.5px] font-semibold transition-colors', lang === code ? 'bg-raised text-brand shadow-seg' : 'text-ink-2 hover:text-ink')}
         >
           {label}
         </button>
       ))}
     </div>
+  )
+}
+
+/** Day / night. Follows the system setting until it is clicked. */
+function ThemeToggle() {
+  const theme = useStore((s) => s.theme)
+  const setTheme = useStore((s) => s.setTheme)
+  const dark = theme === 'dark'
+  const title = dark ? t('Switch to the light theme') : t('Switch to the dark theme')
+  return (
+    <button className="ml-[8px] grid h-8 w-8 place-items-center rounded-lg text-ink-2 hover:bg-tile @max-[1100px]:hidden" title={title} aria-label={title} onClick={() => setTheme(dark ? 'light' : 'dark')}>
+      {dark ? <Sun size={17} strokeWidth={1.9} /> : <Moon size={17} strokeWidth={1.9} />}
+    </button>
   )
 }
 
@@ -101,8 +115,8 @@ function SiteSelector() {
 
   return (
     <div ref={ref} className="relative">
-      <div className={cx('flex h-[42px] w-[248px] items-stretch rounded-[12px] border bg-white transition-colors', open ? 'border-brand/50 shadow-[0_0_0_3px_rgb(47_92_234/0.12)]' : 'border-[#e2e6f0]')}>
-        <button className="flex min-w-0 flex-1 items-center gap-[9px] rounded-l-[12px] pr-2 pl-[6px] text-left hover:bg-[#f7f8fc]" onClick={() => (overview ? goOverview() : goToSite(active))}>
+      <div className={cx('flex h-[42px] w-[248px] items-stretch rounded-[12px] border bg-card transition-colors', open ? 'border-brand/50 shadow-[0_0_0_3px_rgb(47_92_234/0.12)]' : 'border-line-2')}>
+        <button className="flex min-w-0 flex-1 items-center gap-[9px] rounded-l-[12px] pr-2 pl-[6px] text-left hover:bg-hover" onClick={() => (overview ? goOverview() : goToSite(active))}>
           <SiteChip id={overview ? 'ALL' : active} />
           <span className="min-w-0 flex-1 leading-tight">
             <span className="block truncate text-[12.5px] font-semibold text-ink">{overview ? t('Network overview') : stats.site.name}</span>
@@ -114,7 +128,7 @@ function SiteSelector() {
           </span>
           <ChevronRight size={14} strokeWidth={2.2} className="shrink-0 text-faint" />
         </button>
-        <button className="grid w-[34px] place-items-center rounded-r-[12px] border-l border-[#e2e6f0] text-ink-2 hover:bg-[#f7f8fc]" onClick={() => setOpen((o) => !o)} aria-label={t('Choose site')}>
+        <button className="grid w-[34px] place-items-center rounded-r-[12px] border-l border-line-2 text-ink-2 hover:bg-hover" onClick={() => setOpen((o) => !o)} aria-label={t('Choose site')}>
           <ChevronDown size={15} strokeWidth={2.2} className={cx('transition-transform duration-200', open && 'rotate-180')} />
         </button>
       </div>
@@ -126,10 +140,10 @@ function SiteSelector() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -4, scale: 0.98 }}
             transition={{ duration: 0.16, ease: 'easeOut' }}
-            className="absolute top-[52px] left-0 w-[286px] origin-top rounded-[16px] bg-white/97 p-[6px] shadow-pop backdrop-blur-xl"
+            className="absolute top-[52px] left-0 w-[286px] origin-top rounded-[16px] pop p-[6px] shadow-pop backdrop-blur-xl"
           >
             <button
-              className={cx('flex w-full items-center gap-[10px] rounded-[11px] p-[7px] text-left', overview ? 'bg-brand-50 ring-1 ring-brand/25' : 'hover:bg-[#f4f6fb]')}
+              className={cx('flex w-full items-center gap-[10px] rounded-[11px] p-[7px] text-left', overview ? 'bg-brand-50 ring-1 ring-brand/25' : 'hover:bg-hover')}
               onClick={() => {
                 goOverview()
                 setOpen(false)
@@ -147,7 +161,7 @@ function SiteSelector() {
               return (
                 <button
                   key={id}
-                  className={cx('mt-[2px] flex w-full items-center gap-[10px] rounded-[11px] p-[7px] text-left', on ? 'bg-brand-50 ring-1 ring-brand/25' : 'hover:bg-[#f4f6fb]')}
+                  className={cx('mt-[2px] flex w-full items-center gap-[10px] rounded-[11px] p-[7px] text-left', on ? 'bg-brand-50 ring-1 ring-brand/25' : 'hover:bg-hover')}
                   onClick={() => {
                     goToSite(id)
                     setOpen(false)
@@ -232,7 +246,7 @@ function GlobalSearch() {
 
   return (
     <div className="relative min-w-[150px] max-w-[405px] flex-1">
-      <label className={cx('flex h-[38px] w-full items-center gap-[10px] rounded-[11px] border bg-white pr-[9px] pl-[14px] transition-shadow', focus ? 'border-brand/50 shadow-[0_0_0_3px_rgb(47_92_234/0.12)]' : 'border-[#e2e6f0]')}>
+      <label className={cx('flex h-[38px] w-full items-center gap-[10px] rounded-[11px] border bg-card pr-[9px] pl-[14px] transition-shadow', focus ? 'border-brand/50 shadow-[0_0_0_3px_rgb(47_92_234/0.12)]' : 'border-line-2')}>
         <Search size={15} strokeWidth={2.2} className="shrink-0 text-ink-2" />
         <input
           ref={input}
@@ -256,7 +270,7 @@ function GlobalSearch() {
           className="min-w-0 flex-1 bg-transparent text-[12.5px] text-ink outline-none select-text placeholder:text-mute"
           spellCheck={false}
         />
-        <kbd className="grid h-[20px] w-[20px] place-items-center rounded-[6px] border border-[#dfe3ee] font-sans text-[11px] text-mute">/</kbd>
+        <kbd className="grid h-[20px] w-[20px] place-items-center rounded-[6px] border border-line-2 font-sans text-[11px] text-mute">/</kbd>
       </label>
       <AnimatePresence>
         {focus && hits.length > 0 && (
@@ -265,12 +279,12 @@ function GlobalSearch() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.14 }}
-            className="absolute top-[46px] left-0 w-[405px] rounded-[14px] bg-white/97 p-[5px] shadow-pop backdrop-blur-xl"
+            className="absolute top-[46px] left-0 w-[405px] rounded-[14px] pop p-[5px] shadow-pop backdrop-blur-xl"
           >
             {hits.map((h, i) => (
               <li key={`${h.ref.kind}:${h.ref.id}`}>
                 <button
-                  className={cx('flex h-[34px] w-full items-center gap-[10px] rounded-[9px] px-[9px] text-left', i === cursor ? 'bg-brand-50' : 'hover:bg-[#f4f6fb]')}
+                  className={cx('flex h-[34px] w-full items-center gap-[10px] rounded-[9px] px-[9px] text-left', i === cursor ? 'bg-brand-50' : 'hover:bg-hover')}
                   onPointerDown={(e) => {
                     e.preventDefault()
                     choose(h)

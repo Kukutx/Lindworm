@@ -2,6 +2,7 @@ import { CARRIERS, PRODUCTS } from '../data/catalog'
 import { SITES } from '../data/sites'
 import { t } from '../i18n'
 import type { RejectReason } from '../protocol/contract'
+import type { Alert } from './alerts'
 import type { CarrierId, Charger, Dock, EntityRef, Forklift, OpsEvent, ProductKey, SiteId, Truck } from '../types'
 import { dockLabel, dockTruck, fmtClock, truckMinutesLeft } from './view'
 import { findCharger, findContainer, findDock, findForklift, findPallet, findTruck, world } from './world'
@@ -200,5 +201,26 @@ export function rejectText(reason: RejectReason): string {
       return t('Could not reach the backend — nothing was changed')
     default:
       return t('The request was not understood')
+  }
+}
+
+/** Words an alert from its code and parameters. */
+export function alertText(a: Alert): string {
+  const p = a.params
+  switch (a.code) {
+    case 'link.offline':
+      return t('Connection to the backend is down — the view may be out of date')
+    case 'truck.held':
+      return t('{truck} is being held at the {site} gate', p)
+    case 'truck.stalled':
+      return t('{truck} at {dock} · {site} has no forklift working on it', p)
+    case 'dock.closed':
+      return t('{dock} · {site} is closed to new trucks', p)
+    case 'forklift.battery':
+      return t('{forklift} is down to {battery}% battery · {site}', p)
+    case 'stock.low':
+      return t('{product} is running low at {site} · {units} units', { ...p, product: PRODUCTS[p.product as ProductKey] ? productName(p.product as ProductKey) : p.product })
+    case 'site.full':
+      return t('{site} is {pct}% full', p)
   }
 }

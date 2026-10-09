@@ -1,0 +1,134 @@
+import { CARRIERS } from '../../data/catalog'
+import { t } from '../../i18n'
+import { bookingsOf, visitsOf } from '../../sim/history'
+import { fmtClock, truckMinutesLeft } from '../../sim/view'
+import { findTruck, world } from '../../sim/world'
+import { useStore } from '../../store/useStore'
+import type { Dock, EntityRef } from '../../types'
+import { cx } from './cx'
+
+/** Minutes shown either side of now. */
+const BACK = 70
+const AHEAD = 30
+const SPAN = BACK + AHEAD
+const LABEL_W = 46
+const ROW_H = 25
+
+interface Bar {
+  key: string
+  from: number
+  to: number
+  color: string
+  label: string
+  title: string
+  ref: EntityRef
+  kind: 'past' | 'now' | 'booked'
+}
+
+function barsFor(dock: Dock, now: number): Bar[] {
+  const bars: Bar[] = []
+  const dockRef: EntityRef = { kind: 'dock', id: dock.id }
+  for (const v of visitsOf(dock.id)) {
+    const live = v.end === null
+    const truck = live ? findTruck(v.truckId) : undefined
+    // A truck still on the bay runs to its estimated finish.
+    const to = live ? now + (truck ? Math.max(1, truckMinutesLeft(truck)) : 1) : v.end!
+    const carrier = CARRIERS[v.carrier]
+    bars.push({
+      key: `${v.truckId}:${Math.round(v.start)}`,
+      from: v.start,
+      to,
+      color: carrier.color,
+      label: v.truckId,
+      title: `${v.truckId} · ${carrier.name} · ${fmtClock(v.start)}–${live ? `~${fmtClock(to)}` : fmtClock(to)} · ${t('{a}/{b} pallets', { a: v.pallets, b: v.total })}`,
+      ref: truck ? { kind: 'truck', id: v.truckId } : dockRef,
+      kind: live ? 'now' : 'past',
+    })
+  }
+  for (const b of bookingsOf(dock.id, truckMinutesLeft)) {
+    const carrier = CARRIERS[b.truck.carrier]
+    bars.push({
+      key: `booked:${b.truck.id}`,
+      from: b.start,
+      to: b.end,
+      color: carrier.color,
+      label: b.truck.id,
+      title: `${b.truck.id} · ${carrier.name} · ${t('ETA {time}', { time: fmtClock(b.start) })}`,
+      ref: { kind: 'truck', id: b.truck.id },
+      kind: 'booked',
+    })
+  }
+  return bars
+}
+
+/**
+ * The bays of a site against the clock: who was on each, who is there now and
+ * until about when, and who is booked next.
+ */
+export function DockTimeline({ docks }: { docks: Dock[] }) {
+  const select = useStore((s) => s.select)
+  const setHover = useStore((s) => s.setHover)
+  const selection = useStore((s) => s.selection)
+  const now = world.clock
+  const t0 = now - BACK
+  const pct = (minute: number) => `${(Math.max(0, Math.min(SPAN, minute - t0)) / SPAN) * 100}%`
+  const width = (from: number, to: number) => `${((Math.min(t0 + SPAN, to) - Math.max(t0, from)) / SPAN) * 100}%`
+
+  // Grid lines on the half hour.
+  const ticks: number[] = []
+  for (let m = Math.ceil(t0 / 30) * 30; m <= t0 + SPAN; m += 30) ticks.push(m)
+
+  return (
+    <div className="relative shrink-0 pt-[15px] pb-[2px]" style={{ paddingLeft: LABEL_W }}>
+      <div className="absolute inset-y-0 right-0" style={{ left: LABEL_W }}>
+        {ticks.map((m) => (
+          <span key={m} className="absolute inset-y-0 border-l border-line" style={{ left: pct(m) }}>
+            <span className="tnum absolute top-0 left-[3px] text-[9px] leading-none text-faint">{fmtClock(m)}</span>
+          </span>
+        ))}
+        <span className="absolute inset-y-0 w-px bg-brand" style={{ left: pct(now) }}>
+          <span className="tnum absolute top-0 left-[-14px] z-[2] rounded-[4px] bg-brand px-[3px] py-[1.5px] text-[8.5px] leading-none font-bold text-white">{fmtClock(now)}</span>
+        </span>
+      </div>
+
+      {docks.map((dock) => {
+        const on = selection?.kind === 'dock' && selection.id === dock.id
+        return (
+          <div key={dock.id} className="relative flex items-center border-b border-line last:border-b-0" style={{ height: ROW_H }}>
+            <button
+              className={cx('tnum absolute truncate text-left text-[10.5px] font-bold', on ? 'text-brand' : dock.closed ? 'text-faint line-through' : 'text-ink')}
+              style={{ left: -LABEL_W, width: LABEL_W - 4 }}
+              onClick={() => select({ kind: 'dock', id: dock.id })}
+              title={dock.closed ? t('Closed to new trucks') : dock.label}
+            >
+              {dock.label}
+            </button>
+            {barsFor(dock, now)
+              .filter((b) => b.to > t0 && b.from < t0 + SPAN)
+              .map((b) => {
+                const chosen = selection?.kind === b.ref.kind && selection.id === b.ref.id && b.ref.kind === 'truck'
+                return (
+                  <button
+                    key={b.key}
+                    title={b.title}
+                    onClick={() => select(b.ref)}
+                    onPointerEnter={() => setHover(b.ref)}
+                    onPointerLeave={() => setHover(null)}
+                    className={cx(
+                      'timeline-bar absolute z-[1] h-[15px] overflow-hidden rounded-[4px] px-[4px] text-left text-[9px] leading-[15px] font-semibold whitespace-nowrap text-white',
+                      b.kind === 'past' && 'timeline-bar--past',
+                      b.kind === 'booked' && 'timeline-bar--booked',
+                      chosen && 'ring-2 ring-brand ring-offset-1 ring-offset-card',
+                    )}
+                    style={{ left: pct(b.from), width: width(b.from, b.to), minWidth: 3, '--bar': b.color } as React.CSSProperties}
+                  >
+                    {b.label}
+                  </button>
+                )
+              })}
+          </div>
+        )
+      })}
+    </div>
+  )
+}

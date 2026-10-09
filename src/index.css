@@ -3,6 +3,7 @@
 @theme {
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
 
+  /* Every colour the interface uses is a token, so a theme is a second set of values (below). */
   --color-ink: #121a30;
   --color-ink-2: #3b4560;
   --color-mute: #6f7890;
@@ -10,14 +11,87 @@
   --color-line: #e8ebf3;
   --color-line-2: #dfe3ee;
   --color-tile: #f1f4fb;
+  --color-hover: #f4f6fb;
+  --color-seg: #eef1f8;
+  --color-track: #e3e7f1;
   --color-card: #ffffff;
+  --color-raised: #ffffff;
+  --color-app: #eef1fa;
+  --color-map: #b9c6f2;
+  --color-bar: rgb(255 255 255 / 0.88);
+  --color-edge: rgb(255 255 255 / 0.7);
   --color-brand: #2f5cea;
   --color-brand-600: #2650d8;
   --color-brand-50: #e9efff;
+  --color-brand-100: #e2eaff;
+  --color-ok: #1fa152;
+  --color-ok-ink: #15803d;
+  --color-ok-bg: #dcf5e5;
+  --color-warn: #e08a1e;
+  --color-warn-ink: #c2670c;
+  --color-warn-bg: #fdebd1;
+  --color-bad: #e04848;
+  --color-bad-ink: #c62828;
+  --color-bad-bg: #fde4e4;
 
   --shadow-card: 0 1px 2px rgb(26 40 92 / 0.05), 0 10px 28px -8px rgb(31 50 120 / 0.2);
   --shadow-pop: 0 2px 4px rgb(26 40 92 / 0.06), 0 18px 44px -10px rgb(31 50 120 / 0.28);
   --shadow-seg: 0 1px 2px rgb(26 40 92 / 0.12), 0 0 0 1px rgb(26 40 92 / 0.04);
+}
+
+:root {
+  --glass: rgb(255 255 255 / 0.93);
+  --glass-edge: rgb(255 255 255 / 0.75);
+  --pop: rgb(255 255 255 / 0.97);
+  --pill: #ffffff;
+  --pill-shadow: 0 1px 2px rgb(26 40 92 / 0.1), 0 6px 16px -4px rgb(31 50 120 / 0.3);
+  --scroll-thumb: #d5daea;
+  color-scheme: light;
+}
+
+/* Night shift. The scene dims with it (see scene/theme.ts). */
+:root[data-theme='dark'] {
+  --color-ink: #e9edf8;
+  --color-ink-2: #b7c0d6;
+  --color-mute: #8a95b0;
+  --color-faint: #66718c;
+  --color-line: #29324a;
+  --color-line-2: #36405a;
+  --color-tile: #222b40;
+  --color-hover: #27314a;
+  --color-seg: #232c42;
+  --color-track: #323c58;
+  --color-card: #1a2236;
+  --color-raised: #3b4768;
+  --color-app: #0d1220;
+  --color-map: #1c2540;
+  --color-bar: rgb(18 24 40 / 0.86);
+  --color-edge: rgb(255 255 255 / 0.07);
+  --color-brand: #4f7bff;
+  --color-brand-600: #7397ff;
+  --color-brand-50: #202c52;
+  --color-brand-100: #273663;
+  --color-ok: #2fbf6c;
+  --color-ok-ink: #63d694;
+  --color-ok-bg: #14382a;
+  --color-warn: #f0a23c;
+  --color-warn-ink: #f3b765;
+  --color-warn-bg: #3d2f16;
+  --color-bad: #f06464;
+  --color-bad-ink: #f59a92;
+  --color-bad-bg: #42211f;
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 30px -8px rgb(0 0 0 / 0.55);
+  --shadow-pop: 0 2px 4px rgb(0 0 0 / 0.3), 0 18px 44px -10px rgb(0 0 0 / 0.65);
+  --shadow-seg: 0 1px 2px rgb(0 0 0 / 0.4), 0 0 0 1px rgb(255 255 255 / 0.05);
+
+  --glass: rgb(24 31 50 / 0.9);
+  --glass-edge: rgb(255 255 255 / 0.08);
+  --pop: rgb(26 34 54 / 0.97);
+  --pill: #232d47;
+  --pill-shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 6px 16px -4px rgb(0 0 0 / 0.6);
+  --scroll-thumb: #3a4563;
+  color-scheme: dark;
 }
 
 html,
@@ -29,7 +103,7 @@ body,
 body {
   margin: 0;
   overflow: hidden;
-  background: #eef1fa;
+  background: var(--color-app);
   color: var(--color-ink);
   font-family: var(--font-sans);
   font-feature-settings: 'cv11', 'ss03', 'calt';
@@ -41,6 +115,10 @@ body {
 @layer base {
   button {
     cursor: pointer;
+  }
+  /* The scene handles its own pan, pinch and twist; the browser must not scroll or zoom the page with them. */
+  canvas {
+    touch-action: none;
   }
 }
 
@@ -61,13 +139,37 @@ body {
 
   /* Floating glass card used by every panel. */
   .card {
-    background: rgb(255 255 255 / 0.93);
+    background: var(--glass);
     backdrop-filter: blur(16px) saturate(1.5);
     -webkit-backdrop-filter: blur(16px) saturate(1.5);
     border-radius: 16px;
     box-shadow: var(--shadow-card);
-    outline: 1px solid rgb(255 255 255 / 0.75);
+    outline: 1px solid var(--glass-edge);
     outline-offset: -1px;
+  }
+
+  /* Dropdowns and menus: nearly opaque, so text behind does not show through. */
+  .pop {
+    background: var(--pop);
+    outline: 1px solid var(--glass-edge);
+    outline-offset: -1px;
+  }
+
+  /* A truck's time on a bay. Booked visits are hatched: expected, not yet real. */
+  .timeline-bar {
+    background: var(--bar);
+    transition: filter 0.12s;
+  }
+  .timeline-bar:hover {
+    filter: brightness(1.12);
+  }
+  /* Over and done: the carrier's colour, washed out. */
+  .timeline-bar--past {
+    background: color-mix(in srgb, var(--bar) 34%, var(--color-card));
+    color: var(--color-ink-2);
+  }
+  .timeline-bar--booked {
+    background: repeating-linear-gradient(-45deg, var(--bar) 0 4px, color-mix(in srgb, var(--bar) 62%, transparent) 4px 8px);
   }
 }
 
@@ -85,13 +187,13 @@ body {
   padding: 4px 9px 4px 8px;
   border-radius: 9px;
   border: 0;
-  background: #fff;
+  background: var(--pill);
   color: var(--color-mute);
   font-family: var(--font-sans);
   font-size: 10.5px;
   font-weight: 500;
   line-height: 14px;
-  box-shadow: 0 1px 2px rgb(26 40 92 / 0.1), 0 6px 16px -4px rgb(31 50 120 / 0.3);
+  box-shadow: var(--pill-shadow);
   animation: pill-in 0.16s ease-out both;
 }
 .world-pill b {
@@ -138,16 +240,16 @@ body {
   padding: 6px 8px 6px 6px;
   border: 0;
   border-radius: 12px;
-  background: rgb(255 255 255 / 0.96);
+  background: var(--pill);
   font-family: var(--font-sans);
   text-align: left;
   cursor: pointer;
-  box-shadow: 0 1px 2px rgb(26 40 92 / 0.1), 0 8px 20px -6px rgb(31 50 120 / 0.34);
+  box-shadow: var(--pill-shadow);
   animation: pill-in 0.2s ease-out both;
   transition: box-shadow 0.15s;
 }
 .site-card:hover {
-  box-shadow: 0 0 0 2px rgb(47 92 234 / 0.35), 0 8px 20px -6px rgb(31 50 120 / 0.34);
+  box-shadow: 0 0 0 2px rgb(47 92 234 / 0.45), var(--pill-shadow);
 }
 .site-card::after {
   content: '';
@@ -156,7 +258,7 @@ body {
   bottom: -4px;
   width: 9px;
   height: 9px;
-  background: #fff;
+  background: var(--pill);
   border-radius: 2px;
   transform: translateX(-50%) rotate(45deg);
 }
@@ -184,7 +286,7 @@ body {
   height: 4px;
   overflow: hidden;
   border-radius: 9px;
-  background: #e3e7f1;
+  background: var(--color-track);
 }
 .site-card__bar span {
   display: block;
@@ -241,10 +343,10 @@ body {
 @keyframes halo {
   0%,
   100% {
-    box-shadow: 0 0 0 3px #fff, 0 0 0 6px rgb(47 92 234 / 0.26), 0 4px 10px rgb(47 92 234 / 0.35);
+    box-shadow: 0 0 0 3px var(--color-card), 0 0 0 6px rgb(47 92 234 / 0.26), 0 4px 10px rgb(47 92 234 / 0.35);
   }
   50% {
-    box-shadow: 0 0 0 3px #fff, 0 0 0 9px rgb(47 92 234 / 0.12), 0 4px 10px rgb(47 92 234 / 0.35);
+    box-shadow: 0 0 0 3px var(--color-card), 0 0 0 9px rgb(47 92 234 / 0.12), 0 4px 10px rgb(47 92 234 / 0.35);
   }
 }
 .step-current {
@@ -253,13 +355,13 @@ body {
 
 .thin-scroll {
   scrollbar-width: thin;
-  scrollbar-color: #d5daea transparent;
+  scrollbar-color: var(--scroll-thumb) transparent;
 }
 .thin-scroll::-webkit-scrollbar {
   width: 5px;
 }
 .thin-scroll::-webkit-scrollbar-thumb {
-  background: #d5daea;
+  background: var(--scroll-thumb);
   border-radius: 9px;
 }
 

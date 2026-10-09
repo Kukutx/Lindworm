@@ -34,6 +34,8 @@ export const zh: Record<string, string> = {
   'live · all sites': '实时 · 全部站点',
   Language: '语言',
   Dismiss: '关闭提示',
+  'Switch to the light theme': '切换到浅色主题',
+  'Switch to the dark theme': '切换到深色主题',
 
   // 操作被拒绝
   'That is no longer on site': '该对象已不在场内',
@@ -68,6 +70,19 @@ export const zh: Record<string, string> = {
   'Network map (M)': '网络地图（M）',
   'Hide map': '隐藏地图',
   'Show network map': '显示网络地图',
+
+  'Step inside this building (I)': '进入这座仓库（I）',
+  'Back to the yard (I)': '返回场区（I）',
+  'Step inside': '进入仓库',
+  'Back to the yard': '返回场区',
+  'Inside · {site}': '室内 · {site}',
+  'Tour every site (T)': '自动巡视各站点（T）',
+  'Stop the tour (T)': '停止巡视（T）',
+  'Save a screenshot': '保存截图',
+  'Screenshot saved': '截图已保存',
+  'The scene is not ready yet': '场景尚未就绪',
+  'Full screen': '全屏',
+  'Leave full screen': '退出全屏',
 
   // 详情卡通用
   'Centre on this': '居中显示',
@@ -228,7 +243,22 @@ export const zh: Record<string, string> = {
   'ETA {time}': '预计 {time}',
   'To: {dest}': '发往：{dest}',
 
+  // 告警
+  Alerts: '告警',
+  Critical: '严重',
+  Warning: '警告',
+  Notice: '提示',
+  'since {time}': '自 {time} 起',
+  'Nothing needs attention': '当前没有需要处理的事项',
+  'Connection to the backend is down — the view may be out of date': '与后端的连接已断开 — 画面可能不是最新',
+  '{truck} is being held at the {site} gate': '{truck} 正被扣留在 {site} 门口',
+  '{truck} at {dock} · {site} has no forklift working on it': '{dock} · {site} 的 {truck} 没有叉车作业',
+  '{dock} · {site} is closed to new trucks': '{dock} · {site} 已停止接收新车',
+  '{forklift} is down to {battery}% battery · {site}': '{forklift} 电量仅剩 {battery}% · {site}',
+  '{site} is {pct}% full': '{site} 库容已达 {pct}%',
+
   // 运营面板
+  Timeline: '时间轴',
   Docks: '车位',
   Forklifts: '叉车',
   Trucks: '卡车',

@@ -1,7 +1,8 @@
 import { create } from 'zustand'
 import { getLang, setLang as applyLang, type Lang } from '../i18n'
 import { SITES } from '../data/sites'
-import { HOME_AZIMUTH, OVERVIEW, cam, flyTo, overviewZoom, panelShift } from '../scene/camera'
+import { HOME_AZIMUTH, INDOOR, OVERVIEW, cam, flyTo, overviewZoom, panelShift } from '../scene/camera'
+import { HALLS } from '../scene/interior/plan'
 import { isMoving, poseOf, siteOf, type Pose } from '../sim/view'
 import { world } from '../sim/world'
 import type { EntityRef, SiteId } from '../types'
@@ -31,8 +32,10 @@ interface UIState {
   projection: Projection
   lang: Lang
   theme: Theme
-  /** Roofs lifted off, so the racking inside each building shows. */
-  xray: boolean
+  /** The building whose interior is on screen, or null out in the yard. */
+  inside: SiteId | null
+  /** Curtain drawn across the scene while it changes between yard and interior. */
+  veil: boolean
   /** Unattended tour: the camera visits each site in turn until someone touches the view. */
   tour: boolean
   toasts: Toast[]
@@ -51,7 +54,8 @@ interface UIState {
   setLang: (lang: Lang) => void
   setTheme: (theme: Theme) => void
   setProjection: (projection: Projection) => void
-  toggleXray: () => void
+  enterSite: (id: SiteId) => void
+  exitSite: () => void
   setTour: (tour: boolean) => void
   toast: (text: string, tone?: Toast['tone']) => void
   dismissToast: (id: number) => void
@@ -87,6 +91,20 @@ function initialTheme(): Theme {
 }
 
 let toastId = 0
+
+/** Where the yard camera was when a building was entered, to return to on the way out. */
+let outdoors: { x: number; z: number; zoom: number; az: number } | null = null
+
+/** Puts the camera back out in the yard. */
+function leaveHall() {
+  cam.bounds = null
+  if (!outdoors) return
+  cam.gx = cam.x = outdoors.x
+  cam.gz = cam.z = outdoors.z
+  cam.gzoom = cam.zoom = outdoors.zoom
+  cam.gaz = cam.az = outdoors.az
+  outdoors = null
+}
 const same = (a: EntityRef | null, b: EntityRef | null) => a?.kind === b?.kind && a?.id === b?.id
 
 /** Zoom used when the camera closes in on a single object. */
@@ -104,7 +122,8 @@ export const useStore = create<UIState>((set, get) => ({
   projection: readFlag('waretrack.isometric') ? 'isometric' : 'perspective',
   lang: getLang(),
   theme: initialTheme(),
-  xray: false,
+  inside: null,
+  veil: false,
   tour: false,
   toasts: [],
   tick: 0,
@@ -120,6 +139,16 @@ export const useStore = create<UIState>((set, get) => ({
       return
     }
     const site = siteOf(ref)
+    const inside = get().inside
+    if (inside) {
+      // Something in this building is looked at from where we stand; anything else means stepping out.
+      if (site === inside) {
+        set({ selection: ref, follow: false })
+        return
+      }
+      leaveHall()
+      set({ inside: null })
+    }
     const follow = ref.kind === 'truck' && isMoving(ref)
     cam.follow = follow ? ref : null
     set({ selection: ref, follow, overview: false, ...(site ? { activeSite: site } : {}) })
@@ -137,6 +166,10 @@ export const useStore = create<UIState>((set, get) => ({
 
   goToSite: (id) => {
     const s = SITES[id]
+    if (get().inside) {
+      leaveHall()
+      set({ inside: null })
+    }
     cam.follow = null
     flyTo(s.origin[0] + s.focus[0], s.origin[1] + s.focus[1], s.zoom, HOME_AZIMUTH + (s.turn ?? 0))
     set({ activeSite: id, overview: false, selection: null, follow: false })
@@ -147,6 +180,10 @@ export const useStore = create<UIState>((set, get) => ({
   },
 
   goOverview: () => {
+    if (get().inside) {
+      leaveHall()
+      set({ inside: null })
+    }
     cam.follow = null
     flyTo(OVERVIEW.x, OVERVIEW.z, overviewZoom(), HOME_AZIMUTH)
     set({ overview: true, selection: null, follow: false })
@@ -166,6 +203,8 @@ export const useStore = create<UIState>((set, get) => ({
 
   toggleFollow: () => {
     const { follow, selection } = get()
+    // Indoors the camera stays with the hall.
+    if (get().inside) return
     cam.follow = !follow && selection ? selection : null
     set({ follow: !follow })
   },
@@ -186,7 +225,33 @@ export const useStore = create<UIState>((set, get) => ({
     set({ theme })
   },
 
-  toggleXray: () => set((s) => ({ xray: !s.xray })),
+  enterSite: (id) => {
+    if (get().inside === id || get().veil) return
+    // Draw the curtain, change the set behind it, open again.
+    set({ veil: true, tour: false })
+    setTimeout(() => {
+      if (!get().inside) outdoors = { x: cam.gx, z: cam.gz, zoom: cam.gzoom, az: cam.gaz }
+      const hall = HALLS[SITES[id].style]
+      const zoom = Math.min((1440 * 0.6) / hall.width, (900 * 0.74) / hall.depth)
+      cam.follow = null
+      cam.bounds = { x0: INDOOR.x - hall.width / 2, x1: INDOOR.x + hall.width / 2, z0: INDOOR.z - hall.depth / 2, z1: INDOOR.z + hall.depth / 2 + 12, zoomMin: zoom * 0.6 }
+      cam.gaz = cam.az = HOME_AZIMUTH
+      cam.gzoom = cam.zoom = zoom
+      const [dx, dz] = panelShift(zoom)
+      cam.gx = cam.x = INDOOR.x + dx
+      cam.gz = cam.z = INDOOR.z + 3 + dz
+      set({ inside: id, activeSite: id, overview: false, selection: null, hover: null, follow: false, veil: false })
+    }, 240)
+  },
+
+  exitSite: () => {
+    if (!get().inside || get().veil) return
+    set({ veil: true })
+    setTimeout(() => {
+      leaveHall()
+      set({ inside: null, selection: null, hover: null, follow: false, veil: false })
+    }, 240)
+  },
 
   setTour: (tour) => {
     if (get().tour !== tour) set({ tour })
@@ -209,6 +274,11 @@ export const useStore = create<UIState>((set, get) => ({
 
   focusSelection: () => {
     const { selection, activeSite } = get()
+    if (get().inside) {
+      const [dx, dz] = panelShift()
+      flyTo(INDOOR.x + dx, INDOOR.z + 3 + dz)
+      return
+    }
     if (selection && poseOf(selection, pose)) {
       const zoom = Math.max(cam.gzoom, FOCUS_ZOOM[selection.kind])
       const [dx, dz] = panelShift(zoom)

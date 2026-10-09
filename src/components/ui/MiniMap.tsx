@@ -75,7 +75,7 @@ export function MiniMap() {
           >
             <div className="flex h-[22px] items-center justify-between pr-[1px] pb-[5px] pl-[4px]">
               <span className="text-[11px] font-bold text-ink">{t('Network map')}</span>
-              <button className="grid h-[18px] w-[18px] place-items-center rounded-md text-mute hover:bg-[#eef1f8] hover:text-ink" onClick={toggle} title={t('Hide map (M)')} aria-label={t('Hide map')}>
+              <button className="grid h-[18px] w-[18px] place-items-center rounded-md text-mute hover:bg-seg hover:text-ink" onClick={toggle} title={t('Hide map (M)')} aria-label={t('Hide map')}>
                 <X size={12} strokeWidth={2.4} />
               </button>
             </div>
@@ -84,7 +84,7 @@ export function MiniMap() {
               width={W}
               height={H}
               viewBox={`${VIEW.x} ${VIEW.z} ${VIEW.w} ${VIEW.d}`}
-              className="block cursor-crosshair rounded-[10px] bg-[#b9c6f2]"
+              className="block cursor-crosshair rounded-[10px] bg-map"
               onPointerDown={(e) => {
                 e.currentTarget.setPointerCapture(e.pointerId)
                 jump(e)
@@ -97,7 +97,7 @@ export function MiniMap() {
                 ROWS.map((row) => {
                   const [cx, cz] = blockCentre(col, row)
                   const site = SITE_BLOCKS.has(`${cx},${cz}`)
-                  return <rect key={`${col},${row}`} x={cx - BLOCK_HX} y={cz - BLOCK_HZ} width={BLOCK_HX * 2} height={BLOCK_HZ * 2} rx={5} fill={site ? '#ffffff' : '#e6eaf7'} />
+                  return <rect key={`${col},${row}`} x={cx - BLOCK_HX} y={cz - BLOCK_HZ} width={BLOCK_HX * 2} height={BLOCK_HZ * 2} rx={5} fill={site ? 'var(--color-card)' : 'var(--color-seg)'} />
                 }),
               )}
               {SITE_ORDER.map((id) => {
@@ -108,7 +108,7 @@ export function MiniMap() {
                   <g key={id}>
                     {on && <rect x={s.origin[0] - BLOCK_HX} y={s.origin[1] - BLOCK_HZ} width={BLOCK_HX * 2} height={BLOCK_HZ * 2} rx={5} fill="none" stroke={s.accent} strokeWidth={3} />}
                     <rect x={s.origin[0] + L.x0} y={s.origin[1] + L.zf - L.depth} width={L.x1 - L.x0} height={L.depth} rx={2} fill={s.accent} />
-                    <text x={s.origin[0] - BLOCK_HX + 5} y={s.origin[1] + BLOCK_HZ - 6} fontSize={13} fontWeight={700} fill="#3b4560">
+                    <text x={s.origin[0] - BLOCK_HX + 5} y={s.origin[1] + BLOCK_HZ - 6} fontSize={13} fontWeight={700} fill="var(--color-ink-2)">
                       {id}
                     </text>
                   </g>
@@ -121,7 +121,7 @@ export function MiniMap() {
                     dots.current[i] = el
                   }}
                   r={4.2}
-                  stroke="#ffffff"
+                  stroke="var(--color-card)"
                   strokeWidth={1.4}
                   visibility="hidden"
                 />

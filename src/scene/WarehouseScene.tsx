@@ -1,16 +1,19 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { SITE_ORDER } from '../data/sites'
+import { recordHistory } from '../sim/history'
 import { worldSource } from '../sim/source'
 import { world } from '../sim/world'
 import { useStore } from '../store/useStore'
 import { FOV, cam } from './camera'
+import { recordFrame, registerCapture } from './capture'
 import { CameraRig } from './CameraRig'
 import { Containers } from './Container'
 import { Environment } from './Environment'
 import { Forklifts } from './Forklift'
-import { C } from './materials'
 import { Overlays } from './Overlays'
+import { InteriorScene } from './interior/InteriorScene'
+import { horizonColor } from './theme'
 import { Pallets } from './Pallet'
 import { StatusLights } from './StatusLights'
 import { Traffic } from './Traffic'
@@ -33,7 +36,17 @@ function SimDriver() {
     Object.assign(window, { __wt: { world, cam, store: useStore, step, frame: () => advance(performance.now()), info: gl.info } })
   }, [advance, gl])
 
+  // A still of the scene: render a frame and read it back before the buffer is cleared.
+  useEffect(() => {
+    registerCapture(() => {
+      advance(performance.now())
+      return gl.domElement.toDataURL('image/png')
+    })
+    return () => registerCapture(null)
+  }, [advance, gl])
+
   useFrame((_, dt) => {
+    recordFrame(dt, gl.info.render.calls, gl.info.render.triangles)
     const source = worldSource()
     if (source.live) {
       // A backend keeps its own time: the picture has to cover real elapsed
@@ -44,6 +57,7 @@ function SimDriver() {
       // The demo owns its time; faster rates just run whole extra steps.
       for (let i = useStore.getState().speed; i > 0; i--) source.step(dt)
     }
+    recordHistory()
     acc.current += dt
     if (acc.current > 0.2) {
       acc.current = 0
@@ -51,6 +65,42 @@ function SimDriver() {
     }
   })
   return null
+}
+
+/** Backdrop and distance haze, in the colour open ground takes under the current light. */
+function Backdrop() {
+  const theme = useStore((s) => s.theme)
+  const color = useMemo(() => horizonColor(theme), [theme])
+  return (
+    <>
+      <color attach="background" args={[color]} />
+      {/* the camera rig sets the haze range for the active lens */}
+      <fog attach="fog" args={[color, 1e5, 2e5]} />
+    </>
+  )
+}
+
+/** The yard and everything in it, or, once a building has been entered, the hall of that building. */
+function World() {
+  const inside = useStore((s) => s.inside)
+  return (
+    <>
+      {/* The yard stays mounted while indoors, so it is exactly as it was left. */}
+      <group visible={!inside}>
+        <Environment />
+        {SITE_ORDER.map((id) => (
+          <Warehouse key={id} id={id} />
+        ))}
+        <Containers />
+        <Pallets />
+        <Trucks />
+        <Forklifts />
+        <Traffic />
+        <StatusLights />
+      </group>
+      {inside ? <InteriorScene key={inside} id={inside} /> : <Overlays />}
+    </>
+  )
 }
 
 export function WarehouseScene() {
@@ -66,22 +116,10 @@ export function WarehouseScene() {
         if (performance.now() - cam.dragEndedAt > 250) useStore.getState().select(null)
       }}
     >
-      <color attach="background" args={[C.ground]} />
-      {/* distance haze; the camera rig sets its range for the active lens */}
-      <fog attach="fog" args={[C.ground, 1e5, 2e5]} />
+      <Backdrop />
       <SimDriver />
       <CameraRig />
-      <Environment />
-      {SITE_ORDER.map((id) => (
-        <Warehouse key={id} id={id} />
-      ))}
-      <Containers />
-      <Pallets />
-      <Trucks />
-      <Forklifts />
-      <Traffic />
-      <StatusLights />
-      <Overlays />
+      <World />
     </Canvas>
   )
 }

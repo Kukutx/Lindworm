@@ -2,6 +2,7 @@ import { CARRIERS, PRODUCTS } from '../data/catalog'
 import { SITES, groundY } from '../data/sites'
 import type { Dock, EntityRef, Forklift, SiteId, Truck } from '../types'
 import { PALLET_SIZE } from '../scene/models'
+import { MINUTES_PER_PALLET } from './history'
 import { SECONDS_PER_SIM_MINUTE, findCharger, findContainer, findDock, findForklift, findPallet, findTruck, world } from './world'
 
 // What the interface *says* lives in ./wording; this file is the numbers and positions.
@@ -16,7 +17,6 @@ export const fmtInt = (n: number) => Math.round(n).toLocaleString('en-US')
 /* ---------------------------------------------------------------- */
 /*  Trucks                                                            */
 /* ---------------------------------------------------------------- */
-const MINUTES_PER_PALLET = 2.4
 
 /** Metres still to drive before the truck is parked on its bay (or off the map). */
 export function truckDistanceLeft(t: Truck) {

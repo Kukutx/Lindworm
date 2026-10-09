@@ -5,11 +5,11 @@ import type { Tone } from '../../sim/view'
 import { cx } from './cx'
 
 const TONES: Record<Tone, string> = {
-  green: 'bg-[#dcf5e5] text-[#15803d]',
-  blue: 'bg-[#e3ebff] text-[#2a53d6]',
-  amber: 'bg-[#fdebd1] text-[#c2670c]',
-  grey: 'bg-[#eff1f6] text-[#7a8296]',
-  red: 'bg-[#fde4e4] text-[#c62828]',
+  green: 'bg-ok-bg text-ok-ink',
+  blue: 'bg-brand-100 text-brand-600',
+  amber: 'bg-warn-bg text-warn-ink',
+  grey: 'bg-seg text-mute',
+  red: 'bg-bad-bg text-bad-ink',
 }
 
 export function Chip({ tone, children, className }: { tone: Tone; children: ReactNode; className?: string }) {
@@ -22,9 +22,9 @@ export function Chip({ tone, children, className }: { tone: Tone; children: Reac
 
 export function Bar({ value, tone = 'blue', className }: { value: number; tone?: 'blue' | 'green'; className?: string }) {
   return (
-    <div className={cx('h-[4px] overflow-hidden rounded-full bg-[#e3e7f1]', className)}>
+    <div className={cx('h-[4px] overflow-hidden rounded-full bg-track', className)}>
       <div
-        className={cx('h-full rounded-full transition-[width] duration-700 ease-out', tone === 'blue' ? 'bg-brand' : 'bg-[#22a559]')}
+        className={cx('h-full rounded-full transition-[width] duration-700 ease-out', tone === 'blue' ? 'bg-brand' : 'bg-ok')}
         style={{ width: `${Math.max(0, Math.min(1, value)) * 100}%` }}
       />
     </div>
@@ -49,7 +49,7 @@ export function IconButton({ active, title, onClick, children }: { active?: bool
       onClick={onClick}
       className={cx(
         'grid h-[26px] w-[26px] place-items-center rounded-lg border transition-colors',
-        active ? 'border-brand bg-brand text-white' : 'border-[#e2e6f0] bg-white text-ink-2 hover:bg-[#f2f4fa]',
+        active ? 'border-brand bg-brand text-white' : 'border-line-2 bg-card text-ink-2 hover:bg-hover',
       )}
     >
       {children}
