@@ -29,3 +29,6 @@ dist-mcp
 
 # Test coverage
 coverage
+
+# A deployment's own settings; the example and the schema are what is kept here
+public/waretrack.config.json
