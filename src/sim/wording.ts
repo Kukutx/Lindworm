@@ -1,0 +1,189 @@
+import { CARRIERS, PRODUCTS } from '../data/catalog'
+import { SITES } from '../data/sites'
+import { t } from '../i18n'
+import type { CarrierId, Charger, Dock, EntityRef, Forklift, OpsEvent, ProductKey, SiteId, Truck } from '../types'
+import { dockLabel, dockTruck, fmtClock, truckMinutesLeft } from './view'
+import { findCharger, findContainer, findDock, findForklift, findPallet, findTruck, world } from './world'
+
+/**
+ * Everything the interface says about the live world, in the current
+ * language. Kept apart from the numbers in `view.ts` so that all wording — and
+ * so all translation — lives in one place.
+ */
+
+export type Tone = 'green' | 'blue' | 'amber' | 'grey' | 'red'
+export interface Status {
+  label: string
+  tone: Tone
+}
+
+export const productName = (key: ProductKey) => t(PRODUCTS[key].name)
+export const productCategory = (key: ProductKey) => t(PRODUCTS[key].category)
+const pallets = (a: number, b: number) => t('{a}/{b} pallets', { a, b })
+
+/* ---------------------------------------------------------------- */
+/*  Trucks                                                            */
+/* ---------------------------------------------------------------- */
+export function truckStatus(tr: Truck): Status {
+  switch (tr.phase) {
+    case 'working':
+      if (tr.done >= tr.total) return { label: tr.flow === 'outbound' ? t('Loaded') : t('Unloaded'), tone: 'green' }
+      return { label: tr.flow === 'outbound' ? t('Loading') : t('Unloading'), tone: 'green' }
+    case 'gate':
+      return { label: tr.held ? t('Held at gate') : t('At gate'), tone: 'amber' }
+    case 'docking':
+      return { label: t('Docking'), tone: 'blue' }
+    case 'departing':
+      return { label: t('Departing'), tone: 'blue' }
+    default:
+      return { label: t('En route'), tone: 'blue' }
+  }
+}
+
+export function truckSummary(tr: Truck) {
+  const bay = dockLabel(tr)
+  const site = tr.siteId
+  switch (tr.phase) {
+    case 'working':
+      return `${site} · ${bay} · ${pallets(tr.done, tr.total)}`
+    case 'gate':
+      return tr.held ? t('Waiting for release · {bay}', { bay }) : t('Checking in for {bay} · {site}', { bay, site })
+    case 'docking':
+      return tr.leg === 2 ? t('Reversing into {bay} · {site}', { bay, site }) : t('Pulling up to {bay} · {site}', { bay, site })
+    case 'departing':
+      return t('Leaving {site} · {dest}', { site, dest: world.shipments[tr.shipmentId]?.destination ?? '' })
+    default:
+      return t('To {site} · ETA {n} min', { site, n: truckMinutesLeft(tr) })
+  }
+}
+
+export function truckEta(tr: Truck) {
+  const n = truckMinutesLeft(tr)
+  if (tr.phase === 'working') return tr.done >= tr.total ? t('Ready to leave') : t('Done in {n} min', { n })
+  if (tr.phase === 'departing') return t('On its way')
+  return `${fmtClock(world.clock + n)} (${t('{n} min', { n })})`
+}
+
+export const truckCargo = (tr: Truck) => {
+  const onBoard = tr.flow === 'outbound' ? tr.done : tr.total - tr.done
+  const kg = onBoard * 400
+  return `${pallets(onBoard, tr.capacity)} · ${kg >= 1000 ? `${(kg / 1000).toFixed(1)} t` : `${kg} kg`}`
+}
+
+/** Bottom line of the shipment card: where the truck is and how long it has to go. */
+export function truckProgressLine(tr: Truck) {
+  const n = truckMinutesLeft(tr)
+  if (tr.phase === 'working') return `${tr.siteId} · ${dockLabel(tr)} · ${tr.done >= tr.total ? t('ready') : t('{n} min left', { n })}`
+  if (tr.phase === 'departing') return t('Left {site} · {time}', { site: tr.siteId, time: fmtClock(world.clock) })
+  return t('Arriving {time} · {n} min', { time: fmtClock(world.clock + n), n })
+}
+
+/* ---------------------------------------------------------------- */
+/*  Docks, chargers, forklifts                                        */
+/* ---------------------------------------------------------------- */
+export function dockStatus(d: Dock): Status {
+  const tr = dockTruck(d)
+  if (!tr) return d.closed ? { label: t('Closed'), tone: 'red' } : { label: t('Available'), tone: 'grey' }
+  if (tr.phase === 'working') return truckStatus(tr)
+  if (tr.phase === 'docking') return { label: t('Arriving'), tone: 'amber' }
+  return { label: t('Booked'), tone: 'amber' }
+}
+
+export function dockSummary(d: Dock) {
+  const tr = dockTruck(d)
+  if (!tr) return d.closed ? t('Closed to new trucks') : t('No truck assigned')
+  if (tr.phase === 'working') return `${tr.id} · ${pallets(tr.done, tr.total)}`
+  if (tr.phase === 'docking') return t('{truck} is reversing in', { truck: tr.id })
+  return t('{truck} due in {n} min', { truck: tr.id, n: truckMinutesLeft(tr) })
+}
+
+/** `long` gives the fuller wording used on the forklift's own card and label. */
+export function forkliftStatus(f: Forklift, long = false): Status {
+  if (f.state === 'charging') return f.battery >= 99.5 ? { label: t('Idle'), tone: 'grey' } : { label: t('Charging'), tone: 'amber' }
+  if (f.state === 'toCharger') return { label: t('Returning'), tone: 'blue' }
+  const tr = f.truckId ? findTruck(f.truckId) : undefined
+  const unloading = tr?.flow === 'inbound'
+  return { label: long ? (unloading ? t('Unloading truck') : t('Loading truck')) : unloading ? t('Unloading') : t('Loading'), tone: 'green' }
+}
+
+export function forkliftActivity(f: Forklift) {
+  if (f.state === 'charging') return f.resting ? t('Stood down · charging') : f.battery >= 99.5 ? t('Idle at bay') : t('Charging at bay')
+  if (f.state === 'toCharger') return t('Returning to {charger}', { charger: findCharger(f.chargerId)?.label ?? '' })
+  const tr = f.truckId ? findTruck(f.truckId) : undefined
+  if (!tr) return t('Awaiting task')
+  return t(tr.flow === 'inbound' ? 'Unloading {truck} at {bay}' : 'Loading {truck} at {bay}', { truck: tr.id, bay: dockLabel(tr) })
+}
+
+export function chargerStatus(c: Charger): Status {
+  const f = findForklift(c.forkliftId)
+  if (!f || f.state !== 'charging') return { label: t('Free'), tone: 'grey' }
+  return f.battery >= 99.5 ? { label: t('Docked'), tone: 'green' } : { label: t('Charging'), tone: 'amber' }
+}
+
+/* ---------------------------------------------------------------- */
+/*  Labels and the activity feed                                      */
+/* ---------------------------------------------------------------- */
+/** [code, caption] for the floating world-space pill. */
+export function labelOf(ref: EntityRef): [string, string] | null {
+  switch (ref.kind) {
+    case 'truck': {
+      const tr = findTruck(ref.id)
+      return tr ? [tr.id, truckStatus(tr).label] : null
+    }
+    case 'forklift': {
+      const f = findForklift(ref.id)
+      return f ? [f.id, forkliftStatus(f, true).label] : null
+    }
+    case 'pallet': {
+      const p = findPallet(ref.id)
+      return p ? [p.id, productName(p.product)] : null
+    }
+    case 'dock': {
+      const d = findDock(ref.id)
+      return d ? [d.label, dockStatus(d).label] : null
+    }
+    case 'charger': {
+      const c = findCharger(ref.id)
+      return c ? [c.label, chargerStatus(c).label] : null
+    }
+    case 'container': {
+      const c = findContainer(ref.id)
+      return c ? [c.id.split(' ')[0], t(c.status)] : null
+    }
+    case 'site': {
+      const s = SITES[ref.id as SiteId]
+      return s ? [s.id, s.name] : null
+    }
+  }
+}
+
+/** Words an activity-feed entry from its code and parameters. */
+export function eventText(e: OpsEvent): string {
+  const p = e.params
+  switch (e.code) {
+    case 'truck.inbound':
+      return t('{truck} ({carrier}) is inbound to {site} · {dock}', { ...p, carrier: CARRIERS[p.carrier as CarrierId]?.name ?? p.carrier })
+    case 'truck.gate':
+      return t('{truck} is checking in at the {site} gate', p)
+    case 'truck.docked':
+      return t('{truck} docked at {dock} · {site}', p)
+    case 'truck.left':
+      return t(p.flow === 'outbound' ? '{truck} left {dock} · {site} — {done} pallets loaded' : '{truck} left {dock} · {site} — {done} pallets unloaded', p)
+    case 'truck.held':
+      return t('{truck} will be held at the {site} gate', p)
+    case 'truck.released':
+      return t('{truck} released from the {site} gate', p)
+    case 'truck.early':
+      return t('{truck} cleared to leave early · {done}/{total} pallets', p)
+    case 'stock.low':
+      return t('{product} is running low at {site} · {units} units', { ...p, product: PRODUCTS[p.product as ProductKey] ? productName(p.product as ProductKey) : p.product })
+    case 'dock.closed':
+      return t('{dock} · {site} closed to new trucks', p)
+    case 'dock.reopened':
+      return t('{dock} · {site} reopened', p)
+    case 'forklift.rest':
+      return t('{forklift} stood down to recharge · {site}', p)
+    case 'forklift.recall':
+      return t('{forklift} back on call · {site}', p)
+  }
+}

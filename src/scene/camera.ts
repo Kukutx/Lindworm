@@ -1,0 +1,89 @@
+import type { EntityRef } from '../types'
+
+/** Isometric rig constants. Elevation is fixed so the scene can never flip. */
+export const ELEVATION = (33 * Math.PI) / 180
+export const HOME_AZIMUTH = (52 * Math.PI) / 180
+/** Field of view of the perspective lens: narrow, so depth is felt without distorting the yard. */
+export const FOV = 15
+export const ZOOM_MIN = 1.5
+export const ZOOM_MAX = 70
+export const OVERVIEW = { x: 0, z: 84, zoom: 4.3 }
+
+/**
+ * Zoom that fits all five sites between the panels, whatever the window shape.
+ * The network spans roughly 400 m across and 250 m up the screen at home azimuth.
+ */
+export function overviewZoom() {
+  const w = window.innerWidth
+  const h = window.innerHeight
+  return Math.min(w / 400, (h * 0.74) / 250) / cam.scale
+}
+
+/**
+ * Camera state lives outside React: the rig eases the live values toward the
+ * goals every frame, and UI code just nudges the goals.
+ */
+export const cam = {
+  x: 25.5,
+  z: -11.5,
+  // opens a touch wide and settles in
+  zoom: 23.2,
+  az: HOME_AZIMUTH,
+  gx: 25.5,
+  gz: -11.5,
+  gzoom: 27.6,
+  gaz: HOME_AZIMUTH,
+  follow: null as EntityRef | null,
+  /** Viewport width / 1440, so framing is identical on any screen. */
+  scale: 1,
+  dragging: false,
+  /** performance.now() of the last pan/rotate release, to tell drags from clicks. */
+  dragEndedAt: 0,
+  /** Which lens is live, and where the four screen corners meet the ground (x,z pairs). */
+  perspective: true,
+  corners: new Float32Array(8),
+}
+
+/**
+ * Ground offset that centres a point in the part of the view the right-hand
+ * panel leaves free, rather than half underneath it.
+ */
+export function panelShift(zoom = cam.gzoom): [number, number] {
+  const ui = Math.max(0.6, Math.min(1.5, window.innerWidth / 1440))
+  const d = (170 * ui) / (zoom * cam.scale)
+  return [Math.cos(cam.gaz) * d, -Math.sin(cam.gaz) * d]
+}
+
+export function flyTo(x: number, z: number, zoom?: number, az?: number) {
+  cam.gx = x
+  cam.gz = z
+  if (zoom !== undefined) cam.gzoom = zoom
+  if (az !== undefined) {
+    // take the short way round
+    let d = (az - cam.gaz) % (Math.PI * 2)
+    if (d > Math.PI) d -= Math.PI * 2
+    if (d < -Math.PI) d += Math.PI * 2
+    cam.gaz += d
+  }
+}
+
+export const zoomBy = (factor: number) => {
+  cam.gzoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, cam.gzoom * factor))
+}
+
+export const rotateBy = (angle: number) => {
+  cam.gaz += angle
+}
+
+/** Drag-pan by a screen-space delta in CSS pixels. */
+export function panBy(dx: number, dy: number) {
+  const z = cam.zoom * cam.scale
+  const rightX = Math.cos(cam.az)
+  const rightZ = -Math.sin(cam.az)
+  const fwdX = -Math.sin(cam.az)
+  const fwdZ = -Math.cos(cam.az)
+  const mx = -dx / z
+  const mz = dy / (z * Math.sin(ELEVATION))
+  cam.gx = cam.x = cam.x + rightX * mx + fwdX * mz
+  cam.gz = cam.z = cam.z + rightZ * mx + fwdZ * mz
+}

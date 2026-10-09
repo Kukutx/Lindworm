@@ -1,0 +1,49 @@
+import type { ThreeEvent } from '@react-three/fiber'
+import { useStore } from '../store/useStore'
+import type { EntityRef } from '../types'
+import { cam } from './camera'
+
+let canvasEl: HTMLElement | null = null
+export const registerCanvas = (el: HTMLElement) => {
+  canvasEl = el
+  syncCursor()
+}
+
+/** Grab hand by default, closed hand while panning, pointer over anything selectable. */
+export function syncCursor() {
+  if (!canvasEl) return
+  canvasEl.style.cursor = cam.dragging ? 'grabbing' : useStore.getState().hover ? 'pointer' : 'grab'
+}
+
+/**
+ * Pointer handlers that make a mesh (or group) hoverable and selectable.
+ * Pass a getter when the entity behind the mesh can change identity.
+ */
+export function pickable(target: EntityRef | (() => EntityRef | null)) {
+  const get = typeof target === 'function' ? target : () => target
+  return {
+    onPointerOver: (e: ThreeEvent<PointerEvent>) => {
+      e.stopPropagation()
+      if (cam.dragging) return
+      useStore.getState().setHover(get())
+      syncCursor()
+    },
+    onPointerOut: () => {
+      const ref = get()
+      const { hover, setHover } = useStore.getState()
+      if (hover && ref && hover.kind === ref.kind && hover.id === ref.id) setHover(null)
+      syncCursor()
+    },
+    onClick: (e: ThreeEvent<MouseEvent>) => {
+      // a click that ends a drag is a pan, not a selection
+      if (e.delta > 5) return
+      e.stopPropagation()
+      const ref = get()
+      if (ref) useStore.getState().select(ref)
+    },
+    onDoubleClick: (e: ThreeEvent<MouseEvent>) => {
+      e.stopPropagation()
+      if (get()) useStore.getState().focusSelection()
+    },
+  }
+}

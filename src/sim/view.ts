@@ -1,0 +1,214 @@
+import { CARRIERS, PRODUCTS } from '../data/catalog'
+import { SITES, groundY } from '../data/sites'
+import type { Dock, EntityRef, Forklift, SiteId, Truck } from '../types'
+import { PALLET_SIZE } from '../scene/models'
+import { SECONDS_PER_SIM_MINUTE, findCharger, findContainer, findDock, findForklift, findPallet, findTruck, world } from './world'
+
+// What the interface *says* lives in ./wording; this file is the numbers and positions.
+export * from './wording'
+
+export const fmtClock = (minutes: number) => {
+  const m = Math.floor(minutes)
+  return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
+}
+export const fmtInt = (n: number) => Math.round(n).toLocaleString('en-US')
+
+/* ---------------------------------------------------------------- */
+/*  Trucks                                                            */
+/* ---------------------------------------------------------------- */
+const MINUTES_PER_PALLET = 2.4
+
+/** Metres still to drive before the truck is parked on its bay (or off the map). */
+export function truckDistanceLeft(t: Truck) {
+  let d = 0
+  for (let i = t.leg; i < t.legs.length; i++) d += t.legs[i].length - (i === t.leg ? t.s : 0)
+  return d
+}
+
+/** Total length of the truck's current route, for progress bars. */
+export const truckRouteLength = (t: Truck) => t.legs.reduce((a, l) => a + l.length, 0)
+
+/** Simulated minutes until arrival (moving) or until the bay work is done. */
+export function truckMinutesLeft(t: Truck) {
+  if (t.phase === 'working') return Math.max(1, Math.ceil((t.total - t.done) * MINUTES_PER_PALLET))
+  let seconds = t.phase === 'gate' ? t.timer : 0
+  for (let i = t.leg; i < t.legs.length; i++) seconds += (t.legs[i].length - (i === t.leg ? t.s : 0)) / t.legs[i].speed
+  return Math.max(1, Math.ceil(seconds / SECONDS_PER_SIM_MINUTE))
+}
+
+export const truckSpeedKmh = (t: Truck) => Math.round(t.speed * 3.5)
+export const carrierOf = (t: Truck) => CARRIERS[t.carrier]
+export const dockLabel = (t: Truck) => findDock(t.dockId)?.label ?? '—'
+
+/* ---------------------------------------------------------------- */
+/*  Docks and forklifts                                               */
+/* ---------------------------------------------------------------- */
+export const dockTruck = (d: Dock) => (d.truckId ? findTruck(d.truckId) : undefined)
+export const forkliftSpeedKmh = (f: Forklift) => (f.speed * 3.5).toFixed(1)
+
+/* ---------------------------------------------------------------- */
+/*  Site roll-ups                                                     */
+/* ---------------------------------------------------------------- */
+export function siteStats(id: SiteId) {
+  const site = world.sites[id]
+  const docks = world.docks.filter((d) => d.siteId === id)
+  const trucks = world.trucks.filter((t) => t.siteId === id && t.phase !== 'scheduled')
+  const forklifts = world.forklifts.filter((f) => f.siteId === id)
+  const docked = trucks.filter((t) => t.phase === 'working').length
+  const arriving = trucks.filter((t) => t.phase === 'enroute' || t.phase === 'gate' || t.phase === 'docking').length
+  const busy = docks.filter((d) => d.truckId).length
+  const working = forklifts.filter((f) => f.state !== 'charging').length
+  const lead = forklifts.find((f) => f.state !== 'charging' && f.truckId) ?? forklifts[0]
+  return {
+    site,
+    docks,
+    trucks,
+    forklifts,
+    docked,
+    arriving,
+    busy,
+    working,
+    lead,
+    staged: world.pallets.filter((p) => p.siteId === id && p.pin).length,
+    pct: Math.round((site.stock / site.capacity) * 100),
+    onSite: trucks.filter((t) => t.phase === 'working' || t.phase === 'docking').length,
+  }
+}
+
+/** The truck whose shipment the tracker shows when nothing is selected. */
+export function primaryTruck(id: SiteId) {
+  const trucks = world.trucks.filter((t) => t.siteId === id && t.phase !== 'scheduled')
+  return (
+    trucks.find((t) => t.phase === 'working' && t.done < t.total) ??
+    trucks.find((t) => t.phase === 'working') ??
+    trucks.find((t) => t.phase !== 'departing') ??
+    trucks[0]
+  )
+}
+
+/* ---------------------------------------------------------------- */
+/*  Entities in world space                                           */
+/* ---------------------------------------------------------------- */
+export interface Pose {
+  x: number
+  y: number
+  z: number
+  heading: number
+  /** Bounding box: width (x), height (y), depth (z) before heading is applied. */
+  w: number
+  h: number
+  d: number
+}
+
+/** Fills `out` with where an entity is right now. Returns false if it is gone. */
+export function poseOf(ref: EntityRef, out: Pose): boolean {
+  out.heading = 0
+  out.y = 0
+  switch (ref.kind) {
+    case 'truck': {
+      const t = findTruck(ref.id)
+      if (!t) return false
+      out.x = t.x
+      out.z = t.z
+      out.heading = t.heading
+      out.w = 3.0
+      out.h = 4.0
+      out.d = 9.3
+      return true
+    }
+    case 'forklift': {
+      const f = findForklift(ref.id)
+      if (!f) return false
+      out.x = f.x + Math.sin(f.heading) * 0.45
+      out.z = f.z + Math.cos(f.heading) * 0.45
+      out.y = groundY(f.siteId, f.x, f.z)
+      out.heading = f.heading
+      out.w = 1.6
+      out.h = 2.6
+      out.d = 3.4
+      return true
+    }
+    case 'pallet': {
+      const p = findPallet(ref.id)
+      if (!p) return false
+      const s = PALLET_SIZE[PRODUCTS[p.product].look]
+      out.x = p.x
+      out.z = p.z
+      out.heading = p.rot
+      out.w = s[0] + 0.25
+      out.h = s[1] + 0.2
+      out.d = s[2] + 0.3
+      return true
+    }
+    case 'dock': {
+      const d = findDock(ref.id)
+      if (!d) return false
+      out.x = d.x + Math.sin(d.heading) * 0.2
+      out.z = d.z + Math.cos(d.heading) * 0.2
+      out.heading = d.heading
+      out.w = 3.9
+      out.h = 1.5
+      out.d = 10.6
+      return true
+    }
+    case 'charger': {
+      const c = findCharger(ref.id)
+      if (!c) return false
+      out.x = c.x
+      out.z = c.z
+      out.y = groundY(c.siteId, c.x, c.z)
+      out.w = 1.15
+      out.h = 1.75
+      out.d = 0.95
+      return true
+    }
+    case 'container': {
+      const c = findContainer(ref.id)
+      if (!c) return false
+      out.x = c.x
+      out.y = c.y
+      out.z = c.z
+      out.heading = c.rot
+      out.w = 6.4
+      out.h = 2.8
+      out.d = 2.8
+      return true
+    }
+    case 'site': {
+      const s = SITES[ref.id as SiteId]
+      if (!s) return false
+      out.x = s.origin[0] + s.bounds.c[0]
+      out.z = s.origin[1] + s.bounds.c[2]
+      out.w = s.bounds.s[0]
+      out.h = s.bounds.s[1]
+      out.d = s.bounds.s[2]
+      return true
+    }
+  }
+}
+
+export function siteOf(ref: EntityRef): SiteId | undefined {
+  switch (ref.kind) {
+    case 'truck':
+      return findTruck(ref.id)?.siteId
+    case 'forklift':
+      return findForklift(ref.id)?.siteId
+    case 'pallet':
+      return findPallet(ref.id)?.siteId
+    case 'dock':
+      return findDock(ref.id)?.siteId
+    case 'charger':
+      return findCharger(ref.id)?.siteId
+    case 'container':
+      return findContainer(ref.id)?.siteId
+    case 'site':
+      return ref.id as SiteId
+  }
+}
+
+export const isMoving = (ref: EntityRef) => {
+  if (ref.kind === 'forklift') return true
+  if (ref.kind !== 'truck') return false
+  const t = findTruck(ref.id)
+  return !!t && t.phase !== 'working'
+}

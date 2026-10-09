@@ -1,0 +1,452 @@
+import { ArrowUpRight, Bot, X } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { CARRIERS, PRODUCTS } from '../../data/catalog'
+import { SITES, SITE_ORDER } from '../../data/sites'
+import { t } from '../../i18n'
+import type { ThumbKey } from '../../scene/thumbnails'
+import { departNow, toggleBay, toggleHold, toggleRest } from '../../sim/actions'
+import {
+  chargerStatus,
+  dockStatus,
+  dockSummary,
+  dockTruck,
+  fmtInt,
+  forkliftActivity,
+  forkliftSpeedKmh,
+  forkliftStatus,
+  productCategory,
+  productName,
+  siteStats,
+  truckCargo,
+  truckDistanceLeft,
+  truckEta,
+  truckRouteLength,
+  truckSpeedKmh,
+  truckStatus,
+  truckSummary,
+  type Status,
+} from '../../sim/view'
+import { findCharger, findForklift, world } from '../../sim/world'
+import { useStore } from '../../store/useStore'
+import type { Charger, Container, Dock, EntityRef, Forklift, Pallet, SiteId, Truck } from '../../types'
+import { FocusGlyph } from '../ui/icons'
+import { Bar, Chip, IconButton, Row, Thumb } from '../ui/primitives'
+
+/* ---------------------------------------------------------------- */
+/*  Shared chrome                                                     */
+/* ---------------------------------------------------------------- */
+function Header({ thumb, eyebrow, title, sub, follow, closable = true, extra }: { thumb: ThumbKey; eyebrow: string; title: string; sub: string; follow?: boolean; closable?: boolean; extra?: ReactNode }) {
+  const following = useStore((s) => s.follow)
+  const toggleFollow = useStore((s) => s.toggleFollow)
+  const focus = useStore((s) => s.focusSelection)
+  const select = useStore((s) => s.select)
+  return (
+    <div className="flex items-start gap-[10px] border-b border-line pb-[11px]">
+      <Thumb k={thumb} size={42} />
+      <div className="min-w-0 flex-1 pt-[1px] leading-none">
+        <div className="truncate text-[9.5px] font-bold tracking-[0.07em] text-brand uppercase">{eyebrow}</div>
+        <div className="mt-[4px] truncate text-[15px] font-bold tracking-[-0.01em] text-ink">{title}</div>
+        <div className="tnum mt-[4px] truncate text-[11px] text-mute">{sub}</div>
+      </div>
+      <div className="flex gap-[5px]">
+        {extra}
+        <IconButton title={t('Centre on this')} onClick={focus}>
+          <FocusGlyph size={14} />
+        </IconButton>
+        {follow && (
+          <IconButton title={following ? t('Stop following') : t('Follow')} active={following} onClick={toggleFollow}>
+            <ArrowUpRight size={14} strokeWidth={2.3} />
+          </IconButton>
+        )}
+        {closable && (
+          <IconButton title={t('Close')} onClick={() => select(null)}>
+            <X size={14} strokeWidth={2.3} />
+          </IconButton>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function StatusLine({ status, children }: { status: Status; children: ReactNode }) {
+  return (
+    <div className="flex items-center gap-[9px] pt-[11px] pb-[9px]">
+      <Chip tone={status.tone} className="h-[24px] px-[9px] text-[11.5px]">
+        {status.label}
+      </Chip>
+      <span className="tnum truncate text-[11px] text-mute">{children}</span>
+    </div>
+  )
+}
+
+function Meter({ value, tone, children }: { value: number; tone: 'blue' | 'green'; children: ReactNode }) {
+  return (
+    <div className="flex items-center gap-[10px] pb-[5px]">
+      <Bar value={value} tone={tone} className="h-[5px] flex-1" />
+      <span className="tnum text-[10.5px] text-mute">{children}</span>
+    </div>
+  )
+}
+
+/** Row of operator actions at the foot of a card. */
+function Actions({ children, hint }: { children: ReactNode; hint?: string }) {
+  return (
+    <div className="flex items-center gap-[9px] pt-[9px] pb-[2px]">
+      {children}
+      {hint && <span className="min-w-0 flex-1 truncate text-[10.5px] text-mute">{hint}</span>}
+    </div>
+  )
+}
+
+function Action({ children, onClick, primary }: { children: ReactNode; onClick: () => void; primary?: boolean }) {
+  const bump = useStore((s) => s.bump)
+  return (
+    <button
+      onClick={() => {
+        onClick()
+        bump()
+      }}
+      className={
+        primary
+          ? 'h-[27px] shrink-0 rounded-[8px] bg-brand px-[11px] text-[11.5px] font-semibold text-white transition-colors hover:bg-brand-600'
+          : 'h-[27px] shrink-0 rounded-[8px] border border-[#dfe3ee] bg-white px-[11px] text-[11.5px] font-semibold text-ink transition-colors hover:bg-[#f2f4fa]'
+      }
+    >
+      {children}
+    </button>
+  )
+}
+
+/** A value that jumps to another entity when clicked. */
+function Link({ to, children }: { to: EntityRef; children: ReactNode }) {
+  const select = useStore((s) => s.select)
+  return (
+    <button className="font-semibold text-brand hover:underline" onClick={() => select(to)}>
+      {children}
+    </button>
+  )
+}
+
+const operational = (): Status => ({ label: t('Operational'), tone: 'green' })
+
+/* ---------------------------------------------------------------- */
+/*  Site                                                              */
+/* ---------------------------------------------------------------- */
+function Tile({ label, children, bar, tone }: { label: string; children: ReactNode; bar?: number; tone?: 'blue' | 'green' }) {
+  return (
+    <div className="rounded-[11px] bg-tile px-[9px] pt-[8px] pb-[8px]">
+      <div className="text-[10px] text-mute">{label}</div>
+      <div className="tnum mt-[3px] flex items-baseline gap-[4px] text-[14px] leading-none font-bold text-ink">{children}</div>
+      {bar !== undefined && <Bar value={bar} tone={tone} className="mt-[7px]" />}
+    </div>
+  )
+}
+
+export function SiteDetail({ id }: { id: SiteId }) {
+  const s = siteStats(id)
+  const { site, lead } = s
+  return (
+    <>
+      <Header
+        thumb={`site:${id}`}
+        eyebrow={`${t(site.kind)} · ${id}`}
+        title={site.name}
+        sub={site.address}
+        closable={false}
+        extra={
+          site.style === 'highbay' ? (
+            <IconButton title={t('Automation status')} onClick={() => {}}>
+              <Bot size={14} strokeWidth={2.1} />
+            </IconButton>
+          ) : undefined
+        }
+      />
+      <StatusLine status={operational()}>{t('{a} docked · {b} arriving · {c} staged', { a: s.docked, b: s.arriving, c: s.staged })}</StatusLine>
+      <div className="grid grid-cols-2 gap-[7px]">
+        <Tile label={t('Stock on hand')} bar={site.stock / site.capacity}>
+          {fmtInt(site.stock)}
+          <span className="text-[11px] font-medium text-mute">/ {fmtInt(site.capacity)}</span>
+        </Tile>
+        <Tile label={t('Truck bays')} bar={s.busy / s.docks.length} tone="green">
+          {s.busy}
+          <span className="text-[11px] font-medium text-mute">{t('/ {n} busy', { n: s.docks.length })}</span>
+        </Tile>
+        <Tile label={t('Outbound today')}>
+          {site.outboundToday}
+          <span className="text-[11px] font-medium text-ink-2">{t('trucks')}</span>
+        </Tile>
+        <Tile label={t('Put-aways today')}>
+          {site.putAwaysToday}
+          <span className="text-[11px] font-medium text-ink-2">{t('pallets')}</span>
+        </Tile>
+      </div>
+
+      <div className="mt-[11px] flex items-baseline justify-between pb-[3px]">
+        <span className="text-[11.5px] font-bold text-ink">{t('Inventory')}</span>
+        <span className="text-[10px] text-mute">{t('units')}</span>
+      </div>
+      {site.inventory.map((item) => (
+        <div key={item.product} className="flex h-[30px] items-center gap-[9px] border-b border-line last:border-b-0">
+          <Thumb k={`icon:${PRODUCTS[item.product].icon}`} size={22} pad={0} className="!rounded-[6px] !bg-transparent" />
+          <span className="flex-1 truncate text-[11.5px] text-ink-2">{productName(item.product)}</span>
+          <span className="tnum text-[11.5px] font-bold text-ink">{fmtInt(item.units)}</span>
+          <Chip tone={item.status === 'In Stock' ? 'green' : 'amber'} className="w-[58px] !px-0 text-[10.5px]">
+            {t(item.status)}
+          </Chip>
+        </div>
+      ))}
+
+      <div className="mt-[9px] flex items-baseline justify-between pb-[2px]">
+        <span className="text-[11.5px] font-bold text-ink">{t('Forklift fleet')}</span>
+        <span className="tnum text-[10px] text-mute">{t('{a}/{b} working', { a: s.working, b: s.forklifts.length })}</span>
+      </div>
+      {lead && (
+        <div className="flex h-[24px] items-center gap-[8px]">
+          <span className="w-[38px] text-[11.5px] font-bold text-ink">{lead.id}</span>
+          <span className="flex-1 truncate text-[10.5px] text-ink-2">{forkliftActivity(lead)}</span>
+          <Bar value={lead.battery / 100} tone="green" className="w-[40px]" />
+          <span className="tnum w-[26px] text-right text-[10.5px] text-ink-2">{Math.round(lead.battery)}%</span>
+        </div>
+      )}
+    </>
+  )
+}
+
+/* ---------------------------------------------------------------- */
+/*  Whole network                                                     */
+/* ---------------------------------------------------------------- */
+export function NetworkDetail() {
+  const goToSite = useStore((s) => s.goToSite)
+  const setHover = useStore((s) => s.setHover)
+  const all = SITE_ORDER.map(siteStats)
+  const sum = (f: (s: (typeof all)[number]) => number) => all.reduce((a, s) => a + f(s), 0)
+  const stock = sum((s) => s.site.stock)
+  const capacity = sum((s) => s.site.capacity)
+  const bays = sum((s) => s.docks.length)
+  return (
+    <>
+      <div className="flex items-start gap-[10px] border-b border-line pb-[11px]">
+        <span className="grid h-[42px] w-[42px] shrink-0 place-items-center rounded-[11px] bg-[#303a55] text-[11px] font-bold tracking-[0.04em] text-white">ALL</span>
+        <div className="min-w-0 flex-1 pt-[1px] leading-none">
+          <div className="truncate text-[9.5px] font-bold tracking-[0.07em] text-brand uppercase">{t('Network · {n} sites', { n: all.length })}</div>
+          <div className="mt-[4px] truncate text-[15px] font-bold tracking-[-0.01em] text-ink">{t('Network overview')}</div>
+          <div className="mt-[4px] truncate text-[11px] text-mute">{t('Northern New Jersey · click a site to open it')}</div>
+        </div>
+      </div>
+      <StatusLine status={operational()}>
+        {t('{a} docked · {b} arriving · {c} forklifts out', { a: sum((s) => s.docked), b: sum((s) => s.arriving), c: sum((s) => s.working) })}
+      </StatusLine>
+      <div className="grid grid-cols-2 gap-[7px]">
+        <Tile label={t('Stock on hand')} bar={stock / capacity}>
+          {fmtInt(stock)}
+          <span className="text-[11px] font-medium text-mute">/ {fmtInt(capacity)}</span>
+        </Tile>
+        <Tile label={t('Truck bays')} bar={sum((s) => s.busy) / bays} tone="green">
+          {sum((s) => s.busy)}
+          <span className="text-[11px] font-medium text-mute">{t('/ {n} busy', { n: bays })}</span>
+        </Tile>
+      </div>
+      <div className="mt-[11px] flex items-baseline justify-between pb-[3px]">
+        <span className="text-[11.5px] font-bold text-ink">{t('Sites')}</span>
+        <span className="text-[10px] text-mute">{t('fill · docks')}</span>
+      </div>
+      {all.map((s) => (
+        <button
+          key={s.site.id}
+          className="flex h-[38px] w-full items-center gap-[9px] rounded-[9px] border-b border-line px-[4px] text-left last:border-b-0 hover:bg-[#f4f6fb]"
+          onClick={() => goToSite(s.site.id)}
+          onPointerEnter={() => setHover({ kind: 'site', id: s.site.id })}
+          onPointerLeave={() => setHover(null)}
+        >
+          <span className="grid h-[22px] w-[36px] shrink-0 place-items-center rounded-[7px] text-[9.5px] font-bold text-white" style={{ background: s.site.accent }}>
+            {s.site.id}
+          </span>
+          <span className="min-w-0 flex-1 leading-none">
+            <span className="block truncate text-[11.5px] font-semibold text-ink">{s.site.name}</span>
+            <span className="tnum mt-[3px] block truncate text-[10px] text-mute">{t('{a}/{b} docked · {n} inbound', { a: s.docked, b: s.docks.length, n: s.arriving })}</span>
+          </span>
+          <Bar value={s.pct / 100} className="w-[54px]" />
+          <span className="tnum w-[30px] text-right text-[11px] font-semibold text-ink">{s.pct}%</span>
+        </button>
+      ))}
+    </>
+  )
+}
+
+/* ---------------------------------------------------------------- */
+/*  Truck                                                             */
+/* ---------------------------------------------------------------- */
+export function TruckDetail({ truck: tr }: { truck: Truck }) {
+  const carrier = CARRIERS[tr.carrier]
+  const shipment = world.shipments[tr.shipmentId]
+  const moving = tr.phase !== 'working'
+  const total = truckRouteLength(tr)
+  const left = truckDistanceLeft(tr)
+  return (
+    <>
+      <Header thumb={`truck:${tr.carrier}`} eyebrow={carrier.legal} title={tr.id} sub={`${tr.driver} · ${tr.plate}`} follow />
+      <StatusLine status={truckStatus(tr)}>{truckSummary(tr)}</StatusLine>
+      {moving ? (
+        <Meter value={total ? 1 - left / total : 0} tone="blue">
+          {tr.phase === 'departing' ? t('leaving') : t('{n} m left', { n: Math.max(0, Math.round(left)) })}
+        </Meter>
+      ) : (
+        <Meter value={tr.total ? tr.done / tr.total : 1} tone="green">
+          {tr.done}/{tr.total}
+        </Meter>
+      )}
+      <Row label={t('Shipment')} link>
+        #{tr.shipmentId}
+      </Row>
+      <Row label={t('Customer')}>{shipment?.customer ?? '—'}</Row>
+      <Row label={t('Destination')}>{shipment?.destination ?? '—'}</Row>
+      <Row label={t('ETA')}>{truckEta(tr)}</Row>
+      <Row label={t('Speed')}>{truckSpeedKmh(tr)} km/h</Row>
+      <Row label={t('Bay')}>
+        <Link to={{ kind: 'dock', id: tr.dockId }}>{tr.dockId.split(':')[1]}</Link> · {tr.siteId}
+      </Row>
+      <Row label={t('Cargo')}>{truckCargo(tr)}</Row>
+      {(tr.phase === 'enroute' || tr.phase === 'gate') && (
+        <Actions>
+          <Action primary={tr.held} onClick={() => toggleHold(tr.id)}>
+            {tr.held ? t('Release from gate') : t('Hold at gate')}
+          </Action>
+        </Actions>
+      )}
+      {tr.phase === 'working' && tr.done > 0 && tr.done < tr.total && (
+        <Actions hint={t('{n} pallets would stay behind', { n: tr.total - tr.done })}>
+          <Action onClick={() => departNow(tr.id)}>{t('Depart now')}</Action>
+        </Actions>
+      )}
+    </>
+  )
+}
+
+/* ---------------------------------------------------------------- */
+/*  Forklift                                                          */
+/* ---------------------------------------------------------------- */
+export function ForkliftDetail({ forklift: f }: { forklift: Forklift }) {
+  const charger = findCharger(f.chargerId)
+  return (
+    <>
+      <Header thumb="forklift" eyebrow={t('Forklift · {site}', { site: f.siteId })} title={f.id} sub={`${f.operator} · ${f.model}`} follow />
+      <StatusLine status={forkliftStatus(f, true)}>{forkliftActivity(f)}</StatusLine>
+      <Meter value={f.battery / 100} tone="green">
+        {t('Battery {n}%', { n: Math.round(f.battery) })}
+      </Meter>
+      <Row label={t('Carrying')}>{f.carrying ? t('1 pallet') : t('Empty')}</Row>
+      <Row label={t('Moves today')}>{f.movesToday}</Row>
+      <Row label={t('Speed')}>{forkliftSpeedKmh(f)} km/h</Row>
+      <Row label={t('Charger')}>{charger ? <Link to={{ kind: 'charger', id: charger.id }}>{charger.label}</Link> : '—'}</Row>
+      <Row label={t('Site')}>{SITES[f.siteId].name}</Row>
+      <Actions hint={f.resting ? t('Returns to duty by itself at 100%') : undefined}>
+        <Action primary={f.resting} onClick={() => toggleRest(f.id)}>
+          {f.resting ? t('Put back on call') : t('Send to charger')}
+        </Action>
+      </Actions>
+    </>
+  )
+}
+
+/* ---------------------------------------------------------------- */
+/*  Pallet                                                            */
+/* ---------------------------------------------------------------- */
+export function PalletDetail({ pallet: p }: { pallet: Pallet }) {
+  const product = PRODUCTS[p.product]
+  return (
+    <>
+      <Header thumb={`icon:${product.icon}`} eyebrow={t('Pallet · {category}', { category: productCategory(p.product) })} title={productName(p.product)} sub={`${p.id} · ${p.sku}`} />
+      <StatusLine status={{ label: t(p.status), tone: 'green' }}>
+        {p.siteId} · {p.slot}
+      </StatusLine>
+      <Row label={t('Quantity')}>{t('{n} units', { n: p.quantity })}</Row>
+      <Row label={t('Gross weight')}>{fmtInt(p.weight)} kg</Row>
+      <Row label={t('Location')}>
+        {p.siteId} · {p.slot}
+      </Row>
+      <Row label={t('Lot')}>{p.lot}</Row>
+      <Row label={t('Received')}>{p.received}</Row>
+      <Row label={t('Site')}>{SITES[p.siteId].name}</Row>
+    </>
+  )
+}
+
+/* ---------------------------------------------------------------- */
+/*  Dock bay                                                          */
+/* ---------------------------------------------------------------- */
+export function DockDetail({ dock: d }: { dock: Dock }) {
+  const truck = dockTruck(d)
+  return (
+    <>
+      <Header thumb="dock" eyebrow={t('Dock bay · {site}', { site: d.siteId })} title={d.label} sub={t('Dock door with leveller')} />
+      <StatusLine status={dockStatus(d)}>{dockSummary(d)}</StatusLine>
+      <Row label={t('Truck')}>
+        {truck ? (
+          <>
+            <Link to={{ kind: 'truck', id: truck.id }}>{truck.id}</Link> · {CARRIERS[truck.carrier].name}
+          </>
+        ) : (
+          '—'
+        )}
+      </Row>
+      <Row label={t('Rear doors')}>{truck?.phase === 'working' ? t('Open') : '—'}</Row>
+      <Row label={t('Trucks today')}>{d.trucksToday}</Row>
+      <Row label={t('Site')}>{SITES[d.siteId].name}</Row>
+      <Actions hint={d.closed ? t('No new trucks will be booked here') : truck ? t('Takes effect once this truck leaves') : undefined}>
+        <Action primary={d.closed} onClick={() => toggleBay(d.id)}>
+          {d.closed ? t('Reopen bay') : t('Close bay')}
+        </Action>
+      </Actions>
+    </>
+  )
+}
+
+/* ---------------------------------------------------------------- */
+/*  Charger                                                           */
+/* ---------------------------------------------------------------- */
+export function ChargerDetail({ charger: c }: { charger: Charger }) {
+  const f = findForklift(c.forkliftId)
+  const home = f?.state === 'charging'
+  return (
+    <>
+      <Header thumb="charger" eyebrow={t('Charger · {site}', { site: c.siteId })} title={c.label} sub={t('48 V lithium-ion forklift charger')} />
+      <StatusLine status={chargerStatus(c)}>
+        {f ? (home ? `${f.id} · ${forkliftActivity(f)}` : t('{forklift} is out · {activity}', { forklift: f.id, activity: forkliftActivity(f) })) : t('Unassigned')}
+      </StatusLine>
+      <Row label={t('Forklift')}>
+        {f ? (
+          <>
+            <Link to={{ kind: 'forklift', id: f.id }}>{f.id}</Link> · {t('battery {n}%', { n: Math.round(f.battery) })}
+          </>
+        ) : (
+          '—'
+        )}
+      </Row>
+      <Row label={t('Sessions today')}>{c.sessionsToday}</Row>
+      <Row label={t('Energy today')}>{c.energyToday.toFixed(1)} kWh</Row>
+      <Row label={t('Charge rate')}>{home && f && f.battery < 99.5 ? t('5% a minute') : '—'}</Row>
+      <Row label={t('Site')}>{SITES[c.siteId].name}</Row>
+    </>
+  )
+}
+
+/* ---------------------------------------------------------------- */
+/*  Sea container                                                     */
+/* ---------------------------------------------------------------- */
+export function ContainerDetail({ container: c }: { container: Container }) {
+  return (
+    <>
+      <Header thumb={`container:${c.color}`} eyebrow={t('Container · {site}', { site: c.siteId })} title={c.id} sub={`${c.line} · ${c.kind}`} />
+      <StatusLine status={{ label: t(c.status), tone: c.status === 'Stored' ? 'grey' : c.status === 'Stripping' ? 'green' : 'amber' }}>
+        {c.siteId} · {c.slot}
+      </StatusLine>
+      <Row label={t('Contents')}>{c.contents}</Row>
+      <Row label={t('Gross weight')}>{fmtInt(c.grossKg)} kg</Row>
+      <Row label={t('Location')}>
+        {c.siteId} · {c.slot}
+      </Row>
+      <Row label={t('Arrived')}>{c.arrived}</Row>
+      <Row label={t('Site')}>{SITES[c.siteId].name}</Row>
+    </>
+  )
+}

@@ -1,0 +1,77 @@
+import { Pause, Play } from 'lucide-react'
+import { t } from '../../i18n'
+import { fmtClock } from '../../sim/view'
+import { worldSource } from '../../sim/source'
+import { world } from '../../sim/world'
+import { useStore, useTick, type SimSpeed } from '../../store/useStore'
+import { cx } from './cx'
+
+const RATES: SimSpeed[] = [1, 2, 4]
+
+/**
+ * The clock and where its time comes from: the demo simulation (which can be
+ * paused or run fast) or a backend (which shows the state of the connection).
+ */
+export function SimClock() {
+  useTick()
+  const speed = useStore((s) => s.speed)
+  const setSpeed = useStore((s) => s.setSpeed)
+  const live = worldSource().live
+  const paused = !live && speed === 0
+  const link = world.link
+  const tone = paused ? 'idle' : link === 'offline' ? 'down' : link === 'connecting' ? 'wait' : 'ok'
+  const label = paused ? t('Paused') : link === 'offline' ? t('Offline') : link === 'connecting' ? t('Connecting') : t('Live')
+
+  return (
+    <div className="ml-[14px] flex items-center gap-[6px]">
+      <div
+        title={live ? t('Following the operations backend') : t('Built-in demo simulation')}
+        className={cx(
+          'flex h-[28px] items-center gap-[7px] rounded-full pr-[11px] pl-[10px] transition-colors',
+          tone === 'ok' && 'bg-[#e6f6ec]',
+          tone === 'idle' && 'bg-[#eef0f5]',
+          tone === 'wait' && 'bg-[#fdebd1]',
+          tone === 'down' && 'bg-[#fde4e4]',
+        )}
+      >
+        <span
+          className={cx(
+            'h-[7px] w-[7px] rounded-full',
+            tone === 'ok' && 'live-dot bg-[#1fa152] text-[#1fa152]',
+            tone === 'idle' && 'bg-[#9aa2b6]',
+            tone === 'wait' && 'live-dot bg-[#e08a1e] text-[#e08a1e]',
+            tone === 'down' && 'bg-[#e04848]',
+          )}
+        />
+        <span
+          className={cx('text-[12px] font-semibold', tone === 'ok' && 'text-[#15803d]', tone === 'idle' && 'text-mute', tone === 'wait' && 'text-[#c2670c]', tone === 'down' && 'text-[#c62828]')}
+        >
+          {label}
+        </span>
+        <span className="tnum text-[12px] font-semibold text-ink">{fmtClock(world.clock)}</span>
+      </div>
+      {!live && (
+        <div className="flex h-[28px] items-center rounded-full bg-[#eef1f8] p-[2px] @max-[1180px]:hidden" role="group" aria-label={t('Simulation speed')}>
+          <button
+            title={paused ? t('Resume (Space)') : t('Pause (Space)')}
+            aria-label={paused ? t('Resume') : t('Pause')}
+            onClick={() => setSpeed(paused ? 1 : 0)}
+            className={cx('grid h-[24px] w-[26px] place-items-center rounded-full transition-colors', paused ? 'bg-white text-brand shadow-seg' : 'text-ink-2 hover:text-ink')}
+          >
+            {paused ? <Play size={11} strokeWidth={2.6} fill="currentColor" /> : <Pause size={11} strokeWidth={2.6} fill="currentColor" />}
+          </button>
+          {RATES.map((r) => (
+            <button
+              key={r}
+              title={t('{n}× speed', { n: r })}
+              onClick={() => setSpeed(r)}
+              className={cx('tnum h-[24px] rounded-full px-[7px] text-[10.5px] font-semibold transition-colors', speed === r ? 'bg-white text-brand shadow-seg' : 'text-ink-2 hover:text-ink')}
+            >
+              {r}×
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}

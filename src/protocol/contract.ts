@@ -1,0 +1,168 @@
+import type { CarrierId, EntityRef, ProductKey, SiteId } from '../types'
+
+/**
+ * The contract between the 3D view and a logistics backend.
+ *
+ * The backend owns *business state*: which truck is at which dock, how many
+ * pallets are done, whether a bay is closed, what a forklift is assigned to.
+ * It does not need to know where anything is in the yard — the client animates
+ * vehicles along its own routes so that the picture matches the reported state.
+ *
+ * Transport (reference implementation in `server/mockApi.ts`):
+ *
+ *   GET  /api/v1/snapshot   → Snapshot           full state, sent on connect and after a reconnect
+ *   GET  /api/v1/stream     → SSE of Message      one JSON message per `data:` line
+ *   POST /api/v1/commands   ← Command            operator actions; the result arrives on the stream
+ *
+ * Every message is a whole entity ("here is truck X as it stands now"), never
+ * a field-level diff, so messages are idempotent and may be replayed or
+ * coalesced. Ids are stable strings chosen by the backend; dock, forklift,
+ * charger and site ids must match the site layout the client is configured with.
+ *
+ * Times are minutes since local midnight at the site (09:40 → 580).
+ */
+export const API_VERSION = 'v1'
+
+/** Lifecycle of one truck visit to a dock. `departed` is terminal. */
+export type TruckStatus = 'enroute' | 'gate' | 'docking' | 'docked' | 'departed'
+
+export interface ShipmentState {
+  id: string
+  customer: string
+  destination: string
+  confirmedAt: number
+  pickedAt: number
+  loadedAt: number
+  transitAt: number
+}
+
+export interface TruckState {
+  id: string
+  siteId: SiteId
+  /** The bay this visit is booked on. One live visit per dock at a time. */
+  dockId: string
+  carrier: CarrierId
+  driver: string
+  plate: string
+  /** inbound trucks are unloaded at the site, outbound trucks are loaded. */
+  flow: 'inbound' | 'outbound'
+  status: TruckStatus
+  /** Held at the gate by an operator: do not proceed to the bay. */
+  held: boolean
+  palletsDone: number
+  palletsTotal: number
+  /** Pallet positions in the trailer. */
+  capacity: number
+  /** Minutes until arrival at the gate, while `enroute`. */
+  etaMinutes?: number
+  shipment: ShipmentState
+}
+
+export interface DockState {
+  id: string
+  /** Closed to new bookings by an operator. */
+  closed: boolean
+  trucksToday: number
+}
+
+export interface ForkliftState {
+  id: string
+  /** 0–100. */
+  battery: number
+  movesToday: number
+  status: 'charging' | 'working' | 'resting'
+  /** The truck it is serving while `working`. */
+  truckId: string | null
+  operator?: string
+}
+
+export interface ChargerState {
+  id: string
+  sessionsToday: number
+  energyToday: number
+}
+
+export interface SiteState {
+  id: SiteId
+  stock: number
+  capacity: number
+  outboundToday: number
+  putAwaysToday: number
+  /** On-time delivery over the last 30 days, percent. */
+  onTime: number
+  inventory: { product: ProductKey; units: number; status: 'In Stock' | 'Low Stock' }[]
+}
+
+/**
+ * Activity-feed entry. The backend sends a code and its parameters, not
+ * prose, so the client can word it in the operator's language.
+ */
+export type EventCode =
+  | 'truck.inbound'
+  | 'truck.gate'
+  | 'truck.docked'
+  | 'truck.left'
+  | 'truck.held'
+  | 'truck.released'
+  | 'truck.early'
+  | 'stock.low'
+  | 'dock.closed'
+  | 'dock.reopened'
+  | 'forklift.rest'
+  | 'forklift.recall'
+
+export interface EventState {
+  /** Monotonically increasing; the client de-duplicates on it. */
+  id: number
+  at: number
+  code: EventCode
+  params: Record<string, string | number>
+  tone: 'green' | 'blue' | 'amber'
+  /** What the entry is about; clicking it selects this. */
+  ref: EntityRef
+}
+
+export interface Snapshot {
+  version: typeof API_VERSION
+  /** Sequence number of the last stream message already reflected in this snapshot. */
+  seq: number
+  clock: number
+  sites: SiteState[]
+  docks: DockState[]
+  chargers: ChargerState[]
+  forklifts: ForkliftState[]
+  /** Every visit that has not departed. */
+  trucks: TruckState[]
+  /** Most recent first. */
+  events: EventState[]
+}
+
+export type Message =
+  | { type: 'clock'; clock: number }
+  | { type: 'truck'; truck: TruckState }
+  | { type: 'dock'; dock: DockState }
+  | { type: 'forklift'; forklift: ForkliftState }
+  | { type: 'charger'; charger: ChargerState }
+  | { type: 'site'; site: SiteState }
+  | { type: 'event'; event: EventState }
+
+/**
+ * A message as it travels on the stream. `seq` increases by one per message;
+ * after loading a snapshot the client ignores anything with `seq <= snapshot.seq`.
+ */
+export type Sequenced = Message & { seq: number }
+
+/** Operator actions. Each is a statement of intent; the backend decides and publishes the outcome. */
+export type Command =
+  | { type: 'dock.setClosed'; dockId: string; closed: boolean }
+  | { type: 'truck.setHeld'; truckId: string; held: boolean }
+  | { type: 'truck.departNow'; truckId: string }
+  | { type: 'forklift.setResting'; forkliftId: string; resting: boolean }
+
+/** A connection to a backend, whatever the transport. */
+export interface Feed {
+  snapshot(): Promise<Snapshot>
+  /** Starts delivering messages; returns a function that stops. `onLink` reports connection changes. */
+  subscribe(onMessage: (m: Sequenced) => void, onLink?: (up: boolean) => void): () => void
+  send(command: Command): Promise<void>
+}

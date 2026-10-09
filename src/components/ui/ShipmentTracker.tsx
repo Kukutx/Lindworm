@@ -1,0 +1,167 @@
+import { motion } from 'framer-motion'
+import { Archive as Package, Box, Check, ChevronRight, FileText, Truck as TruckIcon, type LucideIcon } from 'lucide-react'
+import { CARRIERS } from '../../data/catalog'
+import { t } from '../../i18n'
+import { dockTruck, fmtClock, primaryTruck, truckMinutesLeft, truckProgressLine, truckStatus } from '../../sim/view'
+import { findDock, findForklift, findTruck, world } from '../../sim/world'
+import { useStore, useTick } from '../../store/useStore'
+import type { EntityRef, SiteId, Truck } from '../../types'
+import { TruckGlyph } from './icons'
+import { cx } from './cx'
+import { Chip, Thumb } from './primitives'
+
+type StepState = 'done' | 'current' | 'pending'
+interface Step {
+  icon: LucideIcon
+  label: string
+  time: string
+  state: StepState
+}
+
+/** Works out the five milestones for the shipment riding on a truck. */
+function stepsFor(tr: Truck): Step[] {
+  const s = world.shipments[tr.shipmentId]
+  const now = world.clock
+  const left = truckMinutesLeft(tr)
+  const at = (m: number) => fmtClock(m)
+  const eta = (m: number) => t('ETA {time}', { time: fmtClock(m) })
+  const count = { a: tr.done, b: tr.total }
+  const base: Step[] = [
+    { icon: FileText, label: t('Order Confirmed'), time: at(s?.confirmedAt ?? now - 170), state: 'done' },
+    { icon: Box, label: t('Picked'), time: at(s?.pickedAt ?? now - 80), state: 'done' },
+  ]
+  if (tr.flow === 'outbound') {
+    // Leaves from our dock: loading happens here.
+    if (tr.phase === 'working' && tr.done < tr.total) {
+      return [
+        ...base,
+        { icon: Package, label: t('Loading {a}/{b}', count), time: eta(now + left), state: 'current' },
+        { icon: TruckIcon, label: t('In Transit'), time: eta(now + left + 8), state: 'pending' },
+        { icon: Check, label: t('Delivered'), time: eta(now + left + 40), state: 'pending' },
+      ]
+    }
+    const loaded = tr.phase === 'working' || tr.phase === 'departing'
+    return [
+      ...base,
+      { icon: Package, label: loaded ? t('Loaded') : t('Loading'), time: loaded ? at(now) : eta(now + left + 14), state: loaded ? 'done' : 'pending' },
+      { icon: TruckIcon, label: t('In Transit'), time: loaded ? at(now) : eta(now + left + 22), state: loaded ? 'current' : 'pending' },
+      { icon: Check, label: t('Delivered'), time: eta(now + (loaded ? 34 : left + 54)), state: 'pending' },
+    ]
+  }
+  // Inbound: it was loaded elsewhere and is delivered when we finish unloading.
+  const emptied = tr.phase === 'departing'
+  const arrived = tr.phase === 'working' || emptied
+  const finished = emptied || (arrived && tr.done >= tr.total)
+  return [
+    ...base,
+    { icon: Package, label: t('Loaded'), time: at(s?.loadedAt ?? now - 30), state: 'done' },
+    { icon: TruckIcon, label: t('In Transit'), time: at(s?.transitAt ?? now - 8), state: arrived ? 'done' : 'current' },
+    finished
+      ? { icon: Check, label: t('Delivered'), time: at(now), state: 'done' }
+      : arrived
+        ? { icon: Check, label: t('Unloading {a}/{b}', count), time: eta(now + left), state: 'current' }
+        : { icon: Check, label: t('Delivered'), time: eta(now + left + tr.total * 2.4), state: 'pending' },
+  ]
+}
+
+function truckFor(selection: EntityRef | null, site: SiteId): Truck | undefined {
+  if (selection?.kind === 'truck') return findTruck(selection.id)
+  if (selection?.kind === 'forklift') {
+    const f = findForklift(selection.id)
+    const tr = f?.truckId ? findTruck(f.truckId) : undefined
+    if (tr) return tr
+  }
+  if (selection?.kind === 'dock') {
+    const d = findDock(selection.id)
+    const tr = d ? dockTruck(d) : undefined
+    if (tr) return tr
+  }
+  return primaryTruck(site)
+}
+
+function Node({ step }: { step: Step }) {
+  const Icon = step.icon
+  const current = step.state === 'current'
+  return (
+    <span
+      className={cx(
+        'relative z-[1] grid place-items-center rounded-full transition-all duration-500',
+        current ? 'step-current h-[30px] w-[30px] bg-brand text-white' : 'h-[24px] w-[24px]',
+        step.state === 'done' && 'bg-brand text-white shadow-[0_2px_6px_-1px_rgb(47_92_234/0.55)]',
+        step.state === 'pending' && 'bg-[#eceff6] text-[#8d95a9]',
+      )}
+    >
+      <Icon size={current ? 15 : 12.5} strokeWidth={2.2} />
+    </span>
+  )
+}
+
+/** Bottom-left: the live milestone rail and the shipment it belongs to. */
+export function ShipmentTracker() {
+  useTick()
+  const selection = useStore((s) => s.selection)
+  const active = useStore((s) => s.activeSite)
+  const select = useStore((s) => s.select)
+  const truck = truckFor(selection, active)
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 14 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.55, delay: 0.35, ease: [0.22, 1, 0.36, 1] }}
+      className="card pointer-events-auto absolute bottom-[26px] left-[31px] z-10 flex h-[121px] w-[860px] gap-[14px] p-[10px] pl-[16px] @max-[930px]:w-[calc(100%-62px)]"
+    >
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex h-[30px] items-center gap-[9px]">
+          <TruckGlyph />
+          <span className="text-[14px] font-bold tracking-[-0.01em] text-ink">{t('Shipment Tracking')}</span>
+          {truck && (
+            <span className="tnum ml-auto text-[11px] text-ink-2">
+              {truck.id} · {CARRIERS[truck.carrier].name}
+            </span>
+          )}
+        </div>
+        {truck ? <Rail steps={stepsFor(truck)} /> : <div className="grid flex-1 place-items-center text-[11.5px] text-mute">{t('No active shipments at this site')}</div>}
+      </div>
+
+      {truck && (
+        <button
+          className="flex w-[256px] shrink-0 items-center gap-[10px] rounded-[12px] bg-[#edf1fc] px-[12px] text-left transition-colors hover:bg-[#e4eafb] @max-[930px]:hidden"
+          onClick={() => select({ kind: 'truck', id: truck.id })}
+        >
+          <Thumb k={`truck:${truck.carrier}`} size={54} pad={0} className="!bg-transparent" />
+          <span className="min-w-0 flex-1 leading-none">
+            <span className="block text-[12.5px] font-bold text-ink">#{truck.shipmentId}</span>
+            <span className="mt-[5px] block truncate text-[11px] text-ink-2">{t('To: {dest}', { dest: world.shipments[truck.shipmentId]?.destination ?? '' })}</span>
+            <Chip tone={truckStatus(truck).tone} className="mt-[6px] h-[18px] !px-[7px] text-[10.5px]">
+              {truckStatus(truck).label}
+            </Chip>
+            <span className="tnum mt-[6px] block truncate text-[11px] text-ink-2">{truckProgressLine(truck)}</span>
+          </span>
+          <ChevronRight size={15} strokeWidth={2.3} className="shrink-0 text-ink-2" />
+        </button>
+      )}
+    </motion.div>
+  )
+}
+
+function Rail({ steps }: { steps: Step[] }) {
+  return (
+    <div className="relative mt-[3px] flex flex-1 justify-between pr-[6px]">
+      {steps.map((step, i) => (
+        <div key={i} className="relative flex w-[90px] flex-col items-center">
+          {i > 0 && (
+            <span className="absolute top-[14px] right-1/2 h-[2.5px] w-[calc(100%+31px)] -translate-y-1/2 rounded-full bg-[#e3e7f1]">
+              <span className={cx('block h-full rounded-full bg-brand transition-[width] duration-700', step.state === 'pending' ? 'w-0' : 'w-full')} />
+            </span>
+          )}
+          <span className="grid h-[30px] place-items-center">
+            <Node step={step} />
+          </span>
+          <span className={cx('tnum mt-[7px] text-[11.5px] leading-none font-medium whitespace-nowrap', step.state === 'pending' ? 'text-ink-2' : 'text-ink')}>{step.label}</span>
+          <span className="tnum mt-[4px] text-[10.5px] leading-none whitespace-nowrap text-mute">{step.time}</span>
+        </div>
+      ))}
+    </div>
+  )
+}

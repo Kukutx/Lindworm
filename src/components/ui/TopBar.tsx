@@ -1,0 +1,291 @@
+import { AnimatePresence, motion } from 'framer-motion'
+import { ChevronDown, ChevronRight, Search } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { CARRIERS } from '../../data/catalog'
+import { SITES, SITE_ORDER } from '../../data/sites'
+import { t, type Lang } from '../../i18n'
+import { productName, siteStats } from '../../sim/view'
+import { world } from '../../sim/world'
+import { useLang, useStore, useTick } from '../../store/useStore'
+import type { EntityRef, SiteId } from '../../types'
+import { Avatar, Logo } from './icons'
+import { Notifications } from './Notifications'
+import { cx } from './cx'
+import { Bar } from './primitives'
+import { SimClock } from './SimClock'
+
+export function TopBar() {
+  useLang()
+  return (
+    <header className="pointer-events-auto absolute inset-x-0 top-0 z-30 flex h-16 items-center border-b border-white/70 bg-white/88 pr-[30px] pl-[48px] shadow-[0_1px_0_rgb(26_40_92/0.04),0_6px_22px_-12px_rgb(31_50_120/0.28)] backdrop-blur-xl">
+      <div className="flex w-[222px] shrink-0 items-center gap-[11px] @max-[1240px]:w-auto @max-[1240px]:pr-[22px]">
+        <Logo size={27} />
+        <span className="text-[19px] font-semibold tracking-[-0.02em] text-ink">WareTrack</span>
+      </div>
+      <GlobalSearch />
+      <div className="ml-auto flex shrink-0 items-center pl-[14px]">
+        <SiteSelector />
+        <SimClock />
+        <LangToggle />
+        <Notifications />
+        <span className="mx-[14px] h-7 w-px bg-line" />
+        <button className="flex items-center gap-[10px] rounded-xl py-1 pr-1 pl-1 text-left hover:bg-[#f4f6fb]">
+          <Avatar size={36} />
+          <span className="w-[118px] leading-tight @max-[1240px]:hidden">
+            <span className="block text-[13px] font-semibold text-ink">Alex Chen</span>
+            <span className="block text-[11px] text-mute">{t('Operations Manager')}</span>
+          </span>
+          <ChevronDown size={15} strokeWidth={2.2} className="text-ink-2" />
+        </button>
+      </div>
+    </header>
+  )
+}
+
+/** EN / 中文 switch. */
+function LangToggle() {
+  const lang = useStore((s) => s.lang)
+  const setLang = useStore((s) => s.setLang)
+  const options: [Lang, string][] = [
+    ['en', 'EN'],
+    ['zh', '中'],
+  ]
+  return (
+    <div className="ml-[10px] flex h-[28px] items-center rounded-full bg-[#eef1f8] p-[2px]" role="group" aria-label={t('Language')}>
+      {options.map(([code, label]) => (
+        <button
+          key={code}
+          onClick={() => setLang(code)}
+          className={cx('h-[24px] rounded-full px-[8px] text-[10.5px] font-semibold transition-colors', lang === code ? 'bg-white text-brand shadow-seg' : 'text-ink-2 hover:text-ink')}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/* ---------------------------------------------------------------- */
+/*  Site selector                                                     */
+/* ---------------------------------------------------------------- */
+function SiteChip({ id, big }: { id: SiteId | 'ALL'; big?: boolean }) {
+  const color = id === 'ALL' ? '#303a55' : SITES[id].accent
+  return (
+    <span
+      className={cx('grid shrink-0 place-items-center rounded-[8px] font-bold tracking-[0.01em] text-white', big ? 'h-[32px] w-[38px] text-[10.5px]' : 'h-[26px] w-[38px] text-[10.5px]')}
+      style={{ background: `linear-gradient(160deg, ${color}, ${color}dd)`, boxShadow: `0 2px 6px -2px ${color}99` }}
+    >
+      {id}
+    </span>
+  )
+}
+
+function SiteSelector() {
+  useTick()
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  const active = useStore((s) => s.activeSite)
+  const overview = useStore((s) => s.overview)
+  const goToSite = useStore((s) => s.goToSite)
+  const goOverview = useStore((s) => s.goOverview)
+  const stats = siteStats(active)
+
+  useEffect(() => {
+    if (!open) return
+    const close = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false)
+    }
+    window.addEventListener('pointerdown', close)
+    return () => window.removeEventListener('pointerdown', close)
+  }, [open])
+
+  return (
+    <div ref={ref} className="relative">
+      <div className={cx('flex h-[42px] w-[248px] items-stretch rounded-[12px] border bg-white transition-colors', open ? 'border-brand/50 shadow-[0_0_0_3px_rgb(47_92_234/0.12)]' : 'border-[#e2e6f0]')}>
+        <button className="flex min-w-0 flex-1 items-center gap-[9px] rounded-l-[12px] pr-2 pl-[6px] text-left hover:bg-[#f7f8fc]" onClick={() => (overview ? goOverview() : goToSite(active))}>
+          <SiteChip id={overview ? 'ALL' : active} />
+          <span className="min-w-0 flex-1 leading-tight">
+            <span className="block truncate text-[12.5px] font-semibold text-ink">{overview ? t('Network overview') : stats.site.name}</span>
+            <span className="tnum block truncate text-[10.5px] text-mute">
+              {overview
+                ? t('{n} sites · {d} docked', { n: SITE_ORDER.length, d: world.trucks.filter((k) => k.phase === 'working').length })
+                : t('{pct}% full · {a}/{b} docked', { pct: stats.pct, a: stats.docked, b: stats.docks.length })}
+            </span>
+          </span>
+          <ChevronRight size={14} strokeWidth={2.2} className="shrink-0 text-faint" />
+        </button>
+        <button className="grid w-[34px] place-items-center rounded-r-[12px] border-l border-[#e2e6f0] text-ink-2 hover:bg-[#f7f8fc]" onClick={() => setOpen((o) => !o)} aria-label={t('Choose site')}>
+          <ChevronDown size={15} strokeWidth={2.2} className={cx('transition-transform duration-200', open && 'rotate-180')} />
+        </button>
+      </div>
+
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ opacity: 0, y: -6, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -4, scale: 0.98 }}
+            transition={{ duration: 0.16, ease: 'easeOut' }}
+            className="absolute top-[52px] left-0 w-[286px] origin-top rounded-[16px] bg-white/97 p-[6px] shadow-pop backdrop-blur-xl"
+          >
+            <button
+              className={cx('flex w-full items-center gap-[10px] rounded-[11px] p-[7px] text-left', overview ? 'bg-brand-50 ring-1 ring-brand/25' : 'hover:bg-[#f4f6fb]')}
+              onClick={() => {
+                goOverview()
+                setOpen(false)
+              }}
+            >
+              <SiteChip id="ALL" big />
+              <span className="leading-tight">
+                <span className="block text-[12.5px] font-semibold text-ink">{t('Network overview')}</span>
+                <span className="block text-[10.5px] text-mute">{t('Zoom out to all {n} sites', { n: SITE_ORDER.length })}</span>
+              </span>
+            </button>
+            {SITE_ORDER.map((id) => {
+              const s = siteStats(id)
+              const on = !overview && id === active
+              return (
+                <button
+                  key={id}
+                  className={cx('mt-[2px] flex w-full items-center gap-[10px] rounded-[11px] p-[7px] text-left', on ? 'bg-brand-50 ring-1 ring-brand/25' : 'hover:bg-[#f4f6fb]')}
+                  onClick={() => {
+                    goToSite(id)
+                    setOpen(false)
+                  }}
+                >
+                  <SiteChip id={id} big />
+                  <span className="min-w-0 flex-1 leading-tight">
+                    <span className="flex items-baseline justify-between">
+                      <span className="truncate text-[12.5px] font-semibold text-ink">{s.site.name}</span>
+                      <span className="tnum text-[11.5px] font-semibold text-ink">{s.pct}%</span>
+                    </span>
+                    <span className="mt-[5px] flex items-center gap-2">
+                      <Bar value={s.pct / 100} className="w-[58px]" />
+                      <span className="tnum ml-auto text-[10.5px] text-mute">
+                        {t('{a}/{b} docked · {n} inbound', { a: s.docked, b: s.docks.length, n: s.arriving })}
+                      </span>
+                    </span>
+                  </span>
+                </button>
+              )
+            })}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  )
+}
+
+/* ---------------------------------------------------------------- */
+/*  Global search                                                     */
+/* ---------------------------------------------------------------- */
+interface Hit {
+  ref: EntityRef
+  code: string
+  text: string
+  kind: string
+}
+
+function search(q: string): Hit[] {
+  const needle = q.trim().toLowerCase()
+  if (!needle) return []
+  const hits: Hit[] = []
+  const add = (ref: EntityRef, code: string, text: string, kind: string) => {
+    if (`${code} ${text}`.toLowerCase().includes(needle)) hits.push({ ref, code, text, kind })
+  }
+  for (const id of SITE_ORDER) add({ kind: 'site', id }, id, SITES[id].name, t('Site'))
+  for (const tr of world.trucks) {
+    if (tr.phase === 'scheduled') continue
+    add({ kind: 'truck', id: tr.id }, tr.id, `${CARRIERS[tr.carrier].name} · ${tr.driver} · #${tr.shipmentId}`, t('Truck'))
+  }
+  for (const f of world.forklifts) add({ kind: 'forklift', id: f.id }, f.id, `${f.operator} · ${f.siteId}`, t('Forklift'))
+  for (const p of world.pallets) add({ kind: 'pallet', id: p.id }, p.id, `${productName(p.product)} · ${p.siteId}`, t('Pallet'))
+  for (const c of world.containers) add({ kind: 'container', id: c.id }, c.id, `${c.line} · ${c.siteId}`, t('Container'))
+  return hits.slice(0, 7)
+}
+
+function GlobalSearch() {
+  const [q, setQ] = useState('')
+  const [focus, setFocus] = useState(false)
+  const [cursor, setCursor] = useState(0)
+  const input = useRef<HTMLInputElement>(null)
+  const select = useStore((s) => s.select)
+  // Not memoised: the results are worded in the current language and the world keeps moving.
+  const hits = search(q)
+
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key === '/' && document.activeElement !== input.current) {
+        e.preventDefault()
+        input.current?.focus()
+      }
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [])
+
+  const choose = (hit: Hit) => {
+    select(hit.ref)
+    setQ('')
+    input.current?.blur()
+  }
+
+  return (
+    <div className="relative min-w-[150px] max-w-[405px] flex-1">
+      <label className={cx('flex h-[38px] w-full items-center gap-[10px] rounded-[11px] border bg-white pr-[9px] pl-[14px] transition-shadow', focus ? 'border-brand/50 shadow-[0_0_0_3px_rgb(47_92_234/0.12)]' : 'border-[#e2e6f0]')}>
+        <Search size={15} strokeWidth={2.2} className="shrink-0 text-ink-2" />
+        <input
+          ref={input}
+          value={q}
+          onChange={(e) => {
+            setQ(e.target.value)
+            setCursor(0)
+          }}
+          onFocus={() => setFocus(true)}
+          onBlur={() => setTimeout(() => setFocus(false), 120)}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowDown') setCursor((c) => Math.min(hits.length - 1, c + 1))
+            else if (e.key === 'ArrowUp') setCursor((c) => Math.max(0, c - 1))
+            else if (e.key === 'Enter' && hits[cursor]) choose(hits[cursor])
+            else if (e.key === 'Escape') {
+              setQ('')
+              input.current?.blur()
+            }
+          }}
+          placeholder={t('Search sites, trucks, forklifts, pallets, shipments…')}
+          className="min-w-0 flex-1 bg-transparent text-[12.5px] text-ink outline-none select-text placeholder:text-mute"
+          spellCheck={false}
+        />
+        <kbd className="grid h-[20px] w-[20px] place-items-center rounded-[6px] border border-[#dfe3ee] font-sans text-[11px] text-mute">/</kbd>
+      </label>
+      <AnimatePresence>
+        {focus && hits.length > 0 && (
+          <motion.ul
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.14 }}
+            className="absolute top-[46px] left-0 w-[405px] rounded-[14px] bg-white/97 p-[5px] shadow-pop backdrop-blur-xl"
+          >
+            {hits.map((h, i) => (
+              <li key={`${h.ref.kind}:${h.ref.id}`}>
+                <button
+                  className={cx('flex h-[34px] w-full items-center gap-[10px] rounded-[9px] px-[9px] text-left', i === cursor ? 'bg-brand-50' : 'hover:bg-[#f4f6fb]')}
+                  onPointerDown={(e) => {
+                    e.preventDefault()
+                    choose(h)
+                  }}
+                  onPointerEnter={() => setCursor(i)}
+                >
+                  <span className="w-[58px] text-[9.5px] font-bold tracking-[0.07em] text-brand uppercase">{h.kind}</span>
+                  <span className="text-[12px] font-semibold text-ink">{h.code}</span>
+                  <span className="truncate text-[11.5px] text-mute">{h.text}</span>
+                </button>
+              </li>
+            ))}
+          </motion.ul>
+        )}
+      </AnimatePresence>
+    </div>
+  )
+}

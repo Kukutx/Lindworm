@@ -1,0 +1,69 @@
+import tailwindcss from '@tailwindcss/vite'
+import react from '@vitejs/plugin-react'
+import { defineConfig, type Plugin } from 'vite'
+import { mockApi } from './server/mockApi.ts'
+
+/**
+ * Dev only, and only with `?bg` in the URL: keeps the frame loop running while
+ * the page is in a background tab, where browsers park requestAnimationFrame.
+ * Lets the scene be checked from an automated or occluded preview.
+ */
+const backgroundFrames = (): Plugin => ({
+  name: 'waretrack:background-frames',
+  apply: 'serve',
+  transformIndexHtml: () => [
+    {
+      tag: 'script',
+      injectTo: 'head-prepend',
+      children: `(() => {
+  if (!new URLSearchParams(location.search).has('bg')) return
+  const raf = window.requestAnimationFrame.bind(window)
+  const caf = window.cancelAnimationFrame.bind(window)
+  const queue = new Map()
+  const channel = new MessageChannel()
+  let handle = 1e9, pumping = false, last = 0
+  channel.port1.onmessage = () => {
+    if (!queue.size) return void (pumping = false)
+    const now = performance.now()
+    if (now - last < 16) return channel.port2.postMessage(0)
+    last = now
+    const batch = [...queue.values()]
+    queue.clear()
+    for (const cb of batch) cb(now)
+    if (queue.size) channel.port2.postMessage(0)
+    else pumping = false
+  }
+  window.requestAnimationFrame = (cb) => {
+    if (document.visibilityState !== 'hidden' && document.hasFocus()) return raf(cb)
+    queue.set(++handle, cb)
+    if (!pumping) (pumping = true), channel.port2.postMessage(0)
+    return handle
+  }
+  window.cancelAnimationFrame = (h) => (queue.delete(h) ? undefined : caf(h))
+  // Background pages also hold back the first ResizeObserver callback, which
+  // is what the 3D canvas waits on to mount. Deliver one straight away.
+  const Native = window.ResizeObserver
+  window.ResizeObserver = class extends Native {
+    constructor(cb) {
+      super(cb)
+      this.cb = cb
+    }
+    observe(el, opts) {
+      super.observe(el, opts)
+      const once = new MessageChannel()
+      once.port1.onmessage = () => this.cb([{ target: el, contentRect: el.getBoundingClientRect() }], this)
+      once.port2.postMessage(0)
+    }
+  }
+})()`,
+    },
+  ],
+})
+
+// https://vite.dev/config/
+export default defineConfig({
+  plugins: [react(), tailwindcss(), backgroundFrames(), mockApi()],
+  // PORT lets a launcher pick a free port when 5173 is taken by another project.
+  server: { port: Number(process.env.PORT) || 5173 },
+  build: { chunkSizeWarningLimit: 1600 },
+})
