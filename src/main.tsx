@@ -4,14 +4,16 @@ import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
 import { config, loadConfig } from './app/config'
 import { applyConfigExtensions, runExtensions } from './app/extensions'
-import { SITES } from './data/sites'
+import { ALL_SITES, SITES, SITE_ORDER, enableSites, hasSite } from './data/sites'
+import { cam } from './scene/camera'
+import { resetAlerts } from './sim/alerts'
 import './index.css'
 import { restoreLang } from './i18n'
 import { repaintDecals } from './scene/materials'
 import { httpFeed } from './sim/feeds'
-import { seedHistory } from './sim/history'
+import { resetHistory, seedHistory } from './sim/history'
 import { createLiveSource, setWorldSource, worldSource } from './sim/source'
-import { world } from './sim/world'
+import { resetWorld, world } from './sim/world'
 import { useStore } from './store/useStore'
 import type { SiteId } from './types'
 
@@ -28,11 +30,27 @@ async function boot() {
   runExtensions()
   document.title = `${config.brand.name} — Warehouse Operations`
 
+  // Which sites this deployment has. The world was seeded for all of them, so it is built again for these.
+  const enabled = ALL_SITES.filter((id) => config.sites[id]?.enabled !== false)
+  if (enabled.length && enabled.length < ALL_SITES.length) {
+    enableSites(enabled)
+    resetWorld()
+    resetHistory()
+    resetAlerts()
+  }
+
   // Site names are the customer's, not ours.
-  for (const [id, labels] of Object.entries(config.sites)) {
+  for (const [id, entry] of Object.entries(config.sites)) {
     const site = SITES[id as SiteId]
-    if (!site || !labels) continue
+    if (!site || !entry) continue
+    const { enabled: _enabled, ...labels } = entry
     for (const target of [site, world.sites[id as SiteId]]) Object.assign(target, labels)
+  }
+
+  // Open on the first site there is.
+  if (!hasSite(useStore.getState().activeSite)) {
+    useStore.getState().goToSite(SITE_ORDER[0])
+    Object.assign(cam, { x: cam.gx, z: cam.gz, zoom: cam.gzoom, az: cam.gaz })
   }
 
   // A deployment may set the starting language and theme; a choice the reader has already made wins.

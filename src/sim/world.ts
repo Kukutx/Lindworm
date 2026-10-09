@@ -1,5 +1,5 @@
 import { CUSTOMERS, DESTINATIONS, FIRST_NAMES, FORKLIFT_MODEL, LAST_NAMES, PRODUCTS, addedCarriers } from '../data/catalog'
-import { LAYOUTS, SITES, SITE_ORDER } from '../data/sites'
+import { ALL_SITES, LAYOUTS, SITES, hasSite } from '../data/sites'
 import type { CarrierId, Charger, Container, Dock, EntityRef, Forklift, OpsEvent, Pallet, PathLeg, Shipment, SiteId, Truck, Vec2, Warehouse } from '../types'
 import { buildLeg } from './path'
 
@@ -256,23 +256,35 @@ const CONTAINER_SEEDS: Omit<Container, 'siteId'>[] = [
 
 export function initWorld() {
   // A little history so the feed is not empty when the shift view opens.
-  logEvent('truck.docked', { truck: 'TRK-2148', dock: 'Bay 2', site: 'WH-03' }, 'green', { kind: 'truck', id: 'TRK-2148' }, 14)
-  logEvent('stock.low', { product: 'helmet', site: 'WH-01', units: 212 }, 'amber', { kind: 'site', id: 'WH-01' }, 11)
-  logEvent('truck.docked', { truck: 'TRK-2229', dock: 'Out 2', site: 'WH-04' }, 'green', { kind: 'truck', id: 'TRK-2229' }, 9)
-  logEvent('stock.low', { product: 'led', site: 'WH-04', units: 73 }, 'amber', { kind: 'site', id: 'WH-04' }, 6)
-  logEvent('truck.docked', { truck: 'TRK-2051', dock: 'Bay 1', site: 'WH-01' }, 'green', { kind: 'truck', id: 'TRK-2051' }, 4)
-  logEvent('truck.inbound', { truck: 'TRK-2287', carrier: 'bluepeak', site: 'WH-01', dock: 'Bay 2' }, 'blue', { kind: 'truck', id: 'TRK-2287' }, 1)
-  for (const c of CONTAINER_SEEDS) {
-    const [cx, cz] = toWorld('WH-01', [c.x, c.z])
-    world.containers.push({ ...c, siteId: 'WH-01', x: cx, z: cz })
+  const past: [OpsEvent['code'], OpsEvent['params'] & { site: SiteId }, OpsEvent['tone'], EntityRef, number][] = [
+    ['truck.docked', { truck: 'TRK-2148', dock: 'Bay 2', site: 'WH-03' }, 'green', { kind: 'truck', id: 'TRK-2148' }, 14],
+    ['stock.low', { product: 'helmet', site: 'WH-01', units: 212 }, 'amber', { kind: 'site', id: 'WH-01' }, 11],
+    ['truck.docked', { truck: 'TRK-2229', dock: 'Out 2', site: 'WH-04' }, 'green', { kind: 'truck', id: 'TRK-2229' }, 9],
+    ['stock.low', { product: 'led', site: 'WH-04', units: 73 }, 'amber', { kind: 'site', id: 'WH-04' }, 6],
+    ['truck.docked', { truck: 'TRK-2051', dock: 'Bay 1', site: 'WH-01' }, 'green', { kind: 'truck', id: 'TRK-2051' }, 4],
+    ['truck.inbound', { truck: 'TRK-2287', carrier: 'bluepeak', site: 'WH-01', dock: 'Bay 2' }, 'blue', { kind: 'truck', id: 'TRK-2287' }, 1],
+  ]
+  for (const [code, params, tone, ref, minutesAgo] of past) if (hasSite(params.site)) logEvent(code, params, tone, ref, minutesAgo)
+  if (hasSite('WH-01')) {
+    for (const c of CONTAINER_SEEDS) {
+      const [cx, cz] = toWorld('WH-01', [c.x, c.z])
+      world.containers.push({ ...c, siteId: 'WH-01', x: cx, z: cz })
+    }
   }
   let forkliftNo = 1
   let palletNo = 1026
   let slot = 0
 
-  for (const siteId of SITE_ORDER) {
+  for (const siteId of ALL_SITES) {
     const L = LAYOUTS[siteId]
     const [ox, oz] = SITES[siteId].origin
+    if (!hasSite(siteId)) {
+      // A site this deployment does not have still keeps its numbers, so a
+      // forklift or a pallet has the same id whichever sites are switched on.
+      forkliftNo += L.chargers.length
+      palletNo += L.slots.length
+      continue
+    }
 
     // Docks
     const docks: Dock[] = L.bays.map((bay, i) => ({
@@ -408,3 +420,17 @@ export function initWorld() {
 }
 
 if (!world.docks.length) initWorld()
+
+/**
+ * Builds the world again from nothing: after the set of sites has changed, or
+ * to put a demo back to its opening scene. Everything that draws the world
+ * reads it afresh, so call this before the first frame or accept a jump.
+ */
+export function resetWorld() {
+  seed = 20260419
+  eventCounter = 0
+  truckCounter = 2612
+  shipmentCounter = 78470
+  Object.assign(world, { elapsed: 0, clock: 9 * 60 + 40, sites: structuredClone(SITES), docks: [], chargers: [], trucks: [], forklifts: [], pallets: [], containers: [], events: [], shipments: {} })
+  initWorld()
+}

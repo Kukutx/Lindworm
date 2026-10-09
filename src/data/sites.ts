@@ -246,7 +246,15 @@ export const LAYOUTS: Record<SiteId, SiteLayout> = {
 /* ------------------------------------------------------------------ */
 /*  Site master data                                                    */
 /* ------------------------------------------------------------------ */
-export const SITE_ORDER: SiteId[] = ['WH-01', 'WH-02', 'WH-03', 'WH-04', 'WH-05']
+/** Every site this build knows how to draw. */
+export const ALL_SITES: readonly SiteId[] = ['WH-01', 'WH-02', 'WH-03', 'WH-04', 'WH-05']
+
+/**
+ * The sites of this deployment, in order: all of them unless `enableSites`
+ * says otherwise. Everything that lists, counts or draws sites goes through
+ * this array, so a deployment with two warehouses shows two.
+ */
+export const SITE_ORDER: SiteId[] = [...ALL_SITES]
 
 export const SITES: Record<SiteId, Warehouse> = {
   'WH-01': {
@@ -390,6 +398,22 @@ export const SITES: Record<SiteId, Warehouse> = {
 
 /** Blocks that hold a managed site; every other block is city filler. */
 export const SITE_BLOCKS = new Set(SITE_ORDER.map((id) => `${SITES[id].origin[0]},${SITES[id].origin[1]}`))
+
+/**
+ * Narrows the deployment to some of the sites. The blocks of the others go
+ * back to being ordinary city. Call it before the world is (re)built and
+ * before anything is drawn. An empty or unknown selection keeps every site.
+ */
+export function enableSites(ids: readonly string[]): SiteId[] {
+  const keep = ALL_SITES.filter((id) => ids.includes(id))
+  SITE_ORDER.length = 0
+  SITE_ORDER.push(...(keep.length ? keep : ALL_SITES))
+  SITE_BLOCKS.clear()
+  for (const id of SITE_ORDER) SITE_BLOCKS.add(`${SITES[id].origin[0]},${SITES[id].origin[1]}`)
+  return SITE_ORDER
+}
+
+export const hasSite = (id: unknown): id is SiteId => SITE_ORDER.includes(id as SiteId)
 
 /** Height of the surface something stands on at a world position: 0 in the yard, more on a raised dock. */
 export function groundY(siteId: SiteId, x: number, z: number) {

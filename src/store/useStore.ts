@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { has, type Theme } from '../app/config'
 import { getLang, isLang, setLang as applyLang, type Lang } from '../i18n'
-import { SITES } from '../data/sites'
+import { SITES, hasSite } from '../data/sites'
 import { HOME_AZIMUTH, INDOOR, OVERVIEW, cam, flyTo, overviewZoom, panelShift } from '../scene/camera'
 import { HALLS } from '../scene/interior/plan'
 import type { Quality } from '../scene/quality'
@@ -176,6 +176,7 @@ export const useStore = create<UIState>((set, get) => ({
   },
 
   goToSite: (id) => {
+    if (!hasSite(id)) return
     const s = SITES[id]
     if (get().inside) {
       leaveHall()
@@ -237,7 +238,7 @@ export const useStore = create<UIState>((set, get) => ({
   },
 
   enterSite: (id) => {
-    if (!has('interior') || get().inside === id || get().veil) return
+    if (!has('interior') || !hasSite(id) || get().inside === id || get().veil) return
     // Draw the curtain, change the set behind it, open again.
     set({ veil: true, tour: false })
     setTimeout(() => {

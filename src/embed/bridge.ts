@@ -1,6 +1,6 @@
 import { config, has } from '../app/config'
 import { CARRIERS } from '../data/catalog'
-import { SITES, SITE_ORDER } from '../data/sites'
+import { SITE_ORDER, hasSite } from '../data/sites'
 import { isLang } from '../i18n'
 import { computeAlerts, type Alert } from '../sim/alerts'
 import { send } from '../sim/actions'
@@ -84,7 +84,7 @@ export function summarise(): StateSummary {
 const exists = (ref: EntityRef) => {
   switch (ref.kind) {
     case 'site':
-      return ref.id in SITES
+      return hasSite(ref.id)
     case 'truck':
       return world.trucks.some((t) => t.id === ref.id && t.phase !== 'scheduled')
     case 'forklift':
@@ -121,7 +121,7 @@ export function createHostApi(): { api: HostApi; emit: <K extends keyof BridgeEv
       return true
     },
     goToSite(id) {
-      if (!(id in SITES)) return false
+      if (!hasSite(id)) return false
       store().goToSite(id)
       return true
     },
@@ -136,7 +136,7 @@ export function createHostApi(): { api: HostApi; emit: <K extends keyof BridgeEv
       if (lens === 'perspective' || lens === 'isometric') store().setProjection(lens)
     },
     enterSite(id) {
-      if (!(id in SITES) || !has('interior')) return false
+      if (!hasSite(id) || !has('interior')) return false
       store().enterSite(id)
       return true
     },

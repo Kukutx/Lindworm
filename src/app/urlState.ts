@@ -86,7 +86,7 @@ export function formatView(view: ViewState, search = ''): string {
   if (view.network) q.set('view', 'network')
   else if (view.select) q.set('select', `${view.select.kind}:${view.select.id}`)
   // A selection already implies its site.
-  if (view.site && !view.network && !view.select && !view.inside && view.site !== 'WH-01') q.set('site', view.site)
+  if (view.site && !view.network && !view.select && !view.inside && view.site !== SITE_ORDER[0]) q.set('site', view.site)
   if (view.tab && view.tab !== 'docks') q.set('tab', view.tab)
   if (view.lens === 'isometric') q.set('lens', 'iso')
   if (view.inside) q.set('inside', view.inside)

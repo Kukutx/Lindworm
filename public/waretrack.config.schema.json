@@ -129,7 +129,7 @@
     },
     "sites": {
       "type": "object",
-      "description": "Display names for the sites.",
+      "description": "Display names for the sites, and enabled: false for a site this deployment does not have.",
       "additionalProperties": false,
       "patternProperties": {
         "^WH-0[1-5]$": {
@@ -144,6 +144,10 @@
             },
             "kind": {
               "type": "string"
+            },
+            "enabled": {
+              "type": "boolean",
+              "description": "false removes the site: its block becomes ordinary city and nothing lists it."
             }
           }
         }

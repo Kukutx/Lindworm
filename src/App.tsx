@@ -74,7 +74,8 @@ function useShortcuts() {
         case '3':
         case '4':
         case '5':
-          s.goToSite(SITE_ORDER[Number(e.key) - 1])
+          // The nth site of this deployment, if it has that many.
+          if (SITE_ORDER[Number(e.key) - 1]) s.goToSite(SITE_ORDER[Number(e.key) - 1])
           break
         case '+':
         case '=':

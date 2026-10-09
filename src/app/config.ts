@@ -63,8 +63,11 @@ export interface WareTrackConfig {
   apiBase?: string
   ui?: UiMode
   features?: Partial<Record<Feature, boolean>>
-  /** Display names for the sites, which are business data and differ per customer. */
-  sites?: Partial<Record<SiteId, { name?: string; address?: string; kind?: string }>>
+  /**
+   * Display names for the sites, which are business data and differ per
+   * customer; and `enabled: false` for a site this deployment does not have.
+   */
+  sites?: Partial<Record<SiteId, { name?: string; address?: string; kind?: string; enabled?: boolean }>>
   /** Origins allowed to drive the view from a frame, in addition to its own. */
   embedOrigins?: string[]
   /**
