@@ -60,6 +60,9 @@ export const OPERATION_TOOLS: ToolSpec[] = [
   },
 ]
 
+/** What running a tool answers: something to hand straight back to the model. */
+export type ToolResult = { ok: true; result: unknown } | { ok: false; error: string }
+
 export class ToolInputError extends Error {}
 
 /** Checks tool input against its schema: required fields, types, enumerations, no extras. */

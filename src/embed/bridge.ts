@@ -1,17 +1,16 @@
 import { config, has } from '../app/config'
 import { CARRIERS } from '../data/catalog'
 import { SITES, SITE_ORDER } from '../data/sites'
-import { isLang, type Lang } from '../i18n'
-import type { Command, CommandResult } from '../protocol/contract'
+import { isLang } from '../i18n'
 import { computeAlerts, type Alert } from '../sim/alerts'
 import { send } from '../sim/actions'
 import { worldSource } from '../sim/source'
 import { alertText, fmtClock, siteStats, truckMinutesLeft } from '../sim/view'
 import { world } from '../sim/world'
-import { useStore, type Projection, type Theme } from '../store/useStore'
-import type { EntityRef, SiteId } from '../types'
-import { TOOLS, callTool, type ToolResult } from './tools'
-import type { ToolSpec } from '../protocol/tools'
+import { useStore } from '../store/useStore'
+import type { EntityRef } from '../types'
+import type { BridgeEvents, HostApi, StateSummary } from './api'
+import { TOOLS, callTool } from './tools'
 
 /**
  * The view as a component of something larger.
@@ -30,53 +29,7 @@ import type { ToolSpec } from '../protocol/tools'
  */
 export const BRIDGE_VERSION = 1
 
-export interface StateSummary {
-  version: number
-  /** Local time at the sites, HH:MM, and the same in minutes since midnight. */
-  clock: string
-  clockMinutes: number
-  source: 'demo' | 'live'
-  link: string
-  language: Lang
-  theme: Theme
-  view: { site: SiteId; network: boolean; inside: SiteId | null; selection: EntityRef | null; graphics: 'ok' | 'lost' | 'failed' }
-  sites: { id: SiteId; name: string; kind: string; fillPercent: number; stock: number; capacity: number; docksBusy: number; docksTotal: number; trucksOnSite: number; trucksInbound: number; alerts: number }[]
-  docks: { id: string; site: SiteId; label: string; closed: boolean; truck: string | null }[]
-  /** `status` is enroute | gate | docking | working | departing. */
-  trucks: { id: string; site: SiteId; dock: string; carrier: string; flow: 'inbound' | 'outbound'; status: string; held: boolean; palletsDone: number; palletsTotal: number; minutesLeft: number }[]
-  forklifts: { id: string; site: SiteId; status: string; battery: number; truck: string | null; resting: boolean }[]
-  alerts: { id: string; code: string; severity: string; text: string; ref: EntityRef | null; since: string }[]
-}
-
-export interface BridgeEvents {
-  ready: { version: number }
-  selection: EntityRef | null
-  site: { site: SiteId; network: boolean; inside: SiteId | null }
-  alerts: StateSummary['alerts']
-}
-
-export interface HostApi {
-  version: number
-  getState(): StateSummary
-  /** Selects and flies to an entity; `null` clears the selection. Returns false if it does not exist. */
-  select(ref: EntityRef | null): boolean
-  goToSite(id: SiteId): boolean
-  showNetwork(): void
-  setLanguage(lang: Lang): void
-  setTheme(theme: Theme): void
-  setLens(lens: Projection): void
-  /** Steps inside a building, and back out to the yard. */
-  enterSite(id: SiteId): boolean
-  exitSite(): void
-  setTour(on: boolean): void
-  /** An operator action, exactly as the detail cards send it. */
-  command(command: Command): Promise<CommandResult>
-  /** The API as tool definitions for a language model, and the way to run one (see `tools.ts`). */
-  tools(): ToolSpec[]
-  callTool(name: string, input?: unknown): Promise<ToolResult>
-  /** Subscribes to an event; returns the function that unsubscribes. */
-  on<K extends keyof BridgeEvents>(event: K, handler: (data: BridgeEvents[K]) => void): () => void
-}
+export type { BridgeEvents, HostApi, StateSummary } from './api'
 
 const describeAlert = (a: Alert): StateSummary['alerts'][number] => ({ id: a.id, code: a.code, severity: a.severity, text: alertText(a), ref: a.ref, since: fmtClock(a.since) })
 

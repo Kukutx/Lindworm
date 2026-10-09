@@ -8,10 +8,16 @@
   "engines": {
     "node": ">=22.12"
   },
+  "exports": {
+    "./sdk": {
+      "types": "./dist/sdk/waretrack-embed.d.ts",
+      "import": "./dist/sdk/waretrack-embed.js"
+    }
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build && npm run build:sdk",
-    "build:sdk": "vite build --config vite.sdk.config.ts",
+    "build:sdk": "vite build --config vite.sdk.config.ts && tsc -p tsconfig.sdk.json && node -e \"require('fs').copyFileSync('sdk/waretrack-embed.d.ts','dist/sdk/waretrack-embed.d.ts')\"",
     "build:api": "vite build --ssr server/standalone.ts --outDir dist-api --emptyOutDir",
     "build:mcp": "vite build --ssr server/mcp.ts --outDir dist-mcp --emptyOutDir",
     "api": "npm run build:api && node dist-api/standalone.js",

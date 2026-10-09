@@ -1,7 +1,7 @@
-import { OPERATION_TOOLS, ToolInputError, checkInput, toCommand, type ToolSpec } from '../protocol/tools'
+import { OPERATION_TOOLS, ToolInputError, checkInput, toCommand, type ToolResult, type ToolSpec } from '../protocol/tools'
 import { searchWorld } from '../sim/search'
 import type { EntityKind } from '../types'
-import type { HostApi } from './bridge'
+import type { HostApi } from './api'
 
 /**
  * The view as a set of tools for an assistant.
@@ -56,7 +56,7 @@ export const VIEW_TOOLS: ToolSpec[] = [
 /** Everything the view offers: looking, pointing, the operator commands, and whatever a deployment has added. */
 export const TOOLS: ToolSpec[] = [...VIEW_TOOLS, ...OPERATION_TOOLS]
 
-export type ToolResult = { ok: true; result: unknown } | { ok: false; error: string }
+export type { ToolResult }
 
 /** What a deployment's own tool does: it is given checked input and the host API, and returns what the model should read. */
 export type ToolHandler = (input: Record<string, unknown>, api: HostApi) => unknown | Promise<unknown>

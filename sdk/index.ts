@@ -1,7 +1,6 @@
-import type { BridgeEvents, HostApi, StateSummary } from '../src/embed/bridge'
-import type { ToolResult } from '../src/embed/tools'
+import type { BridgeEvents, HostApi, StateSummary } from '../src/embed/api'
 import type { Command, CommandResult } from '../src/protocol/contract'
-import type { ToolSpec } from '../src/protocol/tools'
+import type { ToolResult, ToolSpec } from '../src/protocol/tools'
 
 /**
  * WareTrack embedding SDK.
