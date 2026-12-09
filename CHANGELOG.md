@@ -29,6 +29,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   screen reader names the field with everything it finds rather than reading "/".
 - Menus and the search list in the top bar are opaque: the text of the cards behind no longer shows through.
 - A button drawn as a card, such as the network map's, shows the keyboard focus ring like every control.
+- An extension module that could not be loaded is said on screen until dismissed and listed in
+  `getState().startup.skipped`, not only on the console.
+- `ALLOWED_HOSTS` entries that could never match a name (`*.*.example.com`, `..example.com`, `*example.com`)
+  or would match another than written (`@x`) are reported and left out.
+- The MCP server says which host name to add to `ALLOWED_HOSTS` when the backend refuses its snapshot with 403.
+- Tests no longer print Node's localStorage warning once per file.
 
 ## [0.1.1] - 2026-12-09
 

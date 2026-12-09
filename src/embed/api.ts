@@ -34,9 +34,10 @@ export interface StateSummary {
   /**
    * How start-up went. `config` is `unreadable` when the deployment's config
    * file is there but could not be used, so the view runs on its defaults;
-   * `finished` is false when start-up stopped part way.
+   * `finished` is false when start-up stopped part way; `skipped` lists the
+   * extension modules from the config that could not be loaded.
    */
-  startup: { finished: boolean; config: 'none' | 'loaded' | 'unreadable' }
+  startup: { finished: boolean; config: 'none' | 'loaded' | 'unreadable'; skipped: string[] }
 }
 
 export interface BridgeEvents {

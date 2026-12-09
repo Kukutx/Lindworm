@@ -163,6 +163,9 @@ describe('backend over HTTP', () => {
       expect(await limited.command({ type: 'truck.departNow', truckId: 'TRK-1' })).toEqual({ ok: false, reason: 'invalid' })
     }
 
+    const refused = httpBackend('http://yard-server:8787/api/v1', (async () => new Response(JSON.stringify({ ok: false, reason: 'forbidden' }), { status: 403 })) as typeof fetch)
+    await expect(refused.snapshot()).rejects.toThrow('add "yard-server:8787" to its ALLOWED_HOSTS')
+
     const broken = httpBackend('http://yard.test/api/v1', (async () => new Response('oops', { status: 502 })) as typeof fetch)
     await expect(broken.snapshot()).rejects.toThrow('502')
     await expect(broken.command({ type: 'truck.departNow', truckId: 'TRK-1' })).rejects.toThrow('502')

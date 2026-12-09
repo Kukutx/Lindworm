@@ -341,6 +341,11 @@ describe('server settings', () => {
     const warn = vi.fn()
     expect(parseHosts('bad/host [::1', warn)).toEqual([])
     expect(warn).toHaveBeenCalledTimes(2)
+    // Entries that could never match a name, or would match another than written, are said and left out.
+    expect(parseHosts('*.*.example.com ..example.com *example.com @x a@b.example', warn)).toEqual([])
+    expect(warn).toHaveBeenCalledTimes(7)
+    expect(parseHosts('compose_backend:8787 bücher.example [::1]:8787 10.0.0.1', warn)).toEqual(['compose_backend', 'xn--bcher-kva.example', '[::1]', '10.0.0.1'])
+    expect(warn).toHaveBeenCalledTimes(7)
 
     expect(hostAllowed(undefined, [])).toBe(true)
     for (const host of ['localhost', 'localhost.:80', 'app.localhost', '127.1.2.3:80', '10.0.0.5:8787', '[::1]:8787', '[fe80::1]', '2130706433']) expect(hostAllowed(host, []), host).toBe(true)

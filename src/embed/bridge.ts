@@ -42,7 +42,7 @@ export function summarise(): StateSummary {
     clock: fmtClock(world.clock),
     clockMinutes: Math.round(world.clock * 10) / 10,
     source: worldSource().live ? 'live' : 'demo',
-    startup: { ...startupState },
+    startup: { ...startupState, skipped: [...startupState.skipped] },
     link: world.link,
     language: s.lang,
     theme: s.theme,

@@ -149,12 +149,22 @@ export function createMcpServer(backend: Backend, options: McpOptions = {}) {
   return { handle, tools }
 }
 
+const hostOf = (url: string) => {
+  try {
+    return new URL(url).host
+  } catch {
+    return url
+  }
+}
+
 /** The backend over HTTP, as the contract describes it. */
 export function httpBackend(base: string, fetcher: typeof fetch = fetch): Backend {
   const root = base.replace(/\/$/, '')
   return {
     async snapshot() {
       const res = await fetcher(`${root}/snapshot`)
+      // The reference server refuses a host name it was not told about; say which, and where it goes.
+      if (res.status === 403) throw new Error(`snapshot answered 403: a WareTrack server answers so to a host name it does not know, so add ${JSON.stringify(hostOf(root))} to its ALLOWED_HOSTS (or --allowed-hosts)`)
       if (!res.ok) throw new Error(`snapshot answered ${res.status}`)
       return (await res.json()) as Snapshot
     },

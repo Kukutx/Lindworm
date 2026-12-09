@@ -2,9 +2,10 @@
  * How start-up went, for whoever looks: the view's notice and an embedding
  * host through `getState().startup`. `config` is `none` when there is no
  * config file, `loaded`, or `unreadable` when there is one that could not be
- * used, in which case the defaults stand in for it.
+ * used, in which case the defaults stand in for it. `skipped` lists the
+ * extension modules that could not be loaded, as the config names them.
  */
-export const startupState: { finished: boolean; config: 'none' | 'loaded' | 'unreadable' } = { finished: false, config: 'none' }
+export const startupState: { finished: boolean; config: 'none' | 'loaded' | 'unreadable'; skipped: string[] } = { finished: false, config: 'none', skipped: [] }
 
 /**
  * Sets up, then starts the world whatever happened while setting up: the

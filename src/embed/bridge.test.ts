@@ -44,7 +44,15 @@ describe('host API', () => {
     coming.phase = 'docking'
     expect(at()).toMatchObject({ trucksOnSite: was.trucksOnSite + 1, trucksInbound: was.trucksInbound - 1 })
     // How start-up went, for a host that draws no notices of its own.
-    expect(state.startup).toEqual({ finished: false, config: 'none' })
+    expect(state.startup).toEqual({ finished: false, config: 'none', skipped: [] })
+    // A copy: a host that changes what it was handed changes nothing in the view.
+    const { startupState } = await import('../app/startup')
+    startupState.skipped.push('./late.js')
+    const later = summarise().startup
+    expect(later.skipped).toEqual(['./late.js'])
+    later.skipped.push('./other.js')
+    expect(startupState.skipped).toEqual(['./late.js'])
+    startupState.skipped.length = 0
     // It is what a host or a model would be handed: it must survive JSON untouched.
     expect(JSON.parse(JSON.stringify(state))).toEqual(state)
   })

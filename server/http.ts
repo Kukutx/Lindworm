@@ -121,14 +121,18 @@ export function requestedHosts(headers: IncomingMessage['headers']): (string | u
  * `.example.com` or `*.example.com` for a domain and every name under it;
  * `*` for any.
  */
+// A host name once read: dot-separated labels (Docker service names may have `_`), or an IPv6 address in brackets.
+const NAME = /^(?:\[[0-9a-f:.]+\]|[a-z0-9_-]+(?:\.[a-z0-9_-]+)*)$/
+
 export function parseHosts(value: string | undefined, warn: (message: string) => void = console.warn): readonly string[] | 'any' {
   const items = (value ?? '').split(/[\s,]+/).filter(Boolean)
   if (items.includes('*')) return 'any'
   const names: string[] = []
   for (const item of items) {
     const domain = item.startsWith('*.') ? item.slice(1) : item
-    const name = domain.startsWith('.') ? hostName(domain.slice(1)) : hostName(domain)
-    if (name) names.push(domain.startsWith('.') ? `.${name}` : name)
+    // `@x` would read as the name x after an empty user name; `*.*.x`, `..x` or `*x` could never match a name.
+    const name = item.includes('@') ? null : domain.startsWith('.') ? hostName(domain.slice(1)) : hostName(domain)
+    if (name && NAME.test(name)) names.push(domain.startsWith('.') ? `.${name}` : name)
     else warn(`[waretrack] ALLOWED_HOSTS: "${item}" is not a host name, so it is ignored`)
   }
   return names

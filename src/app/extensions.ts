@@ -4,6 +4,7 @@ import { isLang, registerLanguage } from '../i18n'
 import type { ToolSpec } from '../protocol/tools'
 import { ALERT_RULES, addAlertRule, type AlertRule } from '../sim/alerts'
 import type { AppConfig } from './config'
+import { startupState } from './startup'
 
 /**
  * The ways the view can be extended without changing its source.
@@ -91,6 +92,8 @@ export async function loadExtensionModules(urls: readonly string[], load: (url: 
       return undefined
     }),
   )
+  // Said in getState().startup and on screen as well as in the console, in the order given.
+  startupState.skipped.push(...urls.filter((_, i) => loaded[i] === undefined))
   return loaded.filter((extension): extension is Extension => extension !== undefined)
 }
 

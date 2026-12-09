@@ -117,6 +117,8 @@ export const zh: Record<string, string> = {
   'The scene is not ready yet': '场景尚未就绪',
   'The settings file could not be read, so the defaults are shown': '配置文件无法读取，当前显示的是默认设置',
   'Start-up did not finish; some settings may be missing': '启动未完成，部分设置可能未生效',
+  'An extension could not be loaded and was skipped': '有 1 个扩展未能加载，已跳过',
+  '{n} extensions could not be loaded and were skipped': '有 {n} 个扩展未能加载，已跳过',
   'Full screen': '全屏',
   'Leave full screen': '退出全屏',
 

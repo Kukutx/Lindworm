@@ -890,7 +890,7 @@ interface StateSummary {
   trucks: { id; site; dock; carrier; flow; status; held; palletsDone; palletsTotal; minutesLeft }[]
   forklifts: { id; site; status; battery; truck; resting }[]
   alerts: { id; code; severity; text; ref; since }[]
-  startup: { finished: boolean; config: 'none' | 'loaded' | 'unreadable' }  // see below
+  startup: { finished: boolean; config: 'none' | 'loaded' | 'unreadable'; skipped: string[] }  // see below
 }
 ```
 
@@ -913,8 +913,9 @@ Notes on the values:
   scene. A host can use it to tell its user why the picture is not there.
 - `startup.config` is `none` without a config file, `loaded`, or `unreadable` when the file is there but
   could not be used, so the view runs on its defaults (see [Configuration](#configuration)).
-  `startup.finished` is false when start-up stopped part way. The view shows both as a notice that stays
-  until dismissed; a host that hides the view's own interface (`ui: 'none'`) should show them itself.
+  `startup.finished` is false when start-up stopped part way. `startup.skipped` lists the extension modules
+  from the config that could not be loaded, as the config names them. The view shows each as a notice that
+  stays until dismissed; a host that hides the view's own interface (`ui: 'none'`) should show them itself.
 
 An abbreviated example:
 
