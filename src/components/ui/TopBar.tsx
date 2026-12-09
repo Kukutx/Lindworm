@@ -33,15 +33,15 @@ export function TopBar() {
         {has('account') && config.user && (
           <>
             <span className="mx-[14px] h-7 w-px bg-line" />
-            <button className="flex items-center gap-[10px] rounded-xl py-1 pr-1 pl-1 text-left hover:bg-hover">
+            {/* Who is signed in, shown, not a menu: there is nothing behind it to open. */}
+            <div className="flex items-center gap-[10px] py-1 pr-1 pl-1">
               <Avatar size={36} />
               <span className="w-[118px] leading-tight @max-[1240px]:hidden">
                 <span className="block truncate text-[13px] font-semibold text-ink">{config.user.name}</span>
                 {/* The built-in role is ours to translate; a deployment's own is shown as given. */}
                 {config.user.role && <span className="block truncate text-[11px] text-mute">{config.user.role === 'Operations Manager' ? t('Operations Manager') : config.user.role}</span>}
               </span>
-              <ChevronDown size={15} strokeWidth={2.2} className="text-ink-2" />
-            </button>
+            </div>
           </>
         )}
       </div>

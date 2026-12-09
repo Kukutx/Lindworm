@@ -144,7 +144,7 @@ Field notes:
 | `TruckState.etaMinutes` | Optional, while `enroute`: minutes until the gate. The client uses it to place a truck along its approach |
 | `ForkliftState.status` | `charging`, `working` or `resting` (stood down by an operator) |
 | `ForkliftState.truckId` | The truck it serves while `working`, otherwise `null`. The client treats this as the assignment |
-| `SiteState.onTime` | On-time delivery over the last 30 days, percent |
+| `SiteState.onTime` | On-time delivery over the last 30 days, percent. The contract carries no trends: the change shown beside a KPI is what the view saw move |
 | `EventState.id` | Monotonically increasing; the client de-duplicates on it and keeps the 40 most recent |
 | `EventState.ref` | What the entry is about; clicking the entry selects it |
 
@@ -580,7 +580,7 @@ Every part of the interface and every capability that can be switched off has a 
 | `search` | The search box in the top bar, and the `/` shortcut |
 | `notifications` | The bell, with its Alerts and Activity lists |
 | `account` | The account chip in the top bar |
-| `kpi` | The KPI cards |
+| `kpi` | The KPI cards. The small change beside a number is measured by the view itself, over the last hour of the clock it has watched; it is hidden when nothing changed and its tooltip says since when |
 | `detail` | The detail card for the active site or the selection |
 | `controls` | The camera controls |
 | `minimap` | The network minimap, and the `M` shortcut |

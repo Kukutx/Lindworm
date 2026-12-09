@@ -1,4 +1,4 @@
-import { ArrowUpRight, Bot, DoorOpen, LogOut, X } from 'lucide-react'
+import { ArrowUpRight, DoorOpen, LogOut, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { CARRIERS, PRODUCTS } from '../../data/catalog'
 import { SITES, SITE_ORDER } from '../../data/sites'
@@ -7,6 +7,7 @@ import { t } from '../../i18n'
 import type { CommandResult } from '../../protocol/contract'
 import type { ThumbKey } from '../../scene/thumbnails'
 import { departNow, toggleBay, toggleHold, toggleRest } from '../../sim/actions'
+import { computeAlerts } from '../../sim/alerts'
 import {
   chargerStatus,
   dockStatus,
@@ -20,6 +21,7 @@ import {
   productName,
   rejectText,
   siteStats,
+  siteStatus,
   truckCargo,
   truckDistanceLeft,
   truckEta,
@@ -39,7 +41,7 @@ import { Bar, Chip, IconButton, Row, Thumb } from '../ui/primitives'
 /* ---------------------------------------------------------------- */
 /*  Shared chrome                                                     */
 /* ---------------------------------------------------------------- */
-function Header({ thumb, eyebrow, title, sub, follow, closable = true, extra }: { thumb: ThumbKey; eyebrow: string; title: string; sub: string; follow?: boolean; closable?: boolean; extra?: ReactNode }) {
+function Header({ thumb, eyebrow, title, sub, follow, closable = true }: { thumb: ThumbKey; eyebrow: string; title: string; sub: string; follow?: boolean; closable?: boolean }) {
   const following = useStore((s) => s.follow)
   const toggleFollow = useStore((s) => s.toggleFollow)
   const focus = useStore((s) => s.focusSelection)
@@ -53,7 +55,6 @@ function Header({ thumb, eyebrow, title, sub, follow, closable = true, extra }: 
         <div className="tnum mt-[4px] truncate text-[11px] text-mute">{sub}</div>
       </div>
       <div className="flex gap-[5px]">
-        {extra}
         <IconButton title={t('Centre on this')} onClick={focus}>
           <FocusGlyph size={14} />
         </IconButton>
@@ -152,8 +153,6 @@ function Link({ to, children }: { to: EntityRef; children: ReactNode }) {
   )
 }
 
-const operational = (): Status => ({ label: t('Operational'), tone: 'green' })
-
 /* ---------------------------------------------------------------- */
 /*  Site                                                              */
 /* ---------------------------------------------------------------- */
@@ -198,15 +197,8 @@ export function SiteDetail({ id }: { id: SiteId }) {
         title={site.name}
         sub={site.address}
         closable={false}
-        extra={
-          site.style === 'highbay' ? (
-            <IconButton title={t('Automation status')} onClick={() => {}}>
-              <Bot size={14} strokeWidth={2.1} />
-            </IconButton>
-          ) : undefined
-        }
       />
-      <StatusLine status={operational()}>{t('{a} docked · {b} arriving · {c} staged', { a: s.docked, b: s.arriving, c: s.staged })}</StatusLine>
+      <StatusLine status={siteStatus(computeAlerts(), id)}>{t('{a} docked · {b} arriving · {c} staged', { a: s.docked, b: s.arriving, c: s.staged })}</StatusLine>
       <div className="grid grid-cols-2 gap-[7px]">
         <Tile label={t('Stock on hand')} bar={site.stock / site.capacity}>
           {fmtInt(site.stock)}
@@ -279,7 +271,7 @@ export function NetworkDetail() {
           <div className="mt-[4px] truncate text-[11px] text-mute">{t('Northern New Jersey · click a site to open it')}</div>
         </div>
       </div>
-      <StatusLine status={operational()}>
+      <StatusLine status={siteStatus(computeAlerts())}>
         {t('{a} docked · {b} arriving · {c} forklifts out', { a: sum((s) => s.docked), b: sum((s) => s.arriving), c: sum((s) => s.working) })}
       </StatusLine>
       <div className="grid grid-cols-2 gap-[7px]">

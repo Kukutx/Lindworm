@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { SITE_ORDER } from '../data/sites'
 import { config } from '../app/config'
 import { recordHistory } from '../sim/history'
+import { recordTrend } from '../sim/trend'
 import { worldSource } from '../sim/source'
 import { world } from '../sim/world'
 import { useStore } from '../store/useStore'
@@ -93,6 +94,7 @@ function SimDriver() {
       for (let i = useStore.getState().speed; i > 0; i--) source.step(dt)
     }
     recordHistory()
+    recordTrend()
     acc.current += dt
     if (acc.current > 0.2) {
       acc.current = 0

@@ -1,13 +1,34 @@
 import { motion } from 'framer-motion'
-import { ArrowUp } from 'lucide-react'
+import { ArrowDown, ArrowUp } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { SITE_ORDER } from '../../data/sites'
 import { t } from '../../i18n'
-import { fmtInt, siteStats } from '../../sim/view'
+import { changeOf, totalOf } from '../../sim/trend'
+import { fmtChange, fmtClock, fmtInt, siteStats } from '../../sim/view'
 import { useStore, useTick } from '../../store/useStore'
+import { cx } from './cx'
 import { ClockGlyph, CubeGlyph, TruckGlyph } from './icons'
 
-function Kpi({ icon, label, value, delta, sub, index }: { icon: ReactNode; label: string; value: string; delta: string; sub: string; index: number }) {
+/** A change the view has seen itself, with when it was measured from. Nothing at all when there is no change. */
+export function Change({ by, text, since }: { by: number; text: string; since: number }) {
+  if (!by) return null
+  const up = by > 0
+  const Arrow = up ? ArrowUp : ArrowDown
+  const label = t('Change since {time}', { time: fmtClock(since) })
+  return (
+    <span className="flex items-center gap-[4px]" title={label}>
+      <span aria-hidden className={cx('grid h-[15px] w-[15px] place-items-center rounded-full', up ? 'bg-ok-bg text-ok-ink' : 'bg-bad-bg text-bad-ink')}>
+        <Arrow size={10} strokeWidth={3} />
+      </span>
+      <span className={cx('tnum text-[11px] font-semibold', up ? 'text-ok-ink' : 'text-bad-ink')}>
+        {text}
+        <span className="sr-only"> {label}</span>
+      </span>
+    </span>
+  )
+}
+
+function Kpi({ icon, label, value, change, sub, index }: { icon: ReactNode; label: string; value: string; change?: ReactNode; sub: string; index: number }) {
   return (
     <motion.div
       initial={{ opacity: 0, y: -10 }}
@@ -20,12 +41,7 @@ function Kpi({ icon, label, value, delta, sub, index }: { icon: ReactNode; label
         <span className="block text-[11.5px] font-medium text-ink-2">{label}</span>
         <span className="mt-[5px] flex items-center gap-[8px]">
           <span className="tnum text-[21px] font-bold tracking-[-0.02em] text-ink">{value}</span>
-          <span className="flex items-center gap-[4px]">
-            <span className="grid h-[15px] w-[15px] place-items-center rounded-full bg-ok-bg text-ok-ink">
-              <ArrowUp size={10} strokeWidth={3} />
-            </span>
-            <span className="tnum text-[11px] font-semibold text-ok-ink">{delta}</span>
-          </span>
+          {change}
         </span>
         <span className="tnum mt-[5px] block truncate text-[10.5px] text-mute">{sub}</span>
       </span>
@@ -33,21 +49,47 @@ function Kpi({ icon, label, value, delta, sub, index }: { icon: ReactNode; label
   )
 }
 
-/** Headline numbers for the active site (or the whole network in overview). */
+/**
+ * Headline numbers for the active site (or the whole network in overview).
+ * The small change beside each is what this view has watched happen over the
+ * last hour of the clock, not a figure from anywhere else.
+ */
 export function KpiCards() {
   useTick()
   const active = useStore((s) => s.activeSite)
   const overview = useStore((s) => s.overview)
-  const list = (overview ? SITE_ORDER : [active]).map(siteStats)
+  const ids = overview ? SITE_ORDER : [active]
   const scope = overview ? t('{n} sites', { n: SITE_ORDER.length }) : active
-  const sum = (f: (s: (typeof list)[number]) => number) => list.reduce((a, s) => a + f(s), 0)
-  const onTime = sum((s) => s.site.onTime) / list.length
+  const now = totalOf(ids)!
+  const change = changeOf(ids)
+  const arriving = ids.reduce((a, id) => a + siteStats(id).arriving, 0)
 
   return (
     <div className="absolute top-[77px] left-[31px] z-10 flex gap-[10px] @max-[1339px]:flex-col @max-[1339px]:gap-[8px]">
-      <Kpi index={0} icon={<CubeGlyph />} label={t('Stock on hand')} value={fmtInt(sum((s) => s.site.stock))} delta={`+${sum((s) => s.site.stockDelta)}`} sub={t('pallets · {scope}', { scope })} />
-      <Kpi index={1} icon={<TruckGlyph />} label={t('Trucks on site')} value={String(sum((s) => s.onSite))} delta={`+${sum((s) => s.arriving)}`} sub={t('{n} inbound · {scope}', { n: sum((s) => s.arriving), scope })} />
-      <Kpi index={2} icon={<ClockGlyph />} label={t('On-time delivery')} value={`${onTime.toFixed(1)}%`} delta={`+${list[0].site.onTimeDelta}%`} sub={t('last 30 days · {scope}', { scope })} />
+      <Kpi
+        index={0}
+        icon={<CubeGlyph />}
+        label={t('Stock on hand')}
+        value={fmtInt(now.stock)}
+        change={change && <Change by={change.stock} text={fmtChange(change.stock)} since={change.since} />}
+        sub={t('pallets · {scope}', { scope })}
+      />
+      <Kpi
+        index={1}
+        icon={<TruckGlyph />}
+        label={t('Trucks on site')}
+        value={String(now.onSite)}
+        change={change && <Change by={change.onSite} text={fmtChange(change.onSite)} since={change.since} />}
+        sub={t('{n} inbound · {scope}', { n: arriving, scope })}
+      />
+      <Kpi
+        index={2}
+        icon={<ClockGlyph />}
+        label={t('On-time delivery')}
+        value={`${now.onTime.toFixed(1)}%`}
+        change={change && <Change by={change.onTime} text={fmtChange(change.onTime, 1, '%')} since={change.since} />}
+        sub={t('last 30 days · {scope}', { scope })}
+      />
     </div>
   )
 }

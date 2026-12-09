@@ -20,7 +20,8 @@ export function SimClock() {
   const paused = !live && speed === 0
   const link = world.link
   const tone = paused ? 'idle' : link === 'offline' ? 'down' : link === 'connecting' ? 'wait' : 'ok'
-  const label = paused ? t('Paused') : link === 'offline' ? t('Offline') : link === 'connecting' ? t('Connecting') : t('Live')
+  // "Live" only for a backend's real state: the built-in simulation says what it is.
+  const label = paused ? t('Paused') : link === 'offline' ? t('Offline') : link === 'connecting' ? t('Connecting') : live ? t('Live') : t('Demo')
 
   return (
     <div className="ml-[14px] flex items-center gap-[6px]">

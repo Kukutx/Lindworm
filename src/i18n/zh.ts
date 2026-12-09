@@ -19,6 +19,7 @@ export const zh: Record<string, string> = {
   Pallet: '托盘',
   Container: '集装箱',
   Live: '实时',
+  Demo: '演示',
   Paused: '已暂停',
   Offline: '已断开',
   Connecting: '连接中',
@@ -79,6 +80,7 @@ export const zh: Record<string, string> = {
   '{n} inbound · {scope}': '在途 {n} 辆 · {scope}',
   'last 30 days · {scope}': '近 30 天 · {scope}',
   '{n} sites': '{n} 个站点',
+  'Change since {time}': '自 {time} 以来的变化',
 
   // 场景里的站点卡片
   '{pct}% full': '库容 {pct}%',
@@ -118,6 +120,9 @@ export const zh: Record<string, string> = {
   'Stop following': '停止跟随',
   Close: '关闭',
   Operational: '运行正常',
+  'Needs attention': '需要关注',
+  'Action needed': '需要处理',
+  'Status unknown': '状态未知',
   '{a} docked · {b} arriving · {c} staged': '靠泊 {a} · 到达中 {b} · 备货 {c}',
   '{a} docked · {b} arriving · {c} forklifts out': '靠泊 {a} · 到达中 {b} · 作业叉车 {c}',
   'Truck bays': '装卸车位',
@@ -132,7 +137,6 @@ export const zh: Record<string, string> = {
   'Low Stock': '库存偏低',
   'Forklift fleet': '叉车车队',
   '{a}/{b} working': '作业中 {a}/{b}',
-  'Automation status': '自动化状态',
   'Network · {n} sites': '网络 · {n} 个站点',
   'Northern New Jersey · click a site to open it': '新泽西北部 · 点击站点进入',
   Sites: '站点',

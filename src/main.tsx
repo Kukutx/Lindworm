@@ -15,6 +15,7 @@ import { display, measureRefreshRate } from './scene/quality'
 import { httpFeed } from './sim/feeds'
 import { resetHistory, seedHistory } from './sim/history'
 import { createLiveSource, setWorldSource, worldSource } from './sim/source'
+import { resetTrend } from './sim/trend'
 import { resetWorld, world } from './sim/world'
 import { useStore } from './store/useStore'
 
@@ -39,6 +40,7 @@ async function boot() {
     enableSites(enabled)
     resetWorld()
     resetHistory()
+    resetTrend()
     resetAlerts()
   }
 

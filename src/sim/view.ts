@@ -13,6 +13,8 @@ export const fmtClock = (minutes: number) => {
   return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
 }
 export const fmtInt = (n: number) => Math.round(n).toLocaleString('en-US')
+/** "+12", "−3", "+0.4%": the sign always shown, with a true minus sign. */
+export const fmtChange = (n: number, digits = 0, unit = '') => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toFixed(digits)}${unit}`
 
 /* ---------------------------------------------------------------- */
 /*  Trucks                                                            */

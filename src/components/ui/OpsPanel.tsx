@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { CARRIERS } from '../../data/catalog'
 import { has } from '../../app/config'
 import { t } from '../../i18n'
-import { dockLabel, dockStatus, dockTruck, forkliftActivity, forkliftStatus, siteStats, truckMinutesLeft, truckStatus, type Status } from '../../sim/view'
+import { dockLabel, dockStatus, dockSummary, dockTruck, forkliftActivity, forkliftStatus, siteStats, truckMinutesLeft, truckStatus, type Status } from '../../sim/view'
 import { useStore, useTick, type OpsTab } from '../../store/useStore'
 import type { EntityRef, Truck } from '../../types'
 import { DockTimeline } from './DockTimeline'
@@ -26,7 +26,7 @@ function Line({ to, head, sub, children, status, tail }: { to: EntityRef; head: 
       onPointerEnter={() => setHover(to)}
       onPointerLeave={() => setHover(null)}
     >
-      <span className="w-[58px] shrink-0 leading-none">
+      <span className="w-[70px] shrink-0 leading-none">
         <span className="tnum block truncate text-[11.5px] font-bold text-ink">{head}</span>
         <span className="mt-[2px] block truncate text-[9.5px] text-mute">{sub}</span>
       </span>
@@ -97,27 +97,26 @@ export function OpsPanel() {
         {tab === 'docks' && (
           <>
             {s.docks.map((d) => {
+              // The same state the bay's own card and label give: a truck on its way has booked it.
               const tr = dockTruck(d)
-              const here = tr && (tr.phase === 'working' || tr.phase === 'docking') ? tr : undefined
-              const status: Status = here ? dockStatus(d) : d.closed ? { label: t('Closed'), tone: 'red' } : { label: t('Available'), tone: 'grey' }
               return (
                 <Line
                   key={d.id}
                   to={{ kind: 'dock', id: d.id }}
                   head={d.label}
                   sub={d.siteId}
-                  status={status}
-                  tail={here?.phase === 'working' ? <Progress value={here.done / here.total} text={`${here.done}/${here.total}`} /> : here ? t('docking') : null}
+                  status={dockStatus(d)}
+                  tail={!tr ? null : tr.phase === 'working' ? <Progress value={tr.done / tr.total} text={`${tr.done}/${tr.total}`} /> : tr.phase === 'docking' ? t('docking') : minutes(tr)}
                 >
-                  {here ? (
+                  {tr ? (
                     <>
-                      <Dot color={CARRIERS[here.carrier].color} />
+                      <Dot color={CARRIERS[tr.carrier].color} />
                       <span className="truncate text-ink">
-                        {here.id} · {CARRIERS[here.carrier].name}
+                        {tr.id} · {CARRIERS[tr.carrier].name}
                       </span>
                     </>
                   ) : (
-                    <span className="text-mute">{d.closed ? t('Closed to new trucks') : t('No truck assigned')}</span>
+                    <span className="text-mute">{dockSummary(d)}</span>
                   )}
                 </Line>
               )
