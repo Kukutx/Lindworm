@@ -60,7 +60,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   still booked, which the line beside it names. Booked and arriving are blue, the plan going ahead, not
   the amber of something to act on. The lamp beside each dock door sits in a dark housing, so its colour
   reads on any wall or trim, in both themes; an idle lamp is dark, and a booked one breathes between half
-  and full colour, so it never passes for an idle one.
+  and full colour, so it never passes for an idle one. A charger's LED sits in a dark bezel, without the
+  green edge that made a free charger look switched on.
 - The built-in simulation is labelled "Demo", in the brand's colour rather than the green of a live link,
   and the alerts header says "demo"; "Live" is kept for a backend.
 - The account chip and the "Automation status" button, which did nothing, are no longer buttons.
