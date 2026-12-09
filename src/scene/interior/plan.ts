@@ -210,4 +210,14 @@ export function planInterior(siteId: SiteId, docks: { id: string; label: string;
  * How many slots a zone shows as full. A product running low leaves its racks
  * visibly thin; otherwise the hall is as full as the site is.
  */
+/** Which product owns which stretch of racking: shares of the hall in proportion to the units held, as running totals from 0 to 1. */
+export function stockZones<T extends { units: number }>(inventory: readonly T[]) {
+  const total = inventory.reduce((a, i) => a + i.units, 0) || 1
+  let edge = 0
+  return inventory.map((item) => ({ upTo: (edge += item.units / total), item }))
+}
+
+/** The zone a slot's share of the hall falls in; none when no product is known (a backend may report only ones this build cannot draw). */
+export const zoneAt = <Z extends { upTo: number }>(zones: readonly Z[], share: number): Z | undefined => zones.find((z) => share <= z.upTo) ?? zones[zones.length - 1]
+
 export const zoneFill = (siteFill: number, low: boolean) => Math.max(0, Math.min(0.97, siteFill * (low ? 0.36 : 1.1)))

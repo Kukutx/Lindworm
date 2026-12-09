@@ -1,21 +1,8 @@
 import { CircleAlert, RotateCw } from 'lucide-react'
 import { Component, useEffect, useState, type ErrorInfo, type ReactNode } from 'react'
 import { t } from '../../i18n'
+import { webgl2Available } from '../../scene/capability'
 import { useLang, useStore } from '../../store/useStore'
-
-/** Can this browser draw the scene at all? Asked once, on a throwaway canvas. */
-function webglAvailable(): boolean {
-  try {
-    const canvas = document.createElement('canvas')
-    const gl = canvas.getContext('webgl2') ?? canvas.getContext('webgl')
-    if (!gl) return false
-    // Hand the context straight back: browsers allow only a few at a time.
-    gl.getExtension('WEBGL_lose_context')?.loseContext()
-    return true
-  } catch {
-    return false
-  }
-}
 
 function Notice({ title, detail, onRetry }: { title: string; detail: string; onRetry?: () => void }) {
   return (
@@ -77,7 +64,7 @@ class Boundary extends Component<BoundaryProps, { error: Error | null }> {
  */
 export function SceneGuard({ children }: { children: ReactNode }) {
   useLang()
-  const [available] = useState(webglAvailable)
+  const [available] = useState(() => webgl2Available())
   const [attempt, setAttempt] = useState(0)
   const graphics = useStore((s) => s.graphics)
   // A host asking for the state should hear it too.
@@ -93,7 +80,7 @@ export function SceneGuard({ children }: { children: ReactNode }) {
       <Boundary
         key={attempt}
         onRetry={() => {
-          useStore.setState({ graphics: 'ok' })
+          useStore.getState().recoverScene()
           setAttempt((n) => n + 1)
         }}
       >

@@ -64,6 +64,8 @@ interface UIState {
   setProjection: (projection: Projection) => void
   enterSite: (id: SiteId) => void
   exitSite: () => void
+  /** After the scene failed: graphics marked fine again, and out of any building at once, since its hall may be what failed. */
+  recoverScene: () => void
   setTour: (tour: boolean) => void
   toast: (text: string, tone?: Toast['tone']) => void
   dismissToast: (id: number) => void
@@ -263,6 +265,14 @@ export const useStore = create<UIState>((set, get) => ({
       leaveHall()
       set({ inside: null, selection: null, hover: null, follow: false, veil: false })
     }, 240)
+  },
+
+  recoverScene: () => {
+    if (get().inside) {
+      leaveHall()
+      set({ inside: null, selection: null, hover: null, follow: false })
+    }
+    set({ graphics: 'ok', veil: false })
   },
 
   setTour: (tour) => {

@@ -13,7 +13,7 @@ import { pointCursor } from '../interaction'
 import { Kit } from '../kit'
 import { C, decalMat, mats, tagDecal, trailerDecal } from '../materials'
 import { BOX, FORK_REACH, FORK_TRAVEL, forkliftBodyGeo, forkliftForksGeo, palletGeo, trailerDecalGeo, truckGeo } from '../models'
-import { DOOR, RACK, SERVICE, STAGING, planInterior, zoneFill, type Door, type InteriorPlan } from './plan'
+import { DOOR, RACK, SERVICE, STAGING, planInterior, stockZones, zoneAt, zoneFill, type Door, type InteriorPlan } from './plan'
 
 const WALL = { h: 1.3, t: 0.36, color: '#dde2ee' }
 const LOAD_COLOR: Record<PalletLook, string> = { cardboard: C.tan, blue: '#3f6cf0', white: '#f1f2f6' }
@@ -146,14 +146,13 @@ function Stock({ plan, setLabel }: { plan: InteriorPlan; setLabel: SetLabel }) {
   const live = world.sites[plan.siteId]
   const fill = live.stock / live.capacity
   // Which product owns which stretch of racking: shares of the hall in proportion to units held.
-  const zones = useMemo(() => {
-    const total = live.inventory.reduce((a, i) => a + i.units, 0) || 1
-    let edge = 0
-    return live.inventory.map((item) => ({ upTo: (edge += item.units / total), item }))
+  const zones = useMemo(
+    () => stockZones(live.inventory),
     // re-zone only when the product mix itself changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [live.inventory.map((i) => `${i.product}:${Math.round(i.units / 50)}`).join()])
-  const zoneOf = (share: number) => zones.find((z) => share <= z.upTo) ?? zones[zones.length - 1]
+    [live.inventory.map((i) => `${i.product}:${Math.round(i.units / 50)}`).join()],
+  )
+  const zoneOf = (share: number) => zoneAt(zones, share)
   // Re-pack only when the stock picture has actually changed.
   const key = `${Math.round(fill * 500)}|${live.inventory.map((i) => i.status).join()}`
 
@@ -162,12 +161,13 @@ function Stock({ plan, setLabel }: { plan: InteriorPlan; setLabel: SetLabel }) {
     if (!m) return
     const room = RACK.level - 0.3
     plan.slots.forEach((slot, i) => {
-      const zone = zoneOf(slot.share)
-      const full = slot.rank < zoneFill(fill, zone.item.status === 'Low Stock')
+      // With no product this build knows, the racks still show how full the hall is, in plain cartons.
+      const item = zoneOf(slot.share)?.item
+      const full = slot.rank < zoneFill(fill, item?.status === 'Low Stock')
       _m.compose(_p.set(slot.x, slot.y, slot.z), _q.identity(), full ? _s.set(1, slot.tall * room, 1) : _s.set(0, 0, 0))
       m.setMatrixAt(i, _m)
       // a little variation from carton to carton
-      m.setColorAt(i, _c.set(LOAD_COLOR[PRODUCTS[zone.item.product as ProductKey].look]).multiplyScalar(0.93 + slot.tall * 0.12))
+      m.setColorAt(i, _c.set(LOAD_COLOR[item ? PRODUCTS[item.product as ProductKey].look : 'cardboard']).multiplyScalar(0.93 + slot.tall * 0.12))
     })
     m.instanceMatrix.needsUpdate = true
     if (m.instanceColor) m.instanceColor.needsUpdate = true
@@ -178,8 +178,8 @@ function Stock({ plan, setLabel }: { plan: InteriorPlan; setLabel: SetLabel }) {
 
   const describe = (e: ThreeEvent<PointerEvent>): Label | null => {
     const slot = e.instanceId === undefined ? undefined : plan.slots[e.instanceId]
-    if (!slot) return null
-    const { item } = zoneOf(slot.share)
+    const item = slot && zoneOf(slot.share)?.item
+    if (!slot || !item) return null
     const row = plan.rows[slot.row]
     const height = RACK.first + plan.spec.levels * RACK.level
     return { x: row.x, y: height + 0.5, z: slot.z, title: productName(item.product as ProductKey), sub: `${t('{n} units', { n: fmtInt(item.units) })} · ${t(item.status)}` }
