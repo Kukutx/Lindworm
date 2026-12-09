@@ -39,30 +39,43 @@ describe('picking inside a hall', () => {
     vi.unstubAllGlobals()
   })
 
-  const pickForklift = async (width: number, height: number) => {
+  const inHall = async (width: number, height: number) => {
     vi.useFakeTimers()
     vi.stubGlobal('window', { innerWidth: width, innerHeight: height })
     vi.resetModules()
     const { useStore } = await import('./useStore')
-    const { cam } = await import('../scene/camera')
+    const { cam, panelShift } = await import('../scene/camera')
     const { world } = await import('../sim/world')
     useStore.getState().enterSite('WH-01')
     await vi.advanceTimersByTimeAsync(300)
-    const before = { x: cam.gx, z: cam.gz }
-    const forklift = world.forklifts.find((f) => f.siteId === 'WH-01')!
-    useStore.getState().select({ kind: 'forklift', id: forklift.id })
-    expect(useStore.getState().selection).toEqual({ kind: 'forklift', id: forklift.id })
-    return { before, after: { x: cam.gx, z: cam.gz } }
+    // The reader has panned away from the middle of the hall.
+    cam.gx += 12
+    cam.gz -= 5
+    const forklifts = world.forklifts.filter((f) => f.siteId === 'WH-01')
+    const pick = (i: number) => useStore.getState().select({ kind: 'forklift', id: forklifts[i].id })
+    const at = () => ({ x: cam.gx, z: cam.gz })
+    return { useStore, at, pick, shift: panelShift(undefined, true) }
   }
 
-  it('on a phone, moves the hall up above the sheet that opens on it', async () => {
-    const { before, after } = await pickForklift(390, 844)
-    expect(after).not.toEqual(before)
+  it('on a phone, moves what is in view up above the sheet, once, and back down when cleared', async () => {
+    const { useStore, at, pick, shift } = await inHall(390, 844)
+    const before = at()
+    pick(0)
+    expect(useStore.getState().selection?.kind).toBe('forklift')
+    expect(at().x - before.x).toBeCloseTo(shift[0])
+    expect(at().z - before.z).toBeCloseTo(shift[1])
+    pick(1)
+    expect(at().x - before.x).toBeCloseTo(shift[0])
+    useStore.getState().select(null)
+    expect(at().x).toBeCloseTo(before.x)
+    expect(at().z).toBeCloseTo(before.z)
   })
 
   it('on a desktop, leaves the view where it is', async () => {
-    const { before, after } = await pickForklift(1440, 900)
-    expect(after).toEqual(before)
+    const { at, pick } = await inHall(1440, 900)
+    const before = at()
+    pick(0)
+    expect(at()).toEqual(before)
   })
 })
 

@@ -96,6 +96,19 @@ describe('home and network views on a phone', () => {
     expect((Math.min(...ys) + Math.max(...ys)) / 2).toBeCloseTo((PHONE_TOP + h - PHONE_PEEK) / 2 + 20, 3)
   })
 
+  it('stays a network view however few sites there are, within the zoom the rig allows', async () => {
+    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const { OVERVIEW_LEAVE, ZOOM_MIN, overviewFrame } = await import('./camera')
+    for (const [w, h] of [[390, 844], [599, 900], [560, 320]]) {
+      vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
+      for (const ids of [[SITE_ORDER[0]], [SITE_ORDER[1], SITE_ORDER[4]], SITE_ORDER]) {
+        const { zoom } = overviewFrame(ids.map((id) => SITES[id]))
+        expect(zoom).toBeLessThan(OVERVIEW_LEAVE)
+        expect(zoom).toBeGreaterThanOrEqual(ZOOM_MIN - 1e-9)
+      }
+    }
+  })
+
   it('keeps the desktop views as they were set', async () => {
     const { SITES, SITE_ORDER } = await import('../data/sites')
     const { HOME_AZIMUTH, OVERVIEW, overviewFrame, siteFrame } = await import('./camera')

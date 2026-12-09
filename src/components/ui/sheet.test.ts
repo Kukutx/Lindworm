@@ -39,6 +39,9 @@ describe('the phone sheet', () => {
     expect(pulledClosed(PULL + 1)).toBe(true)
     expect(pulledClosed(PULL)).toBe(false)
     expect(pulledClosed(-200)).toBe(false)
+    expect(pulledClosed(PULL + 10, PULL + 20)).toBe(false)
+    expect(pulledClosed(PULL + 10, -(PULL + 20))).toBe(false)
+    expect(pulledClosed(PULL + 10, PULL)).toBe(true)
   })
 
   it('opens on another tab, and opens or collapses on the one already showing', () => {

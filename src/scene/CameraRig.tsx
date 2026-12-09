@@ -5,7 +5,7 @@ import { SITES, SITE_ORDER } from '../data/sites'
 import { poseOf, type Pose } from '../sim/view'
 import { reducedMotion } from '../app/motion'
 import { useStore } from '../store/useStore'
-import { ELEVATION, FOV, ZOOM_MAX, ZOOM_MIN, cam, frameScale, panBy, panelShift, zoomBy } from './camera'
+import { ELEVATION, FOV, OVERVIEW_LEAVE, ZOOM_MAX, ZOOM_MIN, cam, frameScale, panBy, panelShift, zoomBy } from './camera'
 import { registerCanvas, syncCursor } from './interaction'
 import { TIERS } from './quality'
 import { LOOKS } from './theme'
@@ -260,7 +260,7 @@ export function CameraRig() {
       if (cam.bounds) return
       if (!cam.dragging && Math.abs(cam.gx - cam.x) + Math.abs(cam.gz - cam.z) > 6) return
       if (st.overview) {
-        if (cam.zoom > 7.5) useStore.setState({ overview: false })
+        if (cam.zoom > OVERVIEW_LEAVE) useStore.setState({ overview: false })
         return
       }
       let best = st.activeSite

@@ -1,4 +1,5 @@
 import { PHONE_PEEK, PHONE_TOP, isPhoneWidth, phoneLift, uiScale } from '../app/layout'
+import { TRUCK } from '../data/sites'
 import type { EntityRef } from '../types'
 
 /** Isometric rig constants. Elevation is fixed so the scene can never flip. */
@@ -8,6 +9,8 @@ export const HOME_AZIMUTH = (52 * Math.PI) / 180
 export const FOV = 15
 export const ZOOM_MIN = 1.5
 export const ZOOM_MAX = 70
+/** Zoomed in past this, the network view gives way to the site nearest the middle (see CameraRig). */
+export const OVERVIEW_LEAVE = 7.5
 export const OVERVIEW = { x: 0, z: 84, zoom: 4.3 }
 /**
  * Where a building's interior is drawn: its own patch of ground, far from the
@@ -40,7 +43,7 @@ function fitPhone(points: readonly (readonly number[])[], az: number, room: { ac
   const down = points.map(([x, z, y]) => (x * sin + z * cos) * Math.sin(ELEVATION) - y * Math.cos(ELEVATION))
   const span = (v: number[]) => Math.max(1, Math.max(...v) - Math.min(...v))
   const mid = (v: number[]) => (Math.max(...v) + Math.min(...v)) / 2
-  const px = Math.max(0.3, Math.min((w - room.across) / span(across), (h - PHONE_TOP - PHONE_PEEK - room.up) / span(down), most))
+  const px = Math.max(ZOOM_MIN * frameScale(w, h), Math.min((w - room.across) / span(across), (h - PHONE_TOP - PHONE_PEEK - room.up) / span(down), most))
   const below = (PHONE_TOP + h - PHONE_PEEK) / 2 + low - h / 2
   const a = mid(across)
   const t = (mid(down) - below / px) / Math.sin(ELEVATION)
@@ -56,8 +59,8 @@ function fitPhone(points: readonly (readonly number[])[], az: number, room: { ac
 export function overviewFrame(sites: readonly { origin: readonly number[]; labelAt: readonly number[] }[]) {
   if (!isPhoneWidth(window.innerWidth) || !sites.length) return { x: OVERVIEW.x, z: OVERVIEW.z, zoom: overviewZoom(), az: HOME_AZIMUTH }
   const names = sites.map((s) => [s.origin[0] + s.labelAt[0], s.origin[1] + s.labelAt[2], s.labelAt[1]])
-  // A single site is not zoomed in on as if it were the network.
-  return fitPhone(names, HOME_AZIMUTH, { across: 200, up: 80 }, 20, window.innerWidth / 120)
+  // One or two sites are not zoomed in on so far that the view stops being the network's.
+  return fitPhone(names, HOME_AZIMUTH, { across: 200, up: 80 }, 20, 0.9 * OVERVIEW_LEAVE * frameScale(window.innerWidth, window.innerHeight))
 }
 
 interface Framed {
@@ -68,8 +71,6 @@ interface Framed {
   bounds: { c: readonly number[]; s: readonly number[] }
 }
 
-/** Half a parked truck's length and its height, in metres, for framing its bay. */
-const TRUCK = { half: 7.5, high: 4 }
 
 /**
  * A site's home view. The desktop's is set by hand, leaving room for its side
@@ -84,7 +85,8 @@ export function siteFrame(site: Framed, bays: readonly { x: number; z: number; h
   const { c, s } = site.bounds
   const points: number[][] = []
   for (const dx of [-1, 1]) for (const dz of [-1, 1]) for (const y of [0, c[1] + s[1] / 2]) points.push([site.origin[0] + c[0] + (dx * s[0]) / 2, site.origin[1] + c[2] + (dz * s[2]) / 2, y])
-  for (const b of bays) for (const end of [-1, 1]) points.push([b.x + end * TRUCK.half * Math.sin(b.heading), b.z + end * TRUCK.half * Math.cos(b.heading), TRUCK.high])
+  const half = TRUCK.length / 2
+  for (const b of bays) for (const end of [-1, 1]) points.push([b.x + end * half * Math.sin(b.heading), b.z + end * half * Math.cos(b.heading), TRUCK.height])
   return fitPhone(points, az, { across: 32, up: 32 }, 0, site.zoom * frameScale(w, h))
 }
 

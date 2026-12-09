@@ -111,9 +111,16 @@ let toastId = 0
 /** Where the yard camera was when a building was entered, to return to on the way out. */
 let outdoors: { x: number; z: number; zoom: number; az: number } | null = null
 
+/**
+ * Inside a hall on a phone: how far the view was moved up above the sheet for
+ * a selection, so it can move back down when the selection is cleared.
+ */
+let lifted: [number, number] | null = null
+
 /** Puts the camera back out in the yard. */
 function leaveHall() {
   cam.bounds = null
+  lifted = null
   if (!outdoors) return
   cam.gx = cam.x = outdoors.x
   cam.gz = cam.z = outdoors.z
@@ -157,6 +164,9 @@ export const useStore = create<UIState>((set, get) => ({
   select: (ref, fly = true) => {
     if (!ref) {
       cam.follow = null
+      // Inside, on a phone, the view goes back down once the sheet no longer covers it.
+      if (lifted && get().inside) flyTo(cam.gx - lifted[0], cam.gz - lifted[1])
+      lifted = null
       set({ selection: null, follow: false })
       return
     }
@@ -169,9 +179,14 @@ export const useStore = create<UIState>((set, get) => ({
     if (inside) {
       // Something in this building is looked at from where we stand; anything else means stepping out.
       if (site === inside) {
+        const first = !get().selection
         set({ selection: ref, follow: false })
-        // A phone's sheet opens over the lower half: the hall moves up above it, as the Centre button would.
-        if (fly && isPhoneWidth(window.innerWidth)) get().focusSelection()
+        // A phone's sheet opens over the lower half: what is in view moves up above it, from
+        // wherever the reader has panned and zoomed to, once for as long as something is picked.
+        if (fly && first && isPhoneWidth(window.innerWidth)) {
+          lifted = panelShift(undefined, true)
+          flyTo(cam.gx + lifted[0], cam.gz + lifted[1])
+        }
         return
       }
       leaveHall()
@@ -263,6 +278,7 @@ export const useStore = create<UIState>((set, get) => ({
       const hall = HALLS[SITES[id].style]
       const zoom = Math.min((1440 * 0.6) / hall.width, (900 * 0.74) / hall.depth)
       cam.follow = null
+      lifted = null
       cam.bounds = { x0: INDOOR.x - hall.width / 2, x1: INDOOR.x + hall.width / 2, z0: INDOOR.z - hall.depth / 2, z1: INDOOR.z + hall.depth / 2 + 12, zoomMin: zoom * 0.6 }
       cam.gaz = cam.az = HOME_AZIMUTH
       cam.gzoom = cam.zoom = zoom
@@ -325,6 +341,7 @@ export const useStore = create<UIState>((set, get) => ({
     if (get().inside) {
       const [dx, dz] = panelShift(undefined, !!selection)
       flyTo(INDOOR.x + dx, INDOOR.z + 3 + dz)
+      lifted = selection && isPhoneWidth(window.innerWidth) ? [dx, dz] : null
       return
     }
     if (selection && poseOf(selection, pose)) {
