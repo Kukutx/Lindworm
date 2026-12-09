@@ -75,6 +75,8 @@ export function viewUrl(options: EmbedOptions, base: string = typeof location ==
 }
 
 type Pending = { resolve: (value: unknown) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> }
+/** How long one handshake attempt waits for an answer before asking again. */
+const ATTEMPT_MS = 700
 type Handler<K extends keyof BridgeEvents> = (data: BridgeEvents[K]) => void
 
 /**
@@ -129,11 +131,16 @@ export class WareTrackClient {
     const deadline = Date.now() + this.timeout
     for (;;) {
       if (!this.alive) throw new Error('the client was destroyed before the view answered')
+      const asked = Date.now()
       try {
-        await this.request('getState', [], 700)
+        await this.request('getState', [], ATTEMPT_MS)
         return
       } catch {
         if (Date.now() > deadline) throw new Error(`the view at ${this.origin} did not answer within ${this.timeout} ms; is this page's origin one it trusts?`)
+        // A call that fails at once (no window yet, or one that cannot be posted to) must not be
+        // retried at once: that would never let the page's own work run. Wait out the attempt.
+        const rest = Math.min(ATTEMPT_MS - (Date.now() - asked), deadline - Date.now())
+        if (rest > 0) await new Promise((resolve) => setTimeout(resolve, rest))
       }
     }
   }
@@ -148,7 +155,14 @@ export class WareTrackClient {
         reject(new Error(`${method} timed out`))
       }, timeout)
       this.pending.set(id, { resolve, reject, timer })
-      target.postMessage({ waretrack: PROTOCOL, id, method, params }, this.origin)
+      try {
+        target.postMessage({ waretrack: PROTOCOL, id, method, params }, this.origin)
+      } catch (error) {
+        // An origin that cannot be posted to, such as that of a `data:` or `file:` frame.
+        clearTimeout(timer)
+        this.pending.delete(id)
+        reject(error instanceof Error ? error : new Error(String(error)))
+      }
     })
   }
 
