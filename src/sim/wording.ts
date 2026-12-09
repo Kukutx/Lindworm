@@ -123,13 +123,15 @@ export function chargerStatus(c: Charger): Status {
 }
 
 /**
- * How a site is doing, from its own alerts (warnings and worse; a closed bay
- * is a notice, not a problem). Without a site, the whole network. While the
- * link to the backend is down or not yet up, nobody can say.
+ * How a site's operations are doing, from its own alerts (warnings and worse;
+ * a closed bay is a notice, not a problem). Low stock is a reorder task: it
+ * shows on the inventory row and in the bell, and does not turn the site
+ * amber. Without a site, the whole network. While the link to the backend is
+ * down or not yet up, nobody can say.
  */
 export function siteStatus(alerts: readonly Alert[], siteId?: SiteId): Status {
   if (world.link === 'offline' || world.link === 'connecting') return { label: t('Status unknown'), tone: 'grey' }
-  const own = siteId ? alerts.filter((a) => a.siteId === siteId) : alerts
+  const own = alerts.filter((a) => a.code !== 'stock.low' && (!siteId || a.siteId === siteId))
   if (own.some((a) => a.severity === 'critical')) return { label: t('Action needed'), tone: 'red' }
   if (own.some((a) => a.severity === 'warning')) return { label: t('Needs attention'), tone: 'amber' }
   return { label: t('Operational'), tone: 'green' }

@@ -102,6 +102,10 @@ describe('site status', () => {
     // Another site's trouble is not this one's; the network has all of it.
     expect(siteStatus([alert('critical', 'WH-02')], 'WH-01').tone).toBe('green')
     expect(siteStatus([alert('critical', 'WH-02')]).tone).toBe('red')
+    // Low stock is a reorder task shown on the inventory row, not trouble at the site.
+    const low = { ...alert('warning', 'WH-01'), id: 'low:WH-01:helmet', code: 'stock.low' as const }
+    expect(siteStatus([low], 'WH-01')).toEqual({ label: 'Operational', tone: 'green' })
+    expect(siteStatus([low]).tone).toBe('green')
 
     for (const link of ['offline', 'connecting'] as const) {
       world.link = link

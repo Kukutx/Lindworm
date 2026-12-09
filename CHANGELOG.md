@@ -36,8 +36,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The KPI cards show a change only when the view has seen one, over the last hour of the clock, with its
   sign and colour, hidden at zero and with "Change since" in its tooltip. The made-up deltas are gone, and
   the network overview no longer takes the first site's.
-- A site's status comes from its alerts and the link (Operational, Needs attention, Action needed, Status
-  unknown) instead of always "Operational".
+- A site's status comes from its operational alerts and the link (Operational, Needs attention, Action
+  needed, Status unknown) instead of always "Operational". Low stock stays on its inventory row and in the
+  bell, so a site with a product to reorder still reads Operational.
 - A booked bay shows the same state in the ops panel as on its card and label, and the truck on its way is
   listed once; truck ids are no longer cut off.
 - The built-in simulation is labelled "Demo"; "Live" is kept for a backend.

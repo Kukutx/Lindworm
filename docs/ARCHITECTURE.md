@@ -371,7 +371,8 @@ what lets an alert escalate with age. Thresholds are in `ALERT_RULES`.
 Alerts feed the bell in the top bar, the `alerts` array in `getState()` and the bridge's `alerts` event. The
 badge counts warnings and criticals only. A site's status on its card comes from its own alerts and the link
 (`siteStatus()` in `src/sim/wording.ts`): Operational, Needs attention (a warning), Action needed (a
-critical), or Status unknown while the backend is out of reach.
+critical), or Status unknown while the backend is out of reach. Low stock is left out of it: it is a reorder
+task, shown on the inventory row and in the bell, and every site usually has some.
 
 A deployment can change the thresholds from its config file and add rules of its own with `addAlertRule`.
 A custom rule is called with the world and a `raise` function after the built-in rules; what it raises has
