@@ -1,0 +1,35 @@
+import { has } from '../app/config'
+import { SITE_ORDER } from '../data/sites'
+import { t } from '../i18n'
+import { siteStats } from '../sim/view'
+import { useStore, useTick, type OpsTab } from '../store/useStore'
+import type { Truck } from '../types'
+
+/** The order the trucks tab lists trucks in: at a bay first, not yet here last. */
+const ORDER: Record<Truck['phase'], number> = { working: 0, docking: 1, gate: 2, enroute: 3, departing: 4, scheduled: 5 }
+
+/** The docks, forklifts and trucks of the active site, or of every site in the network overview, and the panel's tabs. */
+export function useOps() {
+  useTick()
+  const active = useStore((s) => s.activeSite)
+  const overview = useStore((s) => s.overview)
+  const sites = (overview ? SITE_ORDER : [active]).map(siteStats)
+  const s = {
+    docks: sites.flatMap((x) => x.docks),
+    forklifts: sites.flatMap((x) => x.forklifts),
+    trucks: sites.flatMap((x) => x.trucks),
+    busy: sites.reduce((n, x) => n + x.busy, 0),
+    working: sites.reduce((n, x) => n + x.working, 0),
+    place: overview ? t('{n} sites', { n: sites.length }) : sites[0].site.name,
+  }
+  const tabs: { key: OpsTab; label: string; count: string }[] = [
+    { key: 'docks', label: t('Docks'), count: `${s.busy}/${s.docks.length}` },
+    { key: 'forklifts', label: t('Forklifts'), count: `${s.working}/${s.forklifts.length}` },
+    { key: 'trucks', label: t('Trucks'), count: String(s.trucks.length) },
+    ...(has('timeline') ? [{ key: 'timeline' as const, label: t('Timeline'), count: '' }] : []),
+  ]
+  const trucks = [...s.trucks].sort((a, b) => ORDER[a.phase] - ORDER[b.phase] || a.id.localeCompare(b.id))
+  return { s, tabs, trucks }
+}
+
+export type Ops = ReturnType<typeof useOps>

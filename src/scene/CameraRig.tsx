@@ -5,7 +5,7 @@ import { SITES, SITE_ORDER } from '../data/sites'
 import { poseOf, type Pose } from '../sim/view'
 import { reducedMotion } from '../app/motion'
 import { useStore } from '../store/useStore'
-import { ELEVATION, FOV, ZOOM_MAX, ZOOM_MIN, cam, panBy, panelShift, zoomBy } from './camera'
+import { ELEVATION, FOV, ZOOM_MAX, ZOOM_MIN, cam, frameScale, panBy, panelShift, zoomBy } from './camera'
 import { registerCanvas, syncCursor } from './interaction'
 import { TIERS } from './quality'
 import { LOOKS } from './theme'
@@ -157,8 +157,7 @@ export function CameraRig() {
 
   useFrame(({ camera, size, scene }, dtRaw) => {
     const dt = Math.min(dtRaw, 0.1)
-    // Framing is tuned for 1440 x 900; tall, narrow windows borrow some height.
-    cam.scale = Math.max(size.width / 1440, Math.min(size.height / 900, size.width / 1000))
+    cam.scale = frameScale(size.width, size.height)
 
     if (cam.follow && poseOf(cam.follow, pose)) {
       const [dx, dz] = panelShift()

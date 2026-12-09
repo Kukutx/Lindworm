@@ -42,6 +42,19 @@ export const zh: Record<string, string> = {
   'Switch to the light theme': '切换到浅色主题',
   'Switch to the dark theme': '切换到深色主题',
 
+  // 手机布局
+  More: '更多',
+  'Close search': '关闭搜索',
+  Theme: '主题',
+  Light: '浅色',
+  Dark: '深色',
+  'Tour every site': '自动巡视各站点',
+  'Stop the tour': '停止巡视',
+  Inside: '室内',
+  Network: '全网',
+  'Show more': '展开',
+  'Show less': '收起',
+
   // 快捷键
   'Keyboard shortcuts': '键盘快捷键',
   Pan: '平移',

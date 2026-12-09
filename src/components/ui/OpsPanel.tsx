@@ -2,18 +2,15 @@ import { motion } from 'framer-motion'
 import { ChevronRight } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { CARRIERS } from '../../data/catalog'
-import { has } from '../../app/config'
-import { SITE_ORDER } from '../../data/sites'
 import { t } from '../../i18n'
-import { dockLabel, dockStatus, dockSummary, dockTruck, forkliftActivity, forkliftStatus, siteStats, truckMinutesLeft, truckStatus, type Status } from '../../sim/view'
-import { useStore, useTick, type OpsTab } from '../../store/useStore'
+import { dockLabel, dockStatus, dockSummary, dockTruck, forkliftActivity, forkliftStatus, truckMinutesLeft, truckStatus, type Status } from '../../sim/view'
+import { useStore, type OpsTab } from '../../store/useStore'
 import type { EntityRef, Truck } from '../../types'
+import { useOps, type Ops } from '../../hooks/useOps'
 import { DockTimeline } from './DockTimeline'
 import { DockGlyph } from './icons'
 import { cx } from './cx'
 import { Bar, Chip } from './primitives'
-
-const ORDER: Record<Truck['phase'], number> = { working: 0, docking: 1, gate: 2, enroute: 3, departing: 4, scheduled: 5 }
 
 function Line({ to, head, sub, children, status, tail }: { to: EntityRef; head: string; sub: string; children: ReactNode; status: Status; tail: ReactNode }) {
   const select = useStore((s) => s.select)
@@ -22,26 +19,28 @@ function Line({ to, head, sub, children, status, tail }: { to: EntityRef; head: 
   const on = selection?.kind === to.kind && selection.id === to.id
   return (
     <button
-      className={cx('flex h-[32px] w-full shrink-0 items-center gap-[8px] border-b border-line pr-[2px] pl-[6px] text-left transition-colors last:border-b-0', on ? 'bg-brand-50' : 'hover:bg-hover')}
+      className={cx('flex h-[32px] w-full shrink-0 items-center gap-[8px] border-b border-line pr-[2px] pl-[6px] text-left transition-colors last:border-b-0 @max-[600px]:h-[50px] @max-[600px]:pl-[4px]', on ? 'bg-brand-50' : 'hover:bg-hover')}
       onClick={() => select(to)}
       onPointerEnter={() => setHover(to)}
       onPointerLeave={() => setHover(null)}
     >
-      <span className="w-[70px] shrink-0 leading-none">
-        <span className="tnum block truncate text-[11.5px] font-bold text-ink">{head}</span>
-        <span className="mt-[2px] block truncate text-[9.5px] text-mute">{sub}</span>
+      <span className="w-[70px] shrink-0 leading-none @max-[600px]:w-[66px]">
+        <span className="tnum block truncate text-[11.5px] font-bold text-ink @max-[600px]:text-[12.5px]">{head}</span>
+        <span className="mt-[2px] block truncate text-[9.5px] text-mute @max-[600px]:mt-[4px] @max-[600px]:text-[10.5px]">{sub}</span>
       </span>
-      <span className="tnum flex min-w-0 flex-1 items-center gap-[7px] truncate text-[11.5px] text-ink-2">{children}</span>
+      <span className="tnum flex min-w-0 flex-1 items-center gap-[7px] truncate text-[11.5px] text-ink-2 @max-[600px]:text-[12px]">{children}</span>
       <Chip tone={status.tone} className="w-[70px] shrink-0 !px-0">
         {status.label}
       </Chip>
-      <span className="tnum w-[56px] shrink-0 pl-[8px] text-[10.5px] text-ink-2">{tail}</span>
-      <ChevronRight size={14} strokeWidth={2.3} className="shrink-0 text-ink" />
+      <span className="tnum w-[56px] shrink-0 pl-[8px] text-[10.5px] text-ink-2 @max-[600px]:w-[50px] @max-[600px]:pl-[6px] @max-[600px]:text-[11px]">{tail}</span>
+      {/* A phone's rows are plainly tappable; the room goes to the text. */}
+      <ChevronRight size={14} strokeWidth={2.3} className="shrink-0 text-ink @max-[600px]:hidden" />
     </button>
   )
 }
 
-const Dot = ({ color }: { color: string }) => <span className="h-[6px] w-[6px] shrink-0 rounded-full" style={{ background: color }} />
+// The narrowest phones keep the room for the truck's id.
+const Dot = ({ color }: { color: string }) => <span className="h-[6px] w-[6px] shrink-0 rounded-full @max-[360px]:hidden" style={{ background: color }} />
 
 function Progress({ value, text }: { value: number; text: string }) {
   return (
@@ -54,29 +53,82 @@ function Progress({ value, text }: { value: number; text: string }) {
 
 const minutes = (tr: Truck) => t('{n} min', { n: truckMinutesLeft(tr) })
 
+/** The rows of one tab. */
+export function OpsList({ tab, ops: { s, trucks } }: { tab: OpsTab; ops: Ops }) {
+  return (
+    <>
+      {tab === 'docks' && (
+        <>
+          {s.docks.map((d) => {
+            // The same state the bay's own card and label give: a truck on its way has booked it.
+            const tr = dockTruck(d)
+            return (
+              <Line
+                key={d.id}
+                to={{ kind: 'dock', id: d.id }}
+                head={d.label}
+                sub={d.siteId}
+                status={dockStatus(d)}
+                tail={!tr || tr.phase === 'docking' ? null : tr.phase === 'working' ? <Progress value={tr.done / tr.total} text={`${tr.done}/${tr.total}`} /> : minutes(tr)}
+              >
+                {tr ? (
+                  <>
+                    <Dot color={CARRIERS[tr.carrier].color} />
+                    <span className="truncate text-ink">
+                      {tr.id}
+                      <span className="@max-[360px]:hidden"> · {CARRIERS[tr.carrier].name}</span>
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-mute">{dockSummary(d)}</span>
+                )}
+              </Line>
+            )
+          })}
+        </>
+      )}
+
+      {tab === 'timeline' && <DockTimeline docks={s.docks} />}
+
+      {tab === 'forklifts' &&
+        s.forklifts.map((f) => (
+          <Line key={f.id} to={{ kind: 'forklift', id: f.id }} head={f.id} sub={f.siteId} status={forkliftStatus(f)} tail={<Progress value={f.battery / 100} text={`${Math.round(f.battery)}%`} />}>
+            <span className="truncate text-ink">{forkliftActivity(f)}</span>
+          </Line>
+        ))}
+
+      {tab === 'trucks' &&
+        (trucks.length ? (
+          trucks.map((tr) => (
+            <Line
+              key={tr.id}
+              to={{ kind: 'truck', id: tr.id }}
+              head={tr.id}
+              sub={CARRIERS[tr.carrier].name}
+              status={truckStatus(tr)}
+              tail={
+                // The chip names the state; this column holds a measure, and docking or leaving has none.
+                tr.phase === 'working' ? <Progress value={tr.done / tr.total} text={`${tr.done}/${tr.total}`} /> : tr.phase === 'docking' || tr.phase === 'departing' ? null : minutes(tr)
+              }
+            >
+              <Dot color={CARRIERS[tr.carrier].color} />
+              <span className="truncate text-ink">
+                {tr.phase === 'working' || tr.phase === 'docking' ? `${tr.siteId} · ${dockLabel(tr)}` : tr.phase === 'departing' ? t('From {site}', { site: tr.siteId }) : t('To {site}', { site: tr.siteId })}
+              </span>
+            </Line>
+          ))
+        ) : (
+          <div className="grid h-[64px] place-items-center text-[11.5px] text-mute @max-[600px]:text-[12.5px]">{t('No trucks on site right now')}</div>
+        ))}
+    </>
+  )
+}
+
 /** Bottom-right: docks, forklifts and trucks of the active site, or of every site in the network overview. */
 export function OpsPanel() {
-  useTick()
-  const active = useStore((s) => s.activeSite)
-  const overview = useStore((s) => s.overview)
+  const ops = useOps()
   const tab = useStore((s) => s.tab)
   const setTab = useStore((s) => s.setTab)
-  const sites = (overview ? SITE_ORDER : [active]).map(siteStats)
-  const s = {
-    docks: sites.flatMap((x) => x.docks),
-    forklifts: sites.flatMap((x) => x.forklifts),
-    trucks: sites.flatMap((x) => x.trucks),
-    busy: sites.reduce((n, x) => n + x.busy, 0),
-    working: sites.reduce((n, x) => n + x.working, 0),
-    place: overview ? t('{n} sites', { n: sites.length }) : sites[0].site.name,
-  }
-  const tabs: { key: OpsTab; label: string; count: string }[] = [
-    { key: 'docks', label: t('Docks'), count: `${s.busy}/${s.docks.length}` },
-    { key: 'forklifts', label: t('Forklifts'), count: `${s.working}/${s.forklifts.length}` },
-    { key: 'trucks', label: t('Trucks'), count: String(s.trucks.length) },
-    ...(has('timeline') ? [{ key: 'timeline' as const, label: t('Timeline'), count: '' }] : []),
-  ]
-  const trucks = [...s.trucks].sort((a, b) => ORDER[a.phase] - ORDER[b.phase] || a.id.localeCompare(b.id))
 
   return (
     <motion.div
@@ -88,7 +140,7 @@ export function OpsPanel() {
       <div className="flex items-center gap-[9px] pb-[7px]">
         <DockGlyph />
         <div className="flex rounded-[9px] bg-seg p-[2px]">
-          {tabs.map((item) => (
+          {ops.tabs.map((item) => (
             <button
               key={item.key}
               onClick={() => setTab(item.key)}
@@ -99,72 +151,11 @@ export function OpsPanel() {
             </button>
           ))}
         </div>
-        <span className="ml-auto truncate pr-[6px] text-[11px] text-ink-2">{s.place}</span>
+        <span className="ml-auto truncate pr-[6px] text-[11px] text-ink-2">{ops.s.place}</span>
       </div>
 
       <div className="thin-scroll flex max-h-[128px] flex-col overflow-y-auto">
-        {tab === 'docks' && (
-          <>
-            {s.docks.map((d) => {
-              // The same state the bay's own card and label give: a truck on its way has booked it.
-              const tr = dockTruck(d)
-              return (
-                <Line
-                  key={d.id}
-                  to={{ kind: 'dock', id: d.id }}
-                  head={d.label}
-                  sub={d.siteId}
-                  status={dockStatus(d)}
-                  tail={!tr || tr.phase === 'docking' ? null : tr.phase === 'working' ? <Progress value={tr.done / tr.total} text={`${tr.done}/${tr.total}`} /> : minutes(tr)}
-                >
-                  {tr ? (
-                    <>
-                      <Dot color={CARRIERS[tr.carrier].color} />
-                      <span className="truncate text-ink">
-                        {tr.id} · {CARRIERS[tr.carrier].name}
-                      </span>
-                    </>
-                  ) : (
-                    <span className="text-mute">{dockSummary(d)}</span>
-                  )}
-                </Line>
-              )
-            })}
-          </>
-        )}
-
-        {tab === 'timeline' && <DockTimeline docks={s.docks} />}
-
-        {tab === 'forklifts' &&
-          s.forklifts.map((f) => (
-            <Line key={f.id} to={{ kind: 'forklift', id: f.id }} head={f.id} sub={f.siteId} status={forkliftStatus(f)} tail={<Progress value={f.battery / 100} text={`${Math.round(f.battery)}%`} />}>
-              <span className="truncate text-ink">{forkliftActivity(f)}</span>
-            </Line>
-          ))}
-
-        {tab === 'trucks' &&
-          (trucks.length ? (
-            trucks.map((tr) => (
-              <Line
-                key={tr.id}
-                to={{ kind: 'truck', id: tr.id }}
-                head={tr.id}
-                sub={CARRIERS[tr.carrier].name}
-                status={truckStatus(tr)}
-                tail={
-                  // The chip names the state; this column holds a measure, and docking or leaving has none.
-                  tr.phase === 'working' ? <Progress value={tr.done / tr.total} text={`${tr.done}/${tr.total}`} /> : tr.phase === 'docking' || tr.phase === 'departing' ? null : minutes(tr)
-                }
-              >
-                <Dot color={CARRIERS[tr.carrier].color} />
-                <span className="truncate text-ink">
-                  {tr.phase === 'working' || tr.phase === 'docking' ? `${tr.siteId} · ${dockLabel(tr)}` : tr.phase === 'departing' ? t('From {site}', { site: tr.siteId }) : t('To {site}', { site: tr.siteId })}
-                </span>
-              </Line>
-            ))
-          ) : (
-            <div className="grid h-[64px] place-items-center text-[11.5px] text-mute">{t('No trucks on site right now')}</div>
-          ))}
+        <OpsList tab={tab} ops={ops} />
       </div>
     </motion.div>
   )

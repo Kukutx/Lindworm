@@ -5,14 +5,16 @@ import { worldSource } from '../../sim/source'
 import { world } from '../../sim/world'
 import { useStore, useTick, type SimSpeed } from '../../store/useStore'
 import { cx } from './cx'
+import { Segmented } from './primitives'
 
 const RATES: SimSpeed[] = [1, 2, 4]
 
 /**
  * The clock and where its time comes from: the demo simulation (which can be
  * paused or run fast) or a backend (which shows the state of the connection).
+ * `menu`: laid out for the phone's More menu, with controls sized for a finger.
  */
-export function SimClock() {
+export function SimClock({ menu = false }: { menu?: boolean }) {
   useTick()
   const speed = useStore((s) => s.speed)
   const setSpeed = useStore((s) => s.setSpeed)
@@ -24,36 +26,61 @@ export function SimClock() {
   // "Live" only for a backend's real state: the built-in simulation says what it is.
   const label = paused ? t('Paused') : link === 'offline' ? t('Offline') : link === 'connecting' ? t('Connecting') : live ? t('Live') : t('Demo')
 
+  const pill = (
+    <div
+      title={live ? t('Following the operations backend') : t('Built-in demo simulation')}
+      className={cx(
+        'flex h-[28px] items-center gap-[7px] rounded-full pr-[11px] pl-[10px] transition-colors',
+        tone === 'ok' && 'bg-ok-bg',
+        tone === 'demo' && 'bg-brand-50',
+        tone === 'idle' && 'bg-seg',
+        tone === 'wait' && 'bg-warn-bg',
+        tone === 'down' && 'bg-bad-bg',
+      )}
+    >
+      <span
+        className={cx(
+          'h-[7px] w-[7px] rounded-full',
+          tone === 'ok' && 'live-dot bg-ok text-ok',
+          tone === 'demo' && 'bg-brand',
+          tone === 'idle' && 'bg-faint',
+          tone === 'wait' && 'live-dot bg-warn text-warn',
+          tone === 'down' && 'bg-bad',
+        )}
+      />
+      <span
+        className={cx('text-[12px] font-semibold', tone === 'ok' && 'text-ok-ink', tone === 'demo' && 'text-brand-ink', tone === 'idle' && 'text-mute', tone === 'wait' && 'text-warn-ink', tone === 'down' && 'text-bad-ink')}
+      >
+        {label}
+      </span>
+      <span className="tnum text-[12px] font-semibold text-ink">{fmtClock(world.clock)}</span>
+    </div>
+  )
+
+  if (menu) {
+    return (
+      <div className="flex flex-col items-start gap-[8px]">
+        {pill}
+        {!live && (
+          <div className="w-full">
+            <Segmented
+              label={t('Simulation speed')}
+              value={speed}
+              onChange={setSpeed}
+              options={[
+                { value: 0, label: <Pause size={13} strokeWidth={2.6} fill="currentColor" />, title: t('Pause') },
+                ...RATES.map((r) => ({ value: r, label: `${r}×`, title: t('{n}× speed', { n: r }) })),
+              ]}
+            />
+          </div>
+        )}
+      </div>
+    )
+  }
+
   return (
     <div className="ml-[14px] flex items-center gap-[6px]">
-      <div
-        title={live ? t('Following the operations backend') : t('Built-in demo simulation')}
-        className={cx(
-          'flex h-[28px] items-center gap-[7px] rounded-full pr-[11px] pl-[10px] transition-colors',
-          tone === 'ok' && 'bg-ok-bg',
-          tone === 'demo' && 'bg-brand-50',
-          tone === 'idle' && 'bg-seg',
-          tone === 'wait' && 'bg-warn-bg',
-          tone === 'down' && 'bg-bad-bg',
-        )}
-      >
-        <span
-          className={cx(
-            'h-[7px] w-[7px] rounded-full',
-            tone === 'ok' && 'live-dot bg-ok text-ok',
-            tone === 'demo' && 'bg-brand',
-            tone === 'idle' && 'bg-faint',
-            tone === 'wait' && 'live-dot bg-warn text-warn',
-            tone === 'down' && 'bg-bad',
-          )}
-        />
-        <span
-          className={cx('text-[12px] font-semibold', tone === 'ok' && 'text-ok-ink', tone === 'demo' && 'text-brand-ink', tone === 'idle' && 'text-mute', tone === 'wait' && 'text-warn-ink', tone === 'down' && 'text-bad-ink')}
-        >
-          {label}
-        </span>
-        <span className="tnum text-[12px] font-semibold text-ink">{fmtClock(world.clock)}</span>
-      </div>
+      {pill}
       {!live && (
         <div className="flex h-[28px] items-center rounded-full bg-seg p-[2px] @max-[1180px]:hidden" role="group" aria-label={t('Simulation speed')}>
           <button

@@ -7,6 +7,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- A layout for phones (windows narrower than 600 px), which are no longer shown a shrunken desktop. The top
+  bar keeps the logo, the site picker, search, notifications and a "More" menu holding the clock with pause
+  and speed, the theme, the language, the tour and who is signed in. The KPIs are one row of three cards,
+  the camera controls are zoom and reset, and the detail card, the operations lists and the shipment
+  tracker share a bottom sheet: collapsed it shows its tabs, a tap or a swipe opens it, and a selection
+  opens it on its details while the camera keeps the selection in view above it.
+
 ### Changed
 
 - A truck reversing into its bay is on site, not inbound, for programs too: `StateSummary.sites[].trucksInbound`

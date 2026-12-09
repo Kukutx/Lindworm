@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest'
+import { SWIPE, followSelection, swipeTo, tapTab } from './sheet'
+
+describe('the phone sheet', () => {
+  it('opens on a selection and goes back to how it was once the selection is cleared', () => {
+    // Tapped in the scene with the sheet collapsed: the scene is clear again after.
+    const fromScene = followSelection({ open: false, back: null }, true)
+    expect(fromScene).toEqual({ open: true, back: false })
+    expect(followSelection(fromScene, false)).toEqual({ open: false, back: null })
+
+    // Picked from the open list: back to the list.
+    const fromList = followSelection({ open: true, back: null }, true)
+    expect(fromList).toEqual({ open: true, back: true })
+    expect(followSelection(fromList, false)).toEqual({ open: true, back: null })
+  })
+
+  it('opens again for the next selection, and still goes back to how it was before the first', () => {
+    const first = followSelection({ open: false, back: null }, true)
+    // Collapsed by hand, then something else is picked.
+    const next = followSelection({ ...first, open: false }, true)
+    expect(next).toEqual({ open: true, back: false })
+    expect(followSelection(next, false).open).toBe(false)
+  })
+
+  it('is left alone while nothing is selected', () => {
+    expect(followSelection({ open: true, back: null }, false)).toEqual({ open: true, back: null })
+    expect(followSelection({ open: false, back: null }, false)).toEqual({ open: false, back: null })
+  })
+
+  it('takes a short drag for a tap, and a longer one up or down for open or collapsed', () => {
+    expect(swipeTo(0)).toBeNull()
+    expect(swipeTo(-(SWIPE - 1))).toBeNull()
+    expect(swipeTo(SWIPE - 1)).toBeNull()
+    expect(swipeTo(-SWIPE)).toBe(true)
+    expect(swipeTo(80)).toBe(false)
+  })
+
+  it('opens on another tab, and opens or collapses on the one already showing', () => {
+    expect(tapTab(false, false)).toBe(true)
+    expect(tapTab(true, false)).toBe(true)
+    expect(tapTab(false, true)).toBe(true)
+    expect(tapTab(true, true)).toBe(false)
+  })
+})
