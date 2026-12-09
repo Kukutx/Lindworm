@@ -35,6 +35,7 @@ export const zh: Record<string, string> = {
   Notifications: '通知',
   Activity: '动态',
   'live · all sites': '实时 · 全部站点',
+  'demo · all sites': '演示 · 全部站点',
   Language: '语言',
   Dismiss: '关闭提示',
   'Switch to the light theme': '切换到浅色主题',

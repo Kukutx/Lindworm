@@ -83,12 +83,19 @@ export function truckProgressLine(tr: Truck) {
 /* ---------------------------------------------------------------- */
 /*  Docks, chargers, forklifts                                        */
 /* ---------------------------------------------------------------- */
+/**
+ * A bay's state. A closed bay says so even while a truck booked before it
+ * closed is still on its way or at work; the line beside it names that truck.
+ * Booked and arriving are the plan going ahead, so they are blue, not the
+ * amber of something to act on.
+ */
 export function dockStatus(d: Dock): Status {
+  if (d.closed) return { label: t('Closed'), tone: 'red' }
   const tr = dockTruck(d)
-  if (!tr) return d.closed ? { label: t('Closed'), tone: 'red' } : { label: t('Available'), tone: 'grey' }
+  if (!tr) return { label: t('Available'), tone: 'grey' }
   if (tr.phase === 'working') return truckStatus(tr)
-  if (tr.phase === 'docking') return { label: t('Arriving'), tone: 'amber' }
-  return { label: t('Booked'), tone: 'amber' }
+  if (tr.phase === 'docking') return { label: t('Arriving'), tone: 'blue' }
+  return { label: t('Booked'), tone: 'blue' }
 }
 
 export function dockSummary(d: Dock) {

@@ -25,6 +25,8 @@ describe('what the panels claim', () => {
     const demo = ctx.draw(SimClock)
     expect(demo).toContain('>Demo<')
     expect(demo).not.toContain('>Live<')
+    // Not in the green that means a backend is up.
+    expect(demo).not.toContain('bg-ok-bg')
 
     ctx.setWorldSource({ ...ctx.demoSource, name: 'live', live: true })
     ctx.world.link = 'live'
@@ -39,7 +41,7 @@ describe('what the panels claim', () => {
     const truck = world.trucks.find((t) => t.siteId === site && t.phase === 'enroute')!
     const dock = world.docks.find((d) => d.id === truck.dockId)!
     expect(dock.truckId).toBe(truck.id)
-    expect(dockStatus(dock).label).toBe('Booked')
+    expect(dockStatus(dock)).toEqual({ label: 'Booked', tone: 'blue' })
 
     const html = ctx.draw(OpsPanel)
     const row = html.slice(html.indexOf(`>${dock.label}<`), html.indexOf('</button>', html.indexOf(`>${dock.label}<`)))
@@ -56,6 +58,14 @@ describe('what the panels claim', () => {
       const at = html.indexOf(`>${free.label}<`)
       expect(html.slice(at, html.indexOf('</button>', at))).toContain(dockSummary(free))
     }
+
+    // Closed with a truck still booked: the bay says it is closed, and still names the truck.
+    dock.closed = true
+    expect(dockStatus(dock)).toEqual({ label: 'Closed', tone: 'red' })
+    const closed = ctx.draw(OpsPanel)
+    const closedRow = closed.slice(closed.indexOf(`>${dock.label}<`), closed.indexOf('</button>', closed.indexOf(`>${dock.label}<`)))
+    expect(closedRow).toContain('>Closed<')
+    expect(closedRow).toContain(truck.id)
   })
 
   it('shows who is signed in without a menu that opens nothing', async () => {

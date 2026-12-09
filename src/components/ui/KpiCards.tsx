@@ -9,18 +9,31 @@ import { useStore, useTick } from '../../store/useStore'
 import { cx } from './cx'
 import { ClockGlyph, CubeGlyph, TruckGlyph } from './icons'
 
-/** A change the view has seen itself, with when it was measured from. Nothing at all when there is no change. */
-export function Change({ by, text, since }: { by: number; text: string; since: number }) {
+/**
+ * A change the view has seen itself, with when it was measured from. Nothing
+ * at all when there is no change. `judged` colours it good (up) or bad (down);
+ * stock and trucks go up and down in a normal day, so theirs is left neutral.
+ */
+export function Change({ by, text, since, judged = false }: { by: number; text: string; since: number; judged?: boolean }) {
   if (!by) return null
   const up = by > 0
   const Arrow = up ? ArrowUp : ArrowDown
   const label = t('Change since {time}', { time: fmtClock(since) })
+  const tone = !judged ? 'neutral' : up ? 'good' : 'bad'
   return (
     <span className="flex items-center gap-[4px]" title={label}>
-      <span aria-hidden className={cx('grid h-[15px] w-[15px] place-items-center rounded-full', up ? 'bg-ok-bg text-ok-ink' : 'bg-bad-bg text-bad-ink')}>
+      <span
+        aria-hidden
+        className={cx(
+          'grid h-[15px] w-[15px] place-items-center rounded-full',
+          tone === 'neutral' && 'bg-seg text-ink-2',
+          tone === 'good' && 'bg-ok-bg text-ok-ink',
+          tone === 'bad' && 'bg-bad-bg text-bad-ink',
+        )}
+      >
         <Arrow size={10} strokeWidth={3} />
       </span>
-      <span className={cx('tnum text-[11px] font-semibold', up ? 'text-ok-ink' : 'text-bad-ink')}>
+      <span className={cx('tnum text-[11px] font-semibold', tone === 'neutral' && 'text-ink-2', tone === 'good' && 'text-ok-ink', tone === 'bad' && 'text-bad-ink')}>
         {text}
         <span className="sr-only"> {label}</span>
       </span>
@@ -87,7 +100,7 @@ export function KpiCards() {
         icon={<ClockGlyph />}
         label={t('On-time delivery')}
         value={`${now.onTime.toFixed(1)}%`}
-        change={change && <Change by={change.onTime} text={fmtChange(change.onTime, 1, '%')} since={change.since} />}
+        change={change && <Change by={change.onTime} text={fmtChange(change.onTime, 1, '%')} since={change.since} judged />}
         sub={t('last 30 days · {scope}', { scope })}
       />
     </div>

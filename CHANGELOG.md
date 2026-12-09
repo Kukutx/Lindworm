@@ -43,14 +43,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   on screen; so does a config file that is not valid JSON. A config field of the wrong type is ignored
   instead of stopping start-up.
 - The KPI cards show a change only when the view has seen one, over the last hour of the clock, with its
-  sign and colour, hidden at zero and with "Change since" in its tooltip. The made-up deltas are gone, and
-  the network overview no longer takes the first site's.
+  sign, hidden at zero and with "Change since" in its tooltip. Only on-time delivery is coloured good or
+  bad; stock and trucks on site rise and fall in a normal day, so theirs is neutral. The made-up deltas are
+  gone, and the network overview no longer takes the first site's.
 - A site's status comes from its operational alerts and the link (Operational, Needs attention, Action
   needed, Status unknown) instead of always "Operational". Low stock stays on its inventory row and in the
   bell, so a site with a product to reorder still reads Operational.
 - A booked bay shows the same state in the ops panel as on its card and label, and the truck on its way is
-  listed once; truck ids are no longer cut off.
-- The built-in simulation is labelled "Demo"; "Live" is kept for a backend.
+  listed once; truck ids are no longer cut off. A closed bay reads "Closed" everywhere, even with a truck
+  still booked, which the line beside it names. Booked and arriving are blue, the plan going ahead, not
+  the amber of something to act on.
+- The built-in simulation is labelled "Demo", in the brand's colour rather than the green of a live link,
+  and the alerts header says "demo"; "Live" is kept for a backend.
 - The account chip and the "Automation status" button, which did nothing, are no longer buttons.
 - Operator buttons no longer stay busy in development or when a command fails.
 - Search says "No results for …" when nothing matches.

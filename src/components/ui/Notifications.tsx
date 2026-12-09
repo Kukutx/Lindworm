@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { t } from '../../i18n'
 import { computeAlerts, countUrgent, type Severity } from '../../sim/alerts'
 import { alertText, eventText, fmtClock } from '../../sim/view'
+import { worldSource } from '../../sim/source'
 import { world } from '../../sim/world'
 import { useStore, useTick } from '../../store/useStore'
 import { cx } from './cx'
@@ -91,7 +92,7 @@ export function Notifications() {
                   </button>
                 ))}
               </div>
-              <span className="pr-[4px] text-[10.5px] text-mute">{t('live · all sites')}</span>
+              <span className="pr-[4px] text-[10.5px] text-mute">{worldSource().live ? t('live · all sites') : t('demo · all sites')}</span>
             </div>
 
             <div className="thin-scroll max-h-[292px] overflow-y-auto">

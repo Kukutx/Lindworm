@@ -19,7 +19,8 @@ export function SimClock() {
   const live = worldSource().live
   const paused = !live && speed === 0
   const link = world.link
-  const tone = paused ? 'idle' : link === 'offline' ? 'down' : link === 'connecting' ? 'wait' : 'ok'
+  // Green is for a backend that is up; the running demo is the brand's colour, so it never reads as live.
+  const tone = paused ? 'idle' : link === 'offline' ? 'down' : link === 'connecting' ? 'wait' : live ? 'ok' : 'demo'
   // "Live" only for a backend's real state: the built-in simulation says what it is.
   const label = paused ? t('Paused') : link === 'offline' ? t('Offline') : link === 'connecting' ? t('Connecting') : live ? t('Live') : t('Demo')
 
@@ -30,6 +31,7 @@ export function SimClock() {
         className={cx(
           'flex h-[28px] items-center gap-[7px] rounded-full pr-[11px] pl-[10px] transition-colors',
           tone === 'ok' && 'bg-ok-bg',
+          tone === 'demo' && 'bg-brand-50',
           tone === 'idle' && 'bg-seg',
           tone === 'wait' && 'bg-warn-bg',
           tone === 'down' && 'bg-bad-bg',
@@ -39,13 +41,14 @@ export function SimClock() {
           className={cx(
             'h-[7px] w-[7px] rounded-full',
             tone === 'ok' && 'live-dot bg-ok text-ok',
+            tone === 'demo' && 'bg-brand',
             tone === 'idle' && 'bg-faint',
             tone === 'wait' && 'live-dot bg-warn text-warn',
             tone === 'down' && 'bg-bad',
           )}
         />
         <span
-          className={cx('text-[12px] font-semibold', tone === 'ok' && 'text-ok-ink', tone === 'idle' && 'text-mute', tone === 'wait' && 'text-warn-ink', tone === 'down' && 'text-bad-ink')}
+          className={cx('text-[12px] font-semibold', tone === 'ok' && 'text-ok-ink', tone === 'demo' && 'text-brand-ink', tone === 'idle' && 'text-mute', tone === 'wait' && 'text-warn-ink', tone === 'down' && 'text-bad-ink')}
         >
           {label}
         </span>
