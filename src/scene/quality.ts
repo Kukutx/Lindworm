@@ -34,6 +34,13 @@ const ORDER: Quality[] = ['low', 'medium', 'high']
  */
 export const dprRange = (quality: Quality): [number, number] => [1, TIERS[quality].dpr]
 
+/**
+ * Whether the canvas is on screen, from one IntersectionObserver callback. A
+ * callback can carry several changes for the element, oldest first, so the
+ * last one is the state now.
+ */
+export const onScreenNow = (entries: readonly { isIntersecting: boolean }[]) => entries[entries.length - 1]?.isIntersecting ?? true
+
 /** Thresholds, in one place so they can be read and tuned. */
 export const GOVERNOR = {
   /** Frames per second below which a second counts as slow, and above which as comfortable, on a display of 60 Hz or more. On a slower one both scale down with it. */

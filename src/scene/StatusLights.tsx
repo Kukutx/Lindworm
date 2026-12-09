@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { swing } from '../app/motion'
 import { LAYOUTS, groundY } from '../data/sites'
 import { chargerStatus, dockStatus } from '../sim/view'
 import { world } from '../sim/world'
@@ -48,7 +49,8 @@ export function StatusLights() {
     const d = docks.current
     const c = chargers.current
     if (!d || !c) return
-    const breathe = 0.55 + 0.45 * Math.sin(clock.elapsedTime * 3.2)
+    // Amber and blue breathe; with less motion they hold at full colour.
+    const breathe = 0.55 + 0.45 * swing(clock.elapsedTime, 3.2, 0, 1)
     world.docks.forEach((dock, i) => {
       const s = dockStatus(dock)
       if (s.tone === 'green') tmp.copy(GREEN)

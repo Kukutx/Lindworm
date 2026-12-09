@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { GOVERNOR, Governor, TIERS, dprRange, isQualityMode, measureRefreshRate } from './quality'
+import { GOVERNOR, Governor, TIERS, dprRange, isQualityMode, measureRefreshRate, onScreenNow } from './quality'
 
 /** Runs the governor at a steady frame rate for a while; returns every tier change it made. */
 function run(g: Governor, fps: number, seconds: number) {
@@ -24,6 +24,13 @@ describe('quality tiers', () => {
     expect(dprRange('low')).toEqual([1, 1])
     expect(dprRange('medium')).toEqual([1, TIERS.medium.dpr])
     expect(dprRange('high')).toEqual([1, TIERS.high.dpr])
+  })
+
+  it('go by the latest visibility change when several arrive at once', () => {
+    // Scrolled away and back before the callback ran: it is on screen.
+    expect(onScreenNow([{ isIntersecting: false }, { isIntersecting: true }])).toBe(true)
+    expect(onScreenNow([{ isIntersecting: true }, { isIntersecting: false }])).toBe(false)
+    expect(onScreenNow([])).toBe(true)
   })
 
   it('recognise their names', () => {

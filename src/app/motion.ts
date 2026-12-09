@@ -12,3 +12,13 @@ query?.addEventListener?.('change', (e) => {
 })
 
 export const reducedMotion = () => reduced
+
+/**
+ * Whether a flashing light is lit at `seconds`: `rate` flashes a second, lit
+ * for `duty` of each. With less motion asked for it stays lit, so what it
+ * signals still shows.
+ */
+export const lit = (seconds: number, rate: number, duty: number, offset = 0) => reduced || (seconds * rate + offset) % 1 < duty
+
+/** A gentle swing between -1 and 1, for pulsing and bobbing. With less motion asked for it holds at `rest`. */
+export const swing = (seconds: number, rate: number, offset = 0, rest = 0) => (reduced ? rest : Math.sin(seconds * rate + offset))

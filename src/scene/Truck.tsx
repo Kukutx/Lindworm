@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
+import { lit } from '../app/motion'
 import { groundY } from '../data/sites'
 import { world } from '../sim/world'
 import { pickable } from './interaction'
@@ -67,9 +68,9 @@ export function Truck({ slot }: { slot: number }) {
     if (right.current) right.current.rotation.y = -a
     if (hold.current) hold.current.visible = open.current > 0.04
 
-    // Hazard lights flash while checking in at the gate and while reversing onto the bay.
+    // Hazard lights flash while checking in at the gate and while reversing onto the bay (steady, with less motion).
     const warn = t.phase === 'gate' || (t.phase === 'docking' && t.leg === 2)
-    if (hazards.current) hazards.current.visible = warn && (clock.elapsedTime * 2.6) % 1 < 0.55
+    if (hazards.current) hazards.current.visible = warn && lit(clock.elapsedTime, 2.6, 0.55)
   })
 
   const M = mats()

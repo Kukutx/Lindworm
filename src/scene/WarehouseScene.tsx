@@ -15,7 +15,7 @@ import { Environment } from './Environment'
 import { Forklifts } from './Forklift'
 import { Overlays } from './Overlays'
 import { InteriorScene } from './interior/InteriorScene'
-import { Governor, display, dprRange } from './quality'
+import { Governor, display, dprRange, onScreenNow } from './quality'
 import { horizonColor } from './theme'
 import { Pallets } from './Pallet'
 import { StatusLights } from './StatusLights'
@@ -137,7 +137,7 @@ function useOnScreen<T extends Element>() {
   useEffect(() => {
     const el = ref.current
     if (!el || typeof IntersectionObserver === 'undefined') return
-    const observer = new IntersectionObserver(([entry]) => setOnScreen(entry.isIntersecting))
+    const observer = new IntersectionObserver((entries) => setOnScreen(onScreenNow(entries)))
     observer.observe(el)
     return () => observer.disconnect()
   }, [])
