@@ -170,6 +170,26 @@ describe('a server that answers only to its own names', () => {
     expect(status(await send(port, { path: '/api/v1/snapshot', headers: { Host: `127.0.0.1:${port}`, 'X-Forwarded-Host': 'yard.internal' } }))).toBe(200)
     expect(commands.length).toBe(before)
   })
+
+  it('says which name it refused: once in its log, and to an API caller in the words of the protocol', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const api = await send(port, { path: '/api/v1/snapshot', headers: { Host: `compose-backend:${port}`, Origin: 'https://erp.example.com' } })
+      expect(status(api)).toBe(403)
+      expect('headers' in api && api.headers['content-type']).toBe('application/json')
+      expect('headers' in api && api.headers['access-control-allow-origin']).toBe('*')
+      expect('body' in api && JSON.parse(api.body)).toEqual({ ok: false, reason: 'forbidden' })
+      const page = await send(port, { path: '/', headers: { Host: `compose-backend:${port}` } })
+      expect('headers' in page && page.headers['content-type']).toContain('text/plain')
+      expect('body' in page && page.body).toContain('ALLOWED_HOSTS')
+      await send(port, { path: '/api/v1/snapshot', headers: { Host: `other.test:${port}` } })
+      expect(warn).toHaveBeenCalledTimes(2)
+      expect(warn.mock.calls[0][0]).toContain(`"compose-backend:${port}"`)
+      expect(warn.mock.calls[0][0]).toContain('ALLOWED_HOSTS')
+    } finally {
+      warn.mockRestore()
+    }
+  })
 })
 
 describe('server answers to a backend’s refusals', () => {

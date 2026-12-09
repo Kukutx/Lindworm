@@ -241,6 +241,27 @@ describe('what a deployment can add with a script', () => {
     }
   })
 
+  it('modules that never arrive are waited for together, not one after another', async () => {
+    vi.useFakeTimers()
+    try {
+      const { loadExtensionModules } = await fresh()
+      const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const first = () => {}
+      const last = () => {}
+      const loading = loadExtensionModules(['./a.js', './hangs1.js', './hangs2.js', './hangs3.js', './z.js'], (url) =>
+        url.includes('hangs') ? new Promise(() => {}) : Promise.resolve({ default: url.endsWith('a.js') ? first : last }),
+      )
+      let done = false
+      void loading.then(() => (done = true))
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(done).toBe(true)
+      expect(await loading).toEqual([first, last])
+      errors.mockRestore()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('one broken extension does not stop the others', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     const { catalog, runExtensions } = await fresh()

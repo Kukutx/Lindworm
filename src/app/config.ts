@@ -216,7 +216,9 @@ export async function readConfigFile(url: string, fetcher: typeof fetch = fetch,
     let value: unknown
     try {
       value = JSON.parse(await res.text())
-    } catch {
+    } catch (error) {
+      // A body that stopped arriving is a timeout, not bad JSON.
+      if (controller.signal.aborted) throw error
       return { state: 'unreadable', reason: 'it is not valid JSON' }
     }
     if (!value || typeof value !== 'object' || Array.isArray(value)) return { state: 'unreadable', reason: 'it is not a JSON object' }

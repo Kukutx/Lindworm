@@ -157,6 +157,18 @@ describe('the config file', () => {
     const waiting = readConfigFile('/c.json', silent, 10_000)
     await vi.advanceTimersByTimeAsync(10_000)
     expect(await waiting).toEqual({ state: 'unreadable', reason: 'it did not arrive within 10 s' })
+
+    // Headers in time, then a body that stops: still a timeout, not bad JSON.
+    const stalled = ((_: string, init?: RequestInit) =>
+      Promise.resolve({
+        status: 200,
+        ok: true,
+        headers: new Headers({ 'content-type': 'application/json' }),
+        text: () => new Promise((_, reject) => init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))),
+      })) as unknown as typeof fetch
+    const halfway = readConfigFile('/c.json', stalled, 10_000)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(await halfway).toEqual({ state: 'unreadable', reason: 'it did not arrive within 10 s' })
   })
 
   it('when unusable, leaves the defaults and says so for the view and a host to show', async () => {

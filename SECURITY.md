@@ -21,7 +21,9 @@ to the product that embeds the view. The sections below say what each part does 
   the Docker image published on `127.0.0.1` alone. A page on a site that points its own name at the server's
   address ("DNS rebinding") is the server's own origin as far as the browser can tell, so the origin checks
   below would let it through; its name does not, and it cannot use an IP address instead. Behind a proxy,
-  every name in `X-Forwarded-Host` is checked as well.
+  every name in `X-Forwarded-Host` is checked as well, so a proxy that rewrites `Host` must send it
+  (`proxy_set_header X-Forwarded-Host $host;`); without it a rebound page can read the state through the
+  proxy, though not send commands.
 - A web page on another site cannot make the viewer's browser send it commands. Both `POST` routes refuse a
   request whose `Sec-Fetch-Site` header (or, from an older browser, `Origin` header) says it comes from a page
   on another origin, with `403` and `forbidden`, unless that origin is listed in `CORS_ORIGIN`. A command must

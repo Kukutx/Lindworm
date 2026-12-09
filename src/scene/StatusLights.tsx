@@ -6,7 +6,8 @@ import { LAYOUTS, groundY } from '../data/sites'
 import { chargerStatus, dockStatus } from '../sim/view'
 import { world } from '../sim/world'
 
-const OFF = new THREE.Color('#c3cadb')
+// Unlit: dark, so inside its housing it does not read as a white light that is on.
+const OFF = new THREE.Color('#4a5368')
 const GREEN = new THREE.Color('#2ecf7a')
 const AMBER = new THREE.Color('#ffab2e')
 // Lighter than the brand blue, so it stands out on blue trim as well.
@@ -59,8 +60,9 @@ export function StatusLights() {
     const d = docks.current
     const c = chargers.current
     if (!d || !c) return
-    // Amber and blue breathe; with less motion they hold at full colour.
-    const breathe = 0.55 + 0.45 * swing(clock.elapsedTime, 3.2, 0, 1)
+    // Amber and blue breathe between half and full colour, so they never pass for an unlit lamp;
+    // with less motion they hold at full colour.
+    const breathe = 0.75 + 0.25 * swing(clock.elapsedTime, 3.2, 0, 1)
     world.docks.forEach((dock, i) => {
       const s = dockStatus(dock)
       if (s.tone === 'green') tmp.copy(GREEN)

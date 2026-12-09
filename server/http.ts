@@ -153,13 +153,28 @@ function sendFile(file: string, headers: Record<string, string>, res: ServerResp
 }
 
 export function createHandler({ api, staticDir, frameAncestors, cors, allowedHosts = 'any' }: HandlerOptions) {
+  // Each refused name is logged once, so an operator sees which name to allow; a few dozen at most.
+  const refusedNames = new Set<string>()
   const route = async (req: IncomingMessage, res: ServerResponse) => {
     const path = (req.url ?? '/').split('?')[0]
 
     // Every name it was sent to: behind a proxy the browser's own is in X-Forwarded-Host.
-    if (!requestedHosts(req.headers).every((host) => hostAllowed(host, allowedHosts))) {
-      res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' })
-      res.end('This server does not answer to that host name. To serve it under a name of its own, add the name to ALLOWED_HOSTS (or --allowed-hosts).')
+    const refused = requestedHosts(req.headers).find((host) => !hostAllowed(host, allowedHosts))
+    if (refused !== undefined) {
+      const name = JSON.stringify(refused.slice(0, 100))
+      if (!refusedNames.has(name) && refusedNames.size < 50) {
+        refusedNames.add(name)
+        console.warn(`[waretrack] refused a request for the host name ${name}: to serve it, add it to ALLOWED_HOSTS (or --allowed-hosts)`)
+      }
+      if (path === BASE || path.startsWith(`${BASE}/`)) {
+        // An API caller gets the protocol's refusal, readable where CORS allows, instead of a page of text.
+        for (const [header, value] of Object.entries(corsHeaders(cors, req.headers.origin))) res.setHeader(header, value)
+        res.writeHead(403, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+        res.end(JSON.stringify({ ok: false, reason: 'forbidden' }))
+      } else {
+        res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' })
+        res.end('This server does not answer to that host name. To serve it under a name of its own, add the name to ALLOWED_HOSTS (or --allowed-hosts).')
+      }
       return
     }
 

@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - It answers only to this machine's names, IP addresses and the names in `ALLOWED_HOSTS`, wherever it
   listens and behind a proxy (every `X-Forwarded-Host` name is checked), so a site that points its own name
   at the server's address (DNS rebinding) is refused, also in the Docker image published on 127.0.0.1.
+  A refused name is logged once, and an API request for it gets the protocol's `forbidden` answer.
 - It refuses commands and debug drops sent by a page on another site (403), and commands that are not
   `application/json` (415). Same-origin pages and programs that send no `Origin` keep working; other
   origins are trusted only when `CORS_ORIGIN` names them, and `*` never trusts one for writes. Behind a
@@ -43,7 +44,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   the view, on the source the settings name, and says so on screen until dismissed. A config file that is
   there but cannot be used (an error status, not a JSON object, no answer in 10 s) is said the same way and
   in `getState().startup`; a field of the wrong type is ignored on its own. A config file or extension
-  module that never answers no longer leaves a blank page.
+  module that never answers no longer leaves a blank page; extension modules load together, so several
+  that never answer cost one wait, and a file whose body stops arriving is reported as late, not as bad JSON.
 - The KPI cards show a change only when the view has seen one, over the last hour of the clock, with its
   sign, hidden at zero and with "Change since" in its tooltip. Only on-time delivery is coloured good or
   bad; stock and trucks on site rise and fall in a normal day, so theirs is neutral. The made-up deltas are
@@ -55,7 +57,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   listed once; truck ids are no longer cut off. A closed bay reads "Closed" everywhere, even with a truck
   still booked, which the line beside it names. Booked and arriving are blue, the plan going ahead, not
   the amber of something to act on. The lamp beside each dock door sits in a dark housing, so its colour
-  reads on any wall or trim, in both themes.
+  reads on any wall or trim, in both themes; an idle lamp is dark, and a booked one breathes between half
+  and full colour, so it never passes for an idle one.
 - The built-in simulation is labelled "Demo", in the brand's colour rather than the green of a live link,
   and the alerts header says "demo"; "Live" is kept for a backend.
 - The account chip and the "Automation status" button, which did nothing, are no longer buttons.

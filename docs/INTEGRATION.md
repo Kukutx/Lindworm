@@ -44,7 +44,7 @@ All paths are under one base, `/api/v1` by default. A machine-readable descripti
 | --- | --- | --- |
 | `GET /api/v1/snapshot` | Full state, taken on connect and after every reconnect | `200` with a `Snapshot` |
 | `GET /api/v1/stream` | Changes as they happen | `200`, `text/event-stream`, one `Sequenced` message per `data:` line |
-| `POST /api/v1/commands` | An operator action | `200`, `400`, `403`, `404` or `409` with a `CommandResult` |
+| `POST /api/v1/commands` | An operator action | `200`, `400`, `403`, `404`, `409`, `413` or `415` with a `CommandResult` |
 | `GET /api/v1/health` | Liveness, for a load balancer or a script | `200` with `{ ok, clients, seq }` |
 
 `health` is a convenience of the reference server; the client never calls it. The reference server also has
@@ -370,7 +370,7 @@ The standalone server takes these options, as flags or environment variables:
 | --- | --- | --- | --- |
 | `--port` | `PORT` | 8787 | Port to listen on |
 | `--host` | `WARETRACK_HOST` | `127.0.0.1` | Address to listen on. The default lets only this machine in; `0.0.0.0` (or `::`) accepts other machines. The Docker image uses `0.0.0.0` inside the container. `HOST` is not read: some shells and CI images set it to the machine's name |
-| `--allowed-hosts` | `ALLOWED_HOSTS` | none | Host names the server answers to besides `localhost`, `*.localhost` and any IP address, comma or space separated; `.example.com` (or `*.example.com`) for a domain and every name under it; `*` for any. A request for another name gets `403`, so a site that points its own name at the server's address cannot reach it. Behind a proxy, the name the browser used (in `X-Forwarded-Host`) must be allowed too |
+| `--allowed-hosts` | `ALLOWED_HOSTS` | none | Host names the server answers to besides `localhost`, `*.localhost` and any IP address, comma or space separated; `.example.com` (or `*.example.com`) for a domain and every name under it; `*` for any. A request for another name gets `403`, so a site that points its own name at the server's address cannot reach it. Behind a proxy, the name the browser used (in `X-Forwarded-Host`) must be allowed too. A refused name is logged once, and an API request for it is answered `{ "ok": false, "reason": "forbidden" }` |
 | `--static` | `STATIC_DIR` | none | A folder of static files to serve as well, such as `dist` |
 | `--frame-ancestors` | `FRAME_ANCESTORS` | not sent | Who may put the app in a frame, as a CSP source list; see [Origin trust](#origin-trust) |
 | | `CORS_ORIGIN` | `*` | Who may use the API from a page on another origin: `*` lets any page read it; a list of origins (comma or space separated) lets those pages read it and send commands. Each is read as a browser sends it (`https://ERP.example.com/` is `https://erp.example.com`); anything that is not an `http` or `https` origin is reported at start-up and ignored |
@@ -387,11 +387,14 @@ Behind a reverse proxy on the same machine:
 - The public name goes in `ALLOWED_HOSTS`. The server checks the name in `Host` and every name in
   `X-Forwarded-Host`; nginx passes its upstream (`127.0.0.1:8787`) as `Host` by default, Caddy and Traefik
   the public name.
+- A proxy that rewrites `Host` must pass the browser's name on: `proxy_set_header X-Forwarded-Host $host;`
+  (or `proxy_set_header Host $host;`), always. Without it the server cannot see the name a page used, so a
+  site that points its own name at the proxy (DNS rebinding) can read the state through it; Chrome blocks
+  that by default, Firefox and Safari do not. Commands stay refused either way.
 - Over plain HTTP to a name other than `localhost`, browsers do not send `Sec-Fetch-Site`, so the server
-  tells the app's own pages from other sites by comparing `Origin` with the host the page asked for. A proxy
-  that rewrites `Host` must pass the original on: `proxy_set_header X-Forwarded-Host $host;` (or
-  `proxy_set_header Host $host;` with the name in `ALLOWED_HOSTS`). Otherwise the app's own commands are
-  refused with `403`. Over HTTPS this does not arise.
+  tells the app's own pages from other sites by comparing `Origin` with the host the page asked for, which
+  is the forwarded name behind a proxy. Without it the app's own commands are refused with `403`. Over HTTPS
+  this does not arise.
 
 ### Writing another transport
 
@@ -456,7 +459,7 @@ export function wsFeed(socketUrl: string, base = '/api/v1'): Feed {
     },
     async send(command) {
       const res = await http('/commands', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(command) })
-      if (res.ok || [400, 403, 404, 409].includes(res.status)) return res.json()
+      if (res.ok || [400, 403, 404, 409, 413, 415].includes(res.status)) return res.json()
       throw new Error(`command failed: ${res.status}`)
     },
   }
@@ -510,7 +513,9 @@ The deployment config is the layer to use for anything that differs per customer
 it needs no rebuild. The app fetches `waretrack.config.json` once at start-up, before anything is drawn. A
 missing file (a `404`, or the app itself served in its place) is not an error: the defaults stand. A file that
 is there but cannot be used is: an error status, content that is not a JSON object, or no answer within 10
-seconds. The view then runs on the defaults and says so on screen until the notice is dismissed, in the
+seconds. A host must answer a missing file with `404`: S3 behind CloudFront answers `403` for a key that is
+not there unless the bucket grants `s3:ListBucket`, so grant it or map `403` to `404` for this path. A `403`
+is not taken as "missing", since that would hide a file whose permissions are wrong. The view then runs on the defaults and says so on screen until the notice is dismissed, in the
 console, and in `getState().startup`; a field of the wrong type is ignored on its own and the rest of the
 file applies. The content decides, not the content type, so a host that labels `.json` as `text/plain` is
 fine. If `window.WARETRACK_CONFIG` is set, the file is not fetched.
