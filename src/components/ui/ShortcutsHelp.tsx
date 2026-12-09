@@ -18,10 +18,12 @@ export function ShortcutsHelp() {
   const close = () => useStore.setState({ help: false })
 
   const card = useRef<HTMLDivElement>(null)
+  const closer = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (!open) return
-    // Focus goes back where it was when the card closes.
+    // Focus moves into the card, and goes back where it was when the card closes.
     const before = document.activeElement
+    closer.current?.focus()
     const key = (e: KeyboardEvent) => modalKey(e, card.current, document.activeElement, () => useStore.setState({ help: false }))
     // Before the app's own handlers, so keys act on the card and nothing behind it.
     window.addEventListener('keydown', key, true)
@@ -75,7 +77,7 @@ export function ShortcutsHelp() {
           >
             <div className="flex items-center justify-between pb-[10px]">
               <span className="text-[14px] font-bold text-ink">{t('Keyboard shortcuts')}</span>
-              <button className="grid h-[24px] w-[24px] place-items-center rounded-md text-mute hover:bg-tile hover:text-ink" onClick={close} aria-label={t('Close')} autoFocus>
+              <button className="grid h-[24px] w-[24px] place-items-center rounded-md text-mute hover:bg-tile hover:text-ink" onClick={close} aria-label={t('Close')} ref={closer}>
                 <X size={14} strokeWidth={2.4} />
               </button>
             </div>
