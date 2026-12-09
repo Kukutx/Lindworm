@@ -28,12 +28,16 @@ interface Bar {
   kind: 'past' | 'now' | 'booked'
 }
 
+/** A bar shows its truck's running number, which tells the bars apart; the full id is in its title. */
+const short = (id: string) => /\d+$/.exec(id)?.[0] ?? id
+
 function barsFor(dock: Dock, now: number): Bar[] {
   const bars: Bar[] = []
   const dockRef: EntityRef = { kind: 'dock', id: dock.id }
   for (const v of visitsOf(dock.id)) {
     const live = v.end === null
-    const truck = live ? findTruck(v.truckId) : undefined
+    // A truck that has left opens itself while it is still about; once gone, its bay.
+    const truck = findTruck(v.truckId)
     // A truck still on the bay runs to its estimated finish.
     const to = live ? now + (truck ? Math.max(1, truckMinutesLeft(truck)) : 1) : v.end!
     const carrier = CARRIERS[v.carrier]
@@ -68,7 +72,7 @@ function barsFor(dock: Dock, now: number): Bar[] {
  * The bays of a site against the clock: who was on each, who is there now and
  * until about when, and who is booked next.
  */
-export function DockTimeline({ docks }: { docks: Dock[] }) {
+export function DockTimeline({ docks, legend = true }: { docks: Dock[]; legend?: boolean }) {
   const select = useStore((s) => s.select)
   const setHover = useStore((s) => s.setHover)
   const selection = useStore((s) => s.selection)
@@ -97,7 +101,7 @@ export function DockTimeline({ docks }: { docks: Dock[] }) {
             // A half hour the "now" label would cover is left out.
             <span
               key={m}
-              className={cx('tnum absolute top-0 ml-[3px] text-[9px] leading-none text-mute @max-[600px]:text-[10.5px]', Math.abs(m - now) < 10 && 'invisible', Math.abs(m - now) < 16 && '@max-[600px]:invisible')}
+              className={cx('tnum absolute top-0 ml-[3px] text-[9px] leading-none text-mute @max-[600px]:text-[10.5px]', Math.abs(m - now) < 14 && 'invisible', Math.abs(m - now) < 16 && '@max-[600px]:invisible')}
               style={{ left: pct(m) }}
             >
               {fmtClock(m)}
@@ -139,6 +143,7 @@ export function DockTimeline({ docks }: { docks: Dock[] }) {
                     <button
                       key={b.key}
                       title={b.title}
+                      aria-label={b.title}
                       onClick={() => select(b.ref)}
                       onPointerEnter={() => setHover(b.ref)}
                       onPointerLeave={() => setHover(null)}
@@ -153,7 +158,9 @@ export function DockTimeline({ docks }: { docks: Dock[] }) {
                     >
                       {/* A booked visit is hatched; its id sits on a solid patch of the colour so the stripes do not run through it.
                           A bar too short for a few letters shows none; its title still names it. */}
-                      <span className={cx('inline-block max-w-full truncate align-top @max-[34px]:hidden', b.kind === 'booked' && 'timeline-bar__tag')}>{b.label}</span>
+                      <span className={cx('inline-block max-w-full truncate align-top @max-[34px]:hidden', b.kind === 'booked' && 'timeline-bar__tag')}>
+                        {short(b.label)}
+                      </span>
                     </button>
                   )
                 })}
@@ -161,6 +168,31 @@ export function DockTimeline({ docks }: { docks: Dock[] }) {
           </Fragment>
         )
       })}
+      {legend && <TimelineKey className="mt-[8px] text-[11px]" />}
     </div>
+  )
+}
+
+/** What the bars' fills mean; their colours are the carriers'. */
+export function TimelineKey({ className }: { className?: string }) {
+  return (
+    <div className={cx('flex flex-wrap items-center gap-x-[12px] gap-y-[2px] text-mute', className)}>
+      <Key kind="now">{t('On the bay')}</Key>
+      <Key kind="booked">{t('Booked')}</Key>
+      <Key kind="past">{t('Left')}</Key>
+      <span>{t('Colour shows the carrier')}</span>
+    </div>
+  )
+}
+
+function Key({ kind, children }: { kind: Bar['kind']; children: string }) {
+  return (
+    <span className="flex items-center gap-[4px]">
+      <span
+        className={cx('timeline-bar inline-block h-[8px] w-[14px] rounded-[2px]', kind === 'past' && 'timeline-bar--past', kind === 'booked' && 'timeline-bar--booked')}
+        style={{ '--bar': 'var(--color-brand)' } as React.CSSProperties}
+      />
+      {children}
+    </span>
   )
 }

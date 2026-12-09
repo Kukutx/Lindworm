@@ -31,6 +31,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- The dock timeline: a bar shows its truck's number, not a cut-off id (the full id is in its tooltip and
+  read out by screen readers); a key says what solid, hatched and faded bars mean; a truck that has left opens
+  itself while it is still about, not the bay's current truck; and the clock's label no longer covers the
+  half hour beside it.
 - A truck reversing into its bay is counted on site, not also on its way: the KPI card's second line now
   reads "N on the way" (on the road or at the gate), and "inbound" counts the same trucks everywhere: the
   site picker, the overview's site list, the site labels in the scene and the site and network cards, whose

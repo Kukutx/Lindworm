@@ -7,7 +7,7 @@ import { dockLabel, dockStatus, dockSummary, dockTruck, forkliftActivity, forkli
 import { useStore, type OpsTab } from '../../store/useStore'
 import type { EntityRef, Truck } from '../../types'
 import { useOps, type Ops } from '../../hooks/useOps'
-import { DockTimeline } from './DockTimeline'
+import { DockTimeline, TimelineKey } from './DockTimeline'
 import { DockGlyph } from './icons'
 import { cx } from './cx'
 import { Bar, Chip } from './primitives'
@@ -54,7 +54,7 @@ function Progress({ value, text }: { value: number; text: string }) {
 const minutes = (tr: Truck) => t('{n} min', { n: truckMinutesLeft(tr) })
 
 /** The rows of one tab. */
-export function OpsList({ tab, ops: { s, trucks } }: { tab: OpsTab; ops: Ops }) {
+export function OpsList({ tab, ops: { s, trucks }, legend = true }: { tab: OpsTab; ops: Ops; legend?: boolean }) {
   return (
     <>
       {tab === 'docks' && (
@@ -88,7 +88,7 @@ export function OpsList({ tab, ops: { s, trucks } }: { tab: OpsTab; ops: Ops }) 
         </>
       )}
 
-      {tab === 'timeline' && <DockTimeline docks={s.docks} />}
+      {tab === 'timeline' && <DockTimeline docks={s.docks} legend={legend} />}
 
       {tab === 'forklifts' &&
         s.forklifts.map((f) => (
@@ -155,8 +155,10 @@ export function OpsPanel() {
       </div>
 
       <div className="thin-scroll flex max-h-[128px] flex-col overflow-y-auto">
-        <OpsList tab={tab} ops={ops} />
+        <OpsList tab={tab} ops={ops} legend={false} />
       </div>
+      {/* Under the rows, not after them: the list scrolls, the key stays in view. */}
+      {tab === 'timeline' && <TimelineKey className="mt-[5px] pl-[2px] text-[9.5px]" />}
     </motion.div>
   )
 }
