@@ -152,11 +152,18 @@ function sendFile(file: string, headers: Record<string, string>, res: ServerResp
   res.once('close', () => stream.destroy())
 }
 
-/** Logs a refused host name: quoted, cut to 100 characters, and nothing but printable ASCII. */
-export function noteRefused(log: { names: Set<string>; since: number; full: boolean }, host: string, now = Date.now(), warn: (message: string) => void = console.warn) {
-  if (now - log.since >= 3_600_000) Object.assign(log, { since: now, full: false }).names.clear()
+/** A host name as it can be shown: quoted, cut to 100 characters (and said so), and nothing but printable ASCII. */
+export function showHost(host: string): string {
   // JSON escapes only the C0 controls; a terminal may also act on C1 controls and the like.
-  const name = JSON.stringify(host.slice(0, 100)).replace(/[^\x20-\x7e]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)
+  const quoted = JSON.stringify(host.slice(0, 100)).replace(/[^\x20-\x7e]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)
+  return host.length > 100 ? `${quoted} (the first 100 of its ${host.length} characters)` : quoted
+}
+
+/** Logs a refused host name, each once an hour and at most fifty an hour. */
+export function noteRefused(log: { names: Set<string>; since: number; full: boolean }, host: string, now = Date.now(), warn: (message: string) => void = console.warn) {
+  // An hour on, or a clock set back, starts the log afresh.
+  if (now < log.since || now - log.since >= 3_600_000) Object.assign(log, { since: now, full: false }).names.clear()
+  const name = showHost(host)
   if (log.names.has(name)) return
   if (log.names.size >= 50) {
     if (!log.full) warn('[waretrack] more host names were refused this hour; they are not logged until the hour is up')
@@ -168,8 +175,8 @@ export function noteRefused(log: { names: Set<string>; since: number; full: bool
 }
 
 export function createHandler({ api, staticDir, frameAncestors, cors, allowedHosts = 'any' }: HandlerOptions) {
-  // Each refused name is logged once an hour, so an operator sees which name to allow; a few dozen names an
-  // hour at most, and a line when that is reached, so a flood of names cannot hide the real one for long.
+  // Each refused name is logged once an hour, so an operator sees which name to allow. A flood of names can
+  // fill the hour's fifty, and a line then says so; the refused page names its host either way.
   const refused = { names: new Set<string>(), since: 0, full: false }
   const route = async (req: IncomingMessage, res: ServerResponse) => {
     const path = (req.url ?? '/').split('?')[0]
@@ -184,8 +191,8 @@ export function createHandler({ api, staticDir, frameAncestors, cors, allowedHos
         res.writeHead(403, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
         res.end(JSON.stringify({ ok: false, reason: 'forbidden' }))
       } else {
-        res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' })
-        res.end('This server does not answer to that host name. To serve it under a name of its own, add the name to ALLOWED_HOSTS (or --allowed-hosts).')
+        res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' })
+        res.end(`This server does not answer to the host name ${showHost(host)}. To serve it under that name, add the name to ALLOWED_HOSTS (or --allowed-hosts).`)
       }
       return
     }

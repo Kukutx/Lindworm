@@ -22,7 +22,7 @@ vi.mock('node:fs', async (importOriginal) => {
 
 const { mkdirSync, mkdtempSync, rmSync, writeFileSync } = await import('node:fs')
 const { BodyTooLarge, createApi, readBody, writeAllowed } = await import('./api.ts')
-const { corsHeaders, createHandler, hostAllowed, noteRefused, parseCors, parseHosts, serverOptions } = await import('./http.ts')
+const { corsHeaders, createHandler, hostAllowed, noteRefused, parseCors, parseHosts, serverOptions, showHost } = await import('./http.ts')
 
 const commands: unknown[] = []
 const backend = {
@@ -152,17 +152,37 @@ describe('the log of refused host names', () => {
     noteRefused(log, 'evil\u009b31m', t0, warn)
     expect(lines[1]).toContain('"evil\\u009b31m"')
     noteRefused(log, 'x'.repeat(300), t0, warn)
-    expect(lines[2]).toContain(`"${'x'.repeat(100)}"`)
+    expect(lines[2]).toContain(`"${'x'.repeat(100)}" (the first 100 of its 300 characters)`)
     expect(lines[2]).not.toContain('x'.repeat(101))
     // A flood of names: fifty at most, then one line that says so.
     for (let i = 0; i < 100; i++) noteRefused(log, `junk${i}.test`, t0, warn)
     expect(lines).toHaveLength(51)
     expect(lines[50]).toContain('not logged')
-    // An hour on, the real name is logged again.
+    // An hour on, the real name is logged again, and a second flood is said again.
     noteRefused(log, 'yard-server:8787', t0 + 3_600_000, warn)
     expect(lines).toHaveLength(52)
     expect(lines[51]).toContain('"yard-server:8787"')
+    for (let i = 0; i < 60; i++) noteRefused(log, `again${i}.test`, t0 + 3_600_000, warn)
+    expect(lines).toHaveLength(102)
+    expect(lines[101]).toContain('not logged')
+    // A clock set back a day does not leave the log full until it catches up.
+    noteRefused(log, 'after-ntp.test', t0 + 3_600_000 - 86_400_000, warn)
+    expect(lines).toHaveLength(103)
+    expect(lines[102]).toContain('"after-ntp.test"')
     expect(lines.every((line) => /^[\x20-\x7e]*$/.test(line))).toBe(true)
+  })
+
+  it('shows a name in printable ASCII only, and the same text for the same name', () => {
+    for (const [host, shown] of [
+      ['del\u007f', '"del\\u007f"'],
+      ['latinÿ', '"latin\\u00ff"'],
+      ['rtl‮exe.txt', '"rtl\\u202eexe.txt"'],
+      ['line\nbreak', '"line\\nbreak"'],
+      ['quote"back\\slash', '"quote\\"back\\\\slash"'],
+    ]) {
+      expect(showHost(host)).toBe(shown)
+      expect(JSON.parse(showHost(host))).toBe(host)
+    }
   })
 })
 
@@ -210,7 +230,9 @@ describe('a server that answers only to its own names', () => {
       expect('body' in api && JSON.parse(api.body)).toEqual({ ok: false, reason: 'forbidden' })
       const page = await send(port, { path: '/', headers: { Host: `compose-backend:${port}` } })
       expect('headers' in page && page.headers['content-type']).toContain('text/plain')
+      expect('body' in page && page.body).toContain(`the host name "compose-backend:${port}"`)
       expect('body' in page && page.body).toContain('ALLOWED_HOSTS')
+      expect('headers' in page && page.headers['x-content-type-options']).toBe('nosniff')
       await send(port, { path: '/api/v1/snapshot', headers: { Host: `other.test:${port}` } })
       expect(warn).toHaveBeenCalledTimes(2)
       expect(warn.mock.calls[0][0]).toContain(`"compose-backend:${port}"`)

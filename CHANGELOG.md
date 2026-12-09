@@ -16,9 +16,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - It answers only to this machine's names, IP addresses and the names in `ALLOWED_HOSTS`, wherever it
   listens and behind a proxy (every `X-Forwarded-Host` name is checked), so a site that points its own name
   at the server's address (DNS rebinding) is refused, also in the Docker image published on 127.0.0.1.
-  A refused name is logged once an hour, in printable ASCII and cut to 100 characters; after 50 names one
-  line says the rest are not logged until the hour is up. An API request for it gets the protocol's
-  `forbidden` answer.
+  The refused page names the host it was asked for, and an API request gets the protocol's `forbidden`
+  answer. A refused name is logged once an hour, in printable ASCII and cut to 100 characters (said so);
+  after 50 names one line says the rest are not logged until the hour is up.
 - It refuses commands and debug drops sent by a page on another site (403), and commands that are not
   `application/json` (415). Same-origin pages and programs that send no `Origin` keep working; other
   origins are trusted only when `CORS_ORIGIN` names them, and `*` never trusts one for writes. Behind a
@@ -60,8 +60,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   still booked, which the line beside it names. Booked and arriving are blue, the plan going ahead, not
   the amber of something to act on. The lamp beside each dock door sits in a dark housing, so its colour
   reads on any wall or trim, in both themes; an idle lamp is dark, and a booked one breathes between half
-  and full colour, so it never passes for an idle one. A charger's LED sits in a dark bezel, without the
-  green edge that made a free charger look switched on.
+  and full colour, so it never passes for an idle one. A charger's LED no longer shows a green edge of the
+  model behind it, which made a free charger look switched on.
 - The built-in simulation is labelled "Demo", in the brand's colour rather than the green of a live link,
   and the alerts header says "demo"; "Live" is kept for a backend.
 - The account chip and the "Automation status" button, which did nothing, are no longer buttons.
