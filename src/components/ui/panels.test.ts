@@ -47,6 +47,8 @@ describe('what the panels claim', () => {
     expect(row).toContain(truck.id)
     expect(row).not.toContain('Available')
     expect(row).not.toContain('No truck assigned')
+    // Once: its bay row says it is coming, so it is not listed again below the bays.
+    expect(html.split(truck.id).length - 1).toBe(1)
 
     // A bay with nothing booked says so in the card's words.
     const free = world.docks.find((d) => d.siteId === site && !d.truckId)

@@ -67,7 +67,6 @@ export function OpsPanel() {
     ...(has('timeline') ? [{ key: 'timeline' as const, label: t('Timeline'), count: '' }] : []),
   ]
   const trucks = [...s.trucks].sort((a, b) => ORDER[a.phase] - ORDER[b.phase] || a.id.localeCompare(b.id))
-  const inbound = trucks.filter((tr) => tr.phase === 'enroute' || tr.phase === 'gate')
 
   return (
     <motion.div
@@ -121,14 +120,6 @@ export function OpsPanel() {
                 </Line>
               )
             })}
-            {inbound.map((tr) => (
-              <Line key={tr.id} to={{ kind: 'truck', id: tr.id }} head={t('Inbound')} sub={tr.siteId} status={truckStatus(tr)} tail={minutes(tr)}>
-                <Dot color={CARRIERS[tr.carrier].color} />
-                <span className="truncate text-ink">
-                  {tr.id} · {CARRIERS[tr.carrier].name}
-                </span>
-              </Line>
-            ))}
           </>
         )}
 

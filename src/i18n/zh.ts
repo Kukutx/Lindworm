@@ -296,7 +296,6 @@ export const zh: Record<string, string> = {
   Docks: '车位',
   Forklifts: '叉车',
   Trucks: '卡车',
-  Inbound: '在途',
   docking: '靠泊中',
   'To {site}': '前往 {site}',
   'From {site}': '离开 {site}',
