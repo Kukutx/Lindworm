@@ -16,7 +16,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - It answers only to this machine's names, IP addresses and the names in `ALLOWED_HOSTS`, wherever it
   listens and behind a proxy (every `X-Forwarded-Host` name is checked), so a site that points its own name
   at the server's address (DNS rebinding) is refused, also in the Docker image published on 127.0.0.1.
-  A refused name is logged once, and an API request for it gets the protocol's `forbidden` answer.
+  A refused name is logged once an hour, in printable ASCII and cut to 100 characters; after 50 names one
+  line says the rest are not logged until the hour is up. An API request for it gets the protocol's
+  `forbidden` answer.
 - It refuses commands and debug drops sent by a page on another site (403), and commands that are not
   `application/json` (415). Same-origin pages and programs that send no `Origin` keep working; other
   origins are trusted only when `CORS_ORIGIN` names them, and `*` never trusts one for writes. Behind a

@@ -22,7 +22,7 @@ vi.mock('node:fs', async (importOriginal) => {
 
 const { mkdirSync, mkdtempSync, rmSync, writeFileSync } = await import('node:fs')
 const { BodyTooLarge, createApi, readBody, writeAllowed } = await import('./api.ts')
-const { corsHeaders, createHandler, hostAllowed, parseCors, parseHosts, serverOptions } = await import('./http.ts')
+const { corsHeaders, createHandler, hostAllowed, noteRefused, parseCors, parseHosts, serverOptions } = await import('./http.ts')
 
 const commands: unknown[] = []
 const backend = {
@@ -134,6 +134,35 @@ describe('reference server', () => {
       expect(status(answer), path).toBe(200)
       expect('headers' in answer && answer.headers['access-control-allow-origin'], path).toBeUndefined()
     }
+  })
+})
+
+describe('the log of refused host names', () => {
+  it('names each once an hour, says when it stops, cuts long names and keeps to printable ASCII', () => {
+    const lines: string[] = []
+    const warn = (line: string) => void lines.push(line)
+    const log = { names: new Set<string>(), since: 0, full: false }
+    const t0 = 10_000_000
+    noteRefused(log, 'yard-server:8787', t0, warn)
+    noteRefused(log, 'yard-server:8787', t0, warn)
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toContain('"yard-server:8787"')
+    expect(lines[0]).toContain('ALLOWED_HOSTS')
+    // C1 controls, which JSON leaves alone, are escaped; a long name is cut.
+    noteRefused(log, 'evil\u009b31m', t0, warn)
+    expect(lines[1]).toContain('"evil\\u009b31m"')
+    noteRefused(log, 'x'.repeat(300), t0, warn)
+    expect(lines[2]).toContain(`"${'x'.repeat(100)}"`)
+    expect(lines[2]).not.toContain('x'.repeat(101))
+    // A flood of names: fifty at most, then one line that says so.
+    for (let i = 0; i < 100; i++) noteRefused(log, `junk${i}.test`, t0, warn)
+    expect(lines).toHaveLength(51)
+    expect(lines[50]).toContain('not logged')
+    // An hour on, the real name is logged again.
+    noteRefused(log, 'yard-server:8787', t0 + 3_600_000, warn)
+    expect(lines).toHaveLength(52)
+    expect(lines[51]).toContain('"yard-server:8787"')
+    expect(lines.every((line) => /^[\x20-\x7e]*$/.test(line))).toBe(true)
   })
 })
 

@@ -152,20 +152,32 @@ function sendFile(file: string, headers: Record<string, string>, res: ServerResp
   res.once('close', () => stream.destroy())
 }
 
+/** Logs a refused host name: quoted, cut to 100 characters, and nothing but printable ASCII. */
+export function noteRefused(log: { names: Set<string>; since: number; full: boolean }, host: string, now = Date.now(), warn: (message: string) => void = console.warn) {
+  if (now - log.since >= 3_600_000) Object.assign(log, { since: now, full: false }).names.clear()
+  // JSON escapes only the C0 controls; a terminal may also act on C1 controls and the like.
+  const name = JSON.stringify(host.slice(0, 100)).replace(/[^\x20-\x7e]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)
+  if (log.names.has(name)) return
+  if (log.names.size >= 50) {
+    if (!log.full) warn('[waretrack] more host names were refused this hour; they are not logged until the hour is up')
+    log.full = true
+    return
+  }
+  log.names.add(name)
+  warn(`[waretrack] refused a request for the host name ${name}: to serve it, add it to ALLOWED_HOSTS (or --allowed-hosts)`)
+}
+
 export function createHandler({ api, staticDir, frameAncestors, cors, allowedHosts = 'any' }: HandlerOptions) {
-  // Each refused name is logged once, so an operator sees which name to allow; a few dozen at most.
-  const refusedNames = new Set<string>()
+  // Each refused name is logged once an hour, so an operator sees which name to allow; a few dozen names an
+  // hour at most, and a line when that is reached, so a flood of names cannot hide the real one for long.
+  const refused = { names: new Set<string>(), since: 0, full: false }
   const route = async (req: IncomingMessage, res: ServerResponse) => {
     const path = (req.url ?? '/').split('?')[0]
 
     // Every name it was sent to: behind a proxy the browser's own is in X-Forwarded-Host.
-    const refused = requestedHosts(req.headers).find((host) => !hostAllowed(host, allowedHosts))
-    if (refused !== undefined) {
-      const name = JSON.stringify(refused.slice(0, 100))
-      if (!refusedNames.has(name) && refusedNames.size < 50) {
-        refusedNames.add(name)
-        console.warn(`[waretrack] refused a request for the host name ${name}: to serve it, add it to ALLOWED_HOSTS (or --allowed-hosts)`)
-      }
+    const host = requestedHosts(req.headers).find((value) => !hostAllowed(value, allowedHosts))
+    if (host !== undefined) {
+      noteRefused(refused, host)
       if (path === BASE || path.startsWith(`${BASE}/`)) {
         // An API caller gets the protocol's refusal, readable where CORS allows, instead of a page of text.
         for (const [header, value] of Object.entries(corsHeaders(cors, req.headers.origin))) res.setHeader(header, value)
