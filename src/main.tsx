@@ -3,6 +3,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
 import { config, loadConfig, siteLabels } from './app/config'
+import { whenReady } from './app/startup'
 import { applyConfigExtensions, loadExtensionModules, runExtensions } from './app/extensions'
 import { ALL_SITES, SITES, SITE_ORDER, enableSites, hasSite } from './data/sites'
 import { cam } from './scene/camera'
@@ -82,7 +83,7 @@ const fonts = Promise.all([
 const patience = new Promise((resolve) => setTimeout(resolve, 1200))
 const start = document.visibilityState === 'hidden' ? Promise.resolve() : Promise.race([fonts, patience])
 
-Promise.all([booted, start]).then(() => {
+whenReady(booted, start).then(() => {
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <App />
