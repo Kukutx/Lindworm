@@ -103,8 +103,11 @@ export function writeAllowed(headers: IncomingHttpHeaders, trustedOrigins: reado
   // No Sec-Fetch-Site (an older browser, or plain HTTP): the page's host has to be the one it is talking to.
   const forwarded = headers['x-forwarded-host']
   const asked = (typeof forwarded === 'string' ? forwarded.split(',')[0].trim() : '') || headers.host
+  if (typeof asked !== 'string') return false
   try {
-    return typeof asked === 'string' && new URL(origin).host === asked.toLowerCase()
+    // Both read as URLs of the page's scheme, so `yard.internal:80` and `yard.internal` are one host.
+    const page = new URL(origin)
+    return page.host === new URL(`${page.protocol}//${asked}`).host
   } catch {
     return false
   }

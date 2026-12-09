@@ -137,7 +137,7 @@ describe('reference server', () => {
   })
 })
 
-describe('a server listening on this machine only', () => {
+describe('a server that answers only to its own names', () => {
   let server: Server
   let port = 0
   beforeAll(async () => {
@@ -160,6 +160,14 @@ describe('a server listening on this machine only', () => {
     const rebound = { ...asJson, Host: `evil.test:${port}`, Origin: `http://evil.test:${port}`, 'Sec-Fetch-Site': 'same-origin' }
     expect(status(await send(port, { method: 'POST', path: '/api/v1/commands', headers: rebound, body: command }))).toBe(403)
     expect(status(await send(port, { path: '/api/v1/snapshot', headers: { Host: `evil.test:${port}` } }))).toBe(403)
+    // Through a proxy that passes its upstream as Host and the browser's name on: that name is checked too,
+    // wherever it stands in the list.
+    for (const forwarded of [`evil.test:${port}`, `localhost, evil.test:${port}`]) {
+      const proxied = { ...asJson, Host: `127.0.0.1:${port}`, 'X-Forwarded-Host': forwarded, Origin: `http://evil.test:${port}` }
+      expect(status(await send(port, { method: 'POST', path: '/api/v1/commands', headers: proxied, body: command })), forwarded).toBe(403)
+      expect(status(await send(port, { path: '/api/v1/snapshot', headers: { Host: `127.0.0.1:${port}`, 'X-Forwarded-Host': forwarded } })), forwarded).toBe(403)
+    }
+    expect(status(await send(port, { path: '/api/v1/snapshot', headers: { Host: `127.0.0.1:${port}`, 'X-Forwarded-Host': 'yard.internal' } }))).toBe(200)
     expect(commands.length).toBe(before)
   })
 })
@@ -238,6 +246,10 @@ describe('who may send commands', () => {
     expect(writeAllowed({ ...proxied, 'x-forwarded-host': 'yard.internal, 10.0.0.5' })).toBe(true)
     expect(writeAllowed({ ...proxied, 'x-forwarded-host': 'other.internal' })).toBe(false)
     expect(writeAllowed({ origin: 'http://yard.internal', host: 'YARD.internal' })).toBe(true)
+    // The default port written out is still the same host.
+    expect(writeAllowed({ ...proxied, 'x-forwarded-host': 'yard.internal:80' })).toBe(true)
+    expect(writeAllowed({ origin: 'https://yard.internal', host: 'yard.internal:443' })).toBe(true)
+    expect(writeAllowed({ ...proxied, 'x-forwarded-host': 'yard.internal:8080' })).toBe(false)
   })
 })
 
@@ -249,16 +261,22 @@ describe('server settings', () => {
     // HOST is left alone: some shells and CI images set it to the machine's name. Empty means unset.
     expect(serverOptions(['node', 'standalone.js'], { HOST: 'build-agent-7' }).host).toBe('127.0.0.1')
     expect(serverOptions(['node', 'standalone.js'], { WARETRACK_HOST: '' }).host).toBe('127.0.0.1')
-    // On this machine only it answers to this machine's names; on the network, to any.
+    // Wherever it listens, it answers to this machine's names and IP addresses, and to the names it is given:
+    // the Docker image listens on 0.0.0.0 and may still be published on 127.0.0.1 alone.
     expect(serverOptions(['node', 'standalone.js'], {}).allowedHosts).toEqual([])
-    expect(serverOptions(['node', 'standalone.js', '--host', '0.0.0.0'], {}).allowedHosts).toBe('any')
-    expect(serverOptions(['node', 'standalone.js'], { ALLOWED_HOSTS: 'Yard.internal:8080, ops.example.com' }).allowedHosts).toEqual(['yard.internal', 'ops.example.com'])
+    expect(serverOptions(['node', 'standalone.js', '--host', '0.0.0.0'], {}).allowedHosts).toEqual([])
+    expect(serverOptions(['node', 'standalone.js'], { ALLOWED_HOSTS: 'Yard.internal:8080, ops.example.com *.corp.example' }).allowedHosts).toEqual(['yard.internal', 'ops.example.com', '.corp.example'])
     expect(serverOptions(['node', 'standalone.js', '--allowed-hosts', '*'], {}).allowedHosts).toBe('any')
+    const warn = vi.fn()
+    expect(parseHosts('bad/host [::1', warn)).toEqual([])
+    expect(warn).toHaveBeenCalledTimes(2)
+
     expect(hostAllowed(undefined, [])).toBe(true)
-    expect(hostAllowed('127.1.2.3:80', [])).toBe(true)
-    expect(hostAllowed('127.0.0.1.evil.test', [])).toBe(false)
-    expect(hostAllowed('localhost.evil.test', [])).toBe(false)
-    expect(hostAllowed('bad host', [])).toBe(false)
+    for (const host of ['localhost', 'localhost.:80', 'app.localhost', '127.1.2.3:80', '10.0.0.5:8787', '[::1]:8787', '[fe80::1]', '2130706433']) expect(hostAllowed(host, []), host).toBe(true)
+    for (const host of ['127.0.0.1.evil.test', 'localhost.evil.test', 'evil.test', 'bad host', '', 'evil.test@localhost', 'localhost/x', 'localhost#x']) expect(hostAllowed(host, []), host).toBe(false)
+    expect(hostAllowed('a.b.corp.example:443', ['.corp.example'])).toBe(true)
+    expect(hostAllowed('corp.example', ['.corp.example'])).toBe(true)
+    expect(hostAllowed('evilcorp.example', ['.corp.example'])).toBe(false)
     expect(serverOptions(['node', 'standalone.js', '--port', '9000', '--static', 'dist'], { PORT: '1' })).toMatchObject({ port: 9000, staticDir: 'dist' })
   })
 

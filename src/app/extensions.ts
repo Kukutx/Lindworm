@@ -71,19 +71,27 @@ export function applyConfigExtensions(config: Pick<AppConfig, 'catalog' | 'langu
  * wherever the URL says, so the config file decides what code runs: guard it
  * as you guard the app. One that fails to load is reported and skipped.
  */
-export async function loadExtensionModules(urls: readonly string[], load: (url: string) => Promise<{ default?: unknown }> = (url) => import(/* @vite-ignore */ url)) {
+export async function loadExtensionModules(urls: readonly string[], load: (url: string) => Promise<{ default?: unknown }> = (url) => import(/* @vite-ignore */ url), timeoutMs = EXTENSION_TIMEOUT_MS) {
   const loaded: Extension[] = []
   for (const url of urls) {
+    let timer: ReturnType<typeof setTimeout> | undefined
     try {
-      const module = await load(typeof document === 'undefined' ? url : new URL(url, document.baseURI).href)
+      // One that never arrives must not keep the view from starting.
+      const late = new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new Error(`no answer within ${timeoutMs / 1000} s`)), timeoutMs)))
+      const module = await Promise.race([load(typeof document === 'undefined' ? url : new URL(url, document.baseURI).href), late])
       if (typeof module.default === 'function') loaded.push(module.default as Extension)
       else console.error(`[waretrack] the extension at ${url} has no default export to run`)
     } catch (error) {
       console.error(`[waretrack] the extension at ${url} could not be loaded and was skipped`, error)
+    } finally {
+      clearTimeout(timer)
     }
   }
   return loaded
 }
+
+/** How long one extension module may take to arrive before the view starts without it. */
+export const EXTENSION_TIMEOUT_MS = 10_000
 
 /** Runs the deployment's extension scripts. One that throws is reported and skipped; the view still starts. */
 export function runExtensions(list: unknown = (globalThis as { WARETRACK_EXTENSIONS?: unknown }).WARETRACK_EXTENSIONS) {

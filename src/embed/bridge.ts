@@ -1,4 +1,5 @@
 import { config, has } from '../app/config'
+import { startupState } from '../app/startup'
 import { CARRIERS } from '../data/catalog'
 import { SITE_ORDER, hasSite } from '../data/sites'
 import { isLang } from '../i18n'
@@ -41,6 +42,7 @@ export function summarise(): StateSummary {
     clock: fmtClock(world.clock),
     clockMinutes: Math.round(world.clock * 10) / 10,
     source: worldSource().live ? 'live' : 'demo',
+    startup: { ...startupState },
     link: world.link,
     language: s.lang,
     theme: s.theme,

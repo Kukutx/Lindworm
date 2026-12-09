@@ -13,8 +13,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - The reference server listens on `127.0.0.1` unless `--host` or `WARETRACK_HOST` says otherwise (not
   `HOST`, which some shells set to the machine's name); the Docker image passes `--host 0.0.0.0` itself.
-- Listening on this machine only, it answers only to this machine's names and those in `ALLOWED_HOSTS`, so
-  a site that points its own name at 127.0.0.1 (DNS rebinding) is refused.
+- It answers only to this machine's names, IP addresses and the names in `ALLOWED_HOSTS`, wherever it
+  listens and behind a proxy (every `X-Forwarded-Host` name is checked), so a site that points its own name
+  at the server's address (DNS rebinding) is refused, also in the Docker image published on 127.0.0.1.
 - It refuses commands and debug drops sent by a page on another site (403), and commands that are not
   `application/json` (415). Same-origin pages and programs that send no `Origin` keep working; other
   origins are trusted only when `CORS_ORIGIN` names them, and `*` never trusts one for writes. Behind a
@@ -39,9 +40,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The quality tier's pixel-ratio cap is no longer undone by a re-render of the canvas.
 - Entering a building with no known stock, and opening a card without WebGL2, no longer crash the page;
   "Try again" after a failure inside a building goes back to the yard. A start-up that fails still shows
-  the view, on the source the settings name (a live deployment never falls back to the demo), and says so
-  on screen; so does a config file that is not valid JSON. A config field of the wrong type is ignored
-  instead of stopping start-up.
+  the view, on the source the settings name, and says so on screen until dismissed. A config file that is
+  there but cannot be used (an error status, not a JSON object, no answer in 10 s) is said the same way and
+  in `getState().startup`; a field of the wrong type is ignored on its own. A config file or extension
+  module that never answers no longer leaves a blank page.
 - The KPI cards show a change only when the view has seen one, over the last hour of the clock, with its
   sign, hidden at zero and with "Change since" in its tooltip. Only on-time delivery is coloured good or
   bad; stock and trucks on site rise and fall in a normal day, so theirs is neutral. The made-up deltas are

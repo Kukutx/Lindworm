@@ -316,7 +316,8 @@ A sketch of an assistant loop, the tool tables and the MCP details are in
 
 The standalone server takes `--port` (or `PORT`, default 8787), `--host` (or `WARETRACK_HOST`, default
 `127.0.0.1`, so only this machine can reach it; `0.0.0.0` lets other machines in), `--allowed-hosts` (or
-`ALLOWED_HOSTS`, names it answers to besides this machine's own, such as the one a proxy passes on),
+`ALLOWED_HOSTS`, names it answers to besides `localhost` and IP addresses, such as its public name behind a
+proxy),
 `--static` (or `STATIC_DIR`),
 `--frame-ancestors` (or `FRAME_ANCESTORS`, a CSP source list naming who may frame the app; not sent by
 default) and `CORS_ORIGIN` (default `*`: pages anywhere may read the API; or a list of origins, which may

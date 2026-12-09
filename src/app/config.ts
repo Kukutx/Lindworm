@@ -2,6 +2,7 @@ import type { CarrierInput, ProductInput } from '../data/catalog'
 import type { Lang } from '../i18n'
 import { isQualityMode, type QualityMode } from '../scene/quality'
 import type { SiteId } from '../types'
+import { startupState } from './startup'
 
 /**
  * How this instance of the view is set up.
@@ -191,39 +192,54 @@ export function resolveConfig(file: WareTrackConfig, env: Record<string, string 
 /** The live settings. Filled in by `loadConfig()` before anything is drawn. */
 export const config: AppConfig = resolveConfig({}, {}, '')
 
-/**
- * Whether the deployment's config file was there but could not be read, so
- * the defaults (the demo among them) stand in for what it says. The view tells
- * whoever opens it, rather than quietly showing something else.
- */
-export const configStatus = { unreadable: false }
+/** How long the config file may take before the view starts without it. */
+export const CONFIG_TIMEOUT_MS = 10_000
 
-/** Reads the deployment's config, if there is one, and settles the settings. */
-export async function loadConfig(): Promise<AppConfig> {
-  let file: unknown = (globalThis as { WARETRACK_CONFIG?: WareTrackConfig }).WARETRACK_CONFIG
-  if (file === undefined) {
-    let res: Response | undefined
+export type ConfigRead = { state: 'none' } | { state: 'loaded'; file: WareTrackConfig } | { state: 'unreadable'; reason: string }
+
+/**
+ * Fetches the deployment's config file and says what came of it. No file is
+ * a 404, or the app itself in its place (a dev server or a single-page host
+ * answers any path with it). Anything else that is not a JSON object — an
+ * error status, a body that does not parse, no answer in time — is a file
+ * that is there and could not be used.
+ */
+export async function readConfigFile(url: string, fetcher: typeof fetch = fetch, timeoutMs = CONFIG_TIMEOUT_MS): Promise<ConfigRead> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    const res = await fetcher(url, { cache: 'no-cache', signal: controller.signal })
+    if (res.status === 404) return { state: 'none' }
+    if (!res.ok) return { state: 'unreadable', reason: `the server answered ${res.status}` }
+    if ((res.headers.get('content-type') ?? '').includes('text/html')) return { state: 'none' }
+    // Some hosts serve .json as text/plain or octet-stream: the content decides, not the label.
+    let value: unknown
     try {
-      res = await fetch(`${import.meta.env.BASE_URL}waretrack.config.json`, { cache: 'no-cache' })
+      value = JSON.parse(await res.text())
     } catch {
-      // not reachable: there is no config file, and the defaults stand
+      return { state: 'unreadable', reason: 'it is not valid JSON' }
     }
-    // A dev server answers a missing file with the app shell; only JSON counts.
-    if (res?.ok && (res.headers.get('content-type') ?? '').includes('json')) {
-      try {
-        file = await res.json()
-      } catch (error) {
-        console.error('[waretrack] waretrack.config.json is not valid JSON; using the defaults', error)
-        configStatus.unreadable = true
-      }
-    }
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return { state: 'unreadable', reason: 'it is not a JSON object' }
+    return { state: 'loaded', file: value as WareTrackConfig }
+  } catch {
+    return { state: 'unreadable', reason: controller.signal.aborted ? `it did not arrive within ${timeoutMs / 1000} s` : 'it could not be fetched' }
+  } finally {
+    clearTimeout(timer)
   }
-  if (file !== undefined && (!file || typeof file !== 'object' || Array.isArray(file))) {
-    console.error('[waretrack] the config is not a JSON object; using the defaults')
-    configStatus.unreadable = true
-  }
-  const settings = file && typeof file === 'object' && !Array.isArray(file) ? (file as WareTrackConfig) : {}
-  return Object.assign(config, resolveConfig(settings, import.meta.env, location.search))
+}
+
+/** Reads the deployment's config, if there is one, and settles the settings. What came of it is in `startupState.config`. */
+export async function loadConfig(): Promise<AppConfig> {
+  const given: unknown = (globalThis as { WARETRACK_CONFIG?: WareTrackConfig }).WARETRACK_CONFIG
+  const read: ConfigRead =
+    given === undefined
+      ? await readConfigFile(`${import.meta.env.BASE_URL}waretrack.config.json`)
+      : given && typeof given === 'object' && !Array.isArray(given)
+        ? { state: 'loaded', file: given as WareTrackConfig }
+        : { state: 'unreadable', reason: 'WARETRACK_CONFIG is not an object' }
+  startupState.config = read.state
+  if (read.state === 'unreadable') console.error(`[waretrack] the config could not be used (${read.reason}); using the defaults`)
+  return Object.assign(config, resolveConfig(read.state === 'loaded' ? read.file : {}, import.meta.env, location.search))
 }
 
 type SiteLabels = Partial<Record<'name' | 'address' | 'kind', string>>

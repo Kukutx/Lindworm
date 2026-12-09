@@ -2,8 +2,8 @@ import '@fontsource-variable/inter'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
-import { config, configStatus, loadConfig, siteLabels } from './app/config'
-import { whenReady } from './app/startup'
+import { config, loadConfig, siteLabels } from './app/config'
+import { bootInOrder, startupState, whenReady } from './app/startup'
 import { applyConfigExtensions, loadExtensionModules, runExtensions } from './app/extensions'
 import { ALL_SITES, SITES, SITE_ORDER, enableSites, hasSite } from './data/sites'
 import { cam } from './scene/camera'
@@ -28,14 +28,8 @@ import { useStore } from './store/useStore'
 async function boot() {
   // Measured while nothing is on screen yet, alongside the config request.
   const refresh = measureRefreshRate().then((hz) => (display.refreshHz = hz))
-  try {
-    await setUp()
-  } finally {
-    // Whatever went wrong while setting up, the world follows the source the settings name: a
-    // deployment that asked for its backend is never shown the demo in its place.
-    await refresh
-    startWorld()
-  }
+  // Whatever goes wrong while setting up, the world then starts on the source the settings name.
+  await bootInOrder(setUp, refresh, startWorld)
 }
 
 function startWorld() {
@@ -98,13 +92,15 @@ const patience = new Promise((resolve) => setTimeout(resolve, 1200))
 const start = document.visibilityState === 'hidden' ? Promise.resolve() : Promise.race([fonts, patience])
 
 whenReady(booted, start).then((finished) => {
+  startupState.finished = finished
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <App />
     </StrictMode>,
   )
-  // Said on screen as well as in the console: whoever set this up is the one looking at it.
-  if (configStatus.unreadable) useStore.getState().toast(t('The settings file could not be read, so the defaults are shown'))
-  else if (!finished) useStore.getState().toast(t('Start-up did not finish; some settings may be missing'))
+  // Said on screen until dismissed, as well as in the console and in getState(): whoever set this up is the
+  // one looking at it, and may have opened it in a tab they have not looked at yet.
+  if (startupState.config === 'unreadable') useStore.getState().toast(t('The settings file could not be read, so the defaults are shown'), 'red', true)
+  else if (!finished) useStore.getState().toast(t('Start-up did not finish; some settings may be missing'), 'red', true)
 })
 fonts.then(repaintDecals).catch(() => {})

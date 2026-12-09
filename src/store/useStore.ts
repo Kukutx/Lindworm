@@ -20,6 +20,8 @@ export interface Toast {
   id: number
   text: string
   tone: 'red' | 'amber' | 'green' | 'blue'
+  /** Stays until dismissed: something the reader must not miss by looking away. */
+  sticky?: boolean
 }
 
 interface UIState {
@@ -67,7 +69,7 @@ interface UIState {
   /** After the scene failed: graphics marked fine again, and out of any building at once, since its hall may be what failed. */
   recoverScene: () => void
   setTour: (tour: boolean) => void
-  toast: (text: string, tone?: Toast['tone']) => void
+  toast: (text: string, tone?: Toast['tone'], sticky?: boolean) => void
   dismissToast: (id: number) => void
   toggleFollow: () => void
   focusSelection: () => void
@@ -280,11 +282,15 @@ export const useStore = create<UIState>((set, get) => ({
     if (get().tour !== tour) set({ tour })
   },
 
-  toast: (text, tone = 'red') => {
+  toast: (text, tone = 'red', sticky = false) => {
     const id = ++toastId
-    // Saying the same thing twice in a row adds nothing.
-    set((s) => ({ toasts: [...s.toasts.filter((x) => x.text !== text).slice(-2), { id, text, tone }] }))
-    setTimeout(() => get().dismissToast(id), 4200)
+    // Saying the same thing twice in a row adds nothing; the last few passing ones are kept, and every sticky one.
+    set((s) => {
+      const others = s.toasts.filter((x) => x.text !== text)
+      const passing = others.filter((x) => !x.sticky).slice(-2)
+      return { toasts: [...others.filter((x) => x.sticky), ...passing, { id, text, tone, ...(sticky ? { sticky } : {}) }] }
+    })
+    if (!sticky) setTimeout(() => get().dismissToast(id), 4200)
   },
 
   dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((x) => x.id !== id) })),

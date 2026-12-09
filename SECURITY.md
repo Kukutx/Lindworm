@@ -16,11 +16,12 @@ to the product that embeds the view. The sections below say what each part does 
 - The standalone server listens on `127.0.0.1` by default, so only programs on the same machine can reach it.
   `--host 0.0.0.0` (or `WARETRACK_HOST`) opens it to the network; the Docker image does this inside the
   container, so publish it with `-p 127.0.0.1:8787:8787` to keep it on the host.
-- Listening on this machine only, it answers only requests for this machine's own names (`localhost`,
-  `127.x.x.x`, `[::1]`) and the ones in `ALLOWED_HOSTS`; any other `Host` gets `403`. A page on a site that
-  points its own name at `127.0.0.1` ("DNS rebinding") is the server's own origin as far as the browser
-  can tell, so the origin checks below would let it through; its name does not. Listening on the network,
-  it answers to any name unless `ALLOWED_HOSTS` is set.
+- It answers only requests for this machine's own names (`localhost`, `*.localhost`), for an IP address, and
+  for the names in `ALLOWED_HOSTS`; any other name gets `403`. This holds wherever it listens, so also in
+  the Docker image published on `127.0.0.1` alone. A page on a site that points its own name at the server's
+  address ("DNS rebinding") is the server's own origin as far as the browser can tell, so the origin checks
+  below would let it through; its name does not, and it cannot use an IP address instead. Behind a proxy,
+  every name in `X-Forwarded-Host` is checked as well.
 - A web page on another site cannot make the viewer's browser send it commands. Both `POST` routes refuse a
   request whose `Sec-Fetch-Site` header (or, from an older browser, `Origin` header) says it comes from a page
   on another origin, with `403` and `forbidden`, unless that origin is listed in `CORS_ORIGIN`. A command must

@@ -225,6 +225,22 @@ describe('what a deployment can add with a script', () => {
     error.mockRestore()
   })
 
+  it('a module that never arrives is given up on, and the view starts without it', async () => {
+    vi.useFakeTimers()
+    try {
+      const { loadExtensionModules } = await fresh()
+      const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const run = () => {}
+      const loading = loadExtensionModules(['./hangs.js', './fine.js'], (url) => (url.endsWith('hangs.js') ? new Promise(() => {}) : Promise.resolve({ default: run })), 10_000)
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(await loading).toEqual([run])
+      expect(errors).toHaveBeenCalledWith(expect.stringContaining('hangs.js'), expect.anything())
+      errors.mockRestore()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('one broken extension does not stop the others', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     const { catalog, runExtensions } = await fresh()

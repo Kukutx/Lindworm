@@ -30,3 +30,23 @@ describe('recovering the scene', () => {
     expect(useStore.getState()).toMatchObject({ inside: null, activeSite: 'WH-03', graphics: 'ok' })
   })
 })
+
+describe('notices', () => {
+  afterEach(() => vi.useRealTimers())
+
+  it('a passing one goes by itself; one that must not be missed stays until dismissed, however many follow', async () => {
+    vi.useFakeTimers()
+    vi.resetModules()
+    const { useStore } = await import('./useStore')
+    const { toast } = useStore.getState()
+    toast('The settings file could not be read', 'red', true)
+    toast('Screenshot saved', 'green')
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(useStore.getState().toasts.map((x) => x.text)).toEqual(['The settings file could not be read'])
+    for (const text of ['a', 'b', 'c', 'd']) toast(text)
+    expect(useStore.getState().toasts.map((x) => x.text)).toEqual(['The settings file could not be read', 'b', 'c', 'd'])
+    const sticky = useStore.getState().toasts[0]
+    useStore.getState().dismissToast(sticky.id)
+    expect(useStore.getState().toasts.some((x) => x.id === sticky.id)).toBe(false)
+  })
+})

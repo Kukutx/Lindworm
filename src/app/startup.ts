@@ -1,4 +1,26 @@
 /**
+ * How start-up went, for whoever looks: the view's notice and an embedding
+ * host through `getState().startup`. `config` is `none` when there is no
+ * config file, `loaded`, or `unreadable` when there is one that could not be
+ * used, in which case the defaults stand in for it.
+ */
+export const startupState: { finished: boolean; config: 'none' | 'loaded' | 'unreadable' } = { finished: false, config: 'none' }
+
+/**
+ * Sets up, then starts the world whatever happened while setting up: the
+ * source the settings name by then (a live deployment's backend, not the
+ * demo in its place). The set-up's failure is passed on.
+ */
+export async function bootInOrder(setUp: () => Promise<void>, refresh: Promise<unknown>, startWorld: () => void): Promise<void> {
+  try {
+    await setUp()
+  } finally {
+    await refresh.catch(() => {})
+    startWorld()
+  }
+}
+
+/**
  * Waits for start-up, and for whatever else the first paint should have, then
  * lets the view mount. A start-up that fails is reported, and the view is shown
  * all the same with what was set up by then: a blank page tells nobody anything.

@@ -72,42 +72,66 @@ export interface HandlerOptions {
   frameAncestors?: string
   cors: Cors
   /**
-   * Host names the server answers to besides this machine's own (`localhost`,
-   * `127.x.x.x`, `[::1]`), or `'any'`. See `hostAllowed`.
+   * Host names the server answers to besides this machine's own names and
+   * any IP address, or `'any'`. See `hostAllowed`.
    */
   allowedHosts?: readonly string[] | 'any'
 }
 
+/** The host name in a `Host` value, as a URL reads it, without a trailing dot; null if it is not just a host and port. */
+function hostName(host: string): string | null {
+  try {
+    const url = new URL(`http://${host}`)
+    if (url.username || url.password || url.pathname !== '/' || url.search || url.hash) return null
+    return url.hostname.replace(/\.$/, '')
+  } catch {
+    return null
+  }
+}
+
+const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/
+
 /**
- * Whether a request names a host this server answers to. A server that only
- * this machine can reach still receives requests from any page open in this
- * machine's browser: a site that points its own name at 127.0.0.1 ("DNS
- * rebinding") would be the same origin as the server and get past every other
- * check. Its requests carry that site's name in `Host`, so they are refused.
- * A client that sends no `Host` is not a browser and is let through.
+ * Whether a request names a host this server answers to. Any page open in a
+ * browser that can reach the server can send it requests: a site that points
+ * its own name at the server's address ("DNS rebinding") would be the same
+ * origin as the server and get past every other check. Its requests carry
+ * that site's name, so only this machine's names (`localhost`, `*.localhost`),
+ * IP addresses (which a rebinding site cannot use) and the names a deployment
+ * lists are answered. A client that sends no `Host` is not a browser.
  */
 export function hostAllowed(host: string | undefined, allowed: readonly string[] | 'any' = 'any'): boolean {
   if (allowed === 'any' || host === undefined) return true
-  let name: string
-  try {
-    name = new URL(`http://${host}`).hostname
-  } catch {
-    return false
-  }
-  return name === 'localhost' || name.endsWith('.localhost') || name === '[::1]' || /^127(\.\d{1,3}){3}$/.test(name) || allowed.includes(name)
+  const name = hostName(host)
+  if (name === null || name === '') return false
+  if (name === 'localhost' || name.endsWith('.localhost') || IPV4.test(name) || name.startsWith('[')) return true
+  // `.example.com` names the domain and every name under it.
+  return allowed.some((entry) => (entry.startsWith('.') ? name === entry.slice(1) || name.endsWith(entry) : name === entry))
 }
 
-/** `ALLOWED_HOSTS` read: names (with or without a port), comma or space separated; `*` for any. */
-export function parseHosts(value: string | undefined): readonly string[] | 'any' {
+/** The names a request was sent to: `Host`, and each host a proxy says it passed on in `X-Forwarded-Host`. */
+export function requestedHosts(headers: IncomingMessage['headers']): (string | undefined)[] {
+  const forwarded = headers['x-forwarded-host']
+  const list = typeof forwarded === 'string' ? forwarded.split(',').map((h) => h.trim()).filter(Boolean) : []
+  return [headers.host, ...list]
+}
+
+/**
+ * `ALLOWED_HOSTS` read: names (a port is ignored), comma or space separated;
+ * `.example.com` or `*.example.com` for a domain and every name under it;
+ * `*` for any.
+ */
+export function parseHosts(value: string | undefined, warn: (message: string) => void = console.warn): readonly string[] | 'any' {
   const items = (value ?? '').split(/[\s,]+/).filter(Boolean)
   if (items.includes('*')) return 'any'
-  return items.map((item) => {
-    try {
-      return new URL(`http://${item}`).hostname
-    } catch {
-      return item.toLowerCase()
-    }
-  })
+  const names: string[] = []
+  for (const item of items) {
+    const domain = item.startsWith('*.') ? item.slice(1) : item
+    const name = domain.startsWith('.') ? hostName(domain.slice(1)) : hostName(domain)
+    if (name) names.push(domain.startsWith('.') ? `.${name}` : name)
+    else warn(`[waretrack] ALLOWED_HOSTS: "${item}" is not a host name, so it is ignored`)
+  }
+  return names
 }
 
 /** Streams a file that `resolveStatic` chose. A file that cannot be read is an error answer, never an uncaught exception. */
@@ -132,7 +156,8 @@ export function createHandler({ api, staticDir, frameAncestors, cors, allowedHos
   const route = async (req: IncomingMessage, res: ServerResponse) => {
     const path = (req.url ?? '/').split('?')[0]
 
-    if (!hostAllowed(req.headers.host, allowedHosts)) {
+    // Every name it was sent to: behind a proxy the browser's own is in X-Forwarded-Host.
+    if (!requestedHosts(req.headers).every((host) => hostAllowed(host, allowedHosts))) {
       res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' })
       res.end('This server does not answer to that host name. To serve it under a name of its own, add the name to ALLOWED_HOSTS (or --allowed-hosts).')
       return
@@ -208,8 +233,8 @@ export function serverOptions(argv: readonly string[], env: Record<string, strin
     staticDir: staticDir || null,
     frameAncestors: flag('frame-ancestors') ?? env.FRAME_ANCESTORS,
     cors: parseCors(env.CORS_ORIGIN),
-    // Listening on this machine only, it answers to this machine's names only, unless told more.
-    // Listening on the network was asked for, so any name that reaches it will do.
-    allowedHosts: hosts !== undefined ? parseHosts(hosts) : isLoopback(host) ? [] : ('any' as const),
+    // This machine's names and IP addresses, wherever it listens, unless told more. Published only on
+    // 127.0.0.1 (as the Docker image is advised to be), a rebinding site would otherwise still get in.
+    allowedHosts: parseHosts(hosts),
   }
 }

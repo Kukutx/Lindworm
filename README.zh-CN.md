@@ -296,8 +296,8 @@ claude mcp add waretrack -- node /absolute/path/to/dist-mcp/mcp.js
 | `npm run preview` | 用 Vite 的预览服务器提供构建产物（不含 API） |
 
 独立服务器支持 `--port`（或 `PORT`，默认 8787）、`--host`（或 `WARETRACK_HOST`，默认 `127.0.0.1`，只有本机
-能访问；设为 `0.0.0.0` 才接受其他机器）、`--allowed-hosts`（或 `ALLOWED_HOSTS`，除本机名称外还接受的主机名，
-例如反向代理转发过来的名称）、`--static`（或 `STATIC_DIR`）、`--frame-ancestors`（或 `FRAME_ANCESTORS`，
+能访问；设为 `0.0.0.0` 才接受其他机器）、`--allowed-hosts`（或 `ALLOWED_HOSTS`，除 `localhost` 和 IP 地址外还接受的主机名，
+例如放在反向代理后面时的公开域名）、`--static`（或 `STATIC_DIR`）、`--frame-ancestors`（或 `FRAME_ANCESTORS`，
 一份 CSP 源列表，指定谁可以把应用放进 iframe；默认不发送）和 `CORS_ORIGIN`（默认 `*`：任何页面都可以读取
 API；也可以是一份源列表，列出的源还可以发送命令）。来自其他源的页面发出的命令会被拒绝，除非该源在列表中。
 MCP 服务器支持 `--api`（或 `WARETRACK_API`，默认 `http://localhost:8787/api/v1`）和 `--read-only`（或

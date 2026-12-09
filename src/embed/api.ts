@@ -30,6 +30,12 @@ export interface StateSummary {
   trucks: { id: string; site: SiteId; dock: string; carrier: string; flow: 'inbound' | 'outbound'; status: string; held: boolean; palletsDone: number; palletsTotal: number; minutesLeft: number }[]
   forklifts: { id: string; site: SiteId; status: string; battery: number; truck: string | null; resting: boolean }[]
   alerts: { id: string; code: string; severity: string; text: string; ref: EntityRef | null; since: string }[]
+  /**
+   * How start-up went. `config` is `unreadable` when the deployment's config
+   * file is there but could not be used, so the view runs on its defaults;
+   * `finished` is false when start-up stopped part way.
+   */
+  startup: { finished: boolean; config: 'none' | 'loaded' | 'unreadable' }
 }
 
 export interface BridgeEvents {

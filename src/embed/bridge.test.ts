@@ -33,6 +33,8 @@ describe('host API', () => {
       expect(site.fillPercent).toBeLessThanOrEqual(100)
       expect(site.docksBusy).toBeLessThanOrEqual(site.docksTotal)
     }
+    // How start-up went, for a host that draws no notices of its own.
+    expect(state.startup).toEqual({ finished: false, config: 'none' })
     // It is what a host or a model would be handed: it must survive JSON untouched.
     expect(JSON.parse(JSON.stringify(state))).toEqual(state)
   })
