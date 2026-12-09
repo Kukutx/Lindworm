@@ -180,7 +180,7 @@ function SiteSelector() {
                     <span className="mt-[5px] flex items-center gap-2">
                       <Bar value={s.pct / 100} className="w-[58px]" />
                       <span className="tnum ml-auto text-[10.5px] text-mute">
-                        {t('{a}/{b} docked · {n} inbound', { a: s.docked, b: s.docks.length, n: s.arriving })}
+                        {t('{a}/{b} docked · {n} inbound', { a: s.docked, b: s.docks.length, n: s.onTheWay })}
                       </span>
                     </span>
                   </span>

@@ -31,6 +31,43 @@ describe('what the panels claim', () => {
     const before = count(draw(KpiCards))
     truck.phase = 'docking'
     expect(count(draw(KpiCards))).toEqual({ onSite: before.onSite + 1, onTheWay: before.onTheWay - 1 })
+
+    // The overview's per-site "inbound" adds up to the network's "on the way".
+    const { NetworkDetail } = await import('../warehouse/details')
+    Object.assign(useStore.getInitialState(), { overview: true })
+    const perSite = [...draw(NetworkDetail).matchAll(/docked · (\d+) inbound/g)].map((m) => Number(m[1]))
+    expect(perSite).toHaveLength(5)
+    expect(perSite.reduce((a, b) => a + b, 0)).toBe(count(draw(KpiCards)).onTheWay)
+  })
+
+  it('lists every site in the network overview, not the last one opened', async () => {
+    const { OpsPanel } = await import('./OpsPanel')
+    const { ShipmentTracker } = await import('./ShipmentTracker')
+    const { world, useStore, draw } = ctx
+    // Drawing on the server reads the store's initial state, so that is the state these draws see.
+    const show = (state: { overview?: boolean; tab?: 'docks' | 'timeline' }) => Object.assign(useStore.getInitialState(), state)
+    const active = useStore.getState().activeSite
+    // The site last opened has nothing going on; the others do.
+    for (const tr of world.trucks) if (tr.siteId === active) tr.phase = 'scheduled'
+    show({ tab: 'docks' })
+
+    expect(draw(ShipmentTracker)).toContain('No active shipments at this site')
+    expect(draw(OpsPanel)).toContain(world.sites[active].name)
+
+    show({ overview: true })
+    const panel = draw(OpsPanel)
+    expect(panel).toContain('5 sites')
+    expect(panel).not.toContain(world.sites[active].name)
+    expect(panel).toContain(`/${world.docks.length}<`)
+    for (const id of new Set(world.docks.map((d) => d.siteId))) expect(panel).toContain(`>${id}<`)
+    expect(draw(ShipmentTracker)).not.toContain('No active shipments')
+
+    // The timeline names each site once above its bays, which share labels across sites.
+    show({ tab: 'timeline' })
+    const heads = draw(OpsPanel).match(/absolute bottom-0[^>]*>WH-\d+</g) ?? []
+    expect(heads).toHaveLength(new Set(world.docks.map((d) => d.siteId)).size)
+    show({ overview: false })
+    expect(draw(OpsPanel).match(/absolute bottom-0[^>]*>WH-\d+</g)).toBeNull()
   })
 
   it('calls the built-in simulation a demo, and only a backend live', async () => {

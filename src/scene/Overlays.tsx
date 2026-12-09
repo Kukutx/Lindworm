@@ -294,7 +294,7 @@ function SiteLabels() {
                 <span className="site-card__meta">
                   <span>{t('{pct}% full', { pct: stats.pct })}</span>
                   <span>{t('{a}/{b} docked', { a: stats.docked, b: stats.docks.length })}</span>
-                  {stats.arriving > 0 && <em>{t('{n} inbound', { n: stats.arriving })}</em>}
+                  {stats.onTheWay > 0 && <em>{t('{n} inbound', { n: stats.onTheWay })}</em>}
                 </span>
               </button>
             ) : (

@@ -130,7 +130,8 @@ export function summariseSnapshot(s: Snapshot, site?: string) {
       onTimePercent: x.onTime,
       lowStock: x.inventory.filter((i) => i.status === 'Low Stock').map((i) => i.product),
       trucksDocked: s.trucks.filter((t) => t.siteId === x.id && t.status === 'docked').length,
-      trucksInbound: s.trucks.filter((t) => t.siteId === x.id && (t.status === 'enroute' || t.status === 'gate' || t.status === 'docking')).length,
+      // On the road or at the gate, as in the host summary; a truck reversing into its bay is in `trucks` as docking.
+      trucksInbound: s.trucks.filter((t) => t.siteId === x.id && (t.status === 'enroute' || t.status === 'gate')).length,
       docksClosed: s.docks.filter((d) => dockSite(d.id) === x.id && d.closed).length,
     })),
     trucks: trucks.map((t) => ({ id: t.id, site: t.siteId, dock: t.dockId, carrier: t.carrier, flow: t.flow, status: t.status, held: t.held, pallets: `${t.palletsDone}/${t.palletsTotal}`, ...(t.etaMinutes === undefined ? {} : { etaMinutes: t.etaMinutes }), destination: t.shipment.destination })),

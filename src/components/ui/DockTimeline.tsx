@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 import { CARRIERS } from '../../data/catalog'
 import { t } from '../../i18n'
 import { bookingsOf, visitsOf } from '../../sim/history'
@@ -14,6 +15,7 @@ const AHEAD = 30
 const SPAN = BACK + AHEAD
 const LABEL_W = 46
 const ROW_H = 25
+const HEAD_H = 15
 
 interface Bar {
   key: string
@@ -71,6 +73,7 @@ export function DockTimeline({ docks }: { docks: Dock[] }) {
   const setHover = useStore((s) => s.setHover)
   const selection = useStore((s) => s.selection)
   const now = world.clock
+  const several = new Set(docks.map((d) => d.siteId)).size > 1
   const t0 = now - BACK
   const pct = (minute: number) => `${(Math.max(0, Math.min(SPAN, minute - t0)) / SPAN) * 100}%`
   const width = (from: number, to: number) => `${((Math.min(t0 + SPAN, to) - Math.max(t0, from)) / SPAN) * 100}%`
@@ -92,44 +95,55 @@ export function DockTimeline({ docks }: { docks: Dock[] }) {
         </span>
       </div>
 
-      {docks.map((dock) => {
+      {docks.map((dock, i) => {
         const on = selection?.kind === 'dock' && selection.id === dock.id
+        // Bays of several sites share labels, so each site's rows get its code above them.
+        const head = several && docks[i - 1]?.siteId !== dock.siteId
         return (
-          <div key={dock.id} className="relative flex items-center border-b border-line last:border-b-0" style={{ height: ROW_H }}>
-            <button
-              className={cx('tnum absolute truncate text-left text-[10.5px] font-bold', on ? 'text-brand-ink' : dock.closed ? 'text-mute line-through' : 'text-ink')}
-              style={{ left: -LABEL_W, width: LABEL_W - 4 }}
-              onClick={() => select({ kind: 'dock', id: dock.id })}
-              title={dock.closed ? t('Closed to new trucks') : dock.label}
-            >
-              {dock.label}
-            </button>
-            {barsFor(dock, now)
-              .filter((b) => b.to > t0 && b.from < t0 + SPAN)
-              .map((b) => {
-                const chosen = selection?.kind === b.ref.kind && selection.id === b.ref.id && b.ref.kind === 'truck'
-                return (
-                  <button
-                    key={b.key}
-                    title={b.title}
-                    onClick={() => select(b.ref)}
-                    onPointerEnter={() => setHover(b.ref)}
-                    onPointerLeave={() => setHover(null)}
-                    className={cx(
-                      'timeline-bar absolute z-[1] h-[15px] overflow-hidden rounded-[4px] px-[4px] text-left text-[9px] leading-[15px] font-semibold whitespace-nowrap',
-                      b.kind === 'past' && 'timeline-bar--past',
-                      b.kind === 'booked' && 'timeline-bar--booked',
-                      chosen && 'ring-2 ring-brand ring-offset-1 ring-offset-card',
-                    )}
-                    // Past visits are washed out and take the theme's text colour (see the stylesheet); on a carrier's own colour, white or dark, whichever reads.
-                    style={{ left: pct(b.from), width: width(b.from, b.to), minWidth: 3, '--bar': b.color, color: b.kind === 'past' ? undefined : textOn(b.color) } as React.CSSProperties}
-                  >
-                    {/* A booked visit is hatched; its id sits on a solid patch of the colour so the stripes do not run through it. */}
-                    {b.kind === 'booked' ? <span className="timeline-bar__tag">{b.label}</span> : b.label}
-                  </button>
-                )
-              })}
-          </div>
+          <Fragment key={dock.id}>
+            {head && (
+              <div className="relative" style={{ height: HEAD_H }}>
+                <span className="tnum absolute bottom-0 text-[10px] font-semibold text-mute" style={{ left: -LABEL_W }}>
+                  {dock.siteId}
+                </span>
+              </div>
+            )}
+            <div className="relative flex items-center border-b border-line last:border-b-0" style={{ height: ROW_H }}>
+              <button
+                className={cx('tnum absolute truncate text-left text-[10.5px] font-bold', on ? 'text-brand-ink' : dock.closed ? 'text-mute line-through' : 'text-ink')}
+                style={{ left: -LABEL_W, width: LABEL_W - 4 }}
+                onClick={() => select({ kind: 'dock', id: dock.id })}
+                title={dock.closed ? t('Closed to new trucks') : dock.label}
+              >
+                {dock.label}
+              </button>
+              {barsFor(dock, now)
+                .filter((b) => b.to > t0 && b.from < t0 + SPAN)
+                .map((b) => {
+                  const chosen = selection?.kind === b.ref.kind && selection.id === b.ref.id && b.ref.kind === 'truck'
+                  return (
+                    <button
+                      key={b.key}
+                      title={b.title}
+                      onClick={() => select(b.ref)}
+                      onPointerEnter={() => setHover(b.ref)}
+                      onPointerLeave={() => setHover(null)}
+                      className={cx(
+                        'timeline-bar absolute z-[1] h-[15px] overflow-hidden rounded-[4px] px-[4px] text-left text-[9px] leading-[15px] font-semibold whitespace-nowrap',
+                        b.kind === 'past' && 'timeline-bar--past',
+                        b.kind === 'booked' && 'timeline-bar--booked',
+                        chosen && 'ring-2 ring-brand ring-offset-1 ring-offset-card',
+                      )}
+                      // Past visits are washed out and take the theme's text colour (see the stylesheet); on a carrier's own colour, white or dark, whichever reads.
+                      style={{ left: pct(b.from), width: width(b.from, b.to), minWidth: 3, '--bar': b.color, color: b.kind === 'past' ? undefined : textOn(b.color) } as React.CSSProperties}
+                    >
+                      {/* A booked visit is hatched; its id sits on a solid patch of the colour so the stripes do not run through it. */}
+                      {b.kind === 'booked' ? <span className="timeline-bar__tag">{b.label}</span> : b.label}
+                    </button>
+                  )
+                })}
+            </div>
+          </Fragment>
         )
       })}
     </div>

@@ -96,6 +96,14 @@ describe('MCP server', () => {
     const guessed = JSON.parse((await call('get_yard_overview', { site: 'WH-02' })).content[0].text)
     expect(guessed.forklifts.every((f: { truck: string | null }) => f.truck && one.trucks.some((t: { id: string }) => t.id === f.truck))).toBe(true)
 
+    // Inbound means on the road or at the gate: a truck reversing into its bay is not counted again.
+    const reversing: Backend = { ...ctx.backend, snapshot: async () => { const s = await ctx.backend.snapshot(); for (const t of s.trucks) if (t.siteId === 'WH-02') t.status = 'docking'; return s } }
+    server = createMcpServer(reversing)
+    const parked = JSON.parse((await call('get_yard_overview', { site: 'WH-02' })).content[0].text)
+    expect(parked.trucks.length).toBeGreaterThan(0)
+    expect(parked.sites[0].trucksInbound).toBe(0)
+    server = createMcpServer(ctx.backend)
+
     const docked = JSON.parse((await call('list_trucks', { status: 'docked' })).content[0].text)
     expect(docked.length).toBeGreaterThan(0)
     expect(docked.every((t: { status: string }) => t.status === 'docked')).toBe(true)

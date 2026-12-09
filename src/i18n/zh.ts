@@ -271,6 +271,7 @@ export const zh: Record<string, string> = {
   // 运单追踪
   'Shipment Tracking': '运单追踪',
   'No active shipments at this site': '该站点暂无进行中的运单',
+  'No active shipments': '暂无进行中的运单',
   'Order Confirmed': '订单确认',
   Picked: '已拣货',
   'In Transit': '运输中',

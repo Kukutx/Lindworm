@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion'
 import { Archive as Package, Box, Check, ChevronRight, FileText, Truck as TruckIcon, type LucideIcon } from 'lucide-react'
 import { CARRIERS } from '../../data/catalog'
+import { SITE_ORDER } from '../../data/sites'
 import { t } from '../../i18n'
 import { dockTruck, fmtClock, primaryTruck, truckMinutesLeft, truckProgressLine, truckStatus } from '../../sim/view'
 import { findDock, findForklift, findTruck, world } from '../../sim/world'
@@ -64,7 +65,7 @@ function stepsFor(tr: Truck): Step[] {
   ]
 }
 
-function truckFor(selection: EntityRef | null, site: SiteId): Truck | undefined {
+function truckFor(selection: EntityRef | null, sites: readonly SiteId[]): Truck | undefined {
   if (selection?.kind === 'truck') return findTruck(selection.id)
   if (selection?.kind === 'forklift') {
     const f = findForklift(selection.id)
@@ -76,7 +77,7 @@ function truckFor(selection: EntityRef | null, site: SiteId): Truck | undefined 
     const tr = d ? dockTruck(d) : undefined
     if (tr) return tr
   }
-  return primaryTruck(site)
+  return primaryTruck(sites)
 }
 
 function Node({ step }: { step: Step }) {
@@ -101,8 +102,9 @@ export function ShipmentTracker() {
   useTick()
   const selection = useStore((s) => s.selection)
   const active = useStore((s) => s.activeSite)
+  const overview = useStore((s) => s.overview)
   const select = useStore((s) => s.select)
-  const truck = truckFor(selection, active)
+  const truck = truckFor(selection, overview ? SITE_ORDER : [active])
 
   return (
     <motion.div
@@ -121,7 +123,7 @@ export function ShipmentTracker() {
             </span>
           )}
         </div>
-        {truck ? <Rail steps={stepsFor(truck)} /> : <div className="grid flex-1 place-items-center text-[11.5px] text-mute">{t('No active shipments at this site')}</div>}
+        {truck ? <Rail steps={stepsFor(truck)} /> : <div className="grid flex-1 place-items-center text-[11.5px] text-mute">{overview ? t('No active shipments') : t('No active shipments at this site')}</div>}
       </div>
 
       {truck && (

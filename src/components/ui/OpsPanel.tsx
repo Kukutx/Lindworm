@@ -3,6 +3,7 @@ import { ChevronRight } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { CARRIERS } from '../../data/catalog'
 import { has } from '../../app/config'
+import { SITE_ORDER } from '../../data/sites'
 import { t } from '../../i18n'
 import { dockLabel, dockStatus, dockSummary, dockTruck, forkliftActivity, forkliftStatus, siteStats, truckMinutesLeft, truckStatus, type Status } from '../../sim/view'
 import { useStore, useTick, type OpsTab } from '../../store/useStore'
@@ -53,13 +54,22 @@ function Progress({ value, text }: { value: number; text: string }) {
 
 const minutes = (tr: Truck) => t('{n} min', { n: truckMinutesLeft(tr) })
 
-/** Bottom-right: docks, forklifts and trucks of the active site. */
+/** Bottom-right: docks, forklifts and trucks of the active site, or of every site in the network overview. */
 export function OpsPanel() {
   useTick()
   const active = useStore((s) => s.activeSite)
+  const overview = useStore((s) => s.overview)
   const tab = useStore((s) => s.tab)
   const setTab = useStore((s) => s.setTab)
-  const s = siteStats(active)
+  const sites = (overview ? SITE_ORDER : [active]).map(siteStats)
+  const s = {
+    docks: sites.flatMap((x) => x.docks),
+    forklifts: sites.flatMap((x) => x.forklifts),
+    trucks: sites.flatMap((x) => x.trucks),
+    busy: sites.reduce((n, x) => n + x.busy, 0),
+    working: sites.reduce((n, x) => n + x.working, 0),
+    place: overview ? t('{n} sites', { n: sites.length }) : sites[0].site.name,
+  }
   const tabs: { key: OpsTab; label: string; count: string }[] = [
     { key: 'docks', label: t('Docks'), count: `${s.busy}/${s.docks.length}` },
     { key: 'forklifts', label: t('Forklifts'), count: `${s.working}/${s.forklifts.length}` },
@@ -89,7 +99,7 @@ export function OpsPanel() {
             </button>
           ))}
         </div>
-        <span className="ml-auto truncate pr-[6px] text-[11px] text-ink-2">{s.site.name}</span>
+        <span className="ml-auto truncate pr-[6px] text-[11px] text-ink-2">{s.place}</span>
       </div>
 
       <div className="thin-scroll flex max-h-[128px] flex-col overflow-y-auto">

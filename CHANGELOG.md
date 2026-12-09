@@ -10,8 +10,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 - A truck reversing into its bay is counted on site, not also on its way: the KPI card's second line now
-  reads "N on the way" (on the road or at the gate), and `StateSummary.sites[].trucksInbound` no longer
-  includes it, so it never overlaps `trucksOnSite`.
+  reads "N on the way" (on the road or at the gate), and "inbound" counts the same trucks everywhere: the
+  site picker, the overview's site list, the site labels in the scene, `StateSummary.sites[].trucksInbound`
+  (which no longer overlaps `trucksOnSite`) and `get_yard_overview`'s `trucksInbound`.
+- The network overview no longer shows the last opened site in the operations panel and the shipment
+  tracker: the panel lists the bays, forklifts and trucks of every site, the timeline names each site above
+  its bays, and the tracker follows the network's most active shipment.
 
 ## [0.1.1] - 2026-12-09
 

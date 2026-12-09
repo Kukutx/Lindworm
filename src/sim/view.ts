@@ -80,9 +80,9 @@ export function siteStats(id: SiteId) {
   }
 }
 
-/** The truck whose shipment the tracker shows when nothing is selected. */
-export function primaryTruck(id: SiteId) {
-  const trucks = world.trucks.filter((t) => t.siteId === id && t.phase !== 'scheduled')
+/** The truck whose shipment the tracker shows when nothing is selected, among these sites' trucks. */
+export function primaryTruck(ids: readonly SiteId[]) {
+  const trucks = world.trucks.filter((t) => ids.includes(t.siteId) && t.phase !== 'scheduled')
   return (
     trucks.find((t) => t.phase === 'working' && t.done < t.total) ??
     trucks.find((t) => t.phase === 'working') ??

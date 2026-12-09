@@ -295,7 +295,7 @@ export function NetworkDetail() {
           </span>
           <span className="min-w-0 flex-1 leading-none">
             <span className="block truncate text-[11.5px] font-semibold text-ink">{s.site.name}</span>
-            <span className="tnum mt-[3px] block truncate text-[10px] text-mute">{t('{a}/{b} docked · {n} inbound', { a: s.docked, b: s.docks.length, n: s.arriving })}</span>
+            <span className="tnum mt-[3px] block truncate text-[10px] text-mute">{t('{a}/{b} docked · {n} inbound', { a: s.docked, b: s.docks.length, n: s.onTheWay })}</span>
           </span>
           <Bar value={s.pct / 100} className="w-[54px]" />
           <span className="tnum w-[30px] text-right text-[11px] font-semibold text-ink">{s.pct}%</span>
