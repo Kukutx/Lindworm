@@ -67,6 +67,23 @@ describe('what the panels claim', () => {
   })
 })
 
+describe('search results', () => {
+  it('say when nothing matched, in the reader’s language', async () => {
+    vi.resetModules()
+    const { SearchResults } = await import('./TopBar')
+    const { setLang } = await import('../../i18n')
+    const { searchWorld } = await import('../../sim/search')
+    const draw = (q: string) => renderToStaticMarkup(createElement(SearchResults, { q, hits: searchWorld(q), cursor: 0, onChoose: () => {}, onCursor: () => {} }))
+
+    expect(draw(' zzzz ')).toContain('No results for “zzzz”')
+    expect(draw('WH-01')).not.toContain('No results')
+    expect(draw('WH-01')).toContain('WH-01')
+    setLang('zh')
+    expect(draw('zzzz')).toContain('没有与“zzzz”匹配的结果')
+    setLang('en')
+  })
+})
+
 describe('site status', () => {
   beforeEach(() => vi.resetModules())
 

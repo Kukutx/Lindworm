@@ -272,7 +272,7 @@ function GlobalSearch() {
         <kbd className="grid h-[20px] w-[20px] place-items-center rounded-[6px] border border-line-2 font-sans text-[11px] text-mute">/</kbd>
       </label>
       <AnimatePresence>
-        {focus && hits.length > 0 && (
+        {focus && q.trim() !== '' && (
           <motion.ul
             initial={{ opacity: 0, y: -4 }}
             animate={{ opacity: 1, y: 0 }}
@@ -280,25 +280,37 @@ function GlobalSearch() {
             transition={{ duration: 0.14 }}
             className="absolute top-[46px] left-0 w-[405px] rounded-[14px] pop p-[5px] shadow-pop backdrop-blur-xl"
           >
-            {hits.map((h, i) => (
-              <li key={`${h.ref.kind}:${h.ref.id}`}>
-                <button
-                  className={cx('flex h-[34px] w-full items-center gap-[10px] rounded-[9px] px-[9px] text-left', i === cursor ? 'bg-brand-50' : 'hover:bg-hover')}
-                  onPointerDown={(e) => {
-                    e.preventDefault()
-                    choose(h)
-                  }}
-                  onPointerEnter={() => setCursor(i)}
-                >
-                  <span className="w-[58px] text-[9.5px] font-bold tracking-[0.07em] text-brand uppercase">{kindLabel(h.ref.kind)}</span>
-                  <span className="text-[12px] font-semibold text-ink">{h.code}</span>
-                  <span className="truncate text-[11.5px] text-mute">{h.text}</span>
-                </button>
-              </li>
-            ))}
+            <SearchResults q={q} hits={hits} cursor={cursor} onChoose={choose} onCursor={setCursor} />
           </motion.ul>
         )}
       </AnimatePresence>
     </div>
   )
+}
+
+/** The rows under the search box, or a line saying nothing matched. */
+export function SearchResults({ q, hits, cursor, onChoose, onCursor }: { q: string; hits: Hit[]; cursor: number; onChoose: (hit: Hit) => void; onCursor: (i: number) => void }) {
+  if (!hits.length) {
+    return (
+      <li role="status" className="flex h-[34px] items-center px-[9px] text-[11.5px] text-mute">
+        {t('No results for “{q}”', { q: q.trim() })}
+      </li>
+    )
+  }
+  return hits.map((h, i) => (
+    <li key={`${h.ref.kind}:${h.ref.id}`}>
+      <button
+        className={cx('flex h-[34px] w-full items-center gap-[10px] rounded-[9px] px-[9px] text-left', i === cursor ? 'bg-brand-50' : 'hover:bg-hover')}
+        onPointerDown={(e) => {
+          e.preventDefault()
+          onChoose(h)
+        }}
+        onPointerEnter={() => onCursor(i)}
+      >
+        <span className="w-[58px] text-[9.5px] font-bold tracking-[0.07em] text-brand uppercase">{kindLabel(h.ref.kind)}</span>
+        <span className="text-[12px] font-semibold text-ink">{h.code}</span>
+        <span className="truncate text-[11.5px] text-mute">{h.text}</span>
+      </button>
+    </li>
+  ))
 }

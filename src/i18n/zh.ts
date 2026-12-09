@@ -5,6 +5,7 @@
 export const zh: Record<string, string> = {
   // 顶栏
   'Search sites, trucks, forklifts, pallets, shipments…': '搜索站点、卡车、叉车、托盘、运单…',
+  'No results for “{q}”': '没有与“{q}”匹配的结果',
   'Network overview': '全网总览',
   'Zoom out to all {n} sites': '缩小查看全部 {n} 个站点',
   '{n} sites · {d} docked': '{n} 个站点 · {d} 辆靠泊',
@@ -70,6 +71,7 @@ export const zh: Record<string, string> = {
   'Not possible right now — its status has changed': '当前无法执行 — 状态已发生变化',
   'Could not reach the backend — nothing was changed': '无法连接后端 — 未做任何更改',
   'The request was not understood': '请求无法识别',
+  'That did not work — please try again': '操作未成功，请重试',
   'You are not allowed to do that here': '当前没有执行该操作的权限',
 
   // 指标卡

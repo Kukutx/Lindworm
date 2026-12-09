@@ -19,7 +19,6 @@ import {
   forkliftStatus,
   productCategory,
   productName,
-  rejectText,
   siteStats,
   siteStatus,
   truckCargo,
@@ -36,6 +35,7 @@ import { useStore } from '../../store/useStore'
 import type { Charger, Container, Dock, EntityRef, Forklift, Pallet, SiteId, Truck } from '../../types'
 import { cx } from '../ui/cx'
 import { FocusGlyph } from '../ui/icons'
+import { mounted, perform } from './action'
 import { Bar, Chip, IconButton, Row, Thumb } from '../ui/primitives'
 
 /* ---------------------------------------------------------------- */
@@ -114,20 +114,14 @@ function Action({ children, onClick, primary }: { children: ReactNode; onClick: 
   const toast = useStore((s) => s.toast)
   const [busy, setBusy] = useState(false)
   const alive = useRef(true)
-  useEffect(
-    () => () => {
-      alive.current = false
-    },
-    [],
-  )
+  useEffect(() => mounted(alive), [])
   return (
     <button
       disabled={busy}
       aria-busy={busy}
       onClick={() => {
         setBusy(true)
-        onClick().then((result) => {
-          if (!result.ok) toast(rejectText(result.reason))
+        void perform(onClick, toast).finally(() => {
           bump()
           if (alive.current) setBusy(false)
         })
