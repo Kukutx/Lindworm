@@ -273,6 +273,13 @@ outside React: UI code nudges the goal values (`flyTo`, `zoomBy`, `rotateBy`, `p
 - **Scaling.** The interface is laid out for a 1440 px wide window and scaled to the actual width, between
   0.6 and 1.5 (`src/hooks/useUiScale.ts`). Below 1340 px of layout width the panels restack through container
   queries.
+- **Phones.** Below 600 px (`src/app/layout.ts`) the interface is not scaled and has a layout of its own,
+  written as `@max-[600px]:` container-query classes on the same panels plus a few phone-only components:
+  `usePhone()` (`src/hooks/usePhone.ts`) picks the compact top bar with its More menu (`MoreMenu.tsx`) and
+  the bottom sheet (`PhoneSheet.tsx`), which holds the detail card, the operations lists and the shipment
+  tracker in place of their desktop panels. Whether the sheet is open is the store's `sheet` flag; the
+  camera lifts a selection into the strip between the KPI row and the open sheet (`panelShift` in
+  `src/scene/camera.ts`).
 - **Configuration and features.** `src/app/config.ts` settles the settings once at start-up from four
   layers: defaults, build-time variables, the deployment's `waretrack.config.json` (or
   `window.WARETRACK_CONFIG`), and the URL. `resolveConfig` is pure, so the precedence rules are tested
