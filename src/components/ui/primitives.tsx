@@ -47,9 +47,10 @@ export function IconButton({ active, title, onClick, children }: { active?: bool
       title={title}
       aria-label={title}
       onClick={onClick}
+      // On a phone: a finger's size, filled rather than outlined so three in a row stay light.
       className={cx(
-        'grid h-[26px] w-[26px] place-items-center rounded-lg border transition-colors',
-        active ? 'border-brand bg-brand text-white' : 'border-line-2 bg-card text-ink-2 hover:bg-hover',
+        'grid h-[26px] w-[26px] place-items-center rounded-lg border transition-colors @max-[600px]:h-[44px] @max-[600px]:w-[44px] @max-[600px]:rounded-full',
+        active ? 'border-brand bg-brand text-white' : 'border-line-2 bg-card text-ink-2 hover:bg-hover @max-[600px]:border-transparent @max-[600px]:bg-tile',
       )}
     >
       {children}
@@ -60,9 +61,35 @@ export function IconButton({ active, title, onClick, children }: { active?: bool
 /** Label / value line used throughout the detail cards. */
 export function Row({ label, children, link }: { label: string; children: ReactNode; link?: boolean }) {
   return (
-    <div className="flex h-[28.5px] items-center justify-between border-b border-line text-[11.5px] last:border-b-0">
+    <div className="flex h-[28.5px] items-center justify-between border-b border-line text-[11.5px] last:border-b-0 @max-[600px]:h-[40px] @max-[600px]:gap-[12px] @max-[600px]:text-[12.5px]">
       <span className="text-mute">{label}</span>
       <span className={cx('tnum font-semibold', link ? 'text-brand-ink' : 'text-ink')}>{children}</span>
+    </div>
+  )
+}
+
+/**
+ * A choice of a few options for a touch screen: each option is 44 px tall to
+ * tap, its pill drawn a little inside that.
+ */
+export function Segmented<T extends string | number>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: ReactNode; title?: string }[]; onChange: (value: T) => void }) {
+  return (
+    <div role="group" aria-label={label} className="flex h-[44px] rounded-[12px] bg-seg">
+      {options.map((o) => {
+        const on = o.value === value
+        return (
+          <button key={o.value} title={o.title} aria-label={o.title} aria-pressed={on} onClick={() => onChange(o.value)} className="flex h-full min-w-[44px] flex-1 p-[3px]">
+            <span
+              className={cx(
+                'tnum flex h-full w-full items-center justify-center gap-[6px] rounded-[9px] px-[8px] text-[12.5px] font-semibold whitespace-nowrap transition-colors',
+                on ? 'bg-raised text-brand-ink shadow-seg' : 'text-ink-2',
+              )}
+            >
+              {o.label}
+            </span>
+          </button>
+        )
+      })}
     </div>
   )
 }

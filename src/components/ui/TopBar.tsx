@@ -1,8 +1,9 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { ChevronDown, ChevronRight, Moon, Search, Sun } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { ChevronDown, ChevronRight, Moon, Search, Sun, X } from 'lucide-react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { SITES, SITE_ORDER } from '../../data/sites'
 import { config, has } from '../../app/config'
+import { usePhone } from '../../hooks/usePhone'
 import { languages, t, type Lang } from '../../i18n'
 import { searchWorld, type Hit } from '../../sim/search'
 import { siteStats } from '../../sim/view'
@@ -10,6 +11,7 @@ import { world } from '../../sim/world'
 import { useLang, useStore, useTick } from '../../store/useStore'
 import type { EntityKind, SiteId } from '../../types'
 import { Avatar, Logo } from './icons'
+import { MoreMenu } from './MoreMenu'
 import { Notifications } from './Notifications'
 import { cx } from './cx'
 import { Bar } from './primitives'
@@ -17,6 +19,8 @@ import { SimClock } from './SimClock'
 
 export function TopBar() {
   useLang()
+  const phone = usePhone()
+  if (phone) return <PhoneBar />
   return (
     <header className="pointer-events-auto absolute inset-x-0 top-0 z-30 flex h-16 items-center border-b border-edge bg-bar pr-[30px] pl-[48px] shadow-[0_1px_0_rgb(26_40_92/0.04),0_6px_22px_-12px_rgb(31_50_120/0.28)] backdrop-blur-xl">
       <div className="flex w-[222px] shrink-0 items-center gap-[11px] @max-[1240px]:w-auto @max-[1240px]:pr-[22px]">
@@ -45,6 +49,64 @@ export function TopBar() {
           </>
         )}
       </div>
+    </header>
+  )
+}
+
+/** A square icon button in the phone's top bar, big enough for a finger. */
+function BarButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
+  return (
+    <button className="grid h-[44px] w-[44px] shrink-0 place-items-center rounded-[12px] text-ink-2 hover:bg-tile active:bg-tile" aria-label={label} title={label} onClick={onClick}>
+      {children}
+    </button>
+  )
+}
+
+/**
+ * The top bar on a phone: the mark, the site picker, then search, the bell and
+ * a More menu for what does not fit. Search opens as a field across the bar.
+ */
+function PhoneBar() {
+  const [searching, setSearching] = useState(false)
+
+  // "/" opens the search here too, for a phone or tablet with a keyboard.
+  useEffect(() => {
+    if (!has('search')) return
+    const key = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null
+      if (e.key !== '/' || (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable))) return
+      e.preventDefault()
+      setSearching(true)
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [])
+
+  return (
+    <header className="pointer-events-auto absolute inset-x-0 top-0 z-30 flex h-[56px] items-center gap-[2px] border-b border-edge bg-bar px-[6px] shadow-[0_1px_0_rgb(26_40_92/0.04),0_6px_22px_-12px_rgb(31_50_120/0.28)] backdrop-blur-xl">
+      {searching ? (
+        <>
+          <GlobalSearch phone onClose={() => setSearching(false)} />
+          <BarButton label={t('Close search')} onClick={() => setSearching(false)}>
+            <X size={20} strokeWidth={2} />
+          </BarButton>
+        </>
+      ) : (
+        <>
+          <span className="grid h-[44px] w-[36px] shrink-0 place-items-center @max-[360px]:w-[32px]">
+            <Logo size={26} />
+            <span className="sr-only">{config.brand.name}</span>
+          </span>
+          <SiteSelector phone />
+          {has('search') && (
+            <BarButton label={t('Search')} onClick={() => setSearching(true)}>
+              <Search size={20} strokeWidth={2} />
+            </BarButton>
+          )}
+          {has('notifications') && <Notifications phone />}
+          <MoreMenu />
+        </>
+      )}
     </header>
   )
 }
@@ -86,12 +148,12 @@ function ThemeToggle() {
 /* ---------------------------------------------------------------- */
 /*  Site selector                                                     */
 /* ---------------------------------------------------------------- */
-function SiteChip({ id, big }: { id: SiteId | 'ALL'; big?: boolean }) {
+function SiteChip({ id, big, className }: { id: SiteId | 'ALL'; big?: boolean; className?: string }) {
   const color = id === 'ALL' ? '#303a55' : SITES[id].accent
   return (
     <span
       // At least the width of "WH-01"; a longer id widens it rather than wrapping.
-      className={cx('grid min-w-[38px] shrink-0 place-items-center rounded-[8px] px-[4px] font-bold tracking-[0.01em] whitespace-nowrap text-white', big ? 'h-[32px] text-[10.5px]' : 'h-[26px] text-[10.5px]')}
+      className={cx('grid min-w-[38px] shrink-0 place-items-center rounded-[8px] px-[4px] font-bold tracking-[0.01em] whitespace-nowrap text-white', big ? 'h-[32px] text-[10.5px]' : 'h-[26px] text-[10.5px]', className)}
       style={{ background: `linear-gradient(160deg, ${color}, ${color}dd)`, boxShadow: `0 2px 6px -2px ${color}99` }}
     >
       {id}
@@ -99,7 +161,8 @@ function SiteChip({ id, big }: { id: SiteId | 'ALL'; big?: boolean }) {
   )
 }
 
-function SiteSelector() {
+/** The site in view and the list to change it. On a `phone` it is one button, and the list spans the bar. */
+function SiteSelector({ phone = false }: { phone?: boolean }) {
   useTick()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
@@ -118,25 +181,46 @@ function SiteSelector() {
     return () => window.removeEventListener('pointerdown', close)
   }, [open])
 
+  const ring = open ? 'border-brand/50 shadow-[0_0_0_3px_rgb(47_92_234/0.12)]' : 'border-line-2'
+  const current = (
+    <>
+      {/* On the narrowest phones the site's name has the room; its code is in the list. */}
+      <SiteChip id={overview ? 'ALL' : active} className={phone ? '@max-[360px]:hidden' : undefined} />
+      <span className="min-w-0 flex-1 leading-tight">
+        <span className="block truncate text-[12.5px] font-semibold text-ink">{overview ? t('Network overview') : stats.site.name}</span>
+        <span className="tnum block truncate text-[10.5px] text-mute">
+          {overview
+            ? t('{n} sites · {d} docked', { n: SITE_ORDER.length, d: world.trucks.filter((k) => k.phase === 'working').length })
+            : t('{pct}% full · {a}/{b} docked', { pct: stats.pct, a: stats.docked, b: stats.docks.length })}
+        </span>
+      </span>
+    </>
+  )
+
   return (
-    <div ref={ref} className="relative">
-      <div className={cx('flex h-[42px] w-[272px] items-stretch rounded-[12px] border bg-card transition-colors', open ? 'border-brand/50 shadow-[0_0_0_3px_rgb(47_92_234/0.12)]' : 'border-line-2')}>
-        <button className="flex min-w-0 flex-1 items-center gap-[9px] rounded-l-[12px] pr-2 pl-[6px] text-left hover:bg-hover" onClick={() => (overview ? goOverview() : goToSite(active))}>
-          <SiteChip id={overview ? 'ALL' : active} />
-          <span className="min-w-0 flex-1 leading-tight">
-            <span className="block truncate text-[12.5px] font-semibold text-ink">{overview ? t('Network overview') : stats.site.name}</span>
-            <span className="tnum block truncate text-[10.5px] text-mute">
-              {overview
-                ? t('{n} sites · {d} docked', { n: SITE_ORDER.length, d: world.trucks.filter((k) => k.phase === 'working').length })
-                : t('{pct}% full · {a}/{b} docked', { pct: stats.pct, a: stats.docked, b: stats.docks.length })}
-            </span>
-          </span>
-          <ChevronRight size={14} strokeWidth={2.2} className="shrink-0 text-faint" />
+    // On a phone the list is placed against the bar, not this button.
+    <div ref={ref} className={phone ? 'min-w-0 flex-1' : 'relative'}>
+      {phone ? (
+        <button
+          className={cx('flex h-[44px] w-full min-w-0 items-center gap-[8px] rounded-[12px] border bg-card pr-[9px] pl-[5px] text-left transition-colors @max-[360px]:gap-[6px] @max-[360px]:pl-[8px]', ring)}
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          aria-label={`${t('Choose site')} · ${overview ? t('Network overview') : stats.site.name}`}
+        >
+          {current}
+          <ChevronDown size={16} strokeWidth={2.2} className={cx('shrink-0 text-ink-2 transition-transform duration-200', open && 'rotate-180')} />
         </button>
-        <button className="grid w-[34px] place-items-center rounded-r-[12px] border-l border-line-2 text-ink-2 hover:bg-hover" onClick={() => setOpen((o) => !o)} aria-label={t('Choose site')}>
-          <ChevronDown size={15} strokeWidth={2.2} className={cx('transition-transform duration-200', open && 'rotate-180')} />
-        </button>
-      </div>
+      ) : (
+        <div className={cx('flex h-[42px] w-[272px] items-stretch rounded-[12px] border bg-card transition-colors', ring)}>
+          <button className="flex min-w-0 flex-1 items-center gap-[9px] rounded-l-[12px] pr-2 pl-[6px] text-left hover:bg-hover" onClick={() => (overview ? goOverview() : goToSite(active))}>
+            {current}
+            <ChevronRight size={14} strokeWidth={2.2} className="shrink-0 text-faint" />
+          </button>
+          <button className="grid w-[34px] place-items-center rounded-r-[12px] border-l border-line-2 text-ink-2 hover:bg-hover" onClick={() => setOpen((o) => !o)} aria-label={t('Choose site')}>
+            <ChevronDown size={15} strokeWidth={2.2} className={cx('transition-transform duration-200', open && 'rotate-180')} />
+          </button>
+        </div>
+      )}
 
       <AnimatePresence>
         {open && (
@@ -145,7 +229,7 @@ function SiteSelector() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -4, scale: 0.98 }}
             transition={{ duration: 0.16, ease: 'easeOut' }}
-            className="absolute top-[52px] left-0 w-[286px] origin-top rounded-[16px] pop p-[6px] shadow-pop"
+            className={cx('absolute origin-top rounded-[16px] pop p-[6px] shadow-pop', phone ? 'thin-scroll inset-x-[8px] top-[calc(100%+6px)] max-h-[calc(100dvh_-_80px)] overflow-y-auto' : 'top-[52px] left-0 w-[286px]')}
           >
             <button
               className={cx('flex w-full items-center gap-[10px] rounded-[11px] p-[7px] text-left', overview ? 'bg-brand-50 ring-1 ring-brand/25' : 'hover:bg-hover')}
@@ -218,7 +302,11 @@ const kindLabel = (kind: EntityKind) => {
   }
 }
 
-function GlobalSearch() {
+/**
+ * The search field and its results. On a `phone` it fills the bar while open,
+ * the results span the bar, and it closes (`onClose`) once done with.
+ */
+function GlobalSearch({ phone = false, onClose }: { phone?: boolean; onClose?: () => void }) {
   const [q, setQ] = useState('')
   const [focus, setFocus] = useState(false)
   const [cursor, setCursor] = useState(0)
@@ -242,11 +330,13 @@ function GlobalSearch() {
     select(hit.ref)
     setQ('')
     input.current?.blur()
+    onClose?.()
   }
 
   return (
-    <div className="relative min-w-[150px] max-w-[405px] flex-1">
-      <label className={cx('flex h-[38px] w-full items-center gap-[10px] rounded-[11px] border bg-card pr-[9px] pl-[14px] transition-shadow', focus ? 'border-brand/50 shadow-[0_0_0_3px_rgb(47_92_234/0.12)]' : 'border-line-2')}>
+    // On a phone the results are placed against the bar, not this field.
+    <div className={phone ? 'min-w-0 flex-1' : 'relative min-w-[150px] max-w-[405px] flex-1'}>
+      <label className={cx('flex w-full items-center gap-[10px] border bg-card pr-[9px] pl-[14px] transition-shadow', phone ? 'h-[44px] rounded-[12px]' : 'h-[38px] rounded-[11px]', focus ? 'border-brand/50 shadow-[0_0_0_3px_rgb(47_92_234/0.12)]' : 'border-line-2')}>
         <Search size={15} strokeWidth={2.2} className="shrink-0 text-ink-2" />
         <input
           ref={input}
@@ -256,7 +346,14 @@ function GlobalSearch() {
             setCursor(0)
           }}
           onFocus={() => setFocus(true)}
-          onBlur={() => setTimeout(() => setFocus(false), 120)}
+          // On a phone, leaving the field is done with it: a tap on the scene closes it.
+          onBlur={() =>
+            setTimeout(() => {
+              setFocus(false)
+              if (phone) onClose?.()
+            }, 120)
+          }
+          autoFocus={phone}
           onKeyDown={(e) => {
             if (e.key === 'ArrowDown') setCursor((c) => Math.min(hits.length - 1, c + 1))
             else if (e.key === 'ArrowUp') setCursor((c) => Math.max(0, c - 1))
@@ -269,10 +366,12 @@ function GlobalSearch() {
           // Short enough for the bar at every width; the full list is the field's name.
           placeholder={t('Search sites, trucks…')}
           aria-label={t('Search sites, trucks, forklifts, pallets and shipments')}
-          className="min-w-0 flex-1 bg-transparent text-[12.5px] text-ellipsis text-ink outline-none select-text placeholder:text-mute"
+          // 16 px on a phone: a smaller field makes a phone's browser zoom in on it.
+          className={cx('min-w-0 flex-1 bg-transparent text-ellipsis text-ink outline-none select-text placeholder:text-mute', phone ? 'text-[16px]' : 'text-[12.5px]')}
           spellCheck={false}
+          enterKeyHint={phone ? 'search' : undefined}
         />
-        <kbd className="grid h-[20px] w-[20px] place-items-center rounded-[6px] border border-line-2 font-sans text-[11px] text-mute">/</kbd>
+        {!phone && <kbd className="grid h-[20px] w-[20px] place-items-center rounded-[6px] border border-line-2 font-sans text-[11px] text-mute">/</kbd>}
       </label>
       <AnimatePresence>
         {focus && q.trim() !== '' && (
@@ -281,7 +380,7 @@ function GlobalSearch() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.14 }}
-            className="absolute top-[46px] left-0 w-[405px] rounded-[14px] pop p-[5px] shadow-pop"
+            className={cx('absolute rounded-[14px] pop p-[5px] shadow-pop', phone ? 'inset-x-[8px] top-[calc(100%+6px)]' : 'top-[46px] left-0 w-[405px]')}
           >
             <SearchResults q={q} hits={hits} cursor={cursor} onChoose={choose} onCursor={setCursor} />
           </motion.ul>
@@ -295,7 +394,7 @@ function GlobalSearch() {
 export function SearchResults({ q, hits, cursor, onChoose, onCursor }: { q: string; hits: Hit[]; cursor: number; onChoose: (hit: Hit) => void; onCursor: (i: number) => void }) {
   if (!hits.length) {
     return (
-      <li role="status" className="flex h-[34px] items-center px-[9px] text-[11.5px] text-mute">
+      <li role="status" className="flex h-[34px] items-center px-[9px] text-[11.5px] text-mute @max-[600px]:h-[44px] @max-[600px]:text-[12.5px]">
         {t('No results for “{q}”', { q: q.trim() })}
       </li>
     )
@@ -303,16 +402,16 @@ export function SearchResults({ q, hits, cursor, onChoose, onCursor }: { q: stri
   return hits.map((h, i) => (
     <li key={`${h.ref.kind}:${h.ref.id}`}>
       <button
-        className={cx('flex h-[34px] w-full items-center gap-[10px] rounded-[9px] px-[9px] text-left', i === cursor ? 'bg-brand-50' : 'hover:bg-hover')}
+        className={cx('flex h-[34px] w-full items-center gap-[10px] rounded-[9px] px-[9px] text-left @max-[600px]:h-[44px]', i === cursor ? 'bg-brand-50' : 'hover:bg-hover')}
         onPointerDown={(e) => {
           e.preventDefault()
           onChoose(h)
         }}
         onPointerEnter={() => onCursor(i)}
       >
-        <span className="w-[58px] text-[9.5px] font-bold tracking-[0.07em] text-brand-ink uppercase">{kindLabel(h.ref.kind)}</span>
-        <span className="text-[12px] font-semibold text-ink">{h.code}</span>
-        <span className="truncate text-[11.5px] text-mute">{h.text}</span>
+        <span className="w-[58px] text-[9.5px] font-bold tracking-[0.07em] text-brand-ink uppercase @max-[600px]:w-[64px] @max-[600px]:shrink-0 @max-[600px]:text-[10.5px]">{kindLabel(h.ref.kind)}</span>
+        <span className="text-[12px] font-semibold text-ink @max-[600px]:shrink-0 @max-[600px]:text-[13px]">{h.code}</span>
+        <span className="truncate text-[11.5px] text-mute @max-[600px]:text-[12px]">{h.text}</span>
       </button>
     </li>
   ))
