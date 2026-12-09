@@ -243,19 +243,22 @@ type CommandResult = { ok: true } | { ok: false; reason: RejectReason }
 | HTTP status | Body | Meaning |
 | --- | --- | --- |
 | `200` | `{ "ok": true }` | Accepted. The change will arrive on the stream |
-| `400` | `{ "ok": false, "reason": "invalid" }` | The request is malformed: not JSON, an unknown `type`, a field of the wrong type, or a body over 16 KiB |
+| `400` | `{ "ok": false, "reason": "invalid" }` | The request is malformed: not JSON, an unknown `type`, or a field of the wrong type |
 | `403` | `{ "ok": false, "reason": "forbidden" }` | Whoever asked is not allowed to do this, by the backend's own access rules |
 | `404` | `{ "ok": false, "reason": "not_found" }` | The dock, truck or forklift does not exist, or no longer does |
 | `409` | `{ "ok": false, "reason": "invalid_state" }` | It exists, but the action does not apply right now |
 
-The reference backend has no access rules, so it never answers `403` itself. The status and the reason exist
-so that a real backend can refuse a command and have the view show it as a refusal ("You are not allowed to
-do that here") instead of a broken link. A view that was set up read-only answers its own callers with
-`forbidden` too, without sending anything; see [read-only mode](#read-only-mode).
+The reference backend has no access rules. It answers `403` only to a browser request sent from a page on
+another origin that `CORS_ORIGIN` does not name (see below). The status and the reason exist so that a real
+backend can refuse a command and have the view show it as a refusal ("You are not allowed to do that here")
+instead of a broken link. A view that was set up read-only answers its own callers with `forbidden` too,
+without sending anything; see [read-only mode](#read-only-mode).
 
 `network` is never sent by a server. The client produces it when the request did not get an answer, and it
-treats any status other than the five above as that case. The reference server answers `500` with
-`{ "ok": false, "error": "..." }` if it fails internally.
+treats any status other than the five above as that case. The reference server also answers `413` to a body
+over 16 KiB (counted in bytes; it stops reading and closes the connection), `415` to a body that is not sent
+as `application/json`, and `500` with `{ "ok": false, "error": "..." }` if it fails internally. A real
+backend does not need these three.
 
 What each command does in the reference backend (`src/sim/commands.ts`), which is the behaviour a real
 backend should match:
@@ -359,14 +362,17 @@ The standalone server takes these options, as flags or environment variables:
 | Flag | Environment variable | Default | Effect |
 | --- | --- | --- | --- |
 | `--port` | `PORT` | 8787 | Port to listen on |
+| `--host` | `HOST` | `127.0.0.1` | Address to listen on. The default lets only this machine in; `0.0.0.0` (or `::`) accepts other machines. The Docker image uses `0.0.0.0` inside the container |
 | `--static` | `STATIC_DIR` | none | A folder of static files to serve as well, such as `dist` |
 | `--frame-ancestors` | `FRAME_ANCESTORS` | not sent | Who may put the app in a frame, as a CSP source list; see [Origin trust](#origin-trust) |
-| | `CORS_ORIGIN` | `*` | The value of `Access-Control-Allow-Origin` on the API |
+| | `CORS_ORIGIN` | `*` | Who may use the API from a page on another origin: `*` lets any page read it; a list of origins (comma or space separated) lets those pages read it and send commands |
 
 If the backend is on another origin it must allow cross-origin `GET` requests and a `POST` with
-`Content-Type: application/json`, which is preflighted. The client sends no cookies, tokens or other
-credentials. Until it does, the practical way to put it in front of an authenticated backend is to serve the
-app and the API from one origin behind something that handles sign-in.
+`Content-Type: application/json`, which is preflighted. The reference server accepts commands from a page on
+another origin only when `CORS_ORIGIN` names that origin; its own pages and programs that are not browsers
+are always accepted. The client sends no cookies, tokens or other credentials. Until it does, the practical
+way to put it in front of an authenticated backend is to serve the app and the API from one origin behind
+something that handles sign-in.
 
 ### Writing another transport
 

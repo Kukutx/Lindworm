@@ -33,4 +33,7 @@ COPY --from=build /app/dist-api ./dist-api
 
 USER node
 EXPOSE 8787
-CMD ["node", "dist-api/standalone.js", "--static", "dist"]
+# The server listens on this machine only unless told otherwise. Inside a container that would be the
+# container itself, so it listens on every interface here; publish it with `-p 127.0.0.1:8787:8787` to keep
+# it on the host alone.
+CMD ["node", "dist-api/standalone.js", "--static", "dist", "--host", "0.0.0.0"]

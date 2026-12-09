@@ -152,7 +152,9 @@ failed command send becomes `{ ok: false, reason: 'network' }` rather than an ex
 The reference backend is the same simulation running on the server. `src/backend/mockBackend.ts` runs
 `stepWorld` with local authority and publishes only what a real system would know, as contract messages.
 `server/api.ts` puts HTTP around it, and is mounted both by the Vite dev plugin (`server/mockApi.ts`) and by
-the standalone server (`server/standalone.ts`). The standalone server can also serve the built app; the
+the standalone server (`server/standalone.ts`, which listens; what it does with a request is `createHandler`
+in `server/http.ts`). `api.ts` also caps a command body at 16 KiB and refuses commands that a page on another
+origin makes a browser send (`writeAllowed`). The standalone server can also serve the built app; the
 mapping from a request path to a file is `resolveStatic` in `server/static.ts`, which serves a real file
 inside the folder as itself, falls back to `index.html` so deep links work, and never returns a path outside
 the folder. `securityHeaders` in the same file decides the response headers: `nosniff` on every file, a

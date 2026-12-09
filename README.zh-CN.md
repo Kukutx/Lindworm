@@ -160,6 +160,9 @@ docker run --rm -p 8787:8787 waretrack
 `docker run -e FRAME_ANCESTORS="'self' https://erp.example.com" -p 8787:8787 waretrack`。镜像里不包含 MCP
 服务器。
 
+在容器之外，服务器只监听本机。镜像必须监听容器的所有网络接口，所以 `-p 8787:8787` 也会把它暴露到网络上；
+用 `-p 127.0.0.1:8787:8787` 可以让它只留在本机。
+
 ## 配置
 
 设置来自四层：内置默认值、构建时变量、部署的 `waretrack.config.json`（或者一个
@@ -290,8 +293,10 @@ claude mcp add waretrack -- node /absolute/path/to/dist-mcp/mcp.js
 | `npm run check` | 依次执行类型检查、lint、测试和构建 |
 | `npm run preview` | 用 Vite 的预览服务器提供构建产物（不含 API） |
 
-独立服务器支持 `--port`（或 `PORT`，默认 8787）、`--static`（或 `STATIC_DIR`）、`--frame-ancestors`（或
-`FRAME_ANCESTORS`，一份 CSP 源列表，指定谁可以把应用放进 iframe；默认不发送）和 `CORS_ORIGIN`（默认 `*`）。
+独立服务器支持 `--port`（或 `PORT`，默认 8787）、`--host`（或 `HOST`，默认 `127.0.0.1`，只有本机能访问；
+设为 `0.0.0.0` 才接受其他机器）、`--static`（或 `STATIC_DIR`）、`--frame-ancestors`（或 `FRAME_ANCESTORS`，
+一份 CSP 源列表，指定谁可以把应用放进 iframe；默认不发送）和 `CORS_ORIGIN`（默认 `*`：任何页面都可以读取
+API；也可以是一份源列表，列出的源还可以发送命令）。来自其他源的页面发出的命令会被拒绝，除非该源在列表中。
 MCP 服务器支持 `--api`（或 `WARETRACK_API`，默认 `http://localhost:8787/api/v1`）和 `--read-only`（或
 `WARETRACK_READ_ONLY=1`）。
 

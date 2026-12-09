@@ -29,7 +29,7 @@ describe('docs/openapi.yaml', () => {
 
   it('answers a command with the status codes the server really uses', () => {
     const responses = Object.keys(doc.paths['/api/v1/commands'].post.responses)
-    for (const code of ['200', '400', '403', '404', '409']) expect(responses, code).toContain(code)
+    for (const code of ['200', '400', '403', '404', '409', '413', '415']) expect(responses, code).toContain(code)
   })
 
   it('lists the same identifiers and states as the code', () => {

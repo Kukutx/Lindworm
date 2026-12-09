@@ -11,14 +11,25 @@ to the product that embeds the view. The sections below say what each part does 
 
 ## The reference backend
 
-- It has no authentication and no authorisation. Anyone who can reach it can read the state and send
-  commands. It never answers `403`.
-- The standalone server answers cross-origin requests from any origin by default
-  (`Access-Control-Allow-Origin: *`; set `CORS_ORIGIN` to narrow it).
+- It has no authentication and no authorisation. Any program that can reach it can read the state and send
+  commands.
+- The standalone server listens on `127.0.0.1` by default, so only programs on the same machine can reach it.
+  `--host 0.0.0.0` (or `HOST`) opens it to the network; the Docker image does this inside the container, so
+  publish it with `-p 127.0.0.1:8787:8787` to keep it on the host.
+- A web page on another site cannot make the viewer's browser send it commands. Both `POST` routes refuse a
+  request whose `Sec-Fetch-Site` header (or, from an older browser, `Origin` header) says it comes from a page
+  on another origin, with `403` and `forbidden`, unless that origin is listed in `CORS_ORIGIN`. A command must
+  also be sent as `application/json` (anything else gets `415`), which a page on another origin cannot do
+  without the browser asking the server first. Programs that are not browsers send neither header and are
+  not affected; this protects the people browsing, not the port.
+- Pages on any origin may read the state by default (`Access-Control-Allow-Origin: *`). `CORS_ORIGIN` set to
+  a list of origins narrows that to the list. `*` lets pages read; it never lets them send commands.
 - It exposes `POST /api/v1/debug/drop`, which closes every open stream. It is there to exercise reconnection
-  and is not part of the contract.
+  and is not part of the contract. It is guarded like a command.
 - It keeps everything in memory and applies no rate limiting. The only request limit is a 16 KiB cap on a
-  command body.
+  command body, counted in bytes: past it the server stops reading, answers `413` and closes the connection.
+- A static file that cannot be read (locked, or deleted while the server runs) gets an error answer; it does
+  not stop the server.
 
 What it does take care of, when the standalone server also serves the built app (`--static`):
 
@@ -33,7 +44,9 @@ What it does take care of, when the standalone server also serves the built app 
   and does not open it. Without the option no such header is sent and anyone may frame the app.
 
 `server/static.test.ts` covers all three. These headers are on static files only, not on the API's
-responses.
+responses. The SDK under `/sdk/` is also sent with `Access-Control-Allow-Origin: *`, so that pages on other
+origins can import it; that is decided on the file being served, so a path such as `/sdk/../x` that leads
+outside the folder does not get it. `server/http.test.ts` covers this and the points above.
 
 Do not deploy the reference backend as it is on a network you do not control. A production backend
 implements the same routes (see [docs/INTEGRATION.md](docs/INTEGRATION.md)) over its own records and adds

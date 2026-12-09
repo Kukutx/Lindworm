@@ -1,0 +1,183 @@
+import { request as httpRequest, createServer, type IncomingMessage, type Server } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { PassThrough, Readable } from 'node:stream'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+
+// Files whose read fails as if the disk or a virus scanner refused them.
+const { unreadable } = vi.hoisted(() => ({ unreadable: new Set<string>() }))
+vi.mock('node:fs', async (importOriginal) => {
+  const fs = await importOriginal<typeof import('node:fs')>()
+  return {
+    ...fs,
+    createReadStream: (path: string, ...rest: unknown[]) => {
+      if (!unreadable.has(String(path))) return (fs.createReadStream as (...args: unknown[]) => unknown)(path, ...rest)
+      const stream = new Readable({ read() {} })
+      process.nextTick(() => stream.destroy(Object.assign(new Error('EPERM: operation not permitted, open'), { code: 'EPERM' })))
+      return stream
+    },
+  }
+})
+
+const { mkdirSync, mkdtempSync, rmSync, writeFileSync } = await import('node:fs')
+const { BodyTooLarge, createApi, readBody, writeAllowed } = await import('./api.ts')
+const { corsHeaders, createHandler, parseCors, serverOptions } = await import('./http.ts')
+
+const commands: unknown[] = []
+const backend = {
+  step() {},
+  snapshot: () => ({ seq: 1 }),
+  poll: () => [],
+  command: (c: unknown) => {
+    commands.push(c)
+    return { ok: true as const }
+  },
+}
+
+/** A raw request, so that paths, headers and bodies go out exactly as written. */
+function send(port: number, options: { method?: string; path: string; headers?: Record<string, string>; body?: string | Buffer }) {
+  return new Promise<{ status: number; headers: IncomingMessage['headers']; body: string } | { error: string }>((resolve) => {
+    const req = httpRequest({ host: '127.0.0.1', port, method: options.method ?? 'GET', path: options.path, headers: options.headers }, (res) => {
+      let body = ''
+      res.setEncoding('utf8')
+      res.on('data', (chunk) => (body += chunk))
+      res.on('end', () => resolve({ status: res.statusCode ?? 0, headers: res.headers, body }))
+      res.on('error', (error) => resolve({ error: String(error) }))
+    })
+    req.on('error', (error: NodeJS.ErrnoException) => resolve({ error: error.code ?? String(error) }))
+    req.end(options.body)
+  })
+}
+
+const status = (answer: Awaited<ReturnType<typeof send>>) => ('status' in answer ? answer.status : answer.error)
+const command = JSON.stringify({ type: 'dock.setClosed', dockId: 'WH-01:Bay 1', closed: true })
+const asJson = { 'Content-Type': 'application/json' }
+
+describe('reference server', () => {
+  let server: Server
+  let port = 0
+  let root = ''
+  beforeAll(async () => {
+    root = mkdtempSync(join(tmpdir(), 'waretrack-http-'))
+    mkdirSync(join(root, 'sdk'))
+    writeFileSync(join(root, 'index.html'), '<!doctype html>')
+    writeFileSync(join(root, 'secret.json'), '{}')
+    writeFileSync(join(root, 'locked.js'), '//')
+    writeFileSync(join(root, 'sdk', 'waretrack-embed.js'), '//')
+    unreadable.add(join(root, 'locked.js'))
+    const api = createApi(() => backend, { trustedOrigins: ['https://erp.example.com'] })
+    server = createServer(createHandler({ api, staticDir: root, cors: parseCors(undefined) }))
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    port = (server.address() as AddressInfo).port
+  })
+  afterAll(async () => {
+    server.closeAllConnections()
+    await new Promise((resolve) => server.close(resolve))
+    rmSync(root, { recursive: true, force: true })
+  })
+
+  it('accepts a command from a program and from a page of its own', async () => {
+    expect(status(await send(port, { method: 'POST', path: '/api/v1/commands', headers: asJson, body: command }))).toBe(200)
+    const own = { ...asJson, Origin: `http://127.0.0.1:${port}`, 'Sec-Fetch-Site': 'same-origin' }
+    expect(status(await send(port, { method: 'POST', path: '/api/v1/commands', headers: own, body: command }))).toBe(200)
+    // An older browser that sends Origin but not Sec-Fetch-Site.
+    expect(status(await send(port, { method: 'POST', path: '/api/v1/commands', headers: { ...asJson, Origin: `http://127.0.0.1:${port}` }, body: command }))).toBe(200)
+  })
+
+  it('refuses a command that a page on another site makes the browser send', async () => {
+    const before = commands.length
+    // The kind a page can send without the browser asking first: a form or a text/plain fetch.
+    const plain = await send(port, { method: 'POST', path: '/api/v1/commands', headers: { 'Content-Type': 'text/plain' }, body: command })
+    expect(status(plain)).toBe(415)
+    const foreign = { ...asJson, Origin: 'https://evil.example', 'Sec-Fetch-Site': 'cross-site' }
+    expect(status(await send(port, { method: 'POST', path: '/api/v1/commands', headers: foreign, body: command }))).toBe(403)
+    expect(status(await send(port, { method: 'POST', path: '/api/v1/commands', headers: { ...asJson, Origin: 'https://evil.example' }, body: command }))).toBe(403)
+    expect(status(await send(port, { method: 'POST', path: '/api/v1/commands', headers: { ...asJson, Origin: 'null', 'Sec-Fetch-Site': 'cross-site' }, body: command }))).toBe(403)
+    expect(status(await send(port, { method: 'POST', path: '/api/v1/debug/drop', headers: foreign }))).toBe(403)
+    expect(commands.length).toBe(before)
+    // A site the server was told to trust may.
+    const trusted = await send(port, { method: 'POST', path: '/api/v1/commands', headers: { ...asJson, Origin: 'https://erp.example.com', 'Sec-Fetch-Site': 'cross-site' }, body: command })
+    expect(status(trusted)).toBe(200)
+  })
+
+  it('counts the body in bytes and stops reading past the limit', async () => {
+    // 6 000 euro signs are fewer than 16 384 characters but 18 000 bytes.
+    const wide = JSON.stringify({ type: 'dock.setClosed', dockId: '€'.repeat(6000), closed: true })
+    expect(wide.length).toBeLessThan(16 * 1024)
+    expect(status(await send(port, { method: 'POST', path: '/api/v1/commands', headers: asJson, body: wide }))).toBe(413)
+    // A body far over the limit is cut off; the client sees the refusal or the connection closing.
+    expect([413, 'ECONNRESET', 'EPIPE']).toContain(status(await send(port, { method: 'POST', path: '/api/v1/commands', headers: asJson, body: Buffer.alloc(8 * 1024 * 1024, 32) })))
+    // And the server is still there.
+    expect(status(await send(port, { path: '/api/v1/health' }))).toBe(200)
+  })
+
+  it('answers a file it cannot read with an error, and keeps running', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expect(status(await send(port, { path: '/locked.js' }))).toBe(500)
+    expect(errors).toHaveBeenCalled()
+    errors.mockRestore()
+    expect(status(await send(port, { path: '/index.html' }))).toBe(200)
+  })
+
+  it('lets other origins load the SDK, and decides that on the file it serves', async () => {
+    const sdk = await send(port, { path: '/sdk/waretrack-embed.js' })
+    expect('headers' in sdk && sdk.headers['access-control-allow-origin']).toBe('*')
+    for (const path of ['/sdk/../secret.json', '/sdk/%2e%2e/secret.json', '/sdk/..%2fsecret.json']) {
+      const answer = await send(port, { path })
+      expect(status(answer), path).toBe(200)
+      expect('headers' in answer && answer.headers['access-control-allow-origin'], path).toBeUndefined()
+    }
+  })
+})
+
+describe('request bodies', () => {
+  it('stop being read once they pass the limit', async () => {
+    const req = new PassThrough()
+    const body = readBody(req as unknown as IncomingMessage, 10)
+    req.write('12345')
+    req.write('678901')
+    await expect(body).rejects.toBeInstanceOf(BodyTooLarge)
+    // Nothing is listening for more, so whatever else arrives is not kept.
+    expect(req.listenerCount('data')).toBe(0)
+  })
+
+  it('are read whole when they fit, multi-byte characters included', async () => {
+    const req = new PassThrough()
+    const body = readBody(req as unknown as IncomingMessage, 12)
+    req.end(Buffer.from('€€€€'))
+    await expect(body).resolves.toBe('€€€€')
+  })
+})
+
+describe('who may send commands', () => {
+  it('follows the browser’s own account of where a request comes from', () => {
+    expect(writeAllowed({})).toBe(true)
+    expect(writeAllowed({ 'sec-fetch-site': 'same-origin', origin: 'http://localhost:8787' })).toBe(true)
+    expect(writeAllowed({ 'sec-fetch-site': 'same-site', origin: 'http://localhost:5173' })).toBe(false)
+    expect(writeAllowed({ 'sec-fetch-site': 'cross-site', origin: 'https://evil.example' })).toBe(false)
+    expect(writeAllowed({ origin: 'http://yard.example.com', host: 'yard.example.com' })).toBe(true)
+    expect(writeAllowed({ origin: 'http://yard.example.com', host: 'localhost:8787' })).toBe(false)
+    expect(writeAllowed({ origin: 'not a url', host: 'localhost:8787' })).toBe(false)
+    expect(writeAllowed({ 'sec-fetch-site': 'cross-site', origin: 'https://erp.example.com' }, ['https://erp.example.com'])).toBe(true)
+  })
+})
+
+describe('server settings', () => {
+  it('listen on this machine only unless told otherwise', () => {
+    expect(serverOptions(['node', 'standalone.js'], {}).host).toBe('127.0.0.1')
+    expect(serverOptions(['node', 'standalone.js', '--host', '0.0.0.0'], {}).host).toBe('0.0.0.0')
+    expect(serverOptions(['node', 'standalone.js'], { HOST: '::' }).host).toBe('::')
+    expect(serverOptions(['node', 'standalone.js', '--port', '9000', '--static', 'dist'], { PORT: '1' })).toMatchObject({ port: 9000, staticDir: 'dist' })
+  })
+
+  it('read CORS_ORIGIN as anyone, or as a list of origins', () => {
+    expect(corsHeaders(parseCors(undefined), 'https://a.example')).toEqual({ 'Access-Control-Allow-Origin': '*' })
+    const list = parseCors('https://a.example, https://b.example')
+    expect(list).toEqual({ any: false, origins: ['https://a.example', 'https://b.example'] })
+    expect(corsHeaders(list, 'https://b.example')).toEqual({ 'Access-Control-Allow-Origin': 'https://b.example', Vary: 'Origin' })
+    expect(corsHeaders(list, 'https://c.example')).toEqual({ Vary: 'Origin' })
+    // `*` in a list still lets anyone read, and still names only the others as trusted to send commands.
+    expect(parseCors('* https://a.example')).toEqual({ any: true, origins: ['https://a.example'] })
+  })
+})
