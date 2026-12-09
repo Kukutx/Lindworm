@@ -7,12 +7,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- A truck reversing into its bay is on site, not inbound, for programs too: `StateSummary.sites[].trucksInbound`
+  no longer counts it (it was also in `trucksOnSite`), and in `get_yard_overview` it moves from `trucksInbound`
+  to `trucksDocked`, which now means at a bay or reversing into one.
+
 ### Fixed
 
 - A truck reversing into its bay is counted on site, not also on its way: the KPI card's second line now
   reads "N on the way" (on the road or at the gate), and "inbound" counts the same trucks everywhere: the
-  site picker, the overview's site list, the site labels in the scene, `StateSummary.sites[].trucksInbound`
-  (which no longer overlaps `trucksOnSite`) and `get_yard_overview`'s `trucksInbound`.
+  site picker, the overview's site list, the site labels in the scene and the site and network cards, whose
+  "arriving" also counted trucks reversing in.
 - The network overview no longer shows the last opened site in the operations panel and the shipment
   tracker: the panel lists the bays, forklifts and trucks of every site, the timeline names each site above
   its bays, and the tracker follows the network's most active shipment.
@@ -31,20 +37,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A button drawn as a card, such as the network map's, shows the keyboard focus ring like every control.
 - An extension module that could not be loaded is said on screen until dismissed and listed in
   `getState().startup.skipped`, not only on the console.
-- `ALLOWED_HOSTS` entries that could never match a name (`*.*.example.com`, `..example.com`, `*example.com`)
-  or would match another than written (`@x`) are reported and left out.
+- `ALLOWED_HOSTS` entries that could never match a name (`*.*.example.com`, `..example.com`, `*example.com`,
+  `*.10.0.0.1`) or would match another than written (`@x`) are reported and left out.
 - The MCP server says which host name to add to `ALLOWED_HOSTS` when the backend refuses its snapshot with 403.
 - Tests no longer print Node's localStorage warning once per file.
 - The label over a selected bay, truck or site is written in full white on the brand colour, which reads at
   4.5:1 or better in both themes (it was 4.4:1 and 4.0:1).
 - Amber is kept for what asks someone to act (a hold, low stock, a site that needs attention). A truck
   checking in at the gate, a forklift on charge and a charging charger are work going ahead, and are blue,
-  as is a charger's lamp, which breathes like a dock lamp.
+  as is a charger's lamp, which breathes like a dock lamp. Inside a site, a bay's lamp takes the colour of
+  the lamp over the same door outside (it was amber for a truck at the gate or reversing in).
 - In the network overview a site's card no longer covers another's on a smaller window: the farther card
   is lifted clear, with a line down to its site.
-- An action that got no answer from the backend no longer says "nothing was changed", which a slow backend
-  could make untrue: it says "No answer from the backend — if nothing changes, try again". Every command sets
-  a state, so one sent again does no harm.
+- An action the backend did not confirm (no connection, no answer within 10 s, or an error status) no longer
+  says "nothing was changed", which a slow backend could make untrue: it says "The backend did not confirm
+  this — if nothing changes, try again". Sending it again does no harm: a command for the state that already
+  holds changes nothing, and a truck already sent off is not sent off twice.
 
 ## [0.1.1] - 2026-12-09
 

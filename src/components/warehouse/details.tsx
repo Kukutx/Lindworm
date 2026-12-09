@@ -192,7 +192,7 @@ export function SiteDetail({ id }: { id: SiteId }) {
         sub={site.address}
         closable={false}
       />
-      <StatusLine status={siteStatus(computeAlerts(), id)}>{t('{a} docked · {b} arriving · {c} staged', { a: s.docked, b: s.arriving, c: s.staged })}</StatusLine>
+      <StatusLine status={siteStatus(computeAlerts(), id)}>{t('{a} docked · {b} inbound · {c} staged', { a: s.docked, b: s.onTheWay, c: s.staged })}</StatusLine>
       <div className="grid grid-cols-2 gap-[7px]">
         <Tile label={t('Stock on hand')} bar={site.stock / site.capacity}>
           {fmtInt(site.stock)}
@@ -266,7 +266,7 @@ export function NetworkDetail() {
         </div>
       </div>
       <StatusLine status={siteStatus(computeAlerts())}>
-        {t('{a} docked · {b} arriving · {c} forklifts out', { a: sum((s) => s.docked), b: sum((s) => s.arriving), c: sum((s) => s.working) })}
+        {t('{a} docked · {b} inbound · {c} forklifts out', { a: sum((s) => s.docked), b: sum((s) => s.onTheWay), c: sum((s) => s.working) })}
       </StatusLine>
       <div className="grid grid-cols-2 gap-[7px]">
         <Tile label={t('Stock on hand')} bar={stock / capacity}>

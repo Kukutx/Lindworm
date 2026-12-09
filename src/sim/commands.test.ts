@@ -36,6 +36,7 @@ describe('operator commands', () => {
   })
 
   // A command that got no answer may have been carried out, and the operator is told to try again: that must do no harm.
+  // A second truck.departNow is refused (below, 'sends a part-worked truck away').
   it('carries out a command sent twice only once', () => {
     const { world, applyCommand } = ctx
     const truck = world.trucks.find((t) => t.phase === 'enroute')!

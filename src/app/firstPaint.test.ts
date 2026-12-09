@@ -7,9 +7,17 @@ const html = fs.readFileSync(new URL('../../index.html', import.meta.url), 'utf8
 const css = fs.readFileSync(new URL('../index.css', import.meta.url), 'utf8')
 const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1])
 
+/** The page's theme-color metas, as written in index.html. */
+const metaTags = () =>
+  [...html.matchAll(/<meta name="theme-color" media="([^"]+)" content="([^"]+)" \/>/g)].map(([, media, content]) => {
+    const attrs: Record<string, string> = { media, content }
+    return { attrs, getAttribute: (name: string) => attrs[name] ?? null, setAttribute: (name: string, value: string) => void (attrs[name] = value) }
+  })
+
 /** Runs the page's inline script against a stand-in browser and returns the theme it set. */
-function firstTheme({ search = '', saved, storage = true, system }: { search?: string; saved?: string; storage?: boolean; system?: 'dark' | 'light' }) {
+function firstPaint({ search = '', saved, storage = true, system }: { search?: string; saved?: string; storage?: boolean; system?: 'dark' | 'light' }) {
   const root = { dataset: {} as Record<string, string> }
+  const metas = metaTags()
   const localStorage = {
     getItem(key: string) {
       if (!storage) throw new Error('SecurityError')
@@ -18,9 +26,10 @@ function firstTheme({ search = '', saved, storage = true, system }: { search?: s
   }
   const matchMedia = system && ((query: string) => ({ matches: query === '(prefers-color-scheme: dark)' && system === 'dark' }))
   const run = new Function('location', 'localStorage', 'matchMedia', 'window', 'document', inline[0])
-  run({ search }, localStorage, matchMedia, { matchMedia }, { documentElement: root })
-  return root.dataset.theme
+  run({ search }, localStorage, matchMedia, { matchMedia }, { documentElement: root, querySelectorAll: () => metas })
+  return { theme: root.dataset.theme, bar: metas.map((m) => m.attrs.content) }
 }
+const firstTheme = (options: Parameters<typeof firstPaint>[0]) => firstPaint(options).theme
 
 describe('the first paint', () => {
   it('has one inline script, which sets the theme before the stylesheet paints', () => {
@@ -53,6 +62,10 @@ describe('the first paint', () => {
     expect(dark).toBeDefined()
     expect(html).toContain(`<meta name="theme-color" media="(prefers-color-scheme: light)" content="${light}" />`)
     expect(html).toContain(`<meta name="theme-color" media="(prefers-color-scheme: dark)" content="${dark}" />`)
+    // The theme chosen before the first paint, not the system's, colours the bar while the page loads.
+    expect(firstPaint({ saved: 'dark', system: 'light' }).bar).toEqual([dark, dark])
+    expect(firstPaint({ search: '?theme=light', system: 'dark' }).bar).toEqual([light, light])
+    expect(firstPaint({ system: 'dark' }).bar).toEqual([dark, dark])
   })
 
   it('shows a loading bar in the root until the app replaces it, with its styles in the stylesheet', () => {

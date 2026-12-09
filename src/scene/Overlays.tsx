@@ -1,5 +1,5 @@
 import { Html } from '@react-three/drei'
-import { useFrame } from '@react-three/fiber'
+import { addAfterEffect, useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { reducedMotion, swing } from '../app/motion'
@@ -10,7 +10,7 @@ import { findDock, findTruck } from '../sim/world'
 import { useStore, useTick } from '../store/useStore'
 import type { EntityRef, PathLeg } from '../types'
 import { cam } from './camera'
-import { declutter } from './declutter'
+import { declutter, type Box } from './declutter'
 import { glowTexture } from './materials'
 import { pinGeo } from './models'
 
@@ -263,6 +263,33 @@ function Route({ truckId }: { truckId: string }) {
 /* ---------------------------------------------------------------- */
 /*  Site name plates when zoomed out                                  */
 /* ---------------------------------------------------------------- */
+/**
+ * Sites drawn close together on a short window would cover each other's plates: lifts the farther ones clear.
+ * Each is measured where it sits, less the lift it already has; one not shown (behind the camera) is left out.
+ */
+function liftPlates(plates: Map<string, HTMLElement>) {
+  const shown: HTMLElement[] = []
+  const boxes: Box[] = []
+  for (const el of plates.values()) {
+    const r = el.getBoundingClientRect()
+    if (!r.width) {
+      setLift(el, 0)
+      continue
+    }
+    const lift = Number(el.dataset.lift ?? 0)
+    shown.push(el)
+    boxes.push({ left: r.left, right: r.right, top: r.top + lift, bottom: r.bottom + lift })
+  }
+  declutter(boxes).forEach((lift, i) => setLift(shown[i], lift))
+}
+
+function setLift(el: HTMLElement, lift: number) {
+  const px = String(Math.round(lift))
+  if (el.dataset.lift === px) return
+  el.dataset.lift = px
+  el.style.setProperty('--lift', `${px}px`)
+}
+
 function SiteLabels() {
   useTick()
   // 0 = hidden (close in), 1 = name pill, 2 = live status card (network view)
@@ -274,21 +301,9 @@ function SiteLabels() {
   useFrame(() => {
     const want = cam.zoom < 6.2 ? 2 : cam.zoom < 10.5 ? 1 : 0
     if (want !== mode) setMode(want)
-    // Sites drawn close together on a short window would cover each other's plates: lift the farther ones
-    // clear. Measured where the plates sit after this frame's placement, less the lift they already have.
-    const els = [...plates.current.values()]
-    const boxes = els.map((el) => {
-      const r = el.getBoundingClientRect()
-      const lift = Number(el.dataset.lift ?? 0)
-      return { left: r.left, right: r.right, top: r.top + lift, bottom: r.bottom + lift }
-    })
-    declutter(boxes).forEach((lift, i) => {
-      const px = String(Math.round(lift))
-      if (els[i].dataset.lift === px) return
-      els[i].dataset.lift = px
-      els[i].style.setProperty('--lift', `${px}px`)
-    })
   })
+  // After each frame is drawn, when every plate's Html has been placed for it.
+  useEffect(() => addAfterEffect(() => liftPlates(plates.current)), [])
   const plate = (id: string) => (el: HTMLElement | null) => {
     if (el) plates.current.set(id, el)
     else plates.current.delete(id)

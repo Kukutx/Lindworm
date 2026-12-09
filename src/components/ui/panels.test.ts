@@ -32,12 +32,15 @@ describe('what the panels claim', () => {
     truck.phase = 'docking'
     expect(count(draw(KpiCards))).toEqual({ onSite: before.onSite + 1, onTheWay: before.onTheWay - 1 })
 
-    // The overview's per-site "inbound" adds up to the network's "on the way".
+    // The overview's "inbound", its own and each site's, adds up to the network's "on the way".
     const { NetworkDetail } = await import('../warehouse/details')
     Object.assign(useStore.getInitialState(), { overview: true })
-    const perSite = [...draw(NetworkDetail).matchAll(/docked · (\d+) inbound/g)].map((m) => Number(m[1]))
+    const network = draw(NetworkDetail)
+    const perSite = [...network.matchAll(/\d+\/\d+ docked · (\d+) inbound/g)].map((m) => Number(m[1]))
+    const onTheWay = count(draw(KpiCards)).onTheWay
     expect(perSite).toHaveLength(5)
-    expect(perSite.reduce((a, b) => a + b, 0)).toBe(count(draw(KpiCards)).onTheWay)
+    expect(perSite.reduce((a, b) => a + b, 0)).toBe(onTheWay)
+    expect(Number(network.match(/\d+ docked · (\d+) inbound · \d+ forklifts out/)![1])).toBe(onTheWay)
   })
 
   it('lists every site in the network overview, not the last one opened', async () => {

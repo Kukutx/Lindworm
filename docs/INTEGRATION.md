@@ -423,11 +423,13 @@ What an implementation must do:
   take a snapshot. It should call `onLink(false)` when the connection drops, and reconnect by itself.
 - `snapshot` resolves with the full state or rejects. A rejection marks the link offline, and the source asks
   again while the link stays up. It should not take forever: give it a timeout.
-- `send` resolves with the backend's `CommandResult` whenever the backend answered, including a rejection. It
-  rejects only when no answer came (the backend could not be reached, or did not answer in time); the source
-  turns that into `{ ok: false, reason: 'network' }`. A command that got no answer may still have been carried
-  out, so the view asks the operator to try again only if nothing changes; a backend should accept a command
-  for the state that already holds and change nothing, as the reference backend does.
+- `send` resolves with the backend's `CommandResult` whenever the backend answered with one, including a
+  rejection. It rejects when no such answer came: the backend could not be reached, did not answer in time, or
+  answered with another status (a proxy's 502, say); the source turns that into `{ ok: false, reason: 'network' }`.
+  Such a command may still have been carried out, so the view asks the operator to try again only if nothing
+  changes. A backend should make that harmless, as the reference backend does: a command for the state that
+  already holds is accepted and changes nothing, and `truck.departNow` for a truck already sent off is refused
+  with `invalid_state`.
 
 A sketch of a WebSocket feed (not part of the repository, and untested):
 
@@ -1314,7 +1316,7 @@ printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | node dist-mcp/m
 
 | Tool | Arguments | Effect | What it does |
 | --- | --- | --- | --- |
-| `get_yard_overview` | optional `site` | read | A summary of the backend's snapshot: the clock; each site's fill, stock, on-time figure, low-stock products, trucks docked and inbound, closed bays; every truck, dock and forklift (with `site`, that site's only); the eight latest events |
+| `get_yard_overview` | optional `site` | read | A summary of the backend's snapshot: the clock; each site's fill, stock, on-time figure, low-stock products, trucks docked (at a bay or reversing into one) and inbound (on the road or at the gate), closed bays; every truck, dock and forklift (with `site`, that site's only); the eight latest events |
 | `list_trucks` | optional `site`, optional `status` (`enroute`, `gate`, `docking`, `docked`) | read | The trucks, filtered |
 | `find_free_docks` | optional `site` | read | The ids of bays that are open and have no truck on them or booked for them |
 | `set_dock_closed` | `dock_id`, `closed` | operation | Closes a bay to new trucks, or reopens it |

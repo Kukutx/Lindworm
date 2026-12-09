@@ -130,9 +130,12 @@ export function parseHosts(value: string | undefined, warn: (message: string) =>
   const names: string[] = []
   for (const item of items) {
     const domain = item.startsWith('*.') ? item.slice(1) : item
-    // `@x` would read as the name x after an empty user name; `*.*.x`, `..x` or `*x` could never match a name.
-    const name = item.includes('@') ? null : domain.startsWith('.') ? hostName(domain.slice(1)) : hostName(domain)
-    if (name && NAME.test(name)) names.push(domain.startsWith('.') ? `.${name}` : name)
+    // `@x` would read as the name x after an empty user name; `*.*.x`, `..x`, `*x` or `*.10.0.0.1` (an address
+    // has no names under it) could never match a name.
+    const under = domain.startsWith('.')
+    const name = item.includes('@') ? null : hostName(under ? domain.slice(1) : domain)
+    const address = !!name && (name.startsWith('[') || /^[\d.]+$/.test(name))
+    if (name && NAME.test(name) && !(under && address)) names.push(under ? `.${name}` : name)
     else warn(`[waretrack] ALLOWED_HOSTS: "${item}" is not a host name, so it is ignored`)
   }
   return names

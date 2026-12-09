@@ -11,8 +11,9 @@
     <title>WareTrack — Warehouse Operations</title>
     <script>
       // The theme before the first paint, chosen as the app chooses it (the link's, the reader's, the
-      // system's), so a dark page does not show light while it loads. A theme set in the config file
-      // follows once that has arrived. If a CSP blocks this script, the app sets the theme itself later.
+      // system's), so a dark page does not show light while it loads; a phone browser's bar takes that
+      // theme's colour from the metas above. A theme set in the config file follows once that has arrived.
+      // If a CSP blocks this script, the app sets the theme itself later.
       ;(function () {
         var theme = new URLSearchParams(location.search).get('theme')
         try {
@@ -20,6 +21,10 @@
         } catch (e) {}
         if (theme !== 'light' && theme !== 'dark') theme = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
         document.documentElement.dataset.theme = theme
+        var metas = document.querySelectorAll('meta[name="theme-color"]')
+        var colour = null
+        for (var i = 0; i < metas.length; i++) if (metas[i].getAttribute('media') === '(prefers-color-scheme: ' + theme + ')') colour = metas[i].getAttribute('content')
+        if (colour) for (var j = 0; j < metas.length; j++) metas[j].setAttribute('content', colour)
       })()
     </script>
   </head>
