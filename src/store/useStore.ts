@@ -48,6 +48,8 @@ interface UIState {
   help: boolean
   /** Unattended tour: the camera visits each site in turn until someone touches the view. */
   tour: boolean
+  /** On a phone: the bottom sheet is open rather than collapsed. */
+  sheet: boolean
   toasts: Toast[]
   /** Bumped a few times a second so panels re-read the live simulation. */
   tick: number
@@ -69,6 +71,7 @@ interface UIState {
   /** After the scene failed: graphics marked fine again, and out of any building at once, since its hall may be what failed. */
   recoverScene: () => void
   setTour: (tour: boolean) => void
+  setSheet: (open: boolean) => void
   toast: (text: string, tone?: Toast['tone'], sticky?: boolean) => void
   dismissToast: (id: number) => void
   toggleFollow: () => void
@@ -140,6 +143,7 @@ export const useStore = create<UIState>((set, get) => ({
   graphics: 'ok',
   help: false,
   tour: false,
+  sheet: false,
   toasts: [],
   tick: 0,
 
@@ -253,7 +257,8 @@ export const useStore = create<UIState>((set, get) => ({
       cam.bounds = { x0: INDOOR.x - hall.width / 2, x1: INDOOR.x + hall.width / 2, z0: INDOOR.z - hall.depth / 2, z1: INDOOR.z + hall.depth / 2 + 12, zoomMin: zoom * 0.6 }
       cam.gaz = cam.az = HOME_AZIMUTH
       cam.gzoom = cam.zoom = zoom
-      const [dx, dz] = panelShift(zoom)
+      // Nothing is selected on the way in.
+      const [dx, dz] = panelShift(zoom, false)
       cam.gx = cam.x = INDOOR.x + dx
       cam.gz = cam.z = INDOOR.z + 3 + dz
       set({ inside: id, activeSite: id, overview: false, selection: null, hover: null, follow: false, veil: false })
@@ -282,6 +287,10 @@ export const useStore = create<UIState>((set, get) => ({
     if (get().tour !== tour) set({ tour })
   },
 
+  setSheet: (sheet) => {
+    if (get().sheet !== sheet) set({ sheet })
+  },
+
   toast: (text, tone = 'red', sticky = false) => {
     const id = ++toastId
     // Saying the same thing twice in a row adds nothing; the last few passing ones are kept, and every sticky one.
@@ -305,7 +314,7 @@ export const useStore = create<UIState>((set, get) => ({
   focusSelection: () => {
     const { selection, activeSite } = get()
     if (get().inside) {
-      const [dx, dz] = panelShift()
+      const [dx, dz] = panelShift(undefined, !!selection)
       flyTo(INDOOR.x + dx, INDOOR.z + 3 + dz)
       return
     }

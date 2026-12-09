@@ -16,6 +16,7 @@ import { Toasts } from './components/ui/Toasts'
 import { TopBar } from './components/ui/TopBar'
 import { SITE_ORDER } from './data/sites'
 import { installBridge } from './embed/bridge'
+import { usePhone } from './hooks/usePhone'
 import { useTour } from './hooks/useTour'
 import { useUiScale } from './hooks/useUiScale'
 import { panBy, rotateBy, zoomBy } from './scene/camera'
@@ -161,6 +162,7 @@ function useViewInUrl() {
 
 export default function App() {
   const scale = useUiScale()
+  const phone = usePhone()
   const [ready, setReady] = useState(false)
   useShortcuts()
   useTour()
@@ -205,9 +207,14 @@ export default function App() {
       {/* Drawn across the scene while it changes between the yard and a building. */}
       <div className="pointer-events-none absolute inset-0 bg-app transition-opacity duration-200" style={{ opacity: veil ? 1 : 0 }} />
       {/* The interface is laid out for 1440 px and scaled to the window; below
-          that width the panels restack through container queries. */}
+          that width the panels restack through container queries. A phone has
+          a layout of its own, unscaled, and only as tall as the page: 100vh is
+          measured with the browser's bar hidden, so its foot would sit under the bar. */}
       {anything && (
-        <div className="@container pointer-events-none absolute left-0 origin-top-left" style={{ top: -lift * scale, width: `${100 / scale}vw`, height: `calc(${100 / scale}vh + ${lift}px)`, zoom: scale }}>
+        <div
+          className="@container pointer-events-none absolute left-0 origin-top-left"
+          style={phone ? { top: -lift, width: '100%', height: `calc(100% + ${lift}px)` } : { top: -lift * scale, width: `${100 / scale}vw`, height: `calc(${100 / scale}vh + ${lift}px)`, zoom: scale }}
+        >
           {has('topbar') && <TopBar />}
           {has('kpi') && <KpiCards />}
           {has('controls') && <CameraControls />}
