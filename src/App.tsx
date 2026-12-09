@@ -176,6 +176,10 @@ export default function App() {
   const theme = useStore((s) => s.theme)
   useEffect(() => {
     document.documentElement.dataset.theme = theme
+    // A phone browser's own bar takes the page's colour, in either theme.
+    const app = getComputedStyle(document.documentElement).getPropertyValue('--color-app').trim()
+    // Both of index.html's tags, whichever the system's own scheme picks.
+    if (app) for (const meta of document.querySelectorAll('meta[name="theme-color"]')) meta.setAttribute('content', app)
   }, [theme])
 
   useEffect(() => {

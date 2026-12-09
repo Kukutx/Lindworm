@@ -22,6 +22,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   below says where the truck is or when it arrives.
 - A site code no longer breaks over two lines in the site picker and the overview's site list: the badge
   grows with a longer code, and the picker is wide enough for every built-in site's name.
+- A page in the dark theme no longer shows light while it loads: the theme is set before the first paint
+  (from the link, the reader's choice or the system), a thin bar shows that it is loading, and a phone
+  browser's own bar takes the page's colour in either theme.
 
 ## [0.1.1] - 2026-12-09
 
