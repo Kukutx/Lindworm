@@ -7,6 +7,53 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-09
+
+### Security
+
+- The reference server listens on `127.0.0.1` unless `--host` or `HOST` says otherwise; the Docker image
+  passes `--host 0.0.0.0` itself.
+- It refuses commands and debug drops sent by a page on another site (403), and commands that are not
+  `application/json` (415). Same-origin pages and programs that send no `Origin` keep working; other
+  origins are trusted only when `CORS_ORIGIN` names them, and `*` never trusts one for writes.
+- A request body is cut off at 16 KiB counted in bytes (413), and the server stops reading it.
+- A static file that cannot be read answers 404 or 500 instead of taking the server down.
+- The SDK's cross-origin header is decided on the resolved file path, not the raw URL.
+- Ids from a backend or the config file are looked up as own keys only, so a site named `__proto__`
+  cannot write onto `Object.prototype`.
+
+### Fixed
+
+- The live view reconnects by itself, with backoff, after the stream fails; a snapshot that fails is asked
+  for again; a late snapshot never overwrites a newer one; requests time out; messages held while a
+  snapshot loads are bounded.
+- The SDK handshake no longer blocks the host page when the frame cannot be reached, and a failed request
+  is cleaned up.
+- The quality tier's pixel-ratio cap is no longer undone by a re-render of the canvas.
+- Entering a building with no known stock, and opening a card without WebGL2, no longer crash the page;
+  "Try again" after a failure inside a building goes back to the yard. A start-up that fails still shows
+  the view.
+- The KPI cards show a change only when the view has seen one, over the last hour of the clock, with its
+  sign and colour, hidden at zero and with "Change since" in its tooltip. The made-up deltas are gone, and
+  the network overview no longer takes the first site's.
+- A site's status comes from its alerts and the link (Operational, Needs attention, Action needed, Status
+  unknown) instead of always "Operational".
+- A booked bay shows the same state in the ops panel as on its card and label, and the truck on its way is
+  listed once; truck ids are no longer cut off.
+- The built-in simulation is labelled "Demo"; "Live" is kept for a backend.
+- The account chip and the "Automation status" button, which did nothing, are no longer buttons.
+- Operator buttons no longer stay busy in development or when a command fails.
+- Search says "No results for …" when nothing matches.
+- The shortcuts card keeps focus inside, lets no key through to the view behind it, and gives focus back
+  when it closes.
+- Text meets WCAG AA contrast in both themes: muted text, status chips, brand-coloured text in the dark
+  theme, white text on the brand colour, and the dock timeline's bars.
+- With reduced motion, lights in the scene stay lit instead of flashing and pins do not bob.
+- The scene follows the latest visibility change, so it no longer stays paused while on screen.
+- A command with a missing or wrong-typed id answers 400 `invalid`, not 404 `not_found`.
+- The MCP server marks `depart_truck_now` as destructive, and a one-site `get_yard_overview` lists only
+  that site's forklifts. `ForkliftState` gains an optional `siteId` for this.
+
 ### Fixed after review
 
 - English can be reworded through `messages.en`; `messages` no longer creates a language as a side effect.

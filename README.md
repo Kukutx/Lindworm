@@ -81,9 +81,11 @@ What the view does for itself:
 - **It says what is wrong.** A browser without WebGL gets an explanation instead of a blank rectangle. A
   scene that fails is replaced by a notice with a "Try again" button. A lost graphics context is covered with
   "Restoring the 3D view…" and picked up again when the browser restores it.
-- **It respects reduced motion and the keyboard.** With the system's reduced-motion setting on, the camera
-  cuts instead of gliding, panels and pulses do not animate, and the tour does not drift. Keyboard focus is
-  always visible, and `?` lists the shortcuts.
+- **It respects reduced motion, the keyboard and contrast.** With the system's reduced-motion setting on, the
+  camera cuts instead of gliding, panels and pulses do not animate, lights in the scene stay lit instead of
+  flashing, pins do not bob, and the tour does not drift. Keyboard focus is always visible, and `?` opens a
+  list of the shortcuts that keeps focus inside it until it is closed. Text reads at 4.5:1 or better in both
+  themes (WCAG AA), checked by a test against the stylesheet.
 
 ## Quick start
 
@@ -365,9 +367,8 @@ docs/             architecture, integration, extending, performance, OpenAPI des
 
 ## Status
 
-Version 0.1.0, with the module packaging (configuration, SDK, tools, MCP server, extension points) not yet
-released; see [CHANGELOG.md](CHANGELOG.md). The view works end to end in demo mode and against the reference backend. What
-it is not, yet:
+Version 0.1.1; see [CHANGELOG.md](CHANGELOG.md). The view works end to end in demo mode and against the
+reference backend. What it is not, yet:
 
 - The reference backend is a simulation. It has no authentication, no persistence and no real data.
 - The build knows five sites. A deployment can rename them and switch some off, but it cannot add, move or

@@ -109,7 +109,7 @@ real.
      src/scene/*           src/components/*        getState(), events
                                   ^
                                   |  derived, never stored in world:
-                                  |  alerts.ts, history.ts, view.ts, wording.ts
+                                  |  alerts.ts, history.ts, trend.ts, view.ts, wording.ts
 
    operator action:  detail card, host API or tool  ->  send() in sim/actions.ts  ->  worldSource().command()
                      demo: applied to world at once        live: sent to the backend, comes back on the stream
@@ -369,7 +369,9 @@ what lets an alert escalate with age. Thresholds are in `ALERT_RULES`.
 | `site.full` | A site is at 90% of capacity or more | warning |
 
 Alerts feed the bell in the top bar, the `alerts` array in `getState()` and the bridge's `alerts` event. The
-badge counts warnings and criticals only.
+badge counts warnings and criticals only. A site's status on its card comes from its own alerts and the link
+(`siteStatus()` in `src/sim/wording.ts`): Operational, Needs attention (a warning), Action needed (a
+critical), or Status unknown while the backend is out of reach.
 
 A deployment can change the thresholds from its config file and add rules of its own with `addAlertRule`.
 A custom rule is called with the world and a `raise` function after the built-in rules; what it raises has
@@ -382,6 +384,11 @@ truck leaves. It keeps up to 24 visits per dock and drops those that ended more 
 (2.4 minutes per pallet). The Timeline tab (`src/components/ui/DockTimeline.tsx`) draws 70 minutes back and
 30 ahead. In the demo `seedHistory()` back-fills a plausible morning with its own random generator, so the
 simulation's sequence is not disturbed. In live mode the record starts when the view connects.
+
+**KPI changes** (`src/sim/trend.ts`). `recordTrend()` runs every frame and keeps one reading of each site's
+stock, trucks on site and on-time rate per clock minute, for the last 60 minutes, and only while the numbers
+are real (the demo, or a backend in step; not while connecting). The change beside a KPI is the number now
+minus the earliest reading, with the time of that reading in its tooltip. The contract carries no trends.
 
 ## Embedding
 
@@ -430,27 +437,39 @@ operation tools are the same `OPERATION_TOOLS` the view offers. `npm run build:m
 Tests are Vitest suites in a Node environment (`vitest.config.ts`, which includes `src/**/*.test.ts`,
 `server/**/*.test.ts` and `sdk/**/*.test.ts`); the logic under test has no DOM in it, and the few tests that
 need a `window` stub one. The simulation modules are singletons, so tests that need a clean world reset the
-module registry and import them afresh. There are 18 test files with 137 tests:
+module registry and import them afresh. There are 30 test files with 196 tests:
 
 | File | Covers |
 | --- | --- |
-| `src/sim/commands.test.ts` | Each operator command: accepted, idempotent, `not_found`, `invalid`, `invalid_state`, and its effect over time |
+| `src/sim/commands.test.ts` | Each operator command: accepted, idempotent, `not_found`, `invalid` (a missing or wrong-typed id included), `invalid_state`, and its effect over time |
 | `src/sim/simulation.test.ts` | Invariants of the demo over two simulated hours; no truck is booked on a closed bay |
-| `src/sim/source.test.ts` | A backend and a client in one process: snapshot on connect, following arrivals and departures, buffering and de-duplication, resync after a dropped link, command results; the reference backend's gap-free sequence numbers and whole-entity messages |
+| `src/sim/source.test.ts` | A backend and a client in one process: snapshot on connect, following arrivals and departures, buffering and de-duplication, resync after a dropped link, command results; the reference backend's gap-free sequence numbers and whole-entity messages. Recovery: a failed snapshot asked for again, a late one ignored, the backlog cleared and bounded |
+| `src/sim/feeds.test.ts` | The HTTP feed: reconnecting with backoff after the stream closes, the wait reset once it is up, a constructor that throws, request timeouts |
+| `src/sim/trend.test.ts` | KPI changes: none before a real reading, signed differences since the first reading, the network added up, a one-hour window, a clock that goes back |
 | `src/sim/derived.test.ts` | Alert rules, escalation and clearing; bay history, seeding and booking estimates |
-| `src/scene/interior/plan.test.ts` | Every dock is a door, everything stands inside the hall, doors do not overlap, aisles are clear, the layout is deterministic |
+| `src/scene/interior/plan.test.ts` | Every dock is a door, everything stands inside the hall, doors do not overlap, aisles are clear, the layout is deterministic, a hall with no known stock |
 | `src/app/urlState.test.ts` | Parsing, formatting and round-tripping the view in the URL |
-| `src/app/config.test.ts` | Configuration: defaults, the precedence of the four layers, presets, that a URL can switch features off but not on and cannot name a trusted origin, customer names, and that the schema and the example file in `public/` agree with the code |
+| `src/app/config.test.ts` | Configuration: defaults, the precedence of the four layers, presets, that a URL can switch features off but not on and cannot name a trusted origin, customer names (own keys only), and that the schema and the example file in `public/` agree with the code |
 | `src/embed/bridge.test.ts` | The host API: the `getState()` summary survives JSON, `select` and navigation refuse what does not exist, unknown settings are ignored, commands report their result, event subscription, the origin-trust rule |
 | `src/embed/tools.test.ts` | Tools: well-formed definitions with unique names, conversion to the Anthropic and OpenAI shapes, reading, finding and pointing, a bad call answered instead of thrown, operation tools mapped one to one onto commands, and no command sent from a read-only view |
 | `sdk/index.test.ts` | The SDK: the URL a view opens on, the handshake, calls and their answers, a refused call, events and unsubscribing, messages from other windows or origins ignored, the timeout, `destroy` |
-| `src/sim/remote.test.ts` | What a backend reports that the build does not know: an unknown carrier is drawn in the fallback livery, an unknown product is left out, an entity with no place is ignored |
+| `src/sim/remote.test.ts` | What a backend reports that the build does not know: an unknown carrier is drawn in the fallback livery, an unknown product is left out, an entity with no place is ignored, an id such as `__proto__` stays an ordinary key |
 | `src/protocol/openapi.test.ts` | `docs/openapi.yaml` against the code: it parses, has the contract's routes and the command status codes, lists the same ids and states, resolves every reference, and requires nothing of a snapshot that the reference backend does not send |
-| `server/mcp.test.ts` | The MCP server: handshake and protocol version, requests and notifications, the tool list and its hints, read-only mode, the read tools, rejected commands and bad arguments as readable tool errors, an unreachable backend, and the HTTP backend against the contract's status codes |
+| `server/mcp.test.ts` | The MCP server: handshake and protocol version, requests and notifications, the tool list and its hints (only `depart_truck_now` destructive), read-only mode, the read tools (one site's forklifts only), rejected commands and bad arguments as readable tool errors, an unreachable backend, and the HTTP backend against the contract's status codes |
 | `server/static.test.ts` | Static-file resolution: real files, the app-shell fallback, and that no path escapes the served folder. Response headers: `nosniff`, the referrer policy, and `frame-ancestors`, including a bad list failing closed |
-| `src/scene/quality.test.ts` | The rendering tiers and the governor: it leaves a smooth view alone, steps down within seconds when frames are slow, ignores pauses and its own hitches, climbs back one tier at a time, respects its ceiling, and backs off after a step up that does not hold |
+| `src/scene/quality.test.ts` | The rendering tiers and the governor: the pixel-ratio cap per tier, the latest visibility change; it leaves a smooth view alone, steps down within seconds when frames are slow, ignores pauses and its own hitches, climbs back one tier at a time, respects its ceiling, and backs off after a step up that does not hold |
+| `src/scene/capability.test.ts` | Detecting WebGL2 without throwing |
+| `src/store/useStore.test.ts` | "Try again" leaves the building the scene failed in |
+| `src/app/startup.test.ts` | A start-up that fails still shows the view |
+| `src/app/motion.test.ts` | Lights and pins hold still when the system asks for less motion |
+| `server/http.test.ts` | The reference server over HTTP: commands from programs and its own pages, cross-site refusals, the byte cap, an unreadable file answered without a crash, the SDK's cross-origin header on the resolved path, the bind address and `CORS_ORIGIN` |
+| `src/components/ui/KpiCards.test.ts` | A KPI change: hidden at zero, arrow, colour and sign, and since when |
+| `src/components/ui/panels.test.ts` | Panels drawn to markup: "Demo" vs "Live", a booked bay's state in the ops panel, the account chip not a button, search with no results, a site's status from its alerts and the link |
+| `src/components/ui/modal.test.ts` | The shortcuts card's keyboard: Tab kept inside, Esc and `?` close, nothing reaches the view behind |
+| `src/components/ui/contrast.test.ts` | Text contrast of both themes' tokens and the dock timeline's bars, read from the stylesheet |
+| `src/components/warehouse/action.test.ts` | Operator buttons: mounted again after StrictMode, a refusal or a failure reported and the button released |
 | `src/app/extensions.test.ts` | What a deployment adds: carriers and products with defaults and checks, an added carrier driving in the demo, languages and rewording, alert thresholds, a custom alert rule, a rule that throws, a custom tool, and one broken extension not stopping the others |
 | `src/sim/sites.test.ts` | A deployment with some of the sites: the world is built for those only, ids keep their meaning, alerts and search stay within them, an unknown selection keeps every site, and the opening scene is rebuilt identically |
 | `src/i18n/i18n.test.ts` | Translation coverage, unused entries, placeholders, fallback |
 
-There are no rendering or browser tests.
+A few tests draw components to markup in Node (`react-dom/server`); there are no browser tests.

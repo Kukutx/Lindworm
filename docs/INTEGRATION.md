@@ -1283,7 +1283,7 @@ printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | node dist-mcp/m
 
 | Tool | Arguments | Effect | What it does |
 | --- | --- | --- | --- |
-| `get_yard_overview` | optional `site` | read | A summary of the backend's snapshot: the clock; each site's fill, stock, on-time figure, low-stock products, trucks docked and inbound, closed bays; every truck, dock and forklift; the eight latest events |
+| `get_yard_overview` | optional `site` | read | A summary of the backend's snapshot: the clock; each site's fill, stock, on-time figure, low-stock products, trucks docked and inbound, closed bays; every truck, dock and forklift (with `site`, that site's only); the eight latest events |
 | `list_trucks` | optional `site`, optional `status` (`enroute`, `gate`, `docking`, `docked`) | read | The trucks, filtered |
 | `find_free_docks` | optional `site` | read | The ids of bays that are open and have no truck on them or booked for them |
 | `set_dock_closed` | `dock_id`, `closed` | operation | Closes a bay to new trucks, or reopens it |
