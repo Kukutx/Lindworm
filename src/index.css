@@ -297,6 +297,22 @@ body {
   cursor: pointer;
   padding: 5px 11px 5px 9px;
 }
+/* A site's plate lifted clear of another (--lift, screen px, set by the scene) keeps a line down to its site. */
+.world-pill--site,
+.site-card {
+  translate: 0 calc(var(--lift, 0px) / var(--ui, 1) * -1);
+}
+.world-pill--site::before,
+.site-card::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 2px;
+  height: calc(var(--lift, 0px) / var(--ui, 1));
+  transform: translateX(-50%);
+  background: var(--color-faint);
+}
 /* Live status card over each site in the network view. */
 .site-card {
   position: absolute;

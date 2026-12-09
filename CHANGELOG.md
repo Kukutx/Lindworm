@@ -40,6 +40,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Amber is kept for what asks someone to act (a hold, low stock, a site that needs attention). A truck
   checking in at the gate, a forklift on charge and a charging charger are work going ahead, and are blue,
   as is a charger's lamp, which breathes like a dock lamp.
+- In the network overview a site's card no longer covers another's on a smaller window: the farther card
+  is lifted clear, with a line down to its site.
 
 ## [0.1.1] - 2026-12-09
 

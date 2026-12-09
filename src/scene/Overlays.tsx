@@ -10,6 +10,7 @@ import { findDock, findTruck } from '../sim/world'
 import { useStore, useTick } from '../store/useStore'
 import type { EntityRef, PathLeg } from '../types'
 import { cam } from './camera'
+import { declutter } from './declutter'
 import { glowTexture } from './materials'
 import { pinGeo } from './models'
 
@@ -269,10 +270,29 @@ function SiteLabels() {
   const active = useStore((s) => s.activeSite)
   const overview = useStore((s) => s.overview)
   const goToSite = useStore((s) => s.goToSite)
+  const plates = useRef(new Map<string, HTMLElement>())
   useFrame(() => {
     const want = cam.zoom < 6.2 ? 2 : cam.zoom < 10.5 ? 1 : 0
     if (want !== mode) setMode(want)
+    // Sites drawn close together on a short window would cover each other's plates: lift the farther ones
+    // clear. Measured where the plates sit after this frame's placement, less the lift they already have.
+    const els = [...plates.current.values()]
+    const boxes = els.map((el) => {
+      const r = el.getBoundingClientRect()
+      const lift = Number(el.dataset.lift ?? 0)
+      return { left: r.left, right: r.right, top: r.top + lift, bottom: r.bottom + lift }
+    })
+    declutter(boxes).forEach((lift, i) => {
+      const px = String(Math.round(lift))
+      if (els[i].dataset.lift === px) return
+      els[i].dataset.lift = px
+      els[i].style.setProperty('--lift', `${px}px`)
+    })
   })
+  const plate = (id: string) => (el: HTMLElement | null) => {
+    if (el) plates.current.set(id, el)
+    else plates.current.delete(id)
+  }
   if (!mode) return null
   return (
     <>
@@ -283,7 +303,7 @@ function SiteLabels() {
         return (
           <Html key={id} position={[s.origin[0] + s.labelAt[0], s.labelAt[1], s.origin[1] + s.labelAt[2]]} zIndexRange={[20, 0]}>
             {stats ? (
-              <button className="site-card" onClick={() => goToSite(id)}>
+              <button ref={plate(id)} className="site-card" onClick={() => goToSite(id)}>
                 <span className="site-card__head">
                   <i style={{ background: s.accent }}>{id}</i>
                   <b>{s.name}</b>
@@ -298,7 +318,7 @@ function SiteLabels() {
                 </span>
               </button>
             ) : (
-              <button className={`world-pill world-pill--site ${on ? 'world-pill--on' : ''}`} onClick={() => goToSite(id)}>
+              <button ref={plate(id)} className={`world-pill world-pill--site ${on ? 'world-pill--on' : ''}`} onClick={() => goToSite(id)}>
                 <b>{id}</b>
                 <span>{s.name}</span>
               </button>
