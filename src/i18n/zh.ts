@@ -80,7 +80,7 @@ export const zh: Record<string, string> = {
   'Trucks on site': '在场卡车',
   'On-time delivery': '准时交付率',
   'pallets · {scope}': '托盘 · {scope}',
-  '{n} inbound · {scope}': '在途 {n} 辆 · {scope}',
+  '{n} on the way · {scope}': '在途 {n} 辆 · {scope}',
   'last 30 days · {scope}': '近 30 天 · {scope}',
   '{n} sites': '{n} 个站点',
   'Change since {time}': '自 {time} 以来的变化',

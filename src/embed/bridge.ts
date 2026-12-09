@@ -59,7 +59,7 @@ export function summarise(): StateSummary {
         docksBusy: st.busy,
         docksTotal: st.docks.length,
         trucksOnSite: st.onSite,
-        trucksInbound: st.arriving,
+        trucksInbound: st.onTheWay,
         alerts: alerts.filter((a) => a.siteId === id && a.severity !== 'info').length,
       }
     }),

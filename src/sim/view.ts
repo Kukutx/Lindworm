@@ -58,6 +58,8 @@ export function siteStats(id: SiteId) {
   const forklifts = world.forklifts.filter((f) => f.siteId === id)
   const docked = trucks.filter((t) => t.phase === 'working').length
   const arriving = trucks.filter((t) => t.phase === 'enroute' || t.phase === 'gate' || t.phase === 'docking').length
+  // Not on site yet: on the road or at the gate. A truck reversing into its bay is on site.
+  const onTheWay = trucks.filter((t) => t.phase === 'enroute' || t.phase === 'gate').length
   const busy = docks.filter((d) => d.truckId).length
   const working = forklifts.filter((f) => f.state !== 'charging').length
   const lead = forklifts.find((f) => f.state !== 'charging' && f.truckId) ?? forklifts[0]
@@ -68,6 +70,7 @@ export function siteStats(id: SiteId) {
     forklifts,
     docked,
     arriving,
+    onTheWay,
     busy,
     working,
     lead,

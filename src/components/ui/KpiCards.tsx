@@ -75,7 +75,7 @@ export function KpiCards() {
   const scope = overview ? t('{n} sites', { n: SITE_ORDER.length }) : active
   const now = totalOf(ids)!
   const change = changeOf(ids)
-  const arriving = ids.reduce((a, id) => a + siteStats(id).arriving, 0)
+  const onTheWay = ids.reduce((a, id) => a + siteStats(id).onTheWay, 0)
 
   return (
     <div className="absolute top-[77px] left-[31px] z-10 flex gap-[10px] @max-[1339px]:flex-col @max-[1339px]:gap-[8px]">
@@ -93,7 +93,7 @@ export function KpiCards() {
         label={t('Trucks on site')}
         value={String(now.onSite)}
         change={change && <Change by={change.onSite} text={fmtChange(change.onSite)} since={change.since} />}
-        sub={t('{n} inbound · {scope}', { n: arriving, scope })}
+        sub={t('{n} on the way · {scope}', { n: onTheWay, scope })}
       />
       <Kpi
         index={2}

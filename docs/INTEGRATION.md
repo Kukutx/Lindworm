@@ -885,6 +885,7 @@ interface StateSummary {
   theme: 'light' | 'dark'
   view: { site: SiteId; network: boolean; inside: SiteId | null; selection: EntityRef | null; graphics: 'ok' | 'lost' | 'failed' }
   sites: { id; name; kind; fillPercent; stock; capacity; docksBusy; docksTotal; trucksOnSite; trucksInbound; alerts }[]
+                         // trucksOnSite: reversing into or at a bay; trucksInbound: on the road or at the gate; never both
   docks: { id; site; label; closed; truck }[]
   trucks: { id; site; dock; carrier; flow; status; held; palletsDone; palletsTotal; minutesLeft }[]
   forklifts: { id; site; status; battery; truck; resting }[]

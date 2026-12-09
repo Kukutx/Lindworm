@@ -7,6 +7,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- A truck reversing into its bay is counted on site, not also on its way: the KPI card's second line now
+  reads "N on the way" (on the road or at the gate), and `StateSummary.sites[].trucksInbound` no longer
+  includes it, so it never overlaps `trucksOnSite`.
+
 ## [0.1.1] - 2026-12-09
 
 ### Security

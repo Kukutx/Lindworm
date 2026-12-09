@@ -20,6 +20,19 @@ describe('what the panels claim', () => {
     ctx = await fresh()
   })
 
+  it('counts a truck reversing into its bay on site, not also on the way', async () => {
+    const { KpiCards } = await import('./KpiCards')
+    const { world, useStore, draw } = ctx
+    const truck = world.trucks.find((t) => t.siteId === useStore.getState().activeSite && (t.phase === 'enroute' || t.phase === 'gate'))!
+    const count = (html: string) => {
+      const text = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+      return { onSite: Number(text.match(/Trucks on site (\d+)/)![1]), onTheWay: Number(text.match(/(\d+) on the way/)![1]) }
+    }
+    const before = count(draw(KpiCards))
+    truck.phase = 'docking'
+    expect(count(draw(KpiCards))).toEqual({ onSite: before.onSite + 1, onTheWay: before.onTheWay - 1 })
+  })
+
   it('calls the built-in simulation a demo, and only a backend live', async () => {
     const { SimClock } = await import('./SimClock')
     const demo = ctx.draw(SimClock)
