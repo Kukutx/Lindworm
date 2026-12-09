@@ -4,7 +4,8 @@
  */
 export const zh: Record<string, string> = {
   // 顶栏
-  'Search sites, trucks, forklifts, pallets, shipments…': '搜索站点、卡车、叉车、托盘、运单…',
+  'Search sites, trucks…': '搜索站点、卡车…',
+  'Search sites, trucks, forklifts, pallets and shipments': '搜索站点、卡车、叉车、托盘和运单',
   'No results for “{q}”': '没有与“{q}”匹配的结果',
   'Network overview': '全网总览',
   'Zoom out to all {n} sites': '缩小查看全部 {n} 个站点',

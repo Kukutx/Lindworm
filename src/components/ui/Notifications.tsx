@@ -75,7 +75,7 @@ export function Notifications() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -4, scale: 0.98 }}
             transition={{ duration: 0.16, ease: 'easeOut' }}
-            className="pop absolute top-[44px] right-[-6px] w-[330px] origin-top-right rounded-[16px] p-[6px] shadow-pop backdrop-blur-xl"
+            className="pop absolute top-[44px] right-[-6px] w-[330px] origin-top-right rounded-[16px] p-[6px] shadow-pop"
           >
             <div className="flex items-center justify-between px-[5px] pt-[3px] pb-[6px]">
               <div className="flex rounded-[9px] bg-seg p-[2px]" role="tablist">

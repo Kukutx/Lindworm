@@ -145,7 +145,7 @@ function SiteSelector() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -4, scale: 0.98 }}
             transition={{ duration: 0.16, ease: 'easeOut' }}
-            className="absolute top-[52px] left-0 w-[286px] origin-top rounded-[16px] pop p-[6px] shadow-pop backdrop-blur-xl"
+            className="absolute top-[52px] left-0 w-[286px] origin-top rounded-[16px] pop p-[6px] shadow-pop"
           >
             <button
               className={cx('flex w-full items-center gap-[10px] rounded-[11px] p-[7px] text-left', overview ? 'bg-brand-50 ring-1 ring-brand/25' : 'hover:bg-hover')}
@@ -266,8 +266,10 @@ function GlobalSearch() {
               input.current?.blur()
             }
           }}
-          placeholder={t('Search sites, trucks, forklifts, pallets, shipments…')}
-          className="min-w-0 flex-1 bg-transparent text-[12.5px] text-ink outline-none select-text placeholder:text-mute"
+          // Short enough for the bar at every width; the full list is the field's name.
+          placeholder={t('Search sites, trucks…')}
+          aria-label={t('Search sites, trucks, forklifts, pallets and shipments')}
+          className="min-w-0 flex-1 bg-transparent text-[12.5px] text-ellipsis text-ink outline-none select-text placeholder:text-mute"
           spellCheck={false}
         />
         <kbd className="grid h-[20px] w-[20px] place-items-center rounded-[6px] border border-line-2 font-sans text-[11px] text-mute">/</kbd>
@@ -279,7 +281,7 @@ function GlobalSearch() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.14 }}
-            className="absolute top-[46px] left-0 w-[405px] rounded-[14px] pop p-[5px] shadow-pop backdrop-blur-xl"
+            className="absolute top-[46px] left-0 w-[405px] rounded-[14px] pop p-[5px] shadow-pop"
           >
             <SearchResults q={q} hits={hits} cursor={cursor} onChoose={choose} onCursor={setCursor} />
           </motion.ul>

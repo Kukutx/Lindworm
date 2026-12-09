@@ -25,6 +25,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A page in the dark theme no longer shows light while it loads: the theme is set before the first paint
   (from the link, the reader's choice or the system), a thin bar shows that it is loading, and a phone
   browser's own bar takes the page's colour in either theme.
+- The search field's hint fits the bar ("Search sites, trucks…") instead of breaking off mid-word, and a
+  screen reader names the field with everything it finds rather than reading "/".
+- Menus and the search list in the top bar are opaque: the text of the cards behind no longer shows through.
+- A button drawn as a card, such as the network map's, shows the keyboard focus ring like every control.
 
 ## [0.1.1] - 2026-12-09
 

@@ -47,7 +47,7 @@
 :root {
   --glass: rgb(255 255 255 / 0.93);
   --glass-edge: rgb(255 255 255 / 0.75);
-  --pop: rgb(255 255 255 / 0.97);
+  --pop: #ffffff;
   --pill: #ffffff;
   --pill-shadow: 0 1px 2px rgb(26 40 92 / 0.1), 0 6px 16px -4px rgb(31 50 120 / 0.3);
   --scroll-thumb: #d5daea;
@@ -93,7 +93,7 @@
 
   --glass: rgb(24 31 50 / 0.9);
   --glass-edge: rgb(255 255 255 / 0.08);
-  --pop: rgb(26 34 54 / 0.97);
+  --pop: #1a2236;
   --pill: #232d47;
   --pill-shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 6px 16px -4px rgb(0 0 0 / 0.6);
   --scroll-thumb: #3a4563;
@@ -206,8 +206,14 @@ body {
     outline: 1px solid var(--glass-edge);
     outline-offset: -1px;
   }
+  /* The card's hairline is an outline too; keyboard focus still gets the ring every control has. */
+  .card:focus-visible,
+  .pop:focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
 
-  /* Dropdowns and menus: nearly opaque, so text behind does not show through. */
+  /* Dropdowns and menus: opaque. A blur inside the top bar's own blur does not work, so nothing behind may show. */
   .pop {
     background: var(--pop);
     outline: 1px solid var(--glass-edge);
