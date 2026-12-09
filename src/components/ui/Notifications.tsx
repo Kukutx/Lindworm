@@ -62,7 +62,7 @@ export function Notifications() {
       >
         <Bell size={18} strokeWidth={1.9} />
         {urgent > 0 ? (
-          <span className="tnum absolute top-[1px] right-[0px] grid h-[14px] min-w-[14px] place-items-center rounded-full bg-bad px-[3px] text-[9px] leading-none font-bold text-white ring-2 ring-card">{urgent}</span>
+          <span className="tnum absolute top-[1px] right-[0px] grid h-[14px] min-w-[14px] place-items-center rounded-full bg-bad-strong px-[3px] text-[9px] leading-none font-bold text-white ring-2 ring-card">{urgent}</span>
         ) : (
           unread > 0 && <span className="absolute top-[3px] right-[4px] h-[8px] w-[8px] rounded-full bg-brand ring-2 ring-card" />
         )}
