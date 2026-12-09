@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FEATURES, resolveConfig, type WareTrackConfig } from './config'
+import { FEATURES, resolveConfig, siteLabels, type WareTrackConfig } from './config'
 
 // The files a deployer actually reads: the schema their editor validates against, and the example they copy.
 const files = import.meta.glob<Record<string, any>>('../../public/waretrack.config.*.json', { import: 'default', eager: true })
@@ -69,6 +69,13 @@ describe('settings', () => {
     expect(resolveConfig({ language: 'not a language' as never, theme: 'sepia' as never }, {}, '')).toMatchObject({ language: undefined, theme: undefined })
     // A language code is carried; whether the deployment has that language is settled when languages are registered.
     expect(resolveConfig({ language: 'ja' }, {}, '').language).toBe('ja')
+  })
+
+  it('read site names as own keys of the sites the build has, and nothing else', () => {
+    const file = JSON.parse('{"__proto__": {"name": "polluted"}, "WH-02": {"name": "Suzhou DC", "capacity": 1, "enabled": true}, "WH-09": {"name": "nowhere"}, "WH-03": null}')
+    const labels = siteLabels(resolveConfig({ sites: file }, {}, '').sites, ['WH-01', 'WH-02', 'WH-03'])
+    expect(labels).toEqual([['WH-02', { name: 'Suzhou DC' }]])
+    expect(({} as Record<string, unknown>).name).toBeUndefined()
   })
 
   it('choose a rendering quality, adapting by default', () => {

@@ -193,5 +193,27 @@ export async function loadConfig(): Promise<AppConfig> {
   return Object.assign(config, resolveConfig(file, import.meta.env, location.search))
 }
 
+type SiteLabels = Partial<Record<'name' | 'address' | 'kind', string>>
+
+/**
+ * The names a deployment gives the sites this build has. Only those sites and
+ * only the three label fields are read, as own keys: a key such as
+ * `"__proto__"` in the config file names nothing and changes nothing.
+ */
+export function siteLabels(sites: AppConfig['sites'], known: readonly SiteId[]): [SiteId, SiteLabels][] {
+  const out: [SiteId, SiteLabels][] = []
+  for (const id of known) {
+    const entry: unknown = Object.hasOwn(sites, id) ? sites[id] : undefined
+    if (!entry || typeof entry !== 'object') continue
+    const labels: SiteLabels = {}
+    for (const key of ['name', 'address', 'kind'] as const) {
+      const value = Object.hasOwn(entry, key) ? (entry as SiteLabels)[key] : undefined
+      if (typeof value === 'string') labels[key] = value
+    }
+    out.push([id, labels])
+  }
+  return out
+}
+
 /** Shorthand for the question asked all over the interface. */
 export const has = (feature: Feature) => config.features[feature]

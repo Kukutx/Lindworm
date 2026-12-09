@@ -1,8 +1,8 @@
-import { CARRIERS, PRODUCTS } from '../data/catalog'
+import { CARRIERS, isCarrier, isProduct } from '../data/catalog'
 import type { ForkliftState, Message, SiteState, Snapshot, TruckState } from '../protocol/contract'
 import type { CarrierId, Truck } from '../types'
 import { sampleLeg } from './path'
-import { SECONDS_PER_SIM_MINUTE, arrivalLegs, findCharger, findDock, findForklift, world } from './world'
+import { SECONDS_PER_SIM_MINUTE, arrivalLegs, findCharger, findDock, findForklift, siteById, world } from './world'
 
 /**
  * Applies what a backend reports to the local world.
@@ -44,7 +44,7 @@ function unknown(kind: string, id: string) {
 
 function siteFields(s: SiteState): SiteState {
   const inventory = (s.inventory ?? []).filter((item) => {
-    if (item.product in PRODUCTS) return true
+    if (isProduct(item.product)) return true
     unknown('product', String(item.product))
     return false
   })
@@ -58,8 +58,8 @@ function business(t: Truck, s: TruckState) {
   t.total = s.palletsTotal
   t.capacity = s.capacity
   t.flow = s.flow
-  if (!(s.carrier in CARRIERS)) unknown('carrier', String(s.carrier))
-  t.carrier = s.carrier in CARRIERS ? s.carrier : FALLBACK_CARRIER
+  if (!isCarrier(s.carrier)) unknown('carrier', String(s.carrier))
+  t.carrier = isCarrier(s.carrier) ? s.carrier : FALLBACK_CARRIER
   t.driver = s.driver
   t.plate = s.plate
   t.shipmentId = s.shipment.id
@@ -156,7 +156,7 @@ export function applyMessage(m: Message) {
       break
     }
     case 'site': {
-      const s = world.sites[m.site.id]
+      const s = siteById(m.site.id)
       if (s) Object.assign(s, siteFields(m.site))
       break
     }
@@ -187,7 +187,10 @@ export function applySnapshot(s: Snapshot) {
     Object.assign(f, { state: 'charging', truckId: null, task: null, carrying: null, lift: 0, speed: 0, heading: 0, x: f.homeX, z: f.homeZ })
   }
 
-  for (const site of s.sites) if (world.sites[site.id]) Object.assign(world.sites[site.id], siteFields(site))
+  for (const site of s.sites) {
+    const mine = siteById(site.id)
+    if (mine) Object.assign(mine, siteFields(site))
+  }
   for (const dock of s.docks) applyMessage({ type: 'dock', dock })
   for (const charger of s.chargers) applyMessage({ type: 'charger', charger })
   for (const forklift of s.forklifts) applyForklift(forklift)

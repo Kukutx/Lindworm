@@ -21,6 +21,14 @@ export const CARRIERS: Record<CarrierId, Carrier> = {
 
 const BUILT_IN_CARRIERS = Object.keys(CARRIERS)
 
+/**
+ * Whether a name from outside (a backend, a config file) is a product or a
+ * carrier this build has. Own keys only: `"constructor"` or `"__proto__"` is
+ * not a product, whatever an object's prototype says.
+ */
+export const isProduct = (key: unknown): key is ProductKey => typeof key === 'string' && Object.hasOwn(PRODUCTS, key)
+export const isCarrier = (id: unknown): id is CarrierId => typeof id === 'string' && Object.hasOwn(CARRIERS, id)
+
 /** What a deployment gives to add a carrier; the rest is filled in. */
 export interface CarrierInput {
   name: string

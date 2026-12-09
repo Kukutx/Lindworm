@@ -2,7 +2,7 @@ import '@fontsource-variable/inter'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
-import { config, loadConfig } from './app/config'
+import { config, loadConfig, siteLabels } from './app/config'
 import { applyConfigExtensions, loadExtensionModules, runExtensions } from './app/extensions'
 import { ALL_SITES, SITES, SITE_ORDER, enableSites, hasSite } from './data/sites'
 import { cam } from './scene/camera'
@@ -16,7 +16,6 @@ import { resetHistory, seedHistory } from './sim/history'
 import { createLiveSource, setWorldSource, worldSource } from './sim/source'
 import { resetWorld, world } from './sim/world'
 import { useStore } from './store/useStore'
-import type { SiteId } from './types'
 
 /**
  * Applies the deployment's settings, then starts the world. The built-in demo
@@ -43,12 +42,7 @@ async function boot() {
   }
 
   // Site names are the customer's, not ours.
-  for (const [id, entry] of Object.entries(config.sites)) {
-    const site = SITES[id as SiteId]
-    if (!site || !entry) continue
-    const { enabled: _enabled, ...labels } = entry
-    for (const target of [site, world.sites[id as SiteId]]) Object.assign(target, labels)
-  }
+  for (const [id, labels] of siteLabels(config.sites, ALL_SITES)) for (const target of [SITES[id], world.sites[id]]) Object.assign(target, labels)
 
   // Open on the first site there is.
   if (!hasSite(useStore.getState().activeSite)) {

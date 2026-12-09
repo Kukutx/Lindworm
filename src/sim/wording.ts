@@ -1,9 +1,9 @@
-import { CARRIERS, PRODUCTS } from '../data/catalog'
+import { CARRIERS, PRODUCTS, isCarrier, isProduct } from '../data/catalog'
 import { SITES } from '../data/sites'
 import { t } from '../i18n'
 import type { RejectReason } from '../protocol/contract'
 import type { Alert } from './alerts'
-import type { CarrierId, Charger, Dock, EntityRef, Forklift, OpsEvent, ProductKey, SiteId, Truck } from '../types'
+import type { Charger, Dock, EntityRef, Forklift, OpsEvent, ProductKey, SiteId, Truck } from '../types'
 import { dockLabel, dockTruck, fmtClock, truckMinutesLeft } from './view'
 import { findCharger, findContainer, findDock, findForklift, findPallet, findTruck, world } from './world'
 
@@ -164,7 +164,7 @@ export function eventText(e: OpsEvent): string {
   const p = e.params
   switch (e.code) {
     case 'truck.inbound':
-      return t('{truck} ({carrier}) is inbound to {site} · {dock}', { ...p, carrier: CARRIERS[p.carrier as CarrierId]?.name ?? p.carrier })
+      return t('{truck} ({carrier}) is inbound to {site} · {dock}', { ...p, carrier: isCarrier(p.carrier) ? CARRIERS[p.carrier].name : p.carrier })
     case 'truck.gate':
       return t('{truck} is checking in at the {site} gate', p)
     case 'truck.docked':
@@ -178,7 +178,7 @@ export function eventText(e: OpsEvent): string {
     case 'truck.early':
       return t('{truck} cleared to leave early · {done}/{total} pallets', p)
     case 'stock.low':
-      return t('{product} is running low at {site} · {units} units', { ...p, product: PRODUCTS[p.product as ProductKey] ? productName(p.product as ProductKey) : p.product })
+      return t('{product} is running low at {site} · {units} units', { ...p, product: isProduct(p.product) ? productName(p.product) : p.product })
     case 'dock.closed':
       return t('{dock} · {site} closed to new trucks', p)
     case 'dock.reopened':
@@ -221,7 +221,7 @@ export function alertText(a: Alert): string {
     case 'forklift.battery':
       return t('{forklift} is down to {battery}% battery · {site}', p)
     case 'stock.low':
-      return t('{product} is running low at {site} · {units} units', { ...p, product: PRODUCTS[p.product as ProductKey] ? productName(p.product as ProductKey) : p.product })
+      return t('{product} is running low at {site} · {units} units', { ...p, product: isProduct(p.product) ? productName(p.product) : p.product })
     case 'site.full':
       return t('{site} is {pct}% full', p)
     case 'custom':
