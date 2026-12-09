@@ -51,6 +51,12 @@ describe('text contrast (WCAG AA, 4.5:1)', () => {
     }
   })
 
+  it('writes the selected label over the scene in full white on the brand colour, as the buttons are', () => {
+    const rule = (selector: string) => css.slice(css.indexOf(`${selector} {`)).split('}')[0]
+    expect(rule('.world-pill--on')).toMatch(/background: var\(--color-brand\);[\s\S]*color: #fff;/)
+    expect(rule('.world-pill--on b')).toContain('color: #fff;')
+  })
+
   it('picks white on dark fills and dark text on light ones', () => {
     expect(textOn('#1d2f7c')).toBe(LIGHT_TEXT)
     expect(textOn('#f07a26')).toBe(DARK_TEXT)

@@ -286,7 +286,8 @@ body {
 }
 .world-pill--on {
   background: var(--color-brand);
-  color: rgb(255 255 255 / 0.85);
+  /* Full white: at 85% the small text fell under 4.5:1 on the brand colour (4.4 light, 4.0 dark). */
+  color: #fff;
 }
 .world-pill--on b {
   color: #fff;

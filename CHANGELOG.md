@@ -35,6 +35,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   or would match another than written (`@x`) are reported and left out.
 - The MCP server says which host name to add to `ALLOWED_HOSTS` when the backend refuses its snapshot with 403.
 - Tests no longer print Node's localStorage warning once per file.
+- The label over a selected bay, truck or site is written in full white on the brand colour, which reads at
+  4.5:1 or better in both themes (it was 4.4:1 and 4.0:1).
 
 ## [0.1.1] - 2026-12-09
 
