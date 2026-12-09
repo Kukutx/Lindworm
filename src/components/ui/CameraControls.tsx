@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { Camera, DoorOpen, House, LogOut, Maximize, Minimize, Minus, Play, Plus, RotateCcw, RotateCw, Square } from 'lucide-react'
+import { Camera, DoorOpen, House, Keyboard, LogOut, Maximize, Minimize, Minus, Play, Plus, RotateCcw, RotateCw, Square } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { has } from '../../app/config'
 import { PHONE_PEEK, PHONE_SHEET } from '../../app/layout'
@@ -107,6 +107,9 @@ export function CameraControls() {
   return usePhone() ? <PhoneControls /> : <DeskControls />
 }
 
+// A mouse or trackpad suggests a keyboard too; a touch-only tablet has no use for the shortcut list.
+const keyboard = typeof matchMedia === 'function' && matchMedia('(any-pointer: fine)').matches
+
 function DeskControls() {
   const goHome = useStore((s) => s.goHome)
   const projection = useStore((s) => s.projection)
@@ -114,6 +117,7 @@ function DeskControls() {
   const inside = useStore((s) => s.inside)
   const overview = useStore((s) => s.overview)
   const tour = useStore((s) => s.tour)
+  const help = useStore((s) => s.help)
   const perspective = projection === 'perspective'
   const [fullscreen, toggleFullscreen] = useFullscreen()
 
@@ -175,6 +179,14 @@ function DeskControls() {
           </Btn>
           <Btn title={fullscreen ? t('Leave full screen') : t('Full screen')} active={fullscreen} onClick={toggleFullscreen}>
             {fullscreen ? <Minimize size={14} strokeWidth={2.2} /> : <Maximize size={14} strokeWidth={2.2} />}
+          </Btn>
+        </>
+      )}
+      {keyboard && (
+        <>
+          <Rule />
+          <Btn title={t('Keyboard shortcuts (?)')} active={help} onClick={() => useStore.setState({ help: !help })}>
+            <Keyboard size={15} strokeWidth={2} />
           </Btn>
         </>
       )}

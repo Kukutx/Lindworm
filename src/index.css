@@ -247,6 +247,13 @@ body {
   .timeline-bar--booked {
     background: repeating-linear-gradient(-45deg, var(--bar) 0 4px, color-mix(in srgb, var(--bar) 62%, transparent) 4px 8px);
   }
+  /* The time axis over a panel's rows: the panel's own background, so the rows pass under it unseen. */
+  .timeline-head {
+    background: var(--glass);
+  }
+  .sheet .timeline-head {
+    background: var(--pop);
+  }
   .timeline-bar__tag {
     margin-left: -2px;
     padding: 0 2px;

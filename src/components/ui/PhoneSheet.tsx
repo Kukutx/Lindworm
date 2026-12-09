@@ -4,6 +4,7 @@ import { PHONE_PEEK, PHONE_SHEET } from '../../app/layout'
 import { t } from '../../i18n'
 import { useStore, type OpsTab } from '../../store/useStore'
 import { cx } from './cx'
+import { useCardFocus } from '../../hooks/useCardFocus'
 import { useDetail } from '../../hooks/useDetail'
 import { useOps } from '../../hooks/useOps'
 import { OpsList } from './OpsPanel'
@@ -35,6 +36,8 @@ export function PhoneSheet() {
   const body = useRef<HTMLDivElement>(null)
   const back = useRef<boolean | null>(null)
   const swiped = useRef(false)
+  const card = useRef<HTMLDivElement>(null)
+  useCardFocus(card)
 
   const selected = showDetail && detail.selected ? detail.key : null
   useEffect(() => {
@@ -148,7 +151,9 @@ export function PhoneSheet() {
         )}
       >
         {/* Its own box, so its last row ends without a rule above the tracker's. */}
-        <div>{selected !== null || (onSite && showDetail) ? detail.body : showOps ? <OpsList tab={tab} ops={ops} /> : null}</div>
+        <div ref={card} tabIndex={-1} className="outline-none">
+          {selected !== null || (onSite && showDetail) ? detail.body : showOps ? <OpsList tab={tab} ops={ops} /> : null}
+        </div>
         {has('tracker') && <TrackerSection />}
       </div>
     </section>

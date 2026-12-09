@@ -83,17 +83,30 @@ export function DockTimeline({ docks }: { docks: Dock[] }) {
   for (let m = Math.ceil(t0 / 30) * 30; m <= t0 + SPAN; m += 30) ticks.push(m)
 
   return (
-    <div className="relative shrink-0 pt-[15px] pb-[2px] @max-[600px]:pt-[18px]" style={{ paddingLeft: LABEL_W }}>
+    <div className="relative shrink-0 pb-[2px]" style={{ paddingLeft: LABEL_W }}>
       <div className="absolute inset-y-0 right-0" style={{ left: LABEL_W }}>
         {ticks.map((m) => (
-          <span key={m} className="absolute inset-y-0 border-l border-line" style={{ left: pct(m) }}>
-            {/* On a phone the larger "now" label would sit on a half hour close to it. */}
-            <span className={cx('tnum absolute top-0 left-[3px] text-[9px] leading-none text-mute @max-[600px]:text-[10.5px]', Math.abs(m - now) < 16 && '@max-[600px]:invisible')}>{fmtClock(m)}</span>
-          </span>
+          <span key={m} className="absolute inset-y-0 border-l border-line" style={{ left: pct(m) }} />
         ))}
-        <span className="absolute inset-y-0 w-px bg-brand" style={{ left: pct(now) }}>
-          <span className="tnum absolute top-0 left-[-14px] z-[2] rounded-[4px] bg-brand px-[3px] py-[1.5px] text-[8.5px] leading-none font-bold text-white @max-[600px]:left-[-17px] @max-[600px]:text-[10.5px]">{fmtClock(now)}</span>
-        </span>
+        <span className="absolute inset-y-0 w-px bg-brand" style={{ left: pct(now) }} />
+      </div>
+      {/* The clock stays in view while the rows, their names too, scroll under it. */}
+      <div className="timeline-head sticky top-0 z-[3]" style={{ marginLeft: -LABEL_W, paddingLeft: LABEL_W }}>
+        <div className="relative h-[15px] @max-[600px]:h-[18px]">
+          {ticks.map((m) => (
+            // A half hour the "now" label would cover is left out.
+            <span
+              key={m}
+              className={cx('tnum absolute top-0 ml-[3px] text-[9px] leading-none text-mute @max-[600px]:text-[10.5px]', Math.abs(m - now) < 10 && 'invisible', Math.abs(m - now) < 16 && '@max-[600px]:invisible')}
+              style={{ left: pct(m) }}
+            >
+              {fmtClock(m)}
+            </span>
+          ))}
+          <span className="tnum absolute top-0 ml-[-14px] rounded-[4px] bg-brand px-[3px] py-[1.5px] text-[8.5px] leading-none font-bold text-white @max-[600px]:ml-[-17px] @max-[600px]:text-[10.5px]" style={{ left: pct(now) }}>
+            {fmtClock(now)}
+          </span>
+        </div>
       </div>
 
       {docks.map((dock, i) => {
@@ -130,7 +143,7 @@ export function DockTimeline({ docks }: { docks: Dock[] }) {
                       onPointerEnter={() => setHover(b.ref)}
                       onPointerLeave={() => setHover(null)}
                       className={cx(
-                        'timeline-bar absolute z-[1] h-[15px] overflow-hidden rounded-[4px] px-[4px] text-left text-[9px] leading-[15px] font-semibold whitespace-nowrap @max-[600px]:h-[24px] @max-[600px]:rounded-[5px] @max-[600px]:text-ellipsis @max-[600px]:text-[10.5px] @max-[600px]:leading-[24px]',
+                        'timeline-bar @container absolute z-[1] h-[15px] overflow-hidden rounded-[4px] px-[4px] text-left text-[9px] leading-[15px] font-semibold whitespace-nowrap @max-[600px]:h-[24px] @max-[600px]:rounded-[5px] @max-[600px]:text-[10.5px] @max-[600px]:leading-[24px]',
                         b.kind === 'past' && 'timeline-bar--past',
                         b.kind === 'booked' && 'timeline-bar--booked',
                         chosen && 'ring-2 ring-brand ring-offset-1 ring-offset-card',
@@ -138,8 +151,9 @@ export function DockTimeline({ docks }: { docks: Dock[] }) {
                       // Past visits are washed out and take the theme's text colour (see the stylesheet); on a carrier's own colour, white or dark, whichever reads.
                       style={{ left: pct(b.from), width: width(b.from, b.to), minWidth: 3, '--bar': b.color, color: b.kind === 'past' ? undefined : textOn(b.color) } as React.CSSProperties}
                     >
-                      {/* A booked visit is hatched; its id sits on a solid patch of the colour so the stripes do not run through it. */}
-                      {b.kind === 'booked' ? <span className="timeline-bar__tag">{b.label}</span> : b.label}
+                      {/* A booked visit is hatched; its id sits on a solid patch of the colour so the stripes do not run through it.
+                          A bar too short for a few letters shows none; its title still names it. */}
+                      <span className={cx('inline-block max-w-full truncate align-top @max-[34px]:hidden', b.kind === 'booked' && 'timeline-bar__tag')}>{b.label}</span>
                     </button>
                   )
                 })}

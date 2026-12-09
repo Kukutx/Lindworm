@@ -46,6 +46,8 @@ interface UIState {
   graphics: 'ok' | 'lost' | 'failed'
   /** The keyboard-shortcut card is open. */
   help: boolean
+  /** Counts what a search has opened: each time, keyboard focus moves to the card that shows it. */
+  cardFocus: number
   /** Unattended tour: the camera visits each site in turn until someone touches the view. */
   tour: boolean
   /** On a phone: the bottom sheet is open rather than collapsed. */
@@ -142,6 +144,7 @@ export const useStore = create<UIState>((set, get) => ({
   tier: 'high',
   graphics: 'ok',
   help: false,
+  cardFocus: 0,
   tour: false,
   sheet: false,
   toasts: [],

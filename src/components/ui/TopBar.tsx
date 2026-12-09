@@ -326,8 +326,10 @@ function GlobalSearch({ phone = false, onClose }: { phone?: boolean; onClose?: (
     return () => window.removeEventListener('keydown', key)
   }, [])
 
-  const choose = (hit: Hit) => {
+  // Chosen with the keyboard, focus follows to the card that opens; a pointer leaves focus alone, so no ring shows.
+  const choose = (hit: Hit, keyboard = false) => {
     select(hit.ref)
+    if (keyboard) useStore.setState((s) => ({ cardFocus: s.cardFocus + 1 }))
     setQ('')
     input.current?.blur()
     onClose?.()
@@ -357,7 +359,7 @@ function GlobalSearch({ phone = false, onClose }: { phone?: boolean; onClose?: (
           onKeyDown={(e) => {
             if (e.key === 'ArrowDown') setCursor((c) => Math.min(hits.length - 1, c + 1))
             else if (e.key === 'ArrowUp') setCursor((c) => Math.max(0, c - 1))
-            else if (e.key === 'Enter' && hits[cursor]) choose(hits[cursor])
+            else if (e.key === 'Enter' && hits[cursor]) choose(hits[cursor], true)
             else if (e.key === 'Escape') {
               setQ('')
               input.current?.blur()

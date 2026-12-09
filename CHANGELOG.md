@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- A "Keyboard shortcuts" button at the foot of the camera controls opens the list that `?` opens; it shows
+  where there is a mouse or trackpad.
 - A layout for phones (windows narrower than 600 px), which are no longer shown a shrunken desktop. The top
   bar keeps the logo, the site picker, search, notifications and a "More" menu holding the clock with pause
   and speed, the theme, the language, the tour and who is signed in. The KPIs are one row of three cards,
@@ -64,6 +66,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   says "nothing was changed", which a slow backend could make untrue: it says "The backend did not confirm
   this — if nothing changes, try again". Sending it again does no harm: a command for the state that already
   holds changes nothing, and a truck already sent off is not sent off twice.
+- The dock timeline keeps its clock in view while its rows scroll (a site with many bays, the network), a
+  half hour the "now" label would cover is left out on every screen, and a truck's id that does not fit ends
+  in "…" instead of being cut mid-letter; a bar too short for a few letters shows none.
+- A search result chosen with the keyboard moves the focus to the card that opens, instead of dropping it on
+  the page; one chosen with the mouse leaves focus as before.
 
 ## [0.1.1] - 2026-12-09
 
