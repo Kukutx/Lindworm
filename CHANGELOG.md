@@ -14,7 +14,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   and speed, the theme, the language, the tour and who is signed in. The KPIs are one row of three cards,
   the camera controls are zoom and reset, and the detail card, the operations lists and the shipment
   tracker share a bottom sheet: collapsed it shows its tabs, a tap or a swipe opens it, and a selection
-  opens it on its details while the camera keeps the selection in view above it.
+  opens it on its details while the camera keeps the selection in view above it. Zoomed out to the network,
+  the map names the sites and the sheet holds their figures.
 
 ### Changed
 
@@ -27,7 +28,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A truck reversing into its bay is counted on site, not also on its way: the KPI card's second line now
   reads "N on the way" (on the road or at the gate), and "inbound" counts the same trucks everywhere: the
   site picker, the overview's site list, the site labels in the scene and the site and network cards, whose
-  "arriving" also counted trucks reversing in.
+  "arriving" also counted trucks reversing in. "Docked" counts a truck reversing into its bay, as "on site"
+  does, so each truck on its way or at a bay is in one of the two.
 - The network overview no longer shows the last opened site in the operations panel and the shipment
   tracker: the panel lists the bays, forklifts and trucks of every site, the timeline names each site above
   its bays, and the tracker follows the network's most active shipment.
@@ -57,7 +59,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   as is a charger's lamp, which breathes like a dock lamp. Inside a site, a bay's lamp takes the colour of
   the lamp over the same door outside (it was amber for a truck at the gate or reversing in).
 - In the network overview a site's card no longer covers another's on a smaller window: the farther card
-  is lifted clear, with a line down to its site.
+  is lifted clear, with a line down to its site that passes behind the cards below.
 - An action the backend did not confirm (no connection, no answer within 10 s, or an error status) no longer
   says "nothing was changed", which a slow backend could make untrue: it says "The backend did not confirm
   this — if nothing changes, try again". Sending it again does no harm: a command for the state that already

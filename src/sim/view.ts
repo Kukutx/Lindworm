@@ -56,7 +56,9 @@ export function siteStats(id: SiteId) {
   const docks = world.docks.filter((d) => d.siteId === id)
   const trucks = world.trucks.filter((t) => t.siteId === id && t.phase !== 'scheduled')
   const forklifts = world.forklifts.filter((f) => f.siteId === id)
-  const docked = trucks.filter((t) => t.phase === 'working').length
+  // At a bay or reversing into one: on site, as the KPI and programs count it. With `onTheWay`, every truck but those
+  // driving away.
+  const docked = trucks.filter((t) => t.phase === 'working' || t.phase === 'docking').length
   // Not on site yet: on the road or at the gate. A truck reversing into its bay is on site.
   const onTheWay = trucks.filter((t) => t.phase === 'enroute' || t.phase === 'gate').length
   const busy = docks.filter((d) => d.truckId).length
@@ -74,7 +76,6 @@ export function siteStats(id: SiteId) {
     lead,
     staged: world.pallets.filter((p) => p.siteId === id && p.pin).length,
     pct: Math.round((site.stock / site.capacity) * 100),
-    onSite: trucks.filter((t) => t.phase === 'working' || t.phase === 'docking').length,
   }
 }
 

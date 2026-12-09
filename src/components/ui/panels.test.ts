@@ -41,6 +41,8 @@ describe('what the panels claim', () => {
     expect(perSite).toHaveLength(5)
     expect(perSite.reduce((a, b) => a + b, 0)).toBe(onTheWay)
     expect(Number(network.match(/\d+ docked · (\d+) inbound · \d+ forklifts out/)![1])).toBe(onTheWay)
+    // And its "docked", the truck reversing in included, is the network's "on site": no truck is left out.
+    expect(Number(network.match(/(\d+) docked · \d+ inbound · \d+ forklifts out/)![1])).toBe(count(draw(KpiCards)).onSite)
   })
 
   it('lists every site in the network overview, not the last one opened', async () => {

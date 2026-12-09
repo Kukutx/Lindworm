@@ -39,7 +39,7 @@ const READ_TOOLS: ToolSpec[] = [
   {
     name: 'get_yard_overview',
     description:
-      'Read the current state of the logistics yard from the backend: the clock, each site (fill, low stock, trucks docked and inbound, closed bays), every truck (site, dock, carrier, status, pallets done, ETA), dock and forklift, and the latest events. Call this before answering questions about the yard or sending a command. Pass a site to narrow it down.',
+      'Read the current state of the logistics yard from the backend: the clock, each site (fill, low stock, trucks docked or reversing into a bay and trucks inbound, closed bays), every truck (site, dock, carrier, status, pallets done, ETA), dock and forklift, and the latest events. Call this before answering questions about the yard or sending a command. Pass a site to narrow it down.',
     input_schema: { type: 'object', properties: { site: { type: 'string', enum: SITES, description: 'Only this site.' } }, additionalProperties: false },
     effect: 'read',
   },

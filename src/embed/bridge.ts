@@ -58,7 +58,7 @@ export function summarise(): StateSummary {
         capacity: st.site.capacity,
         docksBusy: st.busy,
         docksTotal: st.docks.length,
-        trucksOnSite: st.onSite,
+        trucksOnSite: st.docked,
         trucksInbound: st.onTheWay,
         alerts: alerts.filter((a) => a.siteId === id && a.severity !== 'info').length,
       }
