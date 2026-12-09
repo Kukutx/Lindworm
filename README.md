@@ -395,6 +395,12 @@ reference backend. What it is not, yet:
   were merged and the rendering tiers were added; it has not been re-measured since, and nothing has been
   measured on other hardware. The figures and how to measure on your own machine (`?stats`, `__wt.bench()`)
   are in [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
+- At WH-01's default camera angle the lamps over its front doors sit just under the eave of its pitched roof
+  and show only a sliver (the other four sites' lamps are in full view); the bay labels carry the same
+  status. Beside the door a lamp would be hidden by the next bay's trailer, so they stay where they are until
+  a place that stays clear is found.
+- The browser console shows a deprecation warning for `THREE.Clock` on every load. It comes from
+  @react-three/fiber, which still uses it in 9.8.2, not from this code.
 
 ## Contributing
 
