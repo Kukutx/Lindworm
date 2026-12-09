@@ -26,6 +26,14 @@ export const TIERS: Record<Quality, Tier> = {
 
 const ORDER: Quality[] = ['low', 'medium', 'high']
 
+/**
+ * The canvas's pixel-ratio range for a tier, as `[min, max]`. The renderer
+ * applies the canvas's `dpr` setting again every time the canvas renders, so
+ * the cap has to be that setting: one set once from the side is undone by
+ * the next unrelated render (a theme change, stepping inside).
+ */
+export const dprRange = (quality: Quality): [number, number] => [1, TIERS[quality].dpr]
+
 /** Thresholds, in one place so they can be read and tuned. */
 export const GOVERNOR = {
   /** Frames per second below which a second counts as slow, and above which as comfortable, on a display of 60 Hz or more. On a slower one both scale down with it. */
