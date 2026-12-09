@@ -177,6 +177,22 @@ describe('search results', () => {
 describe('site status', () => {
   beforeEach(() => vi.resetModules())
 
+  it('keeps amber for what asks someone to act; work going ahead is blue', async () => {
+    const { world } = await import('../../sim/world')
+    const { truckStatus, forkliftStatus, chargerStatus } = await import('../../sim/view')
+    const truck = { ...world.trucks[0], phase: 'gate' as const, held: false }
+    expect(truckStatus(truck)).toEqual({ label: 'At gate', tone: 'blue' })
+    expect(truckStatus({ ...truck, held: true })).toEqual({ label: 'Held at gate', tone: 'amber' })
+    const forklift = world.forklifts[0]
+    const charger = world.chargers.find((c) => c.forkliftId === forklift.id)!
+    Object.assign(forklift, { state: 'charging', battery: 60 })
+    expect(forkliftStatus(forklift)).toEqual({ label: 'Charging', tone: 'blue' })
+    expect(chargerStatus(charger)).toEqual({ label: 'Charging', tone: 'blue' })
+    forklift.battery = 100
+    expect(forkliftStatus(forklift).tone).toBe('grey')
+    expect(chargerStatus(charger)).toEqual({ label: 'Docked', tone: 'green' })
+  })
+
   it('comes from the site’s own alerts and the link, not a constant', async () => {
     const { world } = await import('../../sim/world')
     const { siteStatus } = await import('../../sim/view')

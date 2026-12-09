@@ -13,6 +13,7 @@ import { findCharger, findContainer, findDock, findForklift, findPallet, findTru
  * so all translation — lives in one place.
  */
 
+// Blue is work going ahead, green is done or ready, amber asks someone to act, red is stopped.
 export type Tone = 'green' | 'blue' | 'amber' | 'grey' | 'red'
 export interface Status {
   label: string
@@ -32,7 +33,7 @@ export function truckStatus(tr: Truck): Status {
       if (tr.done >= tr.total) return { label: tr.flow === 'outbound' ? t('Loaded') : t('Unloaded'), tone: 'green' }
       return { label: tr.flow === 'outbound' ? t('Loading') : t('Unloading'), tone: 'green' }
     case 'gate':
-      return { label: tr.held ? t('Held at gate') : t('At gate'), tone: 'amber' }
+      return tr.held ? { label: t('Held at gate'), tone: 'amber' } : { label: t('At gate'), tone: 'blue' }
     case 'docking':
       return { label: t('Docking'), tone: 'blue' }
     case 'departing':
@@ -109,7 +110,7 @@ export function dockSummary(d: Dock) {
 
 /** `long` gives the fuller wording used on the forklift's own card and label. */
 export function forkliftStatus(f: Forklift, long = false): Status {
-  if (f.state === 'charging') return f.battery >= 99.5 ? { label: t('Idle'), tone: 'grey' } : { label: t('Charging'), tone: 'amber' }
+  if (f.state === 'charging') return f.battery >= 99.5 ? { label: t('Idle'), tone: 'grey' } : { label: t('Charging'), tone: 'blue' }
   if (f.state === 'toCharger') return { label: t('Returning'), tone: 'blue' }
   const tr = f.truckId ? findTruck(f.truckId) : undefined
   const unloading = tr?.flow === 'inbound'
@@ -127,7 +128,7 @@ export function forkliftActivity(f: Forklift) {
 export function chargerStatus(c: Charger): Status {
   const f = findForklift(c.forkliftId)
   if (!f || f.state !== 'charging') return { label: t('Free'), tone: 'grey' }
-  return f.battery >= 99.5 ? { label: t('Docked'), tone: 'green' } : { label: t('Charging'), tone: 'amber' }
+  return f.battery >= 99.5 ? { label: t('Docked'), tone: 'green' } : { label: t('Charging'), tone: 'blue' }
 }
 
 /**

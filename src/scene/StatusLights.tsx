@@ -13,6 +13,8 @@ const AMBER = new THREE.Color('#ffab2e')
 // Lighter than the brand blue, so it stands out on blue trim as well.
 const BLUE = new THREE.Color('#86ccff')
 const RED = new THREE.Color('#ef4b4b')
+// A charger's LED sits on a white cabinet without a housing, so it takes a deeper blue to read as lit.
+const CHARGING = new THREE.Color('#4b97ff')
 // A dark housing behind each dock lamp, so any lamp colour reads on any wall or trim.
 const HOUSING = new THREE.Color('#1f2636')
 const tmp = new THREE.Color()
@@ -21,7 +23,7 @@ const behind = new THREE.Matrix4().makeTranslation(0, 0, -0.025)
 
 /**
  * Small beacons that mirror live status: one over every dock door, one on
- * every forklift charger. Amber ones breathe; green ones hold steady.
+ * every forklift charger. Blue and amber ones breathe; green and red hold steady.
  */
 export function StatusLights() {
   const docks = useRef<THREE.InstancedMesh>(null)
@@ -75,7 +77,7 @@ export function StatusLights() {
     world.chargers.forEach((ch, i) => {
       const s = chargerStatus(ch)
       if (s.tone === 'green') tmp.copy(GREEN)
-      else if (s.tone === 'amber') tmp.copy(GREEN).lerp(AMBER, breathe)
+      else if (s.tone === 'blue') tmp.copy(OFF).lerp(CHARGING, breathe)
       else tmp.copy(OFF)
       c.setColorAt(i, tmp)
     })

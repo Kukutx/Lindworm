@@ -319,7 +319,8 @@ In the interface a rejection is shown as a short message that says why; nothing 
 ### Events
 
 An activity-feed entry is a code and its parameters. `tone` is `green`, `blue` or `amber` and colours the
-entry's marker.
+entry's marker, as the view uses them: `blue` for work going ahead (a truck at the gate), `green` for work done
+or something ready again, `amber` for what asks someone to act (a hold, low stock).
 
 | Code | Parameters |
 | --- | --- |
