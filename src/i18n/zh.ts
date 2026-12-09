@@ -50,6 +50,7 @@ export const zh: Record<string, string> = {
   Dark: '深色',
   'Tour every site': '自动巡视各站点',
   'Stop the tour': '停止巡视',
+  Inside: '室内',
 
   // 快捷键
   'Keyboard shortcuts': '键盘快捷键',

@@ -46,4 +46,15 @@ describe('on a phone', () => {
       expect(html).toContain(part)
     }
   })
+
+  it('inside a building, the way back out sits above the sheet with the site named', async () => {
+    const { draw, show, world } = await phone()
+    const { InsideBanner } = await import('./InsideBanner')
+    show({ inside: 'WH-01', sheet: false })
+    const html = draw(InsideBanner)
+    expect(html).toContain('Back to the yard')
+    expect(html).toContain('>Inside<')
+    expect(html).toContain(`>${world.sites['WH-01'].name}<`)
+    expect(html).toContain('bottom:98px')
+  })
 })
