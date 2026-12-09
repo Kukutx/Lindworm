@@ -150,6 +150,11 @@ describe('backend over HTTP', () => {
     expect(calls[1][0]).toBe('http://yard.test/api/v1/commands')
     expect(calls[1][1]).toMatchObject({ method: 'POST', body: '{"type":"truck.departNow","truckId":"TRK-1"}' })
 
+    for (const status of [413, 415]) {
+      const limited = httpBackend('http://yard.test/api/v1', (async () => new Response(JSON.stringify({ ok: false, reason: 'invalid' }), { status })) as typeof fetch)
+      expect(await limited.command({ type: 'truck.departNow', truckId: 'TRK-1' })).toEqual({ ok: false, reason: 'invalid' })
+    }
+
     const broken = httpBackend('http://yard.test/api/v1', (async () => new Response('oops', { status: 502 })) as typeof fetch)
     await expect(broken.snapshot()).rejects.toThrow('502')
     await expect(broken.command({ type: 'truck.departNow', truckId: 'TRK-1' })).rejects.toThrow('502')

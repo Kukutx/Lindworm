@@ -14,8 +14,14 @@ import { securityHeaders } from './static.ts'
  * Options, as flags or environment variables:
  *
  *   --port, PORT          port to listen on (default 8787)
- *   --host, HOST          address to listen on (default 127.0.0.1, this machine only;
+ *   --host, WARETRACK_HOST
+ *                         address to listen on (default 127.0.0.1, this machine only;
  *                         0.0.0.0 or :: to accept connections from other machines)
+ *   --allowed-hosts, ALLOWED_HOSTS
+ *                         host names it answers to besides localhost and 127.0.0.1,
+ *                         such as the name a proxy on this machine passes on; `*` for
+ *                         any (default: none while listening on this machine only, any
+ *                         while listening on the network)
  *   --static, STATIC_DIR  folder of static files to serve as well (default: none)
  *   --frame-ancestors, FRAME_ANCESTORS
  *                         who may frame the app, as a CSP source list, for example
@@ -29,11 +35,11 @@ import { securityHeaders } from './static.ts'
  * implements the same routes over its own records and adds authentication.
  */
 const options = serverOptions(process.argv, process.env)
-const { port: PORT, host: HOST, frameAncestors: FRAME_ANCESTORS, cors } = options
+const { port: PORT, host: HOST, frameAncestors: FRAME_ANCESTORS, cors, allowedHosts } = options
 const STATIC_DIR = options.staticDir ? resolve(options.staticDir) : null
 
 const api = createApi(createMockBackend, { trustedOrigins: cors.origins })
-const server = createServer(createHandler({ api, staticDir: STATIC_DIR, frameAncestors: FRAME_ANCESTORS, cors }))
+const server = createServer(createHandler({ api, staticDir: STATIC_DIR, frameAncestors: FRAME_ANCESTORS, cors, allowedHosts }))
 
 server.listen(PORT, HOST, () => {
   const local = isLoopback(HOST)

@@ -314,8 +314,10 @@ A sketch of an assistant loop, the tool tables and the MCP details are in
 | `npm run check` | Type-check, lint, test and build, in that order |
 | `npm run preview` | Serve the built app with Vite's preview server (no API) |
 
-The standalone server takes `--port` (or `PORT`, default 8787), `--host` (or `HOST`, default `127.0.0.1`, so
-only this machine can reach it; `0.0.0.0` lets other machines in), `--static` (or `STATIC_DIR`),
+The standalone server takes `--port` (or `PORT`, default 8787), `--host` (or `WARETRACK_HOST`, default
+`127.0.0.1`, so only this machine can reach it; `0.0.0.0` lets other machines in), `--allowed-hosts` (or
+`ALLOWED_HOSTS`, names it answers to besides this machine's own, such as the one a proxy passes on),
+`--static` (or `STATIC_DIR`),
 `--frame-ancestors` (or `FRAME_ANCESTORS`, a CSP source list naming who may frame the app; not sent by
 default) and `CORS_ORIGIN` (default `*`: pages anywhere may read the API; or a list of origins, which may
 also send commands). Commands from a page on another origin are refused unless that origin is listed. The

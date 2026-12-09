@@ -34,9 +34,26 @@ export interface Cors {
   origins: string[]
 }
 
-export function parseCors(value: string | undefined): Cors {
+export function parseCors(value: string | undefined, warn: (message: string) => void = console.warn): Cors {
   const items = (value ?? '*').split(/[\s,]+/).filter(Boolean)
-  return { any: items.length === 0 || items.includes('*'), origins: items.filter((item) => item !== '*') }
+  const origins: string[] = []
+  for (const item of items) {
+    if (item === '*') continue
+    // Written the way a browser sends it: `https://ERP.example.com/` is `https://erp.example.com`.
+    const origin = originOf(item)
+    if (origin) origins.push(origin)
+    else warn(`[waretrack] CORS_ORIGIN: "${item}" is not an origin such as https://erp.example.com, so it is ignored`)
+  }
+  return { any: items.length === 0 || items.includes('*'), origins: [...new Set(origins)] }
+}
+
+function originOf(value: string): string | null {
+  try {
+    const url = new URL(value)
+    return /^https?:$/.test(url.protocol) && url.origin !== 'null' ? url.origin : null
+  } catch {
+    return null
+  }
 }
 
 /** The CORS answer for a request from `origin`. */
@@ -54,6 +71,43 @@ export interface HandlerOptions {
   /** Who may frame the app, as a CSP source list. */
   frameAncestors?: string
   cors: Cors
+  /**
+   * Host names the server answers to besides this machine's own (`localhost`,
+   * `127.x.x.x`, `[::1]`), or `'any'`. See `hostAllowed`.
+   */
+  allowedHosts?: readonly string[] | 'any'
+}
+
+/**
+ * Whether a request names a host this server answers to. A server that only
+ * this machine can reach still receives requests from any page open in this
+ * machine's browser: a site that points its own name at 127.0.0.1 ("DNS
+ * rebinding") would be the same origin as the server and get past every other
+ * check. Its requests carry that site's name in `Host`, so they are refused.
+ * A client that sends no `Host` is not a browser and is let through.
+ */
+export function hostAllowed(host: string | undefined, allowed: readonly string[] | 'any' = 'any'): boolean {
+  if (allowed === 'any' || host === undefined) return true
+  let name: string
+  try {
+    name = new URL(`http://${host}`).hostname
+  } catch {
+    return false
+  }
+  return name === 'localhost' || name.endsWith('.localhost') || name === '[::1]' || /^127(\.\d{1,3}){3}$/.test(name) || allowed.includes(name)
+}
+
+/** `ALLOWED_HOSTS` read: names (with or without a port), comma or space separated; `*` for any. */
+export function parseHosts(value: string | undefined): readonly string[] | 'any' {
+  const items = (value ?? '').split(/[\s,]+/).filter(Boolean)
+  if (items.includes('*')) return 'any'
+  return items.map((item) => {
+    try {
+      return new URL(`http://${item}`).hostname
+    } catch {
+      return item.toLowerCase()
+    }
+  })
 }
 
 /** Streams a file that `resolveStatic` chose. A file that cannot be read is an error answer, never an uncaught exception. */
@@ -74,9 +128,15 @@ function sendFile(file: string, headers: Record<string, string>, res: ServerResp
   res.once('close', () => stream.destroy())
 }
 
-export function createHandler({ api, staticDir, frameAncestors, cors }: HandlerOptions) {
+export function createHandler({ api, staticDir, frameAncestors, cors, allowedHosts = 'any' }: HandlerOptions) {
   const route = async (req: IncomingMessage, res: ServerResponse) => {
     const path = (req.url ?? '/').split('?')[0]
+
+    if (!hostAllowed(req.headers.host, allowedHosts)) {
+      res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' })
+      res.end('This server does not answer to that host name. To serve it under a name of its own, add the name to ALLOWED_HOSTS (or --allowed-hosts).')
+      return
+    }
 
     if (path === BASE || path.startsWith(`${BASE}/`)) {
       for (const [name, value] of Object.entries(corsHeaders(cors, req.headers.origin))) res.setHeader(name, value)
@@ -138,12 +198,18 @@ export function serverOptions(argv: readonly string[], env: Record<string, strin
     return i > 0 ? argv[i + 1] : undefined
   }
   const staticDir = flag('static') ?? env.STATIC_DIR
+  // This machine only, unless asked: the server has no authentication. Not `HOST`, which some
+  // shells and CI images set to the machine's own name for other reasons.
+  const host = flag('host') || env.WARETRACK_HOST || '127.0.0.1'
+  const hosts = flag('allowed-hosts') ?? env.ALLOWED_HOSTS
   return {
     port: Number(flag('port') ?? env.PORT) || 8787,
-    // This machine only, unless asked: the server has no authentication.
-    host: flag('host') ?? env.HOST ?? '127.0.0.1',
+    host,
     staticDir: staticDir || null,
     frameAncestors: flag('frame-ancestors') ?? env.FRAME_ANCESTORS,
     cors: parseCors(env.CORS_ORIGIN),
+    // Listening on this machine only, it answers to this machine's names only, unless told more.
+    // Listening on the network was asked for, so any name that reaches it will do.
+    allowedHosts: hosts !== undefined ? parseHosts(hosts) : isLoopback(host) ? [] : ('any' as const),
   }
 }

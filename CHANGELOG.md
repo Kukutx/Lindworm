@@ -11,28 +11,37 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Security
 
-- The reference server listens on `127.0.0.1` unless `--host` or `HOST` says otherwise; the Docker image
-  passes `--host 0.0.0.0` itself.
+- The reference server listens on `127.0.0.1` unless `--host` or `WARETRACK_HOST` says otherwise (not
+  `HOST`, which some shells set to the machine's name); the Docker image passes `--host 0.0.0.0` itself.
+- Listening on this machine only, it answers only to this machine's names and those in `ALLOWED_HOSTS`, so
+  a site that points its own name at 127.0.0.1 (DNS rebinding) is refused.
 - It refuses commands and debug drops sent by a page on another site (403), and commands that are not
   `application/json` (415). Same-origin pages and programs that send no `Origin` keep working; other
-  origins are trusted only when `CORS_ORIGIN` names them, and `*` never trusts one for writes.
+  origins are trusted only when `CORS_ORIGIN` names them, and `*` never trusts one for writes. Behind a
+  proxy that rewrites `Host`, `X-Forwarded-Host` is what the page's origin is compared with.
+  `CORS_ORIGIN` entries are read as browsers send origins, and ones that are not are reported.
+- A backend's unknown refusal answers 400, and an error inside the server answers 500 without details.
 - A request body is cut off at 16 KiB counted in bytes (413), and the server stops reading it.
 - A static file that cannot be read answers 404 or 500 instead of taking the server down.
 - The SDK's cross-origin header is decided on the resolved file path, not the raw URL.
 - Ids from a backend or the config file are looked up as own keys only, so a site named `__proto__`
-  cannot write onto `Object.prototype`.
+  cannot write onto `Object.prototype`; carriers, products and alert thresholds named like an object's
+  own machinery (`__proto__`, `constructor`, `toString`…) are refused.
 
 ### Fixed
 
-- The live view reconnects by itself, with backoff, after the stream fails; a snapshot that fails is asked
-  for again; a late snapshot never overwrites a newer one; requests time out; messages held while a
-  snapshot loads are bounded.
-- The SDK handshake no longer blocks the host page when the frame cannot be reached, and a failed request
-  is cleaned up.
+- The live view reconnects by itself, with backoff, after the stream fails; a snapshot that fails, or
+  arrives in a shape it cannot use, is asked for again; a late snapshot never overwrites a newer one;
+  requests time out; messages held while a snapshot loads are bounded. 413 and 415 are answers, not a lost
+  link, in the view and in the MCP server.
+- The SDK handshake no longer blocks the host page when the frame cannot be reached, gives up when its
+  timeout is up, and a failed request is cleaned up.
 - The quality tier's pixel-ratio cap is no longer undone by a re-render of the canvas.
 - Entering a building with no known stock, and opening a card without WebGL2, no longer crash the page;
   "Try again" after a failure inside a building goes back to the yard. A start-up that fails still shows
-  the view.
+  the view, on the source the settings name (a live deployment never falls back to the demo), and says so
+  on screen; so does a config file that is not valid JSON. A config field of the wrong type is ignored
+  instead of stopping start-up.
 - The KPI cards show a change only when the view has seen one, over the last hour of the clock, with its
   sign and colour, hidden at zero and with "Change since" in its tooltip. The made-up deltas are gone, and
   the network overview no longer takes the first site's.

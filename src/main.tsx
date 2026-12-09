@@ -2,14 +2,14 @@ import '@fontsource-variable/inter'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
-import { config, loadConfig, siteLabels } from './app/config'
+import { config, configStatus, loadConfig, siteLabels } from './app/config'
 import { whenReady } from './app/startup'
 import { applyConfigExtensions, loadExtensionModules, runExtensions } from './app/extensions'
 import { ALL_SITES, SITES, SITE_ORDER, enableSites, hasSite } from './data/sites'
 import { cam } from './scene/camera'
 import { resetAlerts } from './sim/alerts'
 import './index.css'
-import { restoreLang } from './i18n'
+import { restoreLang, t } from './i18n'
 import { repaintDecals } from './scene/materials'
 import { display, measureRefreshRate } from './scene/quality'
 import { httpFeed } from './sim/feeds'
@@ -28,6 +28,24 @@ import { useStore } from './store/useStore'
 async function boot() {
   // Measured while nothing is on screen yet, alongside the config request.
   const refresh = measureRefreshRate().then((hz) => (display.refreshHz = hz))
+  try {
+    await setUp()
+  } finally {
+    // Whatever went wrong while setting up, the world follows the source the settings name: a
+    // deployment that asked for its backend is never shown the demo in its place.
+    await refresh
+    startWorld()
+  }
+}
+
+function startWorld() {
+  if (config.live) setWorldSource(createLiveSource(httpFeed(config.apiBase)))
+  worldSource().start()
+  // The demo opens mid-morning, so give its bays a morning to look back on.
+  if (!worldSource().live) seedHistory()
+}
+
+async function setUp() {
   await loadConfig()
   // What the deployment adds — carriers, products, languages, rules, tools — before anything uses them.
   applyConfigExtensions(config)
@@ -65,12 +83,6 @@ async function boot() {
   // Languages may have just been registered, so the choice is made again: the reader's, the deployment's, the browser's.
   store.setLang(restoreLang(config.language))
   if (config.theme && !chosen('waretrack.theme')) useStore.setState({ theme: config.theme })
-
-  await refresh
-  if (config.live) setWorldSource(createLiveSource(httpFeed(config.apiBase)))
-  worldSource().start()
-  // The demo opens mid-morning, so give its bays a morning to look back on.
-  if (!worldSource().live) seedHistory()
 }
 const booted = boot()
 
@@ -85,11 +97,14 @@ const fonts = Promise.all([
 const patience = new Promise((resolve) => setTimeout(resolve, 1200))
 const start = document.visibilityState === 'hidden' ? Promise.resolve() : Promise.race([fonts, patience])
 
-whenReady(booted, start).then(() => {
+whenReady(booted, start).then((finished) => {
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <App />
     </StrictMode>,
   )
+  // Said on screen as well as in the console: whoever set this up is the one looking at it.
+  if (configStatus.unreadable) useStore.getState().toast(t('The settings file could not be read, so the defaults are shown'))
+  else if (!finished) useStore.getState().toast(t('Start-up did not finish; some settings may be missing'))
 })
 fonts.then(repaintDecals).catch(() => {})

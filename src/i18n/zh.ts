@@ -113,6 +113,8 @@ export const zh: Record<string, string> = {
   'Save a screenshot': '保存截图',
   'Screenshot saved': '截图已保存',
   'The scene is not ready yet': '场景尚未就绪',
+  'The settings file could not be read, so the defaults are shown': '配置文件无法读取，当前显示的是默认设置',
+  'Start-up did not finish; some settings may be missing': '启动未完成，部分设置可能未生效',
   'Full screen': '全屏',
   'Leave full screen': '退出全屏',
 

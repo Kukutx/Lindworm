@@ -125,9 +125,23 @@ const record = <T extends object>(value: T | undefined): T => (value && typeof v
 const isFeature = (name: string): name is Feature => (FEATURES as readonly string[]).includes(name)
 const origins = (value: unknown): string[] => (Array.isArray(value) ? value : String(value ?? '').split(',')).map((s) => String(s).trim()).filter(Boolean)
 
+const text = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined)
+
+/** The signed-in person a deployment names: `null` for nobody, anything unreadable for the default. */
+function userOf(value: unknown): AppConfig['user'] {
+  if (value === null) return null
+  const user = record(value as { name?: unknown; role?: unknown } | undefined)
+  const name = text(user.name)?.trim()
+  if (!name) return { name: 'Alex Chen', role: 'Operations Manager' }
+  const role = text(user.role)?.trim()
+  return role ? { name, role } : { name }
+}
+
 /**
  * Works the settings out from a deployment config, the build environment and
- * a query string. Pure, so the precedence rules can be tested.
+ * a query string. Pure, so the precedence rules can be tested. The file is
+ * hand-written JSON: a field of the wrong type is ignored, never a reason to
+ * fail, so one typo cannot keep the rest of the settings from applying.
  */
 export function resolveConfig(file: WareTrackConfig, env: Record<string, string | undefined>, search: string): AppConfig {
   const q = new URLSearchParams(search)
@@ -142,7 +156,7 @@ export function resolveConfig(file: WareTrackConfig, env: Record<string, string 
   const preset = PRESET[ui]
   if (preset !== 'all') for (const f of FEATURES) features[f] = preset.includes(f)
   // The deployment decides what exists at all…
-  for (const [name, on] of Object.entries(file.features ?? {})) if (isFeature(name) && typeof on === 'boolean') features[name] = features[name] && on
+  for (const [name, on] of Object.entries(record(file.features))) if (isFeature(name) && typeof on === 'boolean') features[name] = features[name] && on
   // …and a URL may only take more away: `?features=-kpi,-actions`.
   for (const item of (q.get('features') ?? '').split(',')) {
     const name = item.trim().replace(/^-/, '')
@@ -151,18 +165,18 @@ export function resolveConfig(file: WareTrackConfig, env: Record<string, string 
 
   // A deployment that says where its data comes from means it. Without that, `?source=` chooses,
   // which is how a build that is live by default is opened on the demo and the other way round.
-  const source = file.source ?? q.get('source') ?? env.VITE_WORLD_SOURCE
+  const source = text(file.source) ?? q.get('source') ?? env.VITE_WORLD_SOURCE
   return {
-    brand: { name: file.brand?.name?.trim() || 'WareTrack' },
-    user: file.user === null ? null : (file.user ?? { name: 'Alex Chen', role: 'Operations Manager' }),
+    brand: { name: text(record(file.brand).name)?.trim() || 'WareTrack' },
+    user: file.user === undefined ? userOf({}) : userOf(file.user),
     // Whether the language exists is known only once the deployment's own have been registered.
     language: typeof file.language === 'string' && /^[a-z]{2,3}(-[A-Za-z0-9]+)*$/.test(file.language) ? file.language : undefined,
     theme: file.theme === 'light' || file.theme === 'dark' ? file.theme : undefined,
     live: source === 'live',
-    apiBase: file.apiBase || env.VITE_API_BASE || '/api/v1',
+    apiBase: text(file.apiBase)?.trim() || env.VITE_API_BASE || '/api/v1',
     ui,
     features,
-    sites: file.sites ?? {},
+    sites: record(file.sites),
     stats: q.has('stats'),
     embedOrigins: [...new Set([...origins(env.VITE_EMBED_ORIGINS), ...origins(file.embedOrigins)])],
     quality: [q.get('quality'), file.quality].find(isQualityMode) ?? 'auto',
@@ -177,20 +191,39 @@ export function resolveConfig(file: WareTrackConfig, env: Record<string, string 
 /** The live settings. Filled in by `loadConfig()` before anything is drawn. */
 export const config: AppConfig = resolveConfig({}, {}, '')
 
+/**
+ * Whether the deployment's config file was there but could not be read, so
+ * the defaults (the demo among them) stand in for what it says. The view tells
+ * whoever opens it, rather than quietly showing something else.
+ */
+export const configStatus = { unreadable: false }
+
 /** Reads the deployment's config, if there is one, and settles the settings. */
 export async function loadConfig(): Promise<AppConfig> {
-  let file: WareTrackConfig = (globalThis as { WARETRACK_CONFIG?: WareTrackConfig }).WARETRACK_CONFIG ?? {}
-  if (!(globalThis as { WARETRACK_CONFIG?: WareTrackConfig }).WARETRACK_CONFIG) {
+  let file: unknown = (globalThis as { WARETRACK_CONFIG?: WareTrackConfig }).WARETRACK_CONFIG
+  if (file === undefined) {
+    let res: Response | undefined
     try {
-      const res = await fetch(`${import.meta.env.BASE_URL}waretrack.config.json`, { cache: 'no-cache' })
-      // A dev server answers a missing file with the app shell; only JSON counts.
-      if (res.ok && (res.headers.get('content-type') ?? '').includes('json')) file = await res.json()
+      res = await fetch(`${import.meta.env.BASE_URL}waretrack.config.json`, { cache: 'no-cache' })
     } catch {
-      // no config file: the defaults stand
+      // not reachable: there is no config file, and the defaults stand
+    }
+    // A dev server answers a missing file with the app shell; only JSON counts.
+    if (res?.ok && (res.headers.get('content-type') ?? '').includes('json')) {
+      try {
+        file = await res.json()
+      } catch (error) {
+        console.error('[waretrack] waretrack.config.json is not valid JSON; using the defaults', error)
+        configStatus.unreadable = true
+      }
     }
   }
-  if (!file || typeof file !== 'object') file = {}
-  return Object.assign(config, resolveConfig(file, import.meta.env, location.search))
+  if (file !== undefined && (!file || typeof file !== 'object' || Array.isArray(file))) {
+    console.error('[waretrack] the config is not a JSON object; using the defaults')
+    configStatus.unreadable = true
+  }
+  const settings = file && typeof file === 'object' && !Array.isArray(file) ? (file as WareTrackConfig) : {}
+  return Object.assign(config, resolveConfig(settings, import.meta.env, location.search))
 }
 
 type SiteLabels = Partial<Record<'name' | 'address' | 'kind', string>>

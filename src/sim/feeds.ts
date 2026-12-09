@@ -1,4 +1,4 @@
-import type { Feed } from '../protocol/contract'
+import { COMMAND_ANSWERS, type Feed } from '../protocol/contract'
 
 /** How long a snapshot or a command may take, answer included, before the link counts as broken. */
 export const REQUEST_TIMEOUT_MS = 10_000
@@ -80,8 +80,8 @@ export function httpFeed(base = '/api/v1'): Feed {
     },
     send(command) {
       return within(`${base}/commands`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(command) }, (res) => {
-        // 200 carries { ok: true }; 400, 403, 404 and 409 carry { ok: false, reason }. Anything else is a broken link.
-        if (res.ok || [400, 403, 404, 409].includes(res.status)) return res.json()
+        // 200 carries { ok: true }; 400, 403, 404, 409, 413 and 415 carry { ok: false, reason }. Anything else is a broken link.
+        if (res.ok || COMMAND_ANSWERS.includes(res.status)) return res.json()
         throw new Error(`command failed: ${res.status}`)
       })
     },

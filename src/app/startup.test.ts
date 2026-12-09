@@ -7,7 +7,7 @@ describe('start-up', () => {
   it('shows the view even when start-up fails, and says why', async () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
     const failure = new SyntaxError("Failed to construct 'EventSource': The URL 'http://[bad/stream' is invalid.")
-    await expect(whenReady(Promise.reject(failure), Promise.resolve())).resolves.toBeUndefined()
+    await expect(whenReady(Promise.reject(failure), Promise.resolve())).resolves.toBe(false)
     expect(errors).toHaveBeenCalledWith(expect.stringContaining('start-up did not finish'), failure)
   })
 
@@ -21,5 +21,6 @@ describe('start-up', () => {
     release()
     await ready
     expect(mounted).toBe(true)
+    await expect(whenReady(Promise.resolve())).resolves.toBe(true)
   })
 })

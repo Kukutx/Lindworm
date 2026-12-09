@@ -60,7 +60,7 @@ export function applyConfigExtensions(config: Pick<AppConfig, 'catalog' | 'langu
   // Rewording is for a language that exists; a new one is added under `languages`, with a label.
   for (const [code, messages] of Object.entries(config.messages)) if (messages && isLang(code)) registerLanguage(code, { messages })
   for (const [name, value] of Object.entries(config.alerts)) {
-    if (name in ALERT_RULES && typeof value === 'number' && Number.isFinite(value) && value >= 0) ALERT_RULES[name as keyof typeof ALERT_RULES] = value
+    if (Object.hasOwn(ALERT_RULES, name) && typeof value === 'number' && Number.isFinite(value) && value >= 0) ALERT_RULES[name as keyof typeof ALERT_RULES] = value
   }
 }
 

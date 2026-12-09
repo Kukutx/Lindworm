@@ -22,7 +22,7 @@ vi.mock('node:fs', async (importOriginal) => {
 
 const { mkdirSync, mkdtempSync, rmSync, writeFileSync } = await import('node:fs')
 const { BodyTooLarge, createApi, readBody, writeAllowed } = await import('./api.ts')
-const { corsHeaders, createHandler, parseCors, serverOptions } = await import('./http.ts')
+const { corsHeaders, createHandler, hostAllowed, parseCors, parseHosts, serverOptions } = await import('./http.ts')
 
 const commands: unknown[] = []
 const backend = {
@@ -95,6 +95,12 @@ describe('reference server', () => {
     expect(status(await send(port, { method: 'POST', path: '/api/v1/commands', headers: { ...asJson, Origin: 'https://evil.example' }, body: command }))).toBe(403)
     expect(status(await send(port, { method: 'POST', path: '/api/v1/commands', headers: { ...asJson, Origin: 'null', 'Sec-Fetch-Site': 'cross-site' }, body: command }))).toBe(403)
     expect(status(await send(port, { method: 'POST', path: '/api/v1/debug/drop', headers: foreign }))).toBe(403)
+    // Bodies a page can send without asking first, with no type or a type that only mentions JSON.
+    expect(status(await send(port, { method: 'POST', path: '/api/v1/commands', body: command }))).toBe(415)
+    expect(status(await send(port, { method: 'POST', path: '/api/v1/commands', headers: { 'Content-Type': 'text/plain; x=json' }, body: command }))).toBe(415)
+    // A trusted origin is matched whole, not by its beginning.
+    const lookalike = { ...asJson, Origin: 'https://erp.example.com.evil.net', 'Sec-Fetch-Site': 'cross-site' }
+    expect(status(await send(port, { method: 'POST', path: '/api/v1/commands', headers: lookalike, body: command }))).toBe(403)
     expect(commands.length).toBe(before)
     // A site the server was told to trust may.
     const trusted = await send(port, { method: 'POST', path: '/api/v1/commands', headers: { ...asJson, Origin: 'https://erp.example.com', 'Sec-Fetch-Site': 'cross-site' }, body: command })
@@ -131,6 +137,67 @@ describe('reference server', () => {
   })
 })
 
+describe('a server listening on this machine only', () => {
+  let server: Server
+  let port = 0
+  beforeAll(async () => {
+    const api = createApi(() => backend)
+    server = createServer(createHandler({ api, staticDir: null, cors: parseCors(undefined), allowedHosts: parseHosts('yard.internal') }))
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    port = (server.address() as AddressInfo).port
+  })
+  afterAll(async () => {
+    server.closeAllConnections()
+    await new Promise((resolve) => server.close(resolve))
+  })
+
+  it('answers to its own names, and refuses a site that points its name at this machine', async () => {
+    for (const host of [`127.0.0.1:${port}`, `localhost:${port}`, `[::1]:${port}`, `app.localhost:${port}`, `YARD.internal:${port}`]) {
+      expect(status(await send(port, { path: '/api/v1/health', headers: { Host: host } })), host).toBe(200)
+    }
+    const before = commands.length
+    // DNS rebinding: the attacker's page is on its own origin, so it passes the origin checks; only its name gives it away.
+    const rebound = { ...asJson, Host: `evil.test:${port}`, Origin: `http://evil.test:${port}`, 'Sec-Fetch-Site': 'same-origin' }
+    expect(status(await send(port, { method: 'POST', path: '/api/v1/commands', headers: rebound, body: command }))).toBe(403)
+    expect(status(await send(port, { path: '/api/v1/snapshot', headers: { Host: `evil.test:${port}` } }))).toBe(403)
+    expect(commands.length).toBe(before)
+  })
+})
+
+describe('server answers to a backend’s refusals', () => {
+  let server: Server
+  let port = 0
+  const reasons = { next: 'constructor' }
+  beforeAll(async () => {
+    const odd = {
+      ...backend,
+      command: (c: unknown) => {
+        if ((c as { type?: string }).type === 'boom') throw new Error('secret detail at /srv/app/backend.ts:42')
+        return { ok: false as const, reason: reasons.next }
+      },
+    }
+    server = createServer(createHandler({ api: createApi(() => odd), staticDir: null, cors: parseCors(undefined) }))
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    port = (server.address() as AddressInfo).port
+  })
+  afterAll(async () => {
+    server.closeAllConnections()
+    await new Promise((resolve) => server.close(resolve))
+  })
+
+  it('give a reason it does not know 400, and keep internal errors to the server log', async () => {
+    expect(status(await send(port, { method: 'POST', path: '/api/v1/commands', headers: asJson, body: command }))).toBe(400)
+    reasons.next = 'not_found'
+    expect(status(await send(port, { method: 'POST', path: '/api/v1/commands', headers: asJson, body: command }))).toBe(404)
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const failed = await send(port, { method: 'POST', path: '/api/v1/commands', headers: asJson, body: JSON.stringify({ type: 'boom' }) })
+    expect(status(failed)).toBe(500)
+    expect('body' in failed && failed.body).not.toContain('secret')
+    expect(errors).toHaveBeenCalled()
+    errors.mockRestore()
+  })
+})
+
 describe('request bodies', () => {
   it('stop being read once they pass the limit', async () => {
     const req = new PassThrough()
@@ -160,6 +227,17 @@ describe('who may send commands', () => {
     expect(writeAllowed({ origin: 'http://yard.example.com', host: 'localhost:8787' })).toBe(false)
     expect(writeAllowed({ origin: 'not a url', host: 'localhost:8787' })).toBe(false)
     expect(writeAllowed({ 'sec-fetch-site': 'cross-site', origin: 'https://erp.example.com' }, ['https://erp.example.com'])).toBe(true)
+    expect(writeAllowed({ 'sec-fetch-site': 'cross-site', origin: 'https://erp.example.com.evil.net' }, ['https://erp.example.com'])).toBe(false)
+  })
+
+  it('behind a proxy that rewrites Host, compare with the host the page asked for', () => {
+    // Plain HTTP to a named host: the browser sends Origin alone, and nginx passed on its upstream as Host.
+    const proxied = { origin: 'http://yard.internal', host: '127.0.0.1:8787' }
+    expect(writeAllowed(proxied)).toBe(false)
+    expect(writeAllowed({ ...proxied, 'x-forwarded-host': 'yard.internal' })).toBe(true)
+    expect(writeAllowed({ ...proxied, 'x-forwarded-host': 'yard.internal, 10.0.0.5' })).toBe(true)
+    expect(writeAllowed({ ...proxied, 'x-forwarded-host': 'other.internal' })).toBe(false)
+    expect(writeAllowed({ origin: 'http://yard.internal', host: 'YARD.internal' })).toBe(true)
   })
 })
 
@@ -167,7 +245,20 @@ describe('server settings', () => {
   it('listen on this machine only unless told otherwise', () => {
     expect(serverOptions(['node', 'standalone.js'], {}).host).toBe('127.0.0.1')
     expect(serverOptions(['node', 'standalone.js', '--host', '0.0.0.0'], {}).host).toBe('0.0.0.0')
-    expect(serverOptions(['node', 'standalone.js'], { HOST: '::' }).host).toBe('::')
+    expect(serverOptions(['node', 'standalone.js'], { WARETRACK_HOST: '::' }).host).toBe('::')
+    // HOST is left alone: some shells and CI images set it to the machine's name. Empty means unset.
+    expect(serverOptions(['node', 'standalone.js'], { HOST: 'build-agent-7' }).host).toBe('127.0.0.1')
+    expect(serverOptions(['node', 'standalone.js'], { WARETRACK_HOST: '' }).host).toBe('127.0.0.1')
+    // On this machine only it answers to this machine's names; on the network, to any.
+    expect(serverOptions(['node', 'standalone.js'], {}).allowedHosts).toEqual([])
+    expect(serverOptions(['node', 'standalone.js', '--host', '0.0.0.0'], {}).allowedHosts).toBe('any')
+    expect(serverOptions(['node', 'standalone.js'], { ALLOWED_HOSTS: 'Yard.internal:8080, ops.example.com' }).allowedHosts).toEqual(['yard.internal', 'ops.example.com'])
+    expect(serverOptions(['node', 'standalone.js', '--allowed-hosts', '*'], {}).allowedHosts).toBe('any')
+    expect(hostAllowed(undefined, [])).toBe(true)
+    expect(hostAllowed('127.1.2.3:80', [])).toBe(true)
+    expect(hostAllowed('127.0.0.1.evil.test', [])).toBe(false)
+    expect(hostAllowed('localhost.evil.test', [])).toBe(false)
+    expect(hostAllowed('bad host', [])).toBe(false)
     expect(serverOptions(['node', 'standalone.js', '--port', '9000', '--static', 'dist'], { PORT: '1' })).toMatchObject({ port: 9000, staticDir: 'dist' })
   })
 
@@ -179,5 +270,9 @@ describe('server settings', () => {
     expect(corsHeaders(list, 'https://c.example')).toEqual({ Vary: 'Origin' })
     // `*` in a list still lets anyone read, and still names only the others as trusted to send commands.
     expect(parseCors('* https://a.example')).toEqual({ any: true, origins: ['https://a.example'] })
+    // Written loosely, read the way a browser sends it; what is not an origin is said and left out.
+    const warn = vi.fn()
+    expect(parseCors('https://ERP.example.com/, https://erp.example.com:443 erp.example.com ftp://x.example', warn)).toEqual({ any: false, origins: ['https://erp.example.com'] })
+    expect(warn).toHaveBeenCalledTimes(2)
   })
 })

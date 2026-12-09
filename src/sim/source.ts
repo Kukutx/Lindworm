@@ -95,8 +95,22 @@ export function createLiveSource(feed: Feed): WorldSource {
     // Whatever arrived before this snapshot was asked for is in it, or belongs to an earlier connection
     // (a backend that restarted numbers from the start again).
     backlog.length = 0
-    feed.snapshot().then(
-      (snapshot) => {
+    // A snapshot that never came and one that came but could not be used (a backend that left out a
+    // part) are the same failure: the view says it is offline and asks again later.
+    const fail = (error: unknown) => {
+      if (mine !== generation) return
+      console.error('[waretrack] could not take the backend’s state; asking again', error)
+      loading = false
+      synced = false
+      world.link = 'offline'
+      retry = setTimeout(() => {
+        if (mine === generation && up) sync()
+      }, wait)
+      wait = Math.min(wait * 2, RESYNC_MS.max)
+    }
+    feed
+      .snapshot()
+      .then((snapshot) => {
         if (mine !== generation) return
         applySnapshot(snapshot)
         seq = snapshot.seq
@@ -105,17 +119,8 @@ export function createLiveSource(feed: Feed): WorldSource {
         wait = RESYNC_MS.first
         for (const m of backlog.splice(0)) receive(m)
         world.link = 'live'
-      },
-      () => {
-        if (mine !== generation) return
-        loading = false
-        world.link = 'offline'
-        retry = setTimeout(() => {
-          if (mine === generation && up) sync()
-        }, wait)
-        wait = Math.min(wait * 2, RESYNC_MS.max)
-      },
-    )
+      })
+      .catch(fail)
   }
 
   let unsubscribe: (() => void) | undefined

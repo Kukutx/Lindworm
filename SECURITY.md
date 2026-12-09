@@ -14,13 +14,19 @@ to the product that embeds the view. The sections below say what each part does 
 - It has no authentication and no authorisation. Any program that can reach it can read the state and send
   commands.
 - The standalone server listens on `127.0.0.1` by default, so only programs on the same machine can reach it.
-  `--host 0.0.0.0` (or `HOST`) opens it to the network; the Docker image does this inside the container, so
-  publish it with `-p 127.0.0.1:8787:8787` to keep it on the host.
+  `--host 0.0.0.0` (or `WARETRACK_HOST`) opens it to the network; the Docker image does this inside the
+  container, so publish it with `-p 127.0.0.1:8787:8787` to keep it on the host.
+- Listening on this machine only, it answers only requests for this machine's own names (`localhost`,
+  `127.x.x.x`, `[::1]`) and the ones in `ALLOWED_HOSTS`; any other `Host` gets `403`. A page on a site that
+  points its own name at `127.0.0.1` ("DNS rebinding") is the server's own origin as far as the browser
+  can tell, so the origin checks below would let it through; its name does not. Listening on the network,
+  it answers to any name unless `ALLOWED_HOSTS` is set.
 - A web page on another site cannot make the viewer's browser send it commands. Both `POST` routes refuse a
   request whose `Sec-Fetch-Site` header (or, from an older browser, `Origin` header) says it comes from a page
   on another origin, with `403` and `forbidden`, unless that origin is listed in `CORS_ORIGIN`. A command must
-  also be sent as `application/json` (anything else gets `415`), which a page on another origin cannot do
-  without the browser asking the server first. Programs that are not browsers send neither header and are
+  also be sent as `application/json` (anything else, or no type, gets `415`), which a page on another origin
+  cannot do without the browser asking the server first. Behind a proxy that rewrites `Host`, the `Origin`
+  comparison uses `X-Forwarded-Host`, which a page on another site cannot set. Programs that are not browsers send neither header and are
   not affected; this protects the people browsing, not the port.
 - Pages on any origin may read the state by default (`Access-Control-Allow-Origin: *`). `CORS_ORIGIN` set to
   a list of origins narrows that to the list. `*` lets pages read; it never lets them send commands.
@@ -30,6 +36,8 @@ to the product that embeds the view. The sections below say what each part does 
   command body, counted in bytes: past it the server stops reading, answers `413` and closes the connection.
 - A static file that cannot be read (locked, or deleted while the server runs) gets an error answer; it does
   not stop the server.
+- An error inside the server is logged where the server runs; the caller gets `500` with `internal error`
+  and no details.
 
 What it does take care of, when the standalone server also serves the built app (`--static`):
 

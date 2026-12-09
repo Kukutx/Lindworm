@@ -114,4 +114,48 @@ describe('host API', () => {
     expect(trusted('null', own, allowed)).toBe(false)
     expect(trusted('https://anything.example', own, [])).toBe(false)
   })
+
+  it('answers messages only from its parent frame, and only on a trusted origin', async () => {
+    vi.resetModules()
+    const listeners: ((e: MessageEvent) => void)[] = []
+    const posted: [unknown, string][] = []
+    const parent = {
+      postMessage: (message: unknown, origin: string) => posted.push([message, origin]),
+      // A parent on another origin: reading its location throws, as a browser's does.
+      get location(): Location {
+        throw new Error('cross-origin frame')
+      },
+    }
+    vi.stubGlobal('window', { innerWidth: 1440, innerHeight: 900, parent, addEventListener: (type: string, fn: (e: MessageEvent) => void) => type === 'message' && listeners.push(fn), removeEventListener: () => {} })
+    vi.stubGlobal('location', { origin: 'https://yard.example.com' })
+    try {
+      const { primeWorld } = await import('../sim/simulation')
+      primeWorld()
+      const { config } = await import('../app/config')
+      config.embedOrigins = ['https://erp.example.com']
+      const { installBridge, BRIDGE_VERSION } = await import('./bridge')
+      const remove = installBridge()
+      posted.length = 0
+      const ask = (origin: string, source: unknown = parent) => listeners[0]({ origin, source, data: { waretrack: BRIDGE_VERSION, id: 1, method: 'getState', params: [] } } as unknown as MessageEvent)
+      const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+      ask('https://evil.example.com')
+      ask('https://erp.example.com.evil.net')
+      ask('null')
+      // The right origin, but another frame on the page.
+      ask('https://erp.example.com', {})
+      await flush()
+      expect(posted).toEqual([])
+
+      ask('https://erp.example.com')
+      await flush()
+      expect(posted).toHaveLength(1)
+      expect(posted[0][1]).toBe('https://erp.example.com')
+      expect(posted[0][0]).toMatchObject({ id: 1, ok: true })
+      remove()
+    } finally {
+      vi.unstubAllGlobals()
+      vi.stubGlobal('window', { innerWidth: 1440, innerHeight: 900 })
+    }
+  })
 })

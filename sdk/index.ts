@@ -133,10 +133,11 @@ export class WareTrackClient {
       if (!this.alive) throw new Error('the client was destroyed before the view answered')
       const asked = Date.now()
       try {
-        await this.request('getState', [], ATTEMPT_MS)
+        // The last attempt waits only for what is left, so the whole wait keeps to `timeout`.
+        await this.request('getState', [], Math.max(1, Math.min(ATTEMPT_MS, deadline - asked)))
         return
       } catch {
-        if (Date.now() > deadline) throw new Error(`the view at ${this.origin} did not answer within ${this.timeout} ms; is this page's origin one it trusts?`)
+        if (Date.now() >= deadline) throw new Error(`the view at ${this.origin} did not answer within ${this.timeout} ms; is this page's origin one it trusts?`)
         // A call that fails at once (no window yet, or one that cannot be posted to) must not be
         // retried at once: that would never let the page's own work run. Wait out the attempt.
         const rest = Math.min(ATTEMPT_MS - (Date.now() - asked), deadline - Date.now())

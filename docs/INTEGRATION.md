@@ -369,17 +369,28 @@ The standalone server takes these options, as flags or environment variables:
 | Flag | Environment variable | Default | Effect |
 | --- | --- | --- | --- |
 | `--port` | `PORT` | 8787 | Port to listen on |
-| `--host` | `HOST` | `127.0.0.1` | Address to listen on. The default lets only this machine in; `0.0.0.0` (or `::`) accepts other machines. The Docker image uses `0.0.0.0` inside the container |
+| `--host` | `WARETRACK_HOST` | `127.0.0.1` | Address to listen on. The default lets only this machine in; `0.0.0.0` (or `::`) accepts other machines. The Docker image uses `0.0.0.0` inside the container. `HOST` is not read: some shells and CI images set it to the machine's name |
+| `--allowed-hosts` | `ALLOWED_HOSTS` | this machine's names | Host names the server answers to besides `localhost`, `*.localhost`, `127.x.x.x` and `[::1]`, comma or space separated; `*` for any. Applies while it listens on this machine only (on the network it answers to any name unless this is set). A request for another name gets `403`, so a site that points its own name at `127.0.0.1` cannot reach the server |
 | `--static` | `STATIC_DIR` | none | A folder of static files to serve as well, such as `dist` |
 | `--frame-ancestors` | `FRAME_ANCESTORS` | not sent | Who may put the app in a frame, as a CSP source list; see [Origin trust](#origin-trust) |
-| | `CORS_ORIGIN` | `*` | Who may use the API from a page on another origin: `*` lets any page read it; a list of origins (comma or space separated) lets those pages read it and send commands |
+| | `CORS_ORIGIN` | `*` | Who may use the API from a page on another origin: `*` lets any page read it; a list of origins (comma or space separated) lets those pages read it and send commands. Each is read as a browser sends it (`https://ERP.example.com/` is `https://erp.example.com`); anything that is not an `http` or `https` origin is reported at start-up and ignored |
 
 If the backend is on another origin it must allow cross-origin `GET` requests and a `POST` with
 `Content-Type: application/json`, which is preflighted. The reference server accepts commands from a page on
 another origin only when `CORS_ORIGIN` names that origin; its own pages and programs that are not browsers
-are always accepted. The client sends no cookies, tokens or other credentials. Until it does, the practical
+are accepted. The client sends no cookies, tokens or other credentials. Until it does, the practical
 way to put it in front of an authenticated backend is to serve the app and the API from one origin behind
 something that handles sign-in.
+
+Behind a reverse proxy on the same machine:
+
+- The server sees the name the proxy passes on as `Host`. nginx passes its upstream (`127.0.0.1:8787`) by
+  default, which the server accepts; Caddy and Traefik pass the public name, which goes in `ALLOWED_HOSTS`.
+- Over plain HTTP to a name other than `localhost`, browsers do not send `Sec-Fetch-Site`, so the server
+  tells the app's own pages from other sites by comparing `Origin` with the host the page asked for. A proxy
+  that rewrites `Host` must pass the original on: `proxy_set_header X-Forwarded-Host $host;` (or
+  `proxy_set_header Host $host;` with the name in `ALLOWED_HOSTS`). Otherwise the app's own commands are
+  refused with `403`. Over HTTPS this does not arise.
 
 ### Writing another transport
 

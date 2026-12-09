@@ -1,4 +1,4 @@
-import type { Command, CommandResult, Snapshot } from '../src/protocol/contract.ts'
+import { COMMAND_ANSWERS, type Command, type CommandResult, type Snapshot } from '../src/protocol/contract.ts'
 import { OPERATION_TOOLS, ToolInputError, checkInput, summariseSnapshot, toCommand, type ToolSpec } from '../src/protocol/tools.ts'
 
 /**
@@ -160,7 +160,7 @@ export function httpBackend(base: string, fetcher: typeof fetch = fetch): Backen
     },
     async command(command) {
       const res = await fetcher(`${root}/commands`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(command) })
-      if (res.ok || [400, 403, 404, 409].includes(res.status)) return (await res.json()) as CommandResult
+      if (res.ok || COMMAND_ANSWERS.includes(res.status)) return (await res.json()) as CommandResult
       throw new Error(`commands answered ${res.status}`)
     },
   }

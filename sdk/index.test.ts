@@ -115,11 +115,17 @@ describe('embedding SDK', () => {
     const { frame } = page({ deaf: true })
     const { WareTrackClient } = await import('./index')
     const client = new WareTrackClient(frame, { timeout: 2000 })
+    let settled = false
     const outcome = client.ready.then(
       () => 'ready',
       (error: Error) => error.message,
     )
-    await vi.advanceTimersByTimeAsync(4000)
+    void outcome.then(() => (settled = true))
+    await vi.advanceTimersByTimeAsync(1990)
+    expect(settled).toBe(false)
+    // It gives up when the time is up, not an attempt later.
+    await vi.advanceTimersByTimeAsync(20)
+    expect(settled).toBe(true)
     expect(await outcome).toContain('did not answer within 2000 ms')
     client.destroy()
   })

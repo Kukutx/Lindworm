@@ -286,6 +286,38 @@ describe('live source recovery', () => {
     expect(world.link).toBe('live')
   })
 
+  it('treats a snapshot it cannot use as a failed one: offline, then asks again', async () => {
+    vi.useFakeTimers()
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const unhandled: unknown[] = []
+    const onUnhandled = (reason: unknown) => unhandled.push(reason)
+    // Node's process, without pulling Node's types into the app's tests.
+    const node = (globalThis as unknown as { process: { on(e: string, f: (r: unknown) => void): void; off(e: string, f: (r: unknown) => void): void } }).process
+    node.on('unhandledRejection', onUnhandled)
+    try {
+      const { world, source, asked, take, link, RESYNC_MS } = await manual()
+      source.start()
+      link(true)
+      // A backend that left a part out.
+      const broken = take() as Partial<Snapshot>
+      delete broken.events
+      asked[0].resolve(broken as Snapshot)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(world.link).toBe('offline')
+      expect(errors).toHaveBeenCalled()
+
+      await vi.advanceTimersByTimeAsync(RESYNC_MS.first)
+      expect(asked).toHaveLength(2)
+      asked[1].resolve(take())
+      await vi.advanceTimersByTimeAsync(0)
+      expect(world.link).toBe('live')
+      expect(unhandled).toEqual([])
+    } finally {
+      node.off('unhandledRejection', onUnhandled)
+      errors.mockRestore()
+    }
+  })
+
   it('stops asking once the stream is down, and starts again when it is back', async () => {
     vi.useFakeTimers()
     const { world, source, asked, take, link } = await manual()

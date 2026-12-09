@@ -87,6 +87,12 @@ export function readBody(req: IncomingMessage, limit = MAX_BODY) {
  * Programs that are not browsers send neither and are let through: this keeps
  * out other web pages, not callers that can reach the port. Only
  * authentication, which a production backend adds, does that.
+ *
+ * Over plain HTTP to a host that is not this machine, browsers send `Origin`
+ * alone, and it is compared with the host the page asked for. A reverse proxy
+ * that rewrites `Host` passes that on as `X-Forwarded-Host`; a page on another
+ * site cannot add that header, because the preflight allows only
+ * `Content-Type`.
  */
 export function writeAllowed(headers: IncomingHttpHeaders, trustedOrigins: readonly string[] = []): boolean {
   const origin = headers.origin
@@ -94,9 +100,11 @@ export function writeAllowed(headers: IncomingHttpHeaders, trustedOrigins: reado
   const site = headers['sec-fetch-site']
   if (typeof site === 'string') return site === 'same-origin' || site === 'none'
   if (typeof origin !== 'string') return true
-  // An older browser: the page's host has to be the one it is talking to.
+  // No Sec-Fetch-Site (an older browser, or plain HTTP): the page's host has to be the one it is talking to.
+  const forwarded = headers['x-forwarded-host']
+  const asked = (typeof forwarded === 'string' ? forwarded.split(',')[0].trim() : '') || headers.host
   try {
-    return new URL(origin).host === headers.host
+    return typeof asked === 'string' && new URL(origin).host === asked.toLowerCase()
   } catch {
     return false
   }
@@ -180,7 +188,7 @@ export function createApi(load: () => Promise<Backend> | Backend, options: ApiOp
               break
             }
             const result = b.command(command)
-            json(res, result.ok ? 200 : (STATUS[result.reason] ?? 400), result)
+            json(res, result.ok ? 200 : Object.hasOwn(STATUS, result.reason) ? STATUS[result.reason] : 400, result)
             break
           }
           case 'POST /debug/drop': {
@@ -192,7 +200,9 @@ export function createApi(load: () => Promise<Backend> | Backend, options: ApiOp
           }
         }
       } catch (error) {
-        if (!res.headersSent) json(res, 500, { ok: false, error: String(error) })
+        // The details are for whoever runs the server, not for the caller.
+        console.error('[waretrack] an API request failed', error)
+        if (!res.headersSent) json(res, 500, { ok: false, error: 'internal error' })
         else res.end()
       }
       return true

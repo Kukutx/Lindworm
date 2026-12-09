@@ -18,6 +18,20 @@ describe('settings', () => {
     expect(c.embedOrigins).toEqual([])
   })
 
+  it('ignore a field of the wrong type, and keep the rest of the file', () => {
+    const typo = { source: 'live', brand: { name: 5 }, user: { name: 7 }, apiBase: 9, sites: 'all', features: 'none', ui: 'compact' } as unknown as WareTrackConfig
+    const c = resolveConfig(typo, {}, '')
+    expect(c.live).toBe(true)
+    expect(c.ui).toBe('compact')
+    expect(c.brand.name).toBe('WareTrack')
+    expect(c.user).toEqual({ name: 'Alex Chen', role: 'Operations Manager' })
+    expect(c.apiBase).toBe('/api/v1')
+    expect(c.sites).toEqual({})
+    expect(resolveConfig({ user: null }, {}, '').user).toBeNull()
+    expect(resolveConfig({ user: { name: ' Dana ' } }, {}, '').user).toEqual({ name: 'Dana' })
+    expect(resolveConfig({ source: 5 } as unknown as WareTrackConfig, {}, '?source=live').live).toBe(true)
+  })
+
   it('take the deployment’s word over the build’s, and the URL’s over both', () => {
     expect(resolveConfig({}, { VITE_WORLD_SOURCE: 'live' }, '').live).toBe(true)
     expect(resolveConfig({ source: 'demo' }, { VITE_WORLD_SOURCE: 'live' }, '').live).toBe(false)

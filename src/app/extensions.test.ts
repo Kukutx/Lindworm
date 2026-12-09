@@ -43,6 +43,26 @@ describe('what a deployment can add through its config file', () => {
     expect(catalog.PRODUCTS.vague).toMatchObject({ look: 'cardboard', category: 'General' })
   })
 
+  it('names every object already has are refused, and change nothing', async () => {
+    const { catalog, alerts, resolveConfig, applyConfigExtensions } = await fresh()
+    const warnings = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    // Written as JSON is read: `__proto__` is then an ordinary key of the file, not the object's prototype.
+    const file = JSON.parse(
+      '{"catalog":{"carriers":{"__proto__":{"name":"Evil","color":"#000000"},"constructor":{"name":"Evil","color":"#000000"}},' +
+        '"products":{"__proto__":{"name":"Evil"},"toString":{"name":"Evil"}}},"alerts":{"toString":5,"__proto__":5}}',
+    )
+    applyConfigExtensions(resolveConfig(file, {}, ''))
+    expect(Object.getPrototypeOf(catalog.CARRIERS)).toBe(Object.prototype)
+    expect(Object.getPrototypeOf(catalog.PRODUCTS)).toBe(Object.prototype)
+    expect(Object.hasOwn(catalog.CARRIERS, 'constructor')).toBe(false)
+    expect(Object.hasOwn(catalog.PRODUCTS, 'toString')).toBe(false)
+    expect(catalog.addedCarriers()).toEqual([])
+    expect(typeof alerts.ALERT_RULES.toString).toBe('function')
+    expect(String(alerts.ALERT_RULES)).toBe('[object Object]')
+    expect(warnings).toHaveBeenCalled()
+    warnings.mockRestore()
+  })
+
   it('an added carrier takes its turn on the road in the demo', async () => {
     const { world, stepWorld, catalog } = await fresh()
     catalog.registerCarrier('sf-express', { name: 'SF Express', color: '#d0021b' })

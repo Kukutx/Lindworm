@@ -52,8 +52,19 @@ export interface ProductInput {
 const HEX = /^#[0-9a-f]{6}$/i
 const LOOKS: readonly string[] = ['cardboard', 'blue', 'white']
 
+/**
+ * Names every object already has (`__proto__`, `constructor`, `toString`…).
+ * As an id from a config file they would reach the catalogue's own machinery
+ * instead of adding an entry, so they are refused.
+ */
+const reserved = (id: string) => id in Object.prototype
+
 /** Adds a carrier to the catalogue, or replaces one. Its trucks are painted from these fields. */
 export function registerCarrier(id: string, input: CarrierInput) {
+  if (reserved(id)) {
+    console.warn(`[waretrack] carrier "${id}" was not added: that name is reserved`)
+    return
+  }
   if (!id || !input?.name || !HEX.test(input.color ?? '')) {
     console.warn(`[waretrack] carrier "${id}" was not added: it needs a name and a colour like #d0021b`)
     return
@@ -63,6 +74,10 @@ export function registerCarrier(id: string, input: CarrierInput) {
 
 /** Adds a product to the catalogue, or replaces one. */
 export function registerProduct(key: string, input: ProductInput) {
+  if (reserved(key)) {
+    console.warn(`[waretrack] product "${key}" was not added: that name is reserved`)
+    return
+  }
   if (!key || !input?.name) {
     console.warn(`[waretrack] product "${key}" was not added: it needs a name`)
     return

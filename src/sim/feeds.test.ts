@@ -140,6 +140,11 @@ describe('HTTP feed', () => {
     const feed = httpFeed()
     answer(409, { ok: false, reason: 'invalid_state' })
     await expect(feed.send({ type: 'truck.departNow', truckId: 'TRK-1' })).resolves.toEqual({ ok: false, reason: 'invalid_state' })
+    // The reference server's own limits are answers too, not a lost link.
+    for (const status of [413, 415]) {
+      answer(status, { ok: false, reason: 'invalid' })
+      await expect(feed.send({ type: 'truck.departNow', truckId: 'TRK-1' })).resolves.toEqual({ ok: false, reason: 'invalid' })
+    }
     answer(502, { error: 'bad gateway' })
     await expect(feed.send({ type: 'truck.departNow', truckId: 'TRK-1' })).rejects.toThrow('502')
     answer(503, {})
