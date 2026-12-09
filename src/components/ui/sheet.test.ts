@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SWIPE, followSelection, swipeTo, tapTab } from './sheet'
+import { PULL, SWIPE, followSelection, pulledClosed, swipeTo, tapTab } from './sheet'
 
 describe('the phone sheet', () => {
   it('opens on a selection and goes back to how it was once the selection is cleared', () => {
@@ -33,6 +33,12 @@ describe('the phone sheet', () => {
     expect(swipeTo(SWIPE - 1)).toBeNull()
     expect(swipeTo(-SWIPE)).toBe(true)
     expect(swipeTo(80)).toBe(false)
+  })
+
+  it('collapses on a pull down from the top of its content, but not on a nudge or a scroll up', () => {
+    expect(pulledClosed(PULL + 1)).toBe(true)
+    expect(pulledClosed(PULL)).toBe(false)
+    expect(pulledClosed(-200)).toBe(false)
   })
 
   it('opens on another tab, and opens or collapses on the one already showing', () => {

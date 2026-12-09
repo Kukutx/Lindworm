@@ -28,9 +28,13 @@ export function MoreMenu() {
   useLang()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (!open) return
+    // Open, Tab goes through the menu first; Esc puts the focus back on its button.
+    panel.current?.focus()
     const close = (e: PointerEvent) => {
       if (!ref.current?.contains(e.target as Node)) setOpen(false)
     }
@@ -39,6 +43,7 @@ export function MoreMenu() {
       if (e.key !== 'Escape') return
       e.stopPropagation()
       setOpen(false)
+      trigger.current?.focus()
     }
     window.addEventListener('pointerdown', close)
     window.addEventListener('keydown', key, true)
@@ -52,6 +57,7 @@ export function MoreMenu() {
     // The menu is placed against the top bar, not this button.
     <div ref={ref} className="shrink-0">
       <button
+        ref={trigger}
         className={cx('grid h-[44px] w-[44px] place-items-center rounded-[12px] text-ink-2 hover:bg-tile', open && 'bg-tile')}
         aria-label={t('More')}
         title={t('More')}
@@ -64,14 +70,16 @@ export function MoreMenu() {
       <AnimatePresence>
         {open && (
           <motion.div
+            ref={panel}
             id="more-menu"
             role="dialog"
+            tabIndex={-1}
             aria-label={t('More')}
             initial={{ opacity: 0, y: -6, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -4, scale: 0.98 }}
             transition={{ duration: 0.16, ease: 'easeOut' }}
-            className="pop absolute top-[calc(100%+6px)] right-[8px] w-[min(320px,calc(100%_-_16px))] origin-top-right rounded-[16px] p-[4px] shadow-pop"
+            className="pop absolute top-[calc(100%+6px)] right-[8px] outline-none w-[min(320px,calc(100%_-_16px))] origin-top-right rounded-[16px] p-[4px] shadow-pop"
           >
             <MenuItems onDone={() => setOpen(false)} />
           </motion.div>

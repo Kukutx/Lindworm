@@ -1,13 +1,13 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { ChevronDown, ChevronRight, Moon, Search, Sun, X } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { SITES, SITE_ORDER } from '../../data/sites'
 import { config, has } from '../../app/config'
 import { usePhone } from '../../hooks/usePhone'
 import { languages, t, type Lang } from '../../i18n'
 import { searchWorld, type Hit } from '../../sim/search'
+import { totalOf } from '../../sim/trend'
 import { siteStats } from '../../sim/view'
-import { world } from '../../sim/world'
 import { useLang, useStore, useTick } from '../../store/useStore'
 import type { EntityKind, SiteId } from '../../types'
 import { Avatar, Logo } from './icons'
@@ -54,9 +54,9 @@ export function TopBar() {
 }
 
 /** A square icon button in the phone's top bar, big enough for a finger. */
-function BarButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
+function BarButton({ label, onClick, children, ref }: { label: string; onClick: () => void; children: ReactNode; ref?: Ref<HTMLButtonElement> }) {
   return (
-    <button className="grid h-[44px] w-[44px] shrink-0 place-items-center rounded-[12px] text-ink-2 hover:bg-tile active:bg-tile" aria-label={label} title={label} onClick={onClick}>
+    <button ref={ref} className="grid h-[44px] w-[44px] shrink-0 place-items-center rounded-[12px] text-ink-2 hover:bg-tile active:bg-tile" aria-label={label} title={label} onClick={onClick}>
       {children}
     </button>
   )
@@ -68,6 +68,18 @@ function BarButton({ label, onClick, children }: { label: string; onClick: () =>
  */
 function PhoneBar() {
   const [searching, setSearching] = useState(false)
+  // Closed with its button or Esc, the focus goes back to the Search button, not to the page.
+  const searchButton = useRef<HTMLButtonElement>(null)
+  const refocus = useRef(false)
+  const closeSearch = (back: boolean) => {
+    refocus.current = back
+    setSearching(false)
+  }
+  useEffect(() => {
+    if (searching || !refocus.current) return
+    refocus.current = false
+    searchButton.current?.focus()
+  }, [searching])
 
   // "/" opens the search here too, for a phone or tablet with a keyboard.
   useEffect(() => {
@@ -86,8 +98,8 @@ function PhoneBar() {
     <header className="pointer-events-auto absolute inset-x-0 top-0 z-30 flex h-[56px] items-center gap-[2px] border-b border-edge bg-bar px-[6px] shadow-[0_1px_0_rgb(26_40_92/0.04),0_6px_22px_-12px_rgb(31_50_120/0.28)] backdrop-blur-xl">
       {searching ? (
         <>
-          <GlobalSearch phone onClose={() => setSearching(false)} />
-          <BarButton label={t('Close search')} onClick={() => setSearching(false)}>
+          <GlobalSearch phone onClose={closeSearch} />
+          <BarButton label={t('Close search')} onClick={() => closeSearch(true)}>
             <X size={20} strokeWidth={2} />
           </BarButton>
         </>
@@ -99,7 +111,7 @@ function PhoneBar() {
           </span>
           <SiteSelector phone />
           {has('search') && (
-            <BarButton label={t('Search')} onClick={() => setSearching(true)}>
+            <BarButton ref={searchButton} label={t('Search')} onClick={() => setSearching(true)}>
               <Search size={20} strokeWidth={2} />
             </BarButton>
           )}
@@ -190,7 +202,7 @@ function SiteSelector({ phone = false }: { phone?: boolean }) {
         <span className="block truncate text-[12.5px] font-semibold text-ink">{overview ? t('Network overview') : stats.site.name}</span>
         <span className="tnum block truncate text-[10.5px] text-mute">
           {overview
-            ? t('{n} sites · {d} docked', { n: SITE_ORDER.length, d: world.trucks.filter((k) => k.phase === 'working').length })
+            ? t('{n} sites · {d} docked', { n: SITE_ORDER.length, d: totalOf(SITE_ORDER)!.onSite })
             : t('{pct}% full · {a}/{b} docked', { pct: stats.pct, a: stats.docked, b: stats.docks.length })}
         </span>
       </span>
@@ -306,7 +318,7 @@ const kindLabel = (kind: EntityKind) => {
  * The search field and its results. On a `phone` it fills the bar while open,
  * the results span the bar, and it closes (`onClose`) once done with.
  */
-function GlobalSearch({ phone = false, onClose }: { phone?: boolean; onClose?: () => void }) {
+function GlobalSearch({ phone = false, onClose }: { phone?: boolean; onClose?: (back: boolean) => void }) {
   const [q, setQ] = useState('')
   const [focus, setFocus] = useState(false)
   const [cursor, setCursor] = useState(0)
@@ -330,7 +342,7 @@ function GlobalSearch({ phone = false, onClose }: { phone?: boolean; onClose?: (
     select(hit.ref)
     setQ('')
     input.current?.blur()
-    onClose?.()
+    onClose?.(false)
   }
 
   return (
@@ -346,19 +358,22 @@ function GlobalSearch({ phone = false, onClose }: { phone?: boolean; onClose?: (
             setCursor(0)
           }}
           onFocus={() => setFocus(true)}
-          // On a phone, leaving the field is done with it: a tap on the scene closes it.
-          onBlur={() =>
+          // On a phone, leaving the field is done with it: a tap on the scene closes it. Moving
+          // on to the bar's own Close button or the results is not.
+          onBlur={(e) => {
+            const staying = !!e.relatedTarget && !!e.currentTarget.closest('header')?.contains(e.relatedTarget)
             setTimeout(() => {
               setFocus(false)
-              if (phone) onClose?.()
+              if (phone && !staying) onClose?.(false)
             }, 120)
-          }
+          }}
           autoFocus={phone}
           onKeyDown={(e) => {
             if (e.key === 'ArrowDown') setCursor((c) => Math.min(hits.length - 1, c + 1))
             else if (e.key === 'ArrowUp') setCursor((c) => Math.max(0, c - 1))
             else if (e.key === 'Enter' && hits[cursor]) choose(hits[cursor])
             else if (e.key === 'Escape') {
+              if (phone) return onClose?.(true)
               setQ('')
               input.current?.blur()
             }

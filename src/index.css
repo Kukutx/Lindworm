@@ -308,6 +308,12 @@ body {
   cursor: pointer;
   padding: 5px 11px 5px 9px;
 }
+/* Big enough for a finger; not by a wider invisible edge, which would take taps meant for the plate next to it. */
+@media (pointer: coarse) {
+  .world-pill--site {
+    padding: 8px 13px 8px 11px;
+  }
+}
 /* A site's plate lifted clear of another (--lift, screen px, set by the scene) keeps a line down to its site. */
 .world-pill--site,
 .site-card {

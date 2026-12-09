@@ -1,8 +1,9 @@
 import { create } from 'zustand'
 import { has, type Theme } from '../app/config'
+import { isPhoneWidth } from '../app/layout'
 import { getLang, isLang, setLang as applyLang, type Lang } from '../i18n'
-import { SITES, hasSite } from '../data/sites'
-import { HOME_AZIMUTH, INDOOR, OVERVIEW, cam, flyTo, overviewZoom, panelShift } from '../scene/camera'
+import { SITES, SITE_ORDER, hasSite } from '../data/sites'
+import { HOME_AZIMUTH, INDOOR, cam, flyTo, overviewFrame, panelShift, siteFrame } from '../scene/camera'
 import { HALLS } from '../scene/interior/plan'
 import type { Quality } from '../scene/quality'
 import { isMoving, poseOf, siteOf, type Pose } from '../sim/view'
@@ -120,6 +121,12 @@ function leaveHall() {
   cam.gaz = cam.az = outdoors.az
   outdoors = null
 }
+/** Heads for a site's home view, on this screen. */
+function flyHome(id: SiteId) {
+  const f = siteFrame(SITES[id], world.docks.filter((d) => d.siteId === id))
+  flyTo(f.x, f.z, f.zoom, f.az)
+}
+
 const same = (a: EntityRef | null, b: EntityRef | null) => a?.kind === b?.kind && a?.id === b?.id
 
 /** Zoom used when the camera closes in on a single object. */
@@ -163,6 +170,8 @@ export const useStore = create<UIState>((set, get) => ({
       // Something in this building is looked at from where we stand; anything else means stepping out.
       if (site === inside) {
         set({ selection: ref, follow: false })
+        // A phone's sheet opens over the lower half: the hall moves up above it, as the Centre button would.
+        if (fly && isPhoneWidth(window.innerWidth)) get().focusSelection()
         return
       }
       leaveHall()
@@ -185,13 +194,12 @@ export const useStore = create<UIState>((set, get) => ({
 
   goToSite: (id) => {
     if (!hasSite(id)) return
-    const s = SITES[id]
     if (get().inside) {
       leaveHall()
       set({ inside: null })
     }
     cam.follow = null
-    flyTo(s.origin[0] + s.focus[0], s.origin[1] + s.focus[1], s.zoom, HOME_AZIMUTH + (s.turn ?? 0))
+    flyHome(id)
     set({ activeSite: id, overview: false, selection: null, follow: false })
   },
 
@@ -205,7 +213,8 @@ export const useStore = create<UIState>((set, get) => ({
       set({ inside: null })
     }
     cam.follow = null
-    flyTo(OVERVIEW.x, OVERVIEW.z, overviewZoom(), HOME_AZIMUTH)
+    const frame = overviewFrame(SITE_ORDER.map((id) => SITES[id]))
+    flyTo(frame.x, frame.z, frame.zoom, frame.az)
     set({ overview: true, selection: null, follow: false })
   },
 
@@ -323,10 +332,7 @@ export const useStore = create<UIState>((set, get) => ({
       const [dx, dz] = panelShift(zoom)
       flyTo(pose.x + dx, pose.z + dz, zoom)
     }
-    else {
-      const s = SITES[activeSite]
-      flyTo(s.origin[0] + s.focus[0], s.origin[1] + s.focus[1], s.zoom, HOME_AZIMUTH + (s.turn ?? 0))
-    }
+    else flyHome(activeSite)
   },
 
   bump: () => set((s) => ({ tick: s.tick + 1 })),

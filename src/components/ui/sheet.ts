@@ -25,6 +25,14 @@ export function swipeTo(dy: number): boolean | null {
   return dy < 0
 }
 
+/**
+ * Further than this (px), a drag down on the open sheet's content that began
+ * with it scrolled to the top collapses the sheet: there is nothing above to scroll to.
+ */
+export const PULL = 48
+
+export const pulledClosed = (dy: number) => dy > PULL
+
 /** A tab of the sheet tapped: another one switches to it and opens; the current one opens or collapses. */
 export function tapTab(open: boolean, current: boolean): boolean {
   return current ? !open : true

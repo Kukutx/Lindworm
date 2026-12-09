@@ -1,4 +1,4 @@
-import { isPhoneWidth, phoneLift, uiScale } from '../app/layout'
+import { PHONE_PEEK, PHONE_TOP, isPhoneWidth, phoneLift, uiScale } from '../app/layout'
 import type { EntityRef } from '../types'
 
 /** Isometric rig constants. Elevation is fixed so the scene can never flip. */
@@ -23,6 +23,69 @@ export function overviewZoom() {
   const w = window.innerWidth
   const h = window.innerHeight
   return Math.min(w / 400, (h * 0.74) / 250) / cam.scale
+}
+
+/**
+ * On a phone: where to look from and how close, so that `points` (x, z and
+ * height, in metres) fill the strip between the top panels and the collapsed
+ * sheet. `room` px stay clear across and up the strip; `low` px move the
+ * middle down from the strip's own; no closer than `most` px per metre.
+ */
+function fitPhone(points: readonly (readonly number[])[], az: number, room: { across: number; up: number }, low: number, most: number) {
+  const w = window.innerWidth
+  const h = window.innerHeight
+  const [sin, cos] = [Math.sin(az), Math.cos(az)]
+  // Each point in metres along the screen: across it, and down it (height lifts it).
+  const across = points.map(([x, z]) => x * cos - z * sin)
+  const down = points.map(([x, z, y]) => (x * sin + z * cos) * Math.sin(ELEVATION) - y * Math.cos(ELEVATION))
+  const span = (v: number[]) => Math.max(1, Math.max(...v) - Math.min(...v))
+  const mid = (v: number[]) => (Math.max(...v) + Math.min(...v)) / 2
+  const px = Math.max(0.3, Math.min((w - room.across) / span(across), (h - PHONE_TOP - PHONE_PEEK - room.up) / span(down), most))
+  const below = (PHONE_TOP + h - PHONE_PEEK) / 2 + low - h / 2
+  const a = mid(across)
+  const t = (mid(down) - below / px) / Math.sin(ELEVATION)
+  return { x: a * cos + t * sin, z: -a * sin + t * cos, zoom: px / frameScale(w, h), az }
+}
+
+/**
+ * Where the network overview looks from, and how close. A phone has no side
+ * panels: there it is framed from where the sites' names are, as close as
+ * leaves the names room (they stand above their anchors, about 200 px wide),
+ * however many sites there are and wherever they stand.
+ */
+export function overviewFrame(sites: readonly { origin: readonly number[]; labelAt: readonly number[] }[]) {
+  if (!isPhoneWidth(window.innerWidth) || !sites.length) return { x: OVERVIEW.x, z: OVERVIEW.z, zoom: overviewZoom(), az: HOME_AZIMUTH }
+  const names = sites.map((s) => [s.origin[0] + s.labelAt[0], s.origin[1] + s.labelAt[2], s.labelAt[1]])
+  // A single site is not zoomed in on as if it were the network.
+  return fitPhone(names, HOME_AZIMUTH, { across: 200, up: 80 }, 20, window.innerWidth / 120)
+}
+
+interface Framed {
+  origin: readonly number[]
+  focus: readonly number[]
+  zoom: number
+  turn?: number
+  bounds: { c: readonly number[]; s: readonly number[] }
+}
+
+/** Half a parked truck's length and its height, in metres, for framing its bay. */
+const TRUCK = { half: 7.5, high: 4 }
+
+/**
+ * A site's home view. The desktop's is set by hand, leaving room for its side
+ * panels; a phone frames the building and the trucks at its bays, wherever
+ * they are, and comes no closer than the desktop does.
+ */
+export function siteFrame(site: Framed, bays: readonly { x: number; z: number; heading: number }[]) {
+  const az = HOME_AZIMUTH + (site.turn ?? 0)
+  const w = window.innerWidth
+  const h = window.innerHeight
+  if (!isPhoneWidth(w)) return { x: site.origin[0] + site.focus[0], z: site.origin[1] + site.focus[1], zoom: site.zoom, az }
+  const { c, s } = site.bounds
+  const points: number[][] = []
+  for (const dx of [-1, 1]) for (const dz of [-1, 1]) for (const y of [0, c[1] + s[1] / 2]) points.push([site.origin[0] + c[0] + (dx * s[0]) / 2, site.origin[1] + c[2] + (dz * s[2]) / 2, y])
+  for (const b of bays) for (const end of [-1, 1]) points.push([b.x + end * TRUCK.half * Math.sin(b.heading), b.z + end * TRUCK.half * Math.cos(b.heading), TRUCK.high])
+  return fitPhone(points, az, { across: 32, up: 32 }, 0, site.zoom * frameScale(w, h))
 }
 
 /** Framing is tuned for 1440 x 900; tall, narrow views borrow some height. See `cam.scale`. */
