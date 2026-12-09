@@ -3,7 +3,7 @@ import { Archive as Package, Box, Check, ChevronRight, FileText, Truck as TruckI
 import { CARRIERS } from '../../data/catalog'
 import { SITE_ORDER } from '../../data/sites'
 import { t } from '../../i18n'
-import { dockTruck, fmtClock, primaryTruck, truckMinutesLeft, truckProgressLine, truckStatus } from '../../sim/view'
+import { dockTruck, fmtClock, primaryTruck, truckMinutesLeft, truckProgress, truckStatus } from '../../sim/view'
 import { findDock, findForklift, findTruck, world } from '../../sim/world'
 import { useStore, useTick } from '../../store/useStore'
 import type { EntityRef, SiteId, Truck } from '../../types'
@@ -105,6 +105,7 @@ export function ShipmentTracker() {
   const overview = useStore((s) => s.overview)
   const select = useStore((s) => s.select)
   const truck = truckFor(selection, overview ? SITE_ORDER : [active])
+  const progress = truck && truckProgress(truck)
 
   return (
     <motion.div
@@ -126,7 +127,7 @@ export function ShipmentTracker() {
         {truck ? <Rail steps={stepsFor(truck)} /> : <div className="grid flex-1 place-items-center text-[11.5px] text-mute">{overview ? t('No active shipments') : t('No active shipments at this site')}</div>}
       </div>
 
-      {truck && (
+      {truck && progress && (
         <button
           className="flex w-[256px] shrink-0 items-center gap-[10px] rounded-[12px] bg-brand-50 px-[12px] text-left transition-colors hover:bg-brand-100 @max-[930px]:hidden"
           onClick={() => select({ kind: 'truck', id: truck.id })}
@@ -135,10 +136,13 @@ export function ShipmentTracker() {
           <span className="min-w-0 flex-1 leading-none">
             <span className="block text-[12.5px] font-bold text-ink">#{truck.shipmentId}</span>
             <span className="mt-[5px] block truncate text-[11px] text-ink-2">{t('To: {dest}', { dest: world.shipments[truck.shipmentId]?.destination ?? '' })}</span>
-            <Chip tone={truckStatus(truck).tone} className="mt-[6px] h-[18px] !px-[7px] text-[10.5px]">
-              {truckStatus(truck).label}
-            </Chip>
-            <span className="tnum mt-[6px] block truncate text-[11px] text-ink-2">{truckProgressLine(truck)}</span>
+            <span className="mt-[6px] flex items-center gap-[6px]">
+              <Chip tone={truckStatus(truck).tone} className="h-[18px] shrink-0 !px-[7px] text-[10.5px]">
+                {truckStatus(truck).label}
+              </Chip>
+              {progress.when && <span className="tnum truncate text-[11px] text-ink-2">{progress.when}</span>}
+            </span>
+            <span className="tnum mt-[6px] block truncate text-[11px] text-ink-2">{progress.where}</span>
           </span>
           <ChevronRight size={15} strokeWidth={2.3} className="shrink-0 text-ink-2" />
         </button>

@@ -86,6 +86,18 @@ describe('what the panels claim', () => {
     }
   })
 
+  it('keeps the minutes left whole on the shipment card, beside the state', async () => {
+    const { ShipmentTracker } = await import('./ShipmentTracker')
+    const { truckMinutesLeft } = await import('../../sim/view')
+    const { world, draw } = ctx
+    const truck = world.trucks.find((t) => t.phase === 'working' && t.done < t.total)!
+    const html = draw(ShipmentTracker)
+    const left = `${truckMinutesLeft(truck)} min left`
+    // Its own element, not the tail of a line that is cut off.
+    expect(html).toMatch(new RegExp(`<span class="[^"]*">${left}</span>`))
+    expect(html).toContain(`>${truck.siteId} · `)
+  })
+
   it('calls the built-in simulation a demo, and only a backend live', async () => {
     const { SimClock } = await import('./SimClock')
     const demo = ctx.draw(SimClock)

@@ -18,6 +18,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   its bays, and the tracker follows the network's most active shipment.
 - A truck reversing into its bay reads "Docking" on the bay as on the truck (the bay said "Arriving"), and
   the lists' last column keeps to times and progress instead of repeating "docking" or "leaving".
+- The shipment card no longer cuts off the minutes left: they sit beside the truck's state, and the line
+  below says where the truck is or when it arrives.
 
 ## [0.1.1] - 2026-12-09
 

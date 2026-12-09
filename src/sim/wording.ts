@@ -72,12 +72,12 @@ export const truckCargo = (tr: Truck) => {
   return `${pallets(onBoard, tr.capacity)} · ${kg >= 1000 ? `${(kg / 1000).toFixed(1)} t` : `${kg} kg`}`
 }
 
-/** Bottom line of the shipment card: where the truck is and how long it has to go. */
-export function truckProgressLine(tr: Truck) {
+/** The shipment card's figures: how long the truck has to go (beside its state) and where it is. */
+export function truckProgress(tr: Truck): { when: string; where: string } {
   const n = truckMinutesLeft(tr)
-  if (tr.phase === 'working') return `${tr.siteId} · ${dockLabel(tr)} · ${tr.done >= tr.total ? t('ready') : t('{n} min left', { n })}`
-  if (tr.phase === 'departing') return t('Left {site} · {time}', { site: tr.siteId, time: fmtClock(world.clock) })
-  return t('Arriving {time} · {n} min', { time: fmtClock(world.clock + n), n })
+  if (tr.phase === 'working') return { when: tr.done >= tr.total ? t('ready') : t('{n} min left', { n }), where: `${tr.siteId} · ${dockLabel(tr)}` }
+  if (tr.phase === 'departing') return { when: '', where: t('Left {site} · {time}', { site: tr.siteId, time: fmtClock(world.clock) }) }
+  return { when: t('{n} min', { n }), where: t('Arriving {time}', { time: fmtClock(world.clock + n) }) }
 }
 
 /* ---------------------------------------------------------------- */

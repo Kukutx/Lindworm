@@ -191,7 +191,7 @@ export const zh: Record<string, string> = {
   ready: '已就绪',
   '{n} min left': '剩余 {n} 分钟',
   'Left {site} · {time}': '已离开 {site} · {time}',
-  'Arriving {time} · {n} min': '预计 {time} 到达 · {n} 分钟',
+  'Arriving {time}': '预计 {time} 到达',
 
   // 叉车
   'Forklift · {site}': '叉车 · {site}',
