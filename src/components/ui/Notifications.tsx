@@ -9,10 +9,11 @@ import { useStore, useTick } from '../../store/useStore'
 import { cx } from './cx'
 
 const DOT = { green: '#22a559', blue: '#2f5cea', amber: '#e08a1e' }
-const SEVERITY: Record<Severity, { color: string; label: () => string }> = {
-  critical: { color: '#e04848', label: () => t('Critical') },
-  warning: { color: '#e08a1e', label: () => t('Warning') },
-  info: { color: '#6f7890', label: () => t('Notice') },
+/** `color` marks the dot; `ink` is the same tone dark enough to read as text in the theme. */
+const SEVERITY: Record<Severity, { color: string; ink: string; label: () => string }> = {
+  critical: { color: '#e04848', ink: 'var(--color-bad-ink)', label: () => t('Critical') },
+  warning: { color: '#e08a1e', ink: 'var(--color-warn-ink)', label: () => t('Warning') },
+  info: { color: '#6f7890', ink: 'var(--color-mute)', label: () => t('Notice') },
 }
 
 type Tab = 'alerts' | 'activity'
@@ -109,7 +110,7 @@ export function Notifications() {
                       <span className="min-w-0 flex-1">
                         <span className="block text-[11.5px] leading-[15px] text-ink">{alertText(a)}</span>
                         <span className="tnum mt-[1px] block text-[10px] leading-[13px] text-mute">
-                          <span style={{ color: SEVERITY[a.severity].color }} className="font-semibold">
+                          <span style={{ color: SEVERITY[a.severity].ink }} className="font-semibold">
                             {SEVERITY[a.severity].label()}
                           </span>
                           {' · '}

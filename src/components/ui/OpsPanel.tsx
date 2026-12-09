@@ -86,7 +86,7 @@ export function OpsPanel() {
               className={cx('flex h-[24px] items-center gap-[5px] rounded-[7px] px-[8px] text-[11.5px] font-semibold transition-all', tab === item.key ? 'bg-raised text-ink shadow-seg' : 'text-ink-2 hover:text-ink')}
             >
               {item.label}
-              {item.count && <span className={cx('tnum text-[10.5px] font-semibold', tab === item.key ? 'text-brand' : 'text-mute')}>{item.count}</span>}
+              {item.count && <span className={cx('tnum text-[10.5px] font-semibold', tab === item.key ? 'text-brand-ink' : 'text-mute')}>{item.count}</span>}
             </button>
           ))}
         </div>

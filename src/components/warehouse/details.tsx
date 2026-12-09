@@ -50,7 +50,7 @@ function Header({ thumb, eyebrow, title, sub, follow, closable = true }: { thumb
     <div className="flex items-start gap-[10px] border-b border-line pb-[11px]">
       <Thumb k={thumb} size={42} />
       <div className="min-w-0 flex-1 pt-[1px] leading-none">
-        <div className="truncate text-[9.5px] font-bold tracking-[0.07em] text-brand uppercase">{eyebrow}</div>
+        <div className="truncate text-[9.5px] font-bold tracking-[0.07em] text-brand-ink uppercase">{eyebrow}</div>
         <div className="mt-[4px] truncate text-[15px] font-bold tracking-[-0.01em] text-ink">{title}</div>
         <div className="tnum mt-[4px] truncate text-[11px] text-mute">{sub}</div>
       </div>
@@ -141,7 +141,7 @@ function Action({ children, onClick, primary }: { children: ReactNode; onClick: 
 function Link({ to, children }: { to: EntityRef; children: ReactNode }) {
   const select = useStore((s) => s.select)
   return (
-    <button className="font-semibold text-brand hover:underline" onClick={() => select(to)}>
+    <button className="font-semibold text-brand-ink hover:underline" onClick={() => select(to)}>
       {children}
     </button>
   )
@@ -260,7 +260,7 @@ export function NetworkDetail() {
       <div className="flex items-start gap-[10px] border-b border-line pb-[11px]">
         <span className="grid h-[42px] w-[42px] shrink-0 place-items-center rounded-[11px] bg-[#303a55] text-[11px] font-bold tracking-[0.04em] text-white">ALL</span>
         <div className="min-w-0 flex-1 pt-[1px] leading-none">
-          <div className="truncate text-[9.5px] font-bold tracking-[0.07em] text-brand uppercase">{t('Network · {n} sites', { n: all.length })}</div>
+          <div className="truncate text-[9.5px] font-bold tracking-[0.07em] text-brand-ink uppercase">{t('Network · {n} sites', { n: all.length })}</div>
           <div className="mt-[4px] truncate text-[15px] font-bold tracking-[-0.01em] text-ink">{t('Network overview')}</div>
           <div className="mt-[4px] truncate text-[11px] text-mute">{t('Northern New Jersey · click a site to open it')}</div>
         </div>

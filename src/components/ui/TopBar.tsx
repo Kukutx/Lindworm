@@ -61,7 +61,7 @@ function LangToggle() {
         <button
           key={code}
           onClick={() => setLang(code)}
-          className={cx('h-[24px] rounded-full px-[8px] text-[10.5px] font-semibold transition-colors', lang === code ? 'bg-raised text-brand shadow-seg' : 'text-ink-2 hover:text-ink')}
+          className={cx('h-[24px] rounded-full px-[8px] text-[10.5px] font-semibold transition-colors', lang === code ? 'bg-raised text-brand-ink shadow-seg' : 'text-ink-2 hover:text-ink')}
         >
           {label}
         </button>
@@ -307,7 +307,7 @@ export function SearchResults({ q, hits, cursor, onChoose, onCursor }: { q: stri
         }}
         onPointerEnter={() => onCursor(i)}
       >
-        <span className="w-[58px] text-[9.5px] font-bold tracking-[0.07em] text-brand uppercase">{kindLabel(h.ref.kind)}</span>
+        <span className="w-[58px] text-[9.5px] font-bold tracking-[0.07em] text-brand-ink uppercase">{kindLabel(h.ref.kind)}</span>
         <span className="text-[12px] font-semibold text-ink">{h.code}</span>
         <span className="truncate text-[11.5px] text-mute">{h.text}</span>
       </button>

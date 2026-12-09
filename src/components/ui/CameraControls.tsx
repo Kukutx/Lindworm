@@ -16,7 +16,7 @@ function Btn({ title, onClick, active, disabled, children }: { title: string; on
       aria-pressed={active}
       disabled={disabled}
       onClick={onClick}
-      className={cx('grid h-[31px] w-full place-items-center rounded-[9px] hover:bg-seg active:bg-track disabled:pointer-events-none disabled:opacity-35', active ? 'text-brand' : 'text-ink')}
+      className={cx('grid h-[31px] w-full place-items-center rounded-[9px] hover:bg-seg active:bg-track disabled:pointer-events-none disabled:opacity-35', active ? 'text-brand-ink' : 'text-ink')}
     >
       {children}
     </button>

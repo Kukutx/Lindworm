@@ -57,7 +57,7 @@ export function SimClock() {
             title={paused ? t('Resume (Space)') : t('Pause (Space)')}
             aria-label={paused ? t('Resume') : t('Pause')}
             onClick={() => setSpeed(paused ? 1 : 0)}
-            className={cx('grid h-[24px] w-[26px] place-items-center rounded-full transition-colors', paused ? 'bg-raised text-brand shadow-seg' : 'text-ink-2 hover:text-ink')}
+            className={cx('grid h-[24px] w-[26px] place-items-center rounded-full transition-colors', paused ? 'bg-raised text-brand-ink shadow-seg' : 'text-ink-2 hover:text-ink')}
           >
             {paused ? <Play size={11} strokeWidth={2.6} fill="currentColor" /> : <Pause size={11} strokeWidth={2.6} fill="currentColor" />}
           </button>
@@ -66,7 +66,7 @@ export function SimClock() {
               key={r}
               title={t('{n}× speed', { n: r })}
               onClick={() => setSpeed(r)}
-              className={cx('tnum h-[24px] rounded-full px-[7px] text-[10.5px] font-semibold transition-colors', speed === r ? 'bg-raised text-brand shadow-seg' : 'text-ink-2 hover:text-ink')}
+              className={cx('tnum h-[24px] rounded-full px-[7px] text-[10.5px] font-semibold transition-colors', speed === r ? 'bg-raised text-brand-ink shadow-seg' : 'text-ink-2 hover:text-ink')}
             >
               {r}×
             </button>
