@@ -70,6 +70,22 @@ describe('what the panels claim', () => {
     expect(draw(OpsPanel).match(/absolute bottom-0[^>]*>WH-\d+</g)).toBeNull()
   })
 
+  it('gives a truck reversing in the same word on its bay as on itself, and does not repeat it', async () => {
+    const { dockStatus, truckStatus } = await import('../../sim/view')
+    const { OpsPanel } = await import('./OpsPanel')
+    const { world, useStore, draw } = ctx
+    const dock = world.docks.find((d) => d.siteId === useStore.getState().activeSite && d.truckId)!
+    const truck = world.trucks.find((t) => t.id === dock.truckId)!
+    truck.phase = 'docking'
+    expect(dockStatus(dock).label).toBe(truckStatus(truck).label)
+    for (const tab of ['docks', 'trucks'] as const) {
+      Object.assign(useStore.getInitialState(), { tab })
+      const html = draw(OpsPanel)
+      expect(html.split(truckStatus(truck).label).length - 1).toBe(1)
+      expect(html.toLowerCase().split('docking').length - 1).toBe(1)
+    }
+  })
+
   it('calls the built-in simulation a demo, and only a backend live', async () => {
     const { SimClock } = await import('./SimClock')
     const demo = ctx.draw(SimClock)

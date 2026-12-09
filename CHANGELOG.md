@@ -16,6 +16,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The network overview no longer shows the last opened site in the operations panel and the shipment
   tracker: the panel lists the bays, forklifts and trucks of every site, the timeline names each site above
   its bays, and the tracker follows the network's most active shipment.
+- A truck reversing into its bay reads "Docking" on the bay as on the truck (the bay said "Arriving"), and
+  the lists' last column keeps to times and progress instead of repeating "docking" or "leaving".
 
 ## [0.1.1] - 2026-12-09
 

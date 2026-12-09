@@ -94,7 +94,8 @@ export function dockStatus(d: Dock): Status {
   const tr = dockTruck(d)
   if (!tr) return { label: t('Available'), tone: 'grey' }
   if (tr.phase === 'working') return truckStatus(tr)
-  if (tr.phase === 'docking') return { label: t('Arriving'), tone: 'blue' }
+  // The truck's own word for this phase, so the bay and the truck say the same.
+  if (tr.phase === 'docking') return { label: t('Docking'), tone: 'blue' }
   return { label: t('Booked'), tone: 'blue' }
 }
 

@@ -115,7 +115,7 @@ export function OpsPanel() {
                   head={d.label}
                   sub={d.siteId}
                   status={dockStatus(d)}
-                  tail={!tr ? null : tr.phase === 'working' ? <Progress value={tr.done / tr.total} text={`${tr.done}/${tr.total}`} /> : tr.phase === 'docking' ? t('docking') : minutes(tr)}
+                  tail={!tr || tr.phase === 'docking' ? null : tr.phase === 'working' ? <Progress value={tr.done / tr.total} text={`${tr.done}/${tr.total}`} /> : minutes(tr)}
                 >
                   {tr ? (
                     <>
@@ -152,7 +152,8 @@ export function OpsPanel() {
                 sub={CARRIERS[tr.carrier].name}
                 status={truckStatus(tr)}
                 tail={
-                  tr.phase === 'working' ? <Progress value={tr.done / tr.total} text={`${tr.done}/${tr.total}`} /> : tr.phase === 'docking' ? t('docking') : tr.phase === 'departing' ? t('leaving') : minutes(tr)
+                  // The chip names the state; this column holds a measure, and docking or leaving has none.
+                  tr.phase === 'working' ? <Progress value={tr.done / tr.total} text={`${tr.done}/${tr.total}`} /> : tr.phase === 'docking' || tr.phase === 'departing' ? null : minutes(tr)
                 }
               >
                 <Dot color={CARRIERS[tr.carrier].color} />
