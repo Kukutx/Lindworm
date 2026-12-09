@@ -90,7 +90,8 @@ function SiteChip({ id, big }: { id: SiteId | 'ALL'; big?: boolean }) {
   const color = id === 'ALL' ? '#303a55' : SITES[id].accent
   return (
     <span
-      className={cx('grid shrink-0 place-items-center rounded-[8px] font-bold tracking-[0.01em] text-white', big ? 'h-[32px] w-[38px] text-[10.5px]' : 'h-[26px] w-[38px] text-[10.5px]')}
+      // At least the width of "WH-01"; a longer id widens it rather than wrapping.
+      className={cx('grid min-w-[38px] shrink-0 place-items-center rounded-[8px] px-[4px] font-bold tracking-[0.01em] whitespace-nowrap text-white', big ? 'h-[32px] text-[10.5px]' : 'h-[26px] text-[10.5px]')}
       style={{ background: `linear-gradient(160deg, ${color}, ${color}dd)`, boxShadow: `0 2px 6px -2px ${color}99` }}
     >
       {id}
@@ -119,7 +120,7 @@ function SiteSelector() {
 
   return (
     <div ref={ref} className="relative">
-      <div className={cx('flex h-[42px] w-[248px] items-stretch rounded-[12px] border bg-card transition-colors', open ? 'border-brand/50 shadow-[0_0_0_3px_rgb(47_92_234/0.12)]' : 'border-line-2')}>
+      <div className={cx('flex h-[42px] w-[272px] items-stretch rounded-[12px] border bg-card transition-colors', open ? 'border-brand/50 shadow-[0_0_0_3px_rgb(47_92_234/0.12)]' : 'border-line-2')}>
         <button className="flex min-w-0 flex-1 items-center gap-[9px] rounded-l-[12px] pr-2 pl-[6px] text-left hover:bg-hover" onClick={() => (overview ? goOverview() : goToSite(active))}>
           <SiteChip id={overview ? 'ALL' : active} />
           <span className="min-w-0 flex-1 leading-tight">

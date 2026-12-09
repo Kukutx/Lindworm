@@ -20,6 +20,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   the lists' last column keeps to times and progress instead of repeating "docking" or "leaving".
 - The shipment card no longer cuts off the minutes left: they sit beside the truck's state, and the line
   below says where the truck is or when it arrives.
+- A site code no longer breaks over two lines in the site picker and the overview's site list: the badge
+  grows with a longer code, and the picker is wide enough for every built-in site's name.
 
 ## [0.1.1] - 2026-12-09
 

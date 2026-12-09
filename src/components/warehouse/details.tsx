@@ -290,7 +290,7 @@ export function NetworkDetail() {
           onPointerEnter={() => setHover({ kind: 'site', id: s.site.id })}
           onPointerLeave={() => setHover(null)}
         >
-          <span className="grid h-[22px] w-[36px] shrink-0 place-items-center rounded-[7px] text-[9.5px] font-bold text-white" style={{ background: s.site.accent }}>
+          <span className="grid h-[22px] min-w-[36px] shrink-0 place-items-center rounded-[7px] px-[3px] text-[9.5px] font-bold whitespace-nowrap text-white" style={{ background: s.site.accent }}>
             {s.site.id}
           </span>
           <span className="min-w-0 flex-1 leading-none">
