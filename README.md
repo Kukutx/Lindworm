@@ -81,9 +81,11 @@ What the view does for itself:
 - **It says what is wrong.** A browser without WebGL gets an explanation instead of a blank rectangle. A
   scene that fails is replaced by a notice with a "Try again" button. A lost graphics context is covered with
   "Restoring the 3D view…" and picked up again when the browser restores it.
-- **It respects reduced motion and the keyboard.** With the system's reduced-motion setting on, the camera
-  cuts instead of gliding, panels and pulses do not animate, and the tour does not drift. Keyboard focus is
-  always visible, and `?` lists the shortcuts.
+- **It respects reduced motion, the keyboard and contrast.** With the system's reduced-motion setting on, the
+  camera cuts instead of gliding, panels and pulses do not animate, lights in the scene stay lit instead of
+  flashing, pins do not bob, and the tour does not drift. Keyboard focus is always visible, and `?` opens a
+  list of the shortcuts that keeps focus inside it until it is closed. Text reads at 4.5:1 or better in both
+  themes (WCAG AA), checked by a test against the stylesheet.
 
 ## Quick start
 
@@ -173,6 +175,10 @@ passed with `--build-arg`. A deployment config can be mounted at `/app/dist/ware
 who may put the app in a frame, pass a CSP source list at run time:
 `docker run -e FRAME_ANCESTORS="'self' https://erp.example.com" -p 8787:8787 waretrack`. The image does not
 contain the MCP server.
+
+Outside a container the server listens on this machine only. The image has to listen on every interface of
+the container, so `-p 8787:8787` also publishes it to the network; use `-p 127.0.0.1:8787:8787` to keep it on
+your machine.
 
 ## Configure it
 
@@ -308,10 +314,16 @@ A sketch of an assistant loop, the tool tables and the MCP details are in
 | `npm run check` | Type-check, lint, test and build, in that order |
 | `npm run preview` | Serve the built app with Vite's preview server (no API) |
 
-The standalone server takes `--port` (or `PORT`, default 8787), `--static` (or `STATIC_DIR`),
+The standalone server takes `--port` (or `PORT`, default 8787), `--host` (or `WARETRACK_HOST`, default
+`127.0.0.1`, so only this machine can reach it; `0.0.0.0` lets other machines in), `--allowed-hosts` (or
+`ALLOWED_HOSTS`, names it answers to besides `localhost` and IP addresses, such as its public name behind a
+proxy),
+`--static` (or `STATIC_DIR`),
 `--frame-ancestors` (or `FRAME_ANCESTORS`, a CSP source list naming who may frame the app; not sent by
-default) and `CORS_ORIGIN` (default `*`). The MCP server takes `--api` (or `WARETRACK_API`, default
-`http://localhost:8787/api/v1`) and `--read-only` (or `WARETRACK_READ_ONLY=1`).
+default) and `CORS_ORIGIN` (default `*`: pages anywhere may read the API; or a list of origins, which may
+also send commands). Commands from a page on another origin are refused unless that origin is listed. The
+MCP server takes `--api` (or `WARETRACK_API`, default `http://localhost:8787/api/v1`) and `--read-only` (or
+`WARETRACK_READ_ONLY=1`).
 
 ## Project layout
 
@@ -358,9 +370,8 @@ docs/             architecture, integration, extending, performance, OpenAPI des
 
 ## Status
 
-Version 0.1.0, with the module packaging (configuration, SDK, tools, MCP server, extension points) not yet
-released; see [CHANGELOG.md](CHANGELOG.md). The view works end to end in demo mode and against the reference backend. What
-it is not, yet:
+Version 0.1.1; see [CHANGELOG.md](CHANGELOG.md). The view works end to end in demo mode and against the
+reference backend. What it is not, yet:
 
 - The reference backend is a simulation. It has no authentication, no persistence and no real data.
 - The build knows five sites. A deployment can rename them and switch some off, but it cannot add, move or

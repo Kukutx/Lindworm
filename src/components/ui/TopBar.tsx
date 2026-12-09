@@ -33,15 +33,15 @@ export function TopBar() {
         {has('account') && config.user && (
           <>
             <span className="mx-[14px] h-7 w-px bg-line" />
-            <button className="flex items-center gap-[10px] rounded-xl py-1 pr-1 pl-1 text-left hover:bg-hover">
+            {/* Who is signed in, shown, not a menu: there is nothing behind it to open. */}
+            <div className="flex items-center gap-[10px] py-1 pr-1 pl-1">
               <Avatar size={36} />
               <span className="w-[118px] leading-tight @max-[1240px]:hidden">
                 <span className="block truncate text-[13px] font-semibold text-ink">{config.user.name}</span>
                 {/* The built-in role is ours to translate; a deployment's own is shown as given. */}
                 {config.user.role && <span className="block truncate text-[11px] text-mute">{config.user.role === 'Operations Manager' ? t('Operations Manager') : config.user.role}</span>}
               </span>
-              <ChevronDown size={15} strokeWidth={2.2} className="text-ink-2" />
-            </button>
+            </div>
           </>
         )}
       </div>
@@ -61,7 +61,7 @@ function LangToggle() {
         <button
           key={code}
           onClick={() => setLang(code)}
-          className={cx('h-[24px] rounded-full px-[8px] text-[10.5px] font-semibold transition-colors', lang === code ? 'bg-raised text-brand shadow-seg' : 'text-ink-2 hover:text-ink')}
+          className={cx('h-[24px] rounded-full px-[8px] text-[10.5px] font-semibold transition-colors', lang === code ? 'bg-raised text-brand-ink shadow-seg' : 'text-ink-2 hover:text-ink')}
         >
           {label}
         </button>
@@ -272,7 +272,7 @@ function GlobalSearch() {
         <kbd className="grid h-[20px] w-[20px] place-items-center rounded-[6px] border border-line-2 font-sans text-[11px] text-mute">/</kbd>
       </label>
       <AnimatePresence>
-        {focus && hits.length > 0 && (
+        {focus && q.trim() !== '' && (
           <motion.ul
             initial={{ opacity: 0, y: -4 }}
             animate={{ opacity: 1, y: 0 }}
@@ -280,25 +280,37 @@ function GlobalSearch() {
             transition={{ duration: 0.14 }}
             className="absolute top-[46px] left-0 w-[405px] rounded-[14px] pop p-[5px] shadow-pop backdrop-blur-xl"
           >
-            {hits.map((h, i) => (
-              <li key={`${h.ref.kind}:${h.ref.id}`}>
-                <button
-                  className={cx('flex h-[34px] w-full items-center gap-[10px] rounded-[9px] px-[9px] text-left', i === cursor ? 'bg-brand-50' : 'hover:bg-hover')}
-                  onPointerDown={(e) => {
-                    e.preventDefault()
-                    choose(h)
-                  }}
-                  onPointerEnter={() => setCursor(i)}
-                >
-                  <span className="w-[58px] text-[9.5px] font-bold tracking-[0.07em] text-brand uppercase">{kindLabel(h.ref.kind)}</span>
-                  <span className="text-[12px] font-semibold text-ink">{h.code}</span>
-                  <span className="truncate text-[11.5px] text-mute">{h.text}</span>
-                </button>
-              </li>
-            ))}
+            <SearchResults q={q} hits={hits} cursor={cursor} onChoose={choose} onCursor={setCursor} />
           </motion.ul>
         )}
       </AnimatePresence>
     </div>
   )
+}
+
+/** The rows under the search box, or a line saying nothing matched. */
+export function SearchResults({ q, hits, cursor, onChoose, onCursor }: { q: string; hits: Hit[]; cursor: number; onChoose: (hit: Hit) => void; onCursor: (i: number) => void }) {
+  if (!hits.length) {
+    return (
+      <li role="status" className="flex h-[34px] items-center px-[9px] text-[11.5px] text-mute">
+        {t('No results for “{q}”', { q: q.trim() })}
+      </li>
+    )
+  }
+  return hits.map((h, i) => (
+    <li key={`${h.ref.kind}:${h.ref.id}`}>
+      <button
+        className={cx('flex h-[34px] w-full items-center gap-[10px] rounded-[9px] px-[9px] text-left', i === cursor ? 'bg-brand-50' : 'hover:bg-hover')}
+        onPointerDown={(e) => {
+          e.preventDefault()
+          onChoose(h)
+        }}
+        onPointerEnter={() => onCursor(i)}
+      >
+        <span className="w-[58px] text-[9.5px] font-bold tracking-[0.07em] text-brand-ink uppercase">{kindLabel(h.ref.kind)}</span>
+        <span className="text-[12px] font-semibold text-ink">{h.code}</span>
+        <span className="truncate text-[11.5px] text-mute">{h.text}</span>
+      </button>
+    </li>
+  ))
 }

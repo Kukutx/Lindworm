@@ -79,6 +79,7 @@ const forkliftState = (f: Forklift): ForkliftState => ({
   status: f.resting ? 'resting' : f.truckId ? 'working' : 'charging',
   truckId: f.truckId,
   operator: f.operator,
+  siteId: f.siteId,
 })
 
 const chargerState = (c: Charger): ChargerState => ({ id: c.id, sessionsToday: c.sessionsToday, energyToday: Math.round(c.energyToday * 10) / 10 })

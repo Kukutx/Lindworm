@@ -13,7 +13,7 @@ import type { CarrierId, EntityRef, ProductKey, SiteId } from '../types'
  *   GET  /api/v1/snapshot   → Snapshot           full state, sent on connect and after a reconnect
  *   GET  /api/v1/stream     → SSE of Message      one JSON message per `data:` line
  *   POST /api/v1/commands   ← Command            operator actions → CommandResult (200 accepted,
- *                                                400/403/404/409 rejected); the change arrives on the stream
+ *                                                400/403/404/409/413/415 rejected); the change arrives on the stream
  *
  * Every message is a whole entity ("here is truck X as it stands now"), never
  * a field-level diff, so messages are idempotent and may be replayed or
@@ -75,6 +75,8 @@ export interface ForkliftState {
   /** The truck it is serving while `working`. */
   truckId: string | null
   operator?: string
+  /** Optional: the site it works at. With it, a summary of one site can list that site's idle forklifts too. */
+  siteId?: string
 }
 
 export interface ChargerState {
@@ -179,6 +181,13 @@ export type RejectReason = 'not_found' | 'invalid_state' | 'invalid' | 'forbidde
  * (closing a closed bay) is accepted, so a retried command is harmless.
  */
 export type CommandResult = { ok: true } | { ok: false; reason: RejectReason }
+
+/**
+ * HTTP statuses that answer a command with a `CommandResult` body: rejected,
+ * but the backend was reached. 413 (too large) and 415 (not JSON) come from
+ * the reference server's own limits. Any other status is a broken link.
+ */
+export const COMMAND_ANSWERS: readonly number[] = [400, 403, 404, 409, 413, 415]
 
 /** A connection to a backend, whatever the transport. */
 export interface Feed {

@@ -1,4 +1,4 @@
-import { ArrowUpRight, Bot, DoorOpen, LogOut, X } from 'lucide-react'
+import { ArrowUpRight, DoorOpen, LogOut, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { CARRIERS, PRODUCTS } from '../../data/catalog'
 import { SITES, SITE_ORDER } from '../../data/sites'
@@ -7,6 +7,7 @@ import { t } from '../../i18n'
 import type { CommandResult } from '../../protocol/contract'
 import type { ThumbKey } from '../../scene/thumbnails'
 import { departNow, toggleBay, toggleHold, toggleRest } from '../../sim/actions'
+import { computeAlerts } from '../../sim/alerts'
 import {
   chargerStatus,
   dockStatus,
@@ -18,8 +19,8 @@ import {
   forkliftStatus,
   productCategory,
   productName,
-  rejectText,
   siteStats,
+  siteStatus,
   truckCargo,
   truckDistanceLeft,
   truckEta,
@@ -34,12 +35,13 @@ import { useStore } from '../../store/useStore'
 import type { Charger, Container, Dock, EntityRef, Forklift, Pallet, SiteId, Truck } from '../../types'
 import { cx } from '../ui/cx'
 import { FocusGlyph } from '../ui/icons'
+import { mounted, perform } from './action'
 import { Bar, Chip, IconButton, Row, Thumb } from '../ui/primitives'
 
 /* ---------------------------------------------------------------- */
 /*  Shared chrome                                                     */
 /* ---------------------------------------------------------------- */
-function Header({ thumb, eyebrow, title, sub, follow, closable = true, extra }: { thumb: ThumbKey; eyebrow: string; title: string; sub: string; follow?: boolean; closable?: boolean; extra?: ReactNode }) {
+function Header({ thumb, eyebrow, title, sub, follow, closable = true }: { thumb: ThumbKey; eyebrow: string; title: string; sub: string; follow?: boolean; closable?: boolean }) {
   const following = useStore((s) => s.follow)
   const toggleFollow = useStore((s) => s.toggleFollow)
   const focus = useStore((s) => s.focusSelection)
@@ -48,12 +50,11 @@ function Header({ thumb, eyebrow, title, sub, follow, closable = true, extra }: 
     <div className="flex items-start gap-[10px] border-b border-line pb-[11px]">
       <Thumb k={thumb} size={42} />
       <div className="min-w-0 flex-1 pt-[1px] leading-none">
-        <div className="truncate text-[9.5px] font-bold tracking-[0.07em] text-brand uppercase">{eyebrow}</div>
+        <div className="truncate text-[9.5px] font-bold tracking-[0.07em] text-brand-ink uppercase">{eyebrow}</div>
         <div className="mt-[4px] truncate text-[15px] font-bold tracking-[-0.01em] text-ink">{title}</div>
         <div className="tnum mt-[4px] truncate text-[11px] text-mute">{sub}</div>
       </div>
       <div className="flex gap-[5px]">
-        {extra}
         <IconButton title={t('Centre on this')} onClick={focus}>
           <FocusGlyph size={14} />
         </IconButton>
@@ -113,20 +114,14 @@ function Action({ children, onClick, primary }: { children: ReactNode; onClick: 
   const toast = useStore((s) => s.toast)
   const [busy, setBusy] = useState(false)
   const alive = useRef(true)
-  useEffect(
-    () => () => {
-      alive.current = false
-    },
-    [],
-  )
+  useEffect(() => mounted(alive), [])
   return (
     <button
       disabled={busy}
       aria-busy={busy}
       onClick={() => {
         setBusy(true)
-        onClick().then((result) => {
-          if (!result.ok) toast(rejectText(result.reason))
+        void perform(onClick, toast).finally(() => {
           bump()
           if (alive.current) setBusy(false)
         })
@@ -146,13 +141,11 @@ function Action({ children, onClick, primary }: { children: ReactNode; onClick: 
 function Link({ to, children }: { to: EntityRef; children: ReactNode }) {
   const select = useStore((s) => s.select)
   return (
-    <button className="font-semibold text-brand hover:underline" onClick={() => select(to)}>
+    <button className="font-semibold text-brand-ink hover:underline" onClick={() => select(to)}>
       {children}
     </button>
   )
 }
-
-const operational = (): Status => ({ label: t('Operational'), tone: 'green' })
 
 /* ---------------------------------------------------------------- */
 /*  Site                                                              */
@@ -198,15 +191,8 @@ export function SiteDetail({ id }: { id: SiteId }) {
         title={site.name}
         sub={site.address}
         closable={false}
-        extra={
-          site.style === 'highbay' ? (
-            <IconButton title={t('Automation status')} onClick={() => {}}>
-              <Bot size={14} strokeWidth={2.1} />
-            </IconButton>
-          ) : undefined
-        }
       />
-      <StatusLine status={operational()}>{t('{a} docked · {b} arriving · {c} staged', { a: s.docked, b: s.arriving, c: s.staged })}</StatusLine>
+      <StatusLine status={siteStatus(computeAlerts(), id)}>{t('{a} docked · {b} arriving · {c} staged', { a: s.docked, b: s.arriving, c: s.staged })}</StatusLine>
       <div className="grid grid-cols-2 gap-[7px]">
         <Tile label={t('Stock on hand')} bar={site.stock / site.capacity}>
           {fmtInt(site.stock)}
@@ -274,12 +260,12 @@ export function NetworkDetail() {
       <div className="flex items-start gap-[10px] border-b border-line pb-[11px]">
         <span className="grid h-[42px] w-[42px] shrink-0 place-items-center rounded-[11px] bg-[#303a55] text-[11px] font-bold tracking-[0.04em] text-white">ALL</span>
         <div className="min-w-0 flex-1 pt-[1px] leading-none">
-          <div className="truncate text-[9.5px] font-bold tracking-[0.07em] text-brand uppercase">{t('Network · {n} sites', { n: all.length })}</div>
+          <div className="truncate text-[9.5px] font-bold tracking-[0.07em] text-brand-ink uppercase">{t('Network · {n} sites', { n: all.length })}</div>
           <div className="mt-[4px] truncate text-[15px] font-bold tracking-[-0.01em] text-ink">{t('Network overview')}</div>
           <div className="mt-[4px] truncate text-[11px] text-mute">{t('Northern New Jersey · click a site to open it')}</div>
         </div>
       </div>
-      <StatusLine status={operational()}>
+      <StatusLine status={siteStatus(computeAlerts())}>
         {t('{a} docked · {b} arriving · {c} forklifts out', { a: sum((s) => s.docked), b: sum((s) => s.arriving), c: sum((s) => s.working) })}
       </StatusLine>
       <div className="grid grid-cols-2 gap-[7px]">

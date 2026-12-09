@@ -4,15 +4,17 @@ import { useEffect, useRef, useState } from 'react'
 import { t } from '../../i18n'
 import { computeAlerts, countUrgent, type Severity } from '../../sim/alerts'
 import { alertText, eventText, fmtClock } from '../../sim/view'
+import { worldSource } from '../../sim/source'
 import { world } from '../../sim/world'
 import { useStore, useTick } from '../../store/useStore'
 import { cx } from './cx'
 
 const DOT = { green: '#22a559', blue: '#2f5cea', amber: '#e08a1e' }
-const SEVERITY: Record<Severity, { color: string; label: () => string }> = {
-  critical: { color: '#e04848', label: () => t('Critical') },
-  warning: { color: '#e08a1e', label: () => t('Warning') },
-  info: { color: '#6f7890', label: () => t('Notice') },
+/** `color` marks the dot; `ink` is the same tone dark enough to read as text in the theme. */
+const SEVERITY: Record<Severity, { color: string; ink: string; label: () => string }> = {
+  critical: { color: '#e04848', ink: 'var(--color-bad-ink)', label: () => t('Critical') },
+  warning: { color: '#e08a1e', ink: 'var(--color-warn-ink)', label: () => t('Warning') },
+  info: { color: '#6f7890', ink: 'var(--color-mute)', label: () => t('Notice') },
 }
 
 type Tab = 'alerts' | 'activity'
@@ -61,7 +63,7 @@ export function Notifications() {
       >
         <Bell size={18} strokeWidth={1.9} />
         {urgent > 0 ? (
-          <span className="tnum absolute top-[1px] right-[0px] grid h-[14px] min-w-[14px] place-items-center rounded-full bg-bad px-[3px] text-[9px] leading-none font-bold text-white ring-2 ring-card">{urgent}</span>
+          <span className="tnum absolute top-[1px] right-[0px] grid h-[14px] min-w-[14px] place-items-center rounded-full bg-bad-strong px-[3px] text-[9px] leading-none font-bold text-white ring-2 ring-card">{urgent}</span>
         ) : (
           unread > 0 && <span className="absolute top-[3px] right-[4px] h-[8px] w-[8px] rounded-full bg-brand ring-2 ring-card" />
         )}
@@ -90,7 +92,7 @@ export function Notifications() {
                   </button>
                 ))}
               </div>
-              <span className="pr-[4px] text-[10.5px] text-mute">{t('live · all sites')}</span>
+              <span className="pr-[4px] text-[10.5px] text-mute">{worldSource().live ? t('live · all sites') : t('demo · all sites')}</span>
             </div>
 
             <div className="thin-scroll max-h-[292px] overflow-y-auto">
@@ -109,7 +111,7 @@ export function Notifications() {
                       <span className="min-w-0 flex-1">
                         <span className="block text-[11.5px] leading-[15px] text-ink">{alertText(a)}</span>
                         <span className="tnum mt-[1px] block text-[10px] leading-[13px] text-mute">
-                          <span style={{ color: SEVERITY[a.severity].color }} className="font-semibold">
+                          <span style={{ color: SEVERITY[a.severity].ink }} className="font-semibold">
                             {SEVERITY[a.severity].label()}
                           </span>
                           {' · '}

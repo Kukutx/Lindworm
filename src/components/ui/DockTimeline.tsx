@@ -5,6 +5,7 @@ import { fmtClock, truckMinutesLeft } from '../../sim/view'
 import { findTruck, world } from '../../sim/world'
 import { useStore } from '../../store/useStore'
 import type { Dock, EntityRef } from '../../types'
+import { textOn } from './contrast'
 import { cx } from './cx'
 
 /** Minutes shown either side of now. */
@@ -83,7 +84,7 @@ export function DockTimeline({ docks }: { docks: Dock[] }) {
       <div className="absolute inset-y-0 right-0" style={{ left: LABEL_W }}>
         {ticks.map((m) => (
           <span key={m} className="absolute inset-y-0 border-l border-line" style={{ left: pct(m) }}>
-            <span className="tnum absolute top-0 left-[3px] text-[9px] leading-none text-faint">{fmtClock(m)}</span>
+            <span className="tnum absolute top-0 left-[3px] text-[9px] leading-none text-mute">{fmtClock(m)}</span>
           </span>
         ))}
         <span className="absolute inset-y-0 w-px bg-brand" style={{ left: pct(now) }}>
@@ -96,7 +97,7 @@ export function DockTimeline({ docks }: { docks: Dock[] }) {
         return (
           <div key={dock.id} className="relative flex items-center border-b border-line last:border-b-0" style={{ height: ROW_H }}>
             <button
-              className={cx('tnum absolute truncate text-left text-[10.5px] font-bold', on ? 'text-brand' : dock.closed ? 'text-faint line-through' : 'text-ink')}
+              className={cx('tnum absolute truncate text-left text-[10.5px] font-bold', on ? 'text-brand-ink' : dock.closed ? 'text-mute line-through' : 'text-ink')}
               style={{ left: -LABEL_W, width: LABEL_W - 4 }}
               onClick={() => select({ kind: 'dock', id: dock.id })}
               title={dock.closed ? t('Closed to new trucks') : dock.label}
@@ -115,14 +116,16 @@ export function DockTimeline({ docks }: { docks: Dock[] }) {
                     onPointerEnter={() => setHover(b.ref)}
                     onPointerLeave={() => setHover(null)}
                     className={cx(
-                      'timeline-bar absolute z-[1] h-[15px] overflow-hidden rounded-[4px] px-[4px] text-left text-[9px] leading-[15px] font-semibold whitespace-nowrap text-white',
+                      'timeline-bar absolute z-[1] h-[15px] overflow-hidden rounded-[4px] px-[4px] text-left text-[9px] leading-[15px] font-semibold whitespace-nowrap',
                       b.kind === 'past' && 'timeline-bar--past',
                       b.kind === 'booked' && 'timeline-bar--booked',
                       chosen && 'ring-2 ring-brand ring-offset-1 ring-offset-card',
                     )}
-                    style={{ left: pct(b.from), width: width(b.from, b.to), minWidth: 3, '--bar': b.color } as React.CSSProperties}
+                    // Past visits are washed out and take the theme's text colour (see the stylesheet); on a carrier's own colour, white or dark, whichever reads.
+                    style={{ left: pct(b.from), width: width(b.from, b.to), minWidth: 3, '--bar': b.color, color: b.kind === 'past' ? undefined : textOn(b.color) } as React.CSSProperties}
                   >
-                    {b.label}
+                    {/* A booked visit is hatched; its id sits on a solid patch of the colour so the stripes do not run through it. */}
+                    {b.kind === 'booked' ? <span className="timeline-bar__tag">{b.label}</span> : b.label}
                   </button>
                 )
               })}

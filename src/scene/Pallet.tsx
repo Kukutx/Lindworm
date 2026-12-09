@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { swing } from '../app/motion'
 import { PRODUCTS } from '../data/catalog'
 import { world } from '../sim/world'
 import type { Pallet as PalletData } from '../types'
@@ -33,13 +34,13 @@ export function Pallet({ data, index }: { data: PalletData; index: number }) {
   )
 }
 
-/** Location pin: bobs gently and always faces the camera. */
+/** Location pin: bobs gently (still, with less motion) and always faces the camera. */
 function Marker({ x, y, z, phase }: { x: number; y: number; z: number; phase: number }) {
   const group = useRef<THREE.Group>(null)
   useFrame(({ clock }) => {
     const g = group.current
     if (!g) return
-    g.position.y = y + 0.14 + Math.sin(clock.elapsedTime * 1.5 + phase * 1.7) * 0.13
+    g.position.y = y + 0.14 + swing(clock.elapsedTime, 1.5, phase * 1.7) * 0.13
     g.rotation.y = cam.az
   })
   return (

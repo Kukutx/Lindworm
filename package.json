@@ -1,7 +1,7 @@
 {
   "name": "waretrack",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Isometric 3D warehouse operations view: a live yard of trucks, forklifts and stock, driven by a demo simulation or a logistics backend.",
   "license": "MIT",
   "type": "module",

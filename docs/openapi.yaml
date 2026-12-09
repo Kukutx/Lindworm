@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
   title: WareTrack reference API
-  version: 0.1.0
+  version: 0.1.1
   summary: The contract between the WareTrack 3D view and a logistics backend.
   description: |
     The HTTP face of the contract in `src/protocol/contract.ts` (`API_VERSION = 'v1'`), as served by the
@@ -108,7 +108,9 @@ paths:
         itself arrives on the stream. Asking for a state that already holds (closing a closed bay) is
         accepted and changes nothing, so a retried command is harmless.
 
-        The reference server reads at most 16 KiB of body.
+        The reference server reads at most 16 KiB of body, counted in bytes. A browser request sent from a page
+        on another origin is refused with 403 unless the server was told to trust that origin (`CORS_ORIGIN`);
+        its own pages and programs that are not browsers are always accepted.
       requestBody:
         required: true
         content:
@@ -138,8 +140,8 @@ paths:
               example: { ok: true }
         '400':
           description: |
-            The request is malformed: the body is not JSON or is too large, `type` is unknown, or a field
-            has the wrong type.
+            The request is malformed: the body is not JSON, `type` is unknown, or a field is missing or has
+            the wrong type. The id is checked too, before anything is looked up.
           content:
             application/json:
               schema:
@@ -147,9 +149,10 @@ paths:
               example: { ok: false, reason: invalid }
         '403':
           description: |
-            Whoever asked is not allowed to do this. The reference backend has no access rules and never
-            answers 403 itself; the status is reserved for a backend that enforces its own permissions, and
-            the client shows it as a refusal rather than a broken link.
+            Whoever asked is not allowed to do this. The reference backend has no access rules; it answers 403
+            only to a browser request from a page on another origin that it does not trust. The status is meant
+            for a backend that enforces its own permissions, and the client shows it as a refusal rather than a
+            broken link.
           content:
             application/json:
               schema:
@@ -171,6 +174,22 @@ paths:
               schema:
                 $ref: '#/components/schemas/CommandRejected'
               example: { ok: false, reason: invalid_state }
+        '413':
+          description: Reference server only. The body is over 16 KiB; the server stops reading it and closes the connection.
+          x-reference-server-only: true
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandRejected'
+              example: { ok: false, reason: invalid }
+        '415':
+          description: Reference server only. The body was not sent as `application/json`.
+          x-reference-server-only: true
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandRejected'
+              example: { ok: false, reason: invalid }
         '500':
           $ref: '#/components/responses/ServerError'
 
@@ -197,7 +216,7 @@ paths:
       summary: Close every open stream
       description: |
         Reference server only, to exercise reconnection in the client. Not part of the contract; do not
-        implement it in a production backend.
+        implement it in a production backend. Refused like a command when a page on another origin sends it.
       x-reference-server-only: true
       responses:
         '200':
@@ -212,6 +231,13 @@ paths:
                     type: integer
                     minimum: 0
               example: { dropped: 2 }
+        '403':
+          description: Sent by a page on another origin that the server does not trust.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandRejected'
+              example: { ok: false, reason: forbidden }
         '500':
           $ref: '#/components/responses/ServerError'
 
@@ -363,6 +389,9 @@ components:
           description: The truck it is serving while `working`.
         operator:
           type: string
+        siteId:
+          type: string
+          description: Optional. The site it works at; lets a summary of one site list that site's idle forklifts too.
 
     ChargerState:
       type: object

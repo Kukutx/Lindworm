@@ -60,7 +60,7 @@ export function applyConfigExtensions(config: Pick<AppConfig, 'catalog' | 'langu
   // Rewording is for a language that exists; a new one is added under `languages`, with a label.
   for (const [code, messages] of Object.entries(config.messages)) if (messages && isLang(code)) registerLanguage(code, { messages })
   for (const [name, value] of Object.entries(config.alerts)) {
-    if (name in ALERT_RULES && typeof value === 'number' && Number.isFinite(value) && value >= 0) ALERT_RULES[name as keyof typeof ALERT_RULES] = value
+    if (Object.hasOwn(ALERT_RULES, name) && typeof value === 'number' && Number.isFinite(value) && value >= 0) ALERT_RULES[name as keyof typeof ALERT_RULES] = value
   }
 }
 
@@ -71,19 +71,31 @@ export function applyConfigExtensions(config: Pick<AppConfig, 'catalog' | 'langu
  * wherever the URL says, so the config file decides what code runs: guard it
  * as you guard the app. One that fails to load is reported and skipped.
  */
-export async function loadExtensionModules(urls: readonly string[], load: (url: string) => Promise<{ default?: unknown }> = (url) => import(/* @vite-ignore */ url)) {
-  const loaded: Extension[] = []
-  for (const url of urls) {
-    try {
-      const module = await load(typeof document === 'undefined' ? url : new URL(url, document.baseURI).href)
-      if (typeof module.default === 'function') loaded.push(module.default as Extension)
-      else console.error(`[waretrack] the extension at ${url} has no default export to run`)
-    } catch (error) {
-      console.error(`[waretrack] the extension at ${url} could not be loaded and was skipped`, error)
-    }
-  }
-  return loaded
+export async function loadExtensionModules(urls: readonly string[], load: (url: string) => Promise<{ default?: unknown }> = (url) => import(/* @vite-ignore */ url), timeoutMs = EXTENSION_TIMEOUT_MS) {
+  // All at once, each with its own limit: several that never arrive cost one wait, not one each.
+  // The result keeps the order given.
+  const loaded = await Promise.all(
+    urls.map(async (url): Promise<Extension | undefined> => {
+      let timer: ReturnType<typeof setTimeout> | undefined
+      try {
+        // One that never arrives must not keep the view from starting.
+        const late = new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new Error(`no answer within ${timeoutMs / 1000} s`)), timeoutMs)))
+        const module = await Promise.race([load(typeof document === 'undefined' ? url : new URL(url, document.baseURI).href), late])
+        if (typeof module.default === 'function') return module.default as Extension
+        console.error(`[waretrack] the extension at ${url} has no default export to run`)
+      } catch (error) {
+        console.error(`[waretrack] the extension at ${url} could not be loaded and was skipped`, error)
+      } finally {
+        clearTimeout(timer)
+      }
+      return undefined
+    }),
+  )
+  return loaded.filter((extension): extension is Extension => extension !== undefined)
 }
+
+/** How long one extension module may take to arrive before the view starts without it. */
+export const EXTENSION_TIMEOUT_MS = 10_000
 
 /** Runs the deployment's extension scripts. One that throws is reported and skipped; the view still starts. */
 export function runExtensions(list: unknown = (globalThis as { WARETRACK_EXTENSIONS?: unknown }).WARETRACK_EXTENSIONS) {

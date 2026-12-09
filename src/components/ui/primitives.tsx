@@ -6,7 +6,7 @@ import { cx } from './cx'
 
 const TONES: Record<Tone, string> = {
   green: 'bg-ok-bg text-ok-ink',
-  blue: 'bg-brand-100 text-brand-600',
+  blue: 'bg-brand-100 text-brand-ink',
   amber: 'bg-warn-bg text-warn-ink',
   grey: 'bg-seg text-mute',
   red: 'bg-bad-bg text-bad-ink',
@@ -36,7 +36,7 @@ export function Thumb({ k, size = 40, pad = 3, className }: { k: ThumbKey; size?
   const src = useMemo(() => thumbnail(k), [k])
   return (
     <span className={cx('grid shrink-0 place-items-center rounded-[11px] bg-brand-50', className)} style={{ width: size, height: size }}>
-      <img src={src} alt="" draggable={false} style={{ width: size - pad * 2, height: size - pad * 2 }} />
+      {src && <img src={src} alt="" draggable={false} style={{ width: size - pad * 2, height: size - pad * 2 }} />}
     </span>
   )
 }
@@ -62,7 +62,7 @@ export function Row({ label, children, link }: { label: string; children: ReactN
   return (
     <div className="flex h-[28.5px] items-center justify-between border-b border-line text-[11.5px] last:border-b-0">
       <span className="text-mute">{label}</span>
-      <span className={cx('tnum font-semibold', link ? 'text-brand' : 'text-ink')}>{children}</span>
+      <span className={cx('tnum font-semibold', link ? 'text-brand-ink' : 'text-ink')}>{children}</span>
     </div>
   )
 }

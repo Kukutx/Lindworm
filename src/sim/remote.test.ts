@@ -56,4 +56,29 @@ describe('what a backend reports', () => {
     expect(JSON.stringify(world.docks.map((d) => [d.id, d.closed]))).toBe(before)
     expect(world.trucks.some((t) => t.id === 'TRK-9999')).toBe(false)
   })
+
+  it('treats ids as names, never as a way onto an object’s prototype', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { world, snapshot, applySnapshot, applyMessage } = await client()
+    const site = snapshot.sites[0]
+    applyMessage({ type: 'site', site: { ...site, id: '__proto__' as never, polluted: 'from the stream' } as never })
+    applyMessage({ type: 'site', site: { ...site, id: 'constructor' as never, stock: -1 } })
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined()
+    expect(Object.prototype.hasOwnProperty.call(world.sites, '__proto__')).toBe(false)
+
+    // Names that every object inherits are not products or carriers.
+    site.inventory.push({ product: 'constructor' as never, units: 5, status: 'In Stock' }, { product: 'toString' as never, units: 5, status: 'In Stock' })
+    const truck = snapshot.trucks[0]
+    truck.carrier = 'hasOwnProperty' as never
+    // A shipment id is a key like any other.
+    truck.shipment.id = '__proto__'
+    applySnapshot(snapshot)
+    expect(world.sites[site.id].inventory.map((i) => i.product)).not.toContain('constructor')
+    expect(world.sites[site.id].inventory.map((i) => i.product)).not.toContain('toString')
+    const mine = world.trucks.find((t) => t.id === truck.id)!
+    expect(mine.carrier).not.toBe('hasOwnProperty')
+    expect(Object.keys(world.shipments)).toContain('__proto__')
+    expect(world.shipments['__proto__'].truckId).toBe(truck.id)
+    expect(Object.getPrototypeOf(world.shipments)).toBeNull()
+  })
 })

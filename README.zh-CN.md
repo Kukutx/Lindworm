@@ -71,8 +71,10 @@ TypeScript、React Three Fiber、three.js、Tailwind CSS v4、Zustand 和 Vite�
   三档之间切换。视图不在屏幕上时停止渲染。见 [docs/PERFORMANCE.md](docs/PERFORMANCE.md)（英文）。
 - **出问题时说清楚。** 浏览器不支持 WebGL 时显示一段说明，而不是一块空白。场景出错时换成一条提示，并带
   “重试”按钮。图形上下文丢失时盖上“正在恢复 3D 视图…”，等浏览器恢复后继续。
-- **尊重“减少动态效果”和键盘操作。** 系统开启减少动态效果后，相机直接切换而不是滑动，面板和脉冲不再做
-  动画，巡视时场景不再缓慢转动。键盘焦点始终可见，按 `?` 可以列出快捷键。
+- **尊重“减少动态效果”、键盘操作和对比度。** 系统开启减少动态效果后，相机直接切换而不是滑动，面板和脉冲
+  不再做动画，场景里的灯常亮而不闪烁，定位图钉不再上下浮动，巡视时场景不再缓慢转动。键盘焦点始终可见，
+  按 `?` 打开快捷键列表，关闭之前焦点不会离开它。两种主题下文字对比度都在 4.5:1 以上（WCAG AA），由一个
+  针对样式表的测试检查。
 
 ## 快速开始
 
@@ -159,6 +161,9 @@ docker run --rm -p 8787:8787 waretrack
 挂载到 `/app/dist/waretrack.config.json`。要指定谁可以把应用放进 iframe，在运行时传入一份 CSP 源列表：
 `docker run -e FRAME_ANCESTORS="'self' https://erp.example.com" -p 8787:8787 waretrack`。镜像里不包含 MCP
 服务器。
+
+在容器之外，服务器只监听本机。镜像必须监听容器的所有网络接口，所以 `-p 8787:8787` 也会把它暴露到网络上；
+用 `-p 127.0.0.1:8787:8787` 可以让它只留在本机。
 
 ## 配置
 
@@ -290,8 +295,11 @@ claude mcp add waretrack -- node /absolute/path/to/dist-mcp/mcp.js
 | `npm run check` | 依次执行类型检查、lint、测试和构建 |
 | `npm run preview` | 用 Vite 的预览服务器提供构建产物（不含 API） |
 
-独立服务器支持 `--port`（或 `PORT`，默认 8787）、`--static`（或 `STATIC_DIR`）、`--frame-ancestors`（或
-`FRAME_ANCESTORS`，一份 CSP 源列表，指定谁可以把应用放进 iframe；默认不发送）和 `CORS_ORIGIN`（默认 `*`）。
+独立服务器支持 `--port`（或 `PORT`，默认 8787）、`--host`（或 `WARETRACK_HOST`，默认 `127.0.0.1`，只有本机
+能访问；设为 `0.0.0.0` 才接受其他机器）、`--allowed-hosts`（或 `ALLOWED_HOSTS`，除 `localhost` 和 IP 地址外还接受的主机名，
+例如放在反向代理后面时的公开域名）、`--static`（或 `STATIC_DIR`）、`--frame-ancestors`（或 `FRAME_ANCESTORS`，
+一份 CSP 源列表，指定谁可以把应用放进 iframe；默认不发送）和 `CORS_ORIGIN`（默认 `*`：任何页面都可以读取
+API；也可以是一份源列表，列出的源还可以发送命令）。来自其他源的页面发出的命令会被拒绝，除非该源在列表中。
 MCP 服务器支持 `--api`（或 `WARETRACK_API`，默认 `http://localhost:8787/api/v1`）和 `--read-only`（或
 `WARETRACK_READ_ONLY=1`）。
 
@@ -339,8 +347,7 @@ docs/             架构说明、集成指南、扩展说明、性能说明、Op
 
 ## 现状
 
-版本 0.1.0，模块化打包的部分（配置、SDK、工具、MCP 服务器、扩展点）尚未发布，见 [CHANGELOG.md](CHANGELOG.md)。演示
-模式和对接参考后端两种方式都已完整可用。目前还做不到的：
+版本 0.1.1，见 [CHANGELOG.md](CHANGELOG.md)。演示模式和对接参考后端两种方式都已完整可用。目前还做不到的：
 
 - 参考后端是一个仿真，没有身份认证，没有持久化，也没有真实数据。
 - 构建产物认识五个站点。部署可以给它们改名、关掉其中几个，但不能新增、移动或重新布局：站点的几何信息

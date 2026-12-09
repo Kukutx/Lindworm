@@ -2,6 +2,7 @@ import type { CarrierInput, ProductInput } from '../data/catalog'
 import type { Lang } from '../i18n'
 import { isQualityMode, type QualityMode } from '../scene/quality'
 import type { SiteId } from '../types'
+import { startupState } from './startup'
 
 /**
  * How this instance of the view is set up.
@@ -125,9 +126,23 @@ const record = <T extends object>(value: T | undefined): T => (value && typeof v
 const isFeature = (name: string): name is Feature => (FEATURES as readonly string[]).includes(name)
 const origins = (value: unknown): string[] => (Array.isArray(value) ? value : String(value ?? '').split(',')).map((s) => String(s).trim()).filter(Boolean)
 
+const text = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined)
+
+/** The signed-in person a deployment names: `null` for nobody, anything unreadable for the default. */
+function userOf(value: unknown): AppConfig['user'] {
+  if (value === null) return null
+  const user = record(value as { name?: unknown; role?: unknown } | undefined)
+  const name = text(user.name)?.trim()
+  if (!name) return { name: 'Alex Chen', role: 'Operations Manager' }
+  const role = text(user.role)?.trim()
+  return role ? { name, role } : { name }
+}
+
 /**
  * Works the settings out from a deployment config, the build environment and
- * a query string. Pure, so the precedence rules can be tested.
+ * a query string. Pure, so the precedence rules can be tested. The file is
+ * hand-written JSON: a field of the wrong type is ignored, never a reason to
+ * fail, so one typo cannot keep the rest of the settings from applying.
  */
 export function resolveConfig(file: WareTrackConfig, env: Record<string, string | undefined>, search: string): AppConfig {
   const q = new URLSearchParams(search)
@@ -142,7 +157,7 @@ export function resolveConfig(file: WareTrackConfig, env: Record<string, string 
   const preset = PRESET[ui]
   if (preset !== 'all') for (const f of FEATURES) features[f] = preset.includes(f)
   // The deployment decides what exists at all…
-  for (const [name, on] of Object.entries(file.features ?? {})) if (isFeature(name) && typeof on === 'boolean') features[name] = features[name] && on
+  for (const [name, on] of Object.entries(record(file.features))) if (isFeature(name) && typeof on === 'boolean') features[name] = features[name] && on
   // …and a URL may only take more away: `?features=-kpi,-actions`.
   for (const item of (q.get('features') ?? '').split(',')) {
     const name = item.trim().replace(/^-/, '')
@@ -151,18 +166,18 @@ export function resolveConfig(file: WareTrackConfig, env: Record<string, string 
 
   // A deployment that says where its data comes from means it. Without that, `?source=` chooses,
   // which is how a build that is live by default is opened on the demo and the other way round.
-  const source = file.source ?? q.get('source') ?? env.VITE_WORLD_SOURCE
+  const source = text(file.source) ?? q.get('source') ?? env.VITE_WORLD_SOURCE
   return {
-    brand: { name: file.brand?.name?.trim() || 'WareTrack' },
-    user: file.user === null ? null : (file.user ?? { name: 'Alex Chen', role: 'Operations Manager' }),
+    brand: { name: text(record(file.brand).name)?.trim() || 'WareTrack' },
+    user: file.user === undefined ? userOf({}) : userOf(file.user),
     // Whether the language exists is known only once the deployment's own have been registered.
     language: typeof file.language === 'string' && /^[a-z]{2,3}(-[A-Za-z0-9]+)*$/.test(file.language) ? file.language : undefined,
     theme: file.theme === 'light' || file.theme === 'dark' ? file.theme : undefined,
     live: source === 'live',
-    apiBase: file.apiBase || env.VITE_API_BASE || '/api/v1',
+    apiBase: text(file.apiBase)?.trim() || env.VITE_API_BASE || '/api/v1',
     ui,
     features,
-    sites: file.sites ?? {},
+    sites: record(file.sites),
     stats: q.has('stats'),
     embedOrigins: [...new Set([...origins(env.VITE_EMBED_ORIGINS), ...origins(file.embedOrigins)])],
     quality: [q.get('quality'), file.quality].find(isQualityMode) ?? 'auto',
@@ -177,20 +192,78 @@ export function resolveConfig(file: WareTrackConfig, env: Record<string, string 
 /** The live settings. Filled in by `loadConfig()` before anything is drawn. */
 export const config: AppConfig = resolveConfig({}, {}, '')
 
-/** Reads the deployment's config, if there is one, and settles the settings. */
-export async function loadConfig(): Promise<AppConfig> {
-  let file: WareTrackConfig = (globalThis as { WARETRACK_CONFIG?: WareTrackConfig }).WARETRACK_CONFIG ?? {}
-  if (!(globalThis as { WARETRACK_CONFIG?: WareTrackConfig }).WARETRACK_CONFIG) {
+/** How long the config file may take before the view starts without it. */
+export const CONFIG_TIMEOUT_MS = 10_000
+
+export type ConfigRead = { state: 'none' } | { state: 'loaded'; file: WareTrackConfig } | { state: 'unreadable'; reason: string }
+
+/**
+ * Fetches the deployment's config file and says what came of it. No file is
+ * a 404, or the app itself in its place (a dev server or a single-page host
+ * answers any path with it). Anything else that is not a JSON object — an
+ * error status, a body that does not parse, no answer in time — is a file
+ * that is there and could not be used.
+ */
+export async function readConfigFile(url: string, fetcher: typeof fetch = fetch, timeoutMs = CONFIG_TIMEOUT_MS): Promise<ConfigRead> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    const res = await fetcher(url, { cache: 'no-cache', signal: controller.signal })
+    if (res.status === 404) return { state: 'none' }
+    if (!res.ok) return { state: 'unreadable', reason: `the server answered ${res.status}` }
+    if ((res.headers.get('content-type') ?? '').includes('text/html')) return { state: 'none' }
+    // Some hosts serve .json as text/plain or octet-stream: the content decides, not the label.
+    let value: unknown
     try {
-      const res = await fetch(`${import.meta.env.BASE_URL}waretrack.config.json`, { cache: 'no-cache' })
-      // A dev server answers a missing file with the app shell; only JSON counts.
-      if (res.ok && (res.headers.get('content-type') ?? '').includes('json')) file = await res.json()
-    } catch {
-      // no config file: the defaults stand
+      value = JSON.parse(await res.text())
+    } catch (error) {
+      // A body that stopped arriving is a timeout, not bad JSON.
+      if (controller.signal.aborted) throw error
+      return { state: 'unreadable', reason: 'it is not valid JSON' }
     }
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return { state: 'unreadable', reason: 'it is not a JSON object' }
+    return { state: 'loaded', file: value as WareTrackConfig }
+  } catch {
+    return { state: 'unreadable', reason: controller.signal.aborted ? `it did not arrive within ${timeoutMs / 1000} s` : 'it could not be fetched' }
+  } finally {
+    clearTimeout(timer)
   }
-  if (!file || typeof file !== 'object') file = {}
-  return Object.assign(config, resolveConfig(file, import.meta.env, location.search))
+}
+
+/** Reads the deployment's config, if there is one, and settles the settings. What came of it is in `startupState.config`. */
+export async function loadConfig(): Promise<AppConfig> {
+  const given: unknown = (globalThis as { WARETRACK_CONFIG?: WareTrackConfig }).WARETRACK_CONFIG
+  const read: ConfigRead =
+    given === undefined
+      ? await readConfigFile(`${import.meta.env.BASE_URL}waretrack.config.json`)
+      : given && typeof given === 'object' && !Array.isArray(given)
+        ? { state: 'loaded', file: given as WareTrackConfig }
+        : { state: 'unreadable', reason: 'WARETRACK_CONFIG is not an object' }
+  startupState.config = read.state
+  if (read.state === 'unreadable') console.error(`[waretrack] the config could not be used (${read.reason}); using the defaults`)
+  return Object.assign(config, resolveConfig(read.state === 'loaded' ? read.file : {}, import.meta.env, location.search))
+}
+
+type SiteLabels = Partial<Record<'name' | 'address' | 'kind', string>>
+
+/**
+ * The names a deployment gives the sites this build has. Only those sites and
+ * only the three label fields are read, as own keys: a key such as
+ * `"__proto__"` in the config file names nothing and changes nothing.
+ */
+export function siteLabels(sites: AppConfig['sites'], known: readonly SiteId[]): [SiteId, SiteLabels][] {
+  const out: [SiteId, SiteLabels][] = []
+  for (const id of known) {
+    const entry: unknown = Object.hasOwn(sites, id) ? sites[id] : undefined
+    if (!entry || typeof entry !== 'object') continue
+    const labels: SiteLabels = {}
+    for (const key of ['name', 'address', 'kind'] as const) {
+      const value = Object.hasOwn(entry, key) ? (entry as SiteLabels)[key] : undefined
+      if (typeof value === 'string') labels[key] = value
+    }
+    out.push([id, labels])
+  }
+  return out
 }
 
 /** Shorthand for the question asked all over the interface. */

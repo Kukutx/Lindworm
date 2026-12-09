@@ -323,7 +323,8 @@ export const chargerGeo = memo(() => {
   const k = new Kit(1)
   k.box(0.78, 1.5, 0.56, '#f3f5fa', 0, 0.75, 0, 0.09)
   k.box(0.8, 0.1, 0.58, '#d5dbe8', 0, 0.06, 0, 0.03)
-  k.box(0.5, 0.06, 0.03, '#35cf79', 0, 1.2, 0.285, 0.015)
+  // Dark bezel: the status lights draw the LED's colour in front of it.
+  k.box(0.5, 0.06, 0.03, '#27304a', 0, 1.2, 0.285, 0.015)
   k.box(0.34, 0.22, 0.03, '#27304a', 0, 0.94, 0.285, 0.02)
   k.box(0.12, 0.3, 0.12, '#27304a', 0.42, 0.72, 0.12, 0.03)
   return k.build()

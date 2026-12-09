@@ -62,12 +62,9 @@ export interface Warehouse {
   turn?: number
   capacity: number
   stock: number
-  stockDelta: number
   outboundToday: number
   putAwaysToday: number
   onTime: number
-  onTimeDelta: number
-  trucksDelta: number
   inventory: InventoryItem[]
   /** Label anchor (local) for the world-space site pill. */
   labelAt: [number, number, number]

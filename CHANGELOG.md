@@ -7,6 +7,76 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-09
+
+### Security
+
+- The reference server listens on `127.0.0.1` unless `--host` or `WARETRACK_HOST` says otherwise (not
+  `HOST`, which some shells set to the machine's name); the Docker image passes `--host 0.0.0.0` itself.
+- It answers only to this machine's names, IP addresses and the names in `ALLOWED_HOSTS`, wherever it
+  listens and behind a proxy (every `X-Forwarded-Host` name is checked), so a site that points its own name
+  at the server's address (DNS rebinding) is refused, also in the Docker image published on 127.0.0.1.
+  The refused page names the host it was asked for, and an API request gets the protocol's `forbidden`
+  answer. A refused name is logged once an hour, in printable ASCII and cut to 100 characters (said so);
+  after 50 names one line says the rest are not logged until the hour is up.
+- It refuses commands and debug drops sent by a page on another site (403), and commands that are not
+  `application/json` (415). Same-origin pages and programs that send no `Origin` keep working; other
+  origins are trusted only when `CORS_ORIGIN` names them, and `*` never trusts one for writes. Behind a
+  proxy that rewrites `Host`, `X-Forwarded-Host` is what the page's origin is compared with.
+  `CORS_ORIGIN` entries are read as browsers send origins, and ones that are not are reported.
+- A backend's unknown refusal answers 400, and an error inside the server answers 500 without details.
+- A request body is cut off at 16 KiB counted in bytes (413), and the server stops reading it.
+- A static file that cannot be read answers 404 or 500 instead of taking the server down.
+- The SDK's cross-origin header is decided on the resolved file path, not the raw URL.
+- Ids from a backend or the config file are looked up as own keys only, so a site named `__proto__`
+  cannot write onto `Object.prototype`; carriers, products and alert thresholds named like an object's
+  own machinery (`__proto__`, `constructor`, `toString`…) are refused.
+
+### Fixed
+
+- The live view reconnects by itself, with backoff, after the stream fails; a snapshot that fails, or
+  arrives in a shape it cannot use, is asked for again; a late snapshot never overwrites a newer one;
+  requests time out; messages held while a snapshot loads are bounded. 413 and 415 are answers, not a lost
+  link, in the view and in the MCP server.
+- The SDK handshake no longer blocks the host page when the frame cannot be reached, gives up when its
+  timeout is up, and a failed request is cleaned up.
+- The quality tier's pixel-ratio cap is no longer undone by a re-render of the canvas.
+- Entering a building with no known stock, and opening a card without WebGL2, no longer crash the page;
+  "Try again" after a failure inside a building goes back to the yard. A start-up that fails still shows
+  the view, on the source the settings name, and says so on screen until dismissed. A config file that is
+  there but cannot be used (an error status, not a JSON object, no answer in 10 s) is said the same way and
+  in `getState().startup`; a field of the wrong type is ignored on its own. A config file or extension
+  module that never answers no longer leaves a blank page; extension modules load together, so several
+  that never answer cost one wait, and a file whose body stops arriving is reported as late, not as bad JSON.
+- The KPI cards show a change only when the view has seen one, over the last hour of the clock, with its
+  sign, hidden at zero and with "Change since" in its tooltip. Only on-time delivery is coloured good or
+  bad; stock and trucks on site rise and fall in a normal day, so theirs is neutral. The made-up deltas are
+  gone, and the network overview no longer takes the first site's.
+- A site's status comes from its operational alerts and the link (Operational, Needs attention, Action
+  needed, Status unknown) instead of always "Operational". Low stock stays on its inventory row and in the
+  bell, so a site with a product to reorder still reads Operational.
+- A booked bay shows the same state in the ops panel as on its card and label, and the truck on its way is
+  listed once; truck ids are no longer cut off. A closed bay reads "Closed" everywhere, even with a truck
+  still booked, which the line beside it names. Booked and arriving are blue, the plan going ahead, not
+  the amber of something to act on. The lamp beside each dock door sits in a dark housing, so its colour
+  reads on any wall or trim, in both themes; an idle lamp is dark, and a booked one breathes between half
+  and full colour, so it never passes for an idle one. A charger's LED no longer shows a green edge of the
+  model behind it, which made a free charger look switched on.
+- The built-in simulation is labelled "Demo", in the brand's colour rather than the green of a live link,
+  and the alerts header says "demo"; "Live" is kept for a backend.
+- The account chip and the "Automation status" button, which did nothing, are no longer buttons.
+- Operator buttons no longer stay busy in development or when a command fails.
+- Search says "No results for …" when nothing matches.
+- The shortcuts card keeps focus inside, lets no key through to the view behind it, and gives focus back
+  when it closes.
+- Text meets WCAG AA contrast in both themes: muted text, status chips, brand-coloured text in the dark
+  theme, white text on the brand colour, and the dock timeline's bars.
+- With reduced motion, lights in the scene stay lit instead of flashing and pins do not bob.
+- The scene follows the latest visibility change, so it no longer stays paused while on screen.
+- A command with a missing or wrong-typed id answers 400 `invalid`, not 404 `not_found`.
+- The MCP server marks `depart_truck_now` as destructive, and a one-site `get_yard_overview` lists only
+  that site's forklifts. `ForkliftState` gains an optional `siteId` for this.
+
 ### Fixed after review
 
 - English can be reworded through `messages.en`; `messages` no longer creates a language as a side effect.

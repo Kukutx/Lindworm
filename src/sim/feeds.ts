@@ -1,29 +1,89 @@
-import type { Feed } from '../protocol/contract'
+import { COMMAND_ANSWERS, type Feed } from '../protocol/contract'
+
+/** How long a snapshot or a command may take, answer included, before the link counts as broken. */
+export const REQUEST_TIMEOUT_MS = 10_000
+/** Waits before opening the stream again after it has failed for good: doubling from the first to the last. */
+export const RECONNECT_MS = { first: 1000, max: 30_000 }
+
+/** A wait of `ms` with up to a quarter more, so that views cut off together do not all come back at once. */
+export const jitter = (ms: number) => ms + Math.random() * ms * 0.25
+
+/** A request and the reading of its answer, given up after `REQUEST_TIMEOUT_MS`. */
+async function within<T>(url: string, init: RequestInit, read: (res: Response) => Promise<T>): Promise<T> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+  try {
+    return await read(await fetch(url, { ...init, signal: controller.signal }))
+  } finally {
+    clearTimeout(timer)
+  }
+}
 
 /**
  * The contract over plain HTTP: a JSON snapshot, a server-sent-event stream
- * and a POST for commands. EventSource reconnects by itself; each time the
- * stream opens the source takes a fresh snapshot.
+ * and a POST for commands. Each time the stream opens the source takes a
+ * fresh snapshot.
+ *
+ * The browser reconnects a stream that drops by itself, but gives up for good
+ * when the server answers with an error (a proxy's 502 while the backend
+ * restarts, say). Then this opens it again, waiting longer each time.
  */
 export function httpFeed(base = '/api/v1'): Feed {
   return {
-    async snapshot() {
-      const res = await fetch(`${base}/snapshot`, { cache: 'no-store' })
-      if (!res.ok) throw new Error(`snapshot failed: ${res.status}`)
-      return res.json()
+    snapshot() {
+      return within(`${base}/snapshot`, { cache: 'no-store' }, (res) => {
+        if (!res.ok) throw new Error(`snapshot failed: ${res.status}`)
+        return res.json()
+      })
     },
     subscribe(onMessage, onLink) {
-      const stream = new EventSource(`${base}/stream`)
-      stream.onopen = () => onLink?.(true)
-      stream.onerror = () => onLink?.(false)
-      stream.onmessage = (e) => onMessage(JSON.parse(e.data))
-      return () => stream.close()
+      let stream: EventSource | null = null
+      let retry: ReturnType<typeof setTimeout> | undefined
+      let wait = RECONNECT_MS.first
+      let stopped = false
+
+      const later = () => {
+        if (stopped || retry) return
+        retry = setTimeout(open, jitter(wait))
+        wait = Math.min(wait * 2, RECONNECT_MS.max)
+      }
+      function open() {
+        retry = undefined
+        try {
+          stream = new EventSource(`${base}/stream`)
+        } catch (error) {
+          // A base the browser cannot make an address of: the link is down, like any other failure.
+          console.error('[waretrack] could not open the stream', error)
+          onLink?.(false)
+          return later()
+        }
+        const mine = stream
+        mine.onopen = () => {
+          wait = RECONNECT_MS.first
+          onLink?.(true)
+        }
+        mine.onerror = () => {
+          onLink?.(false)
+          if (mine.readyState !== EventSource.CLOSED) return
+          mine.close()
+          later()
+        }
+        mine.onmessage = (e) => onMessage(JSON.parse(e.data))
+      }
+
+      open()
+      return () => {
+        stopped = true
+        clearTimeout(retry)
+        stream?.close()
+      }
     },
-    async send(command) {
-      const res = await fetch(`${base}/commands`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(command) })
-      // 200 carries { ok: true }; 400, 403, 404 and 409 carry { ok: false, reason }. Anything else is a broken link.
-      if (res.ok || [400, 403, 404, 409].includes(res.status)) return res.json()
-      throw new Error(`command failed: ${res.status}`)
+    send(command) {
+      return within(`${base}/commands`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(command) }, (res) => {
+        // 200 carries { ok: true }; 400, 403, 404, 409, 413 and 415 carry { ok: false, reason }. Anything else is a broken link.
+        if (res.ok || COMMAND_ANSWERS.includes(res.status)) return res.json()
+        throw new Error(`command failed: ${res.status}`)
+      })
     },
   }
 }

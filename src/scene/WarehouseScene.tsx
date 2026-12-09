@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { SITE_ORDER } from '../data/sites'
 import { config } from '../app/config'
 import { recordHistory } from '../sim/history'
+import { recordTrend } from '../sim/trend'
 import { worldSource } from '../sim/source'
 import { world } from '../sim/world'
 import { useStore } from '../store/useStore'
@@ -14,7 +15,7 @@ import { Environment } from './Environment'
 import { Forklifts } from './Forklift'
 import { Overlays } from './Overlays'
 import { InteriorScene } from './interior/InteriorScene'
-import { Governor, TIERS, display } from './quality'
+import { Governor, display, dprRange, onScreenNow } from './quality'
 import { horizonColor } from './theme'
 import { Pallets } from './Pallet'
 import { StatusLights } from './StatusLights'
@@ -93,6 +94,7 @@ function SimDriver() {
       for (let i = useStore.getState().speed; i > 0; i--) source.step(dt)
     }
     recordHistory()
+    recordTrend()
     acc.current += dt
     if (acc.current > 0.2) {
       acc.current = 0
@@ -103,12 +105,12 @@ function SimDriver() {
 }
 
 /**
- * Applies the rendering tier, and in `auto` mode lets the governor choose it
- * from how long frames are actually taking on this device.
+ * Sets the rendering tier, and in `auto` mode lets the governor choose it
+ * from how long frames are actually taking on this device. The canvas takes
+ * its pixel-ratio cap from the tier (see `WarehouseScene`), the lights their
+ * shadow map.
  */
 function QualityRig() {
-  const tier = useStore((s) => s.tier)
-  const setDpr = useThree((s) => s.setDpr)
   const governor = useMemo(() => {
     // The dev-only `?bg` switch pumps frames unevenly in a hidden tab, which says nothing about the device.
     const unjudged = import.meta.env.DEV && new URLSearchParams(location.search).has('bg') && !new URLSearchParams(location.search).has('quality')
@@ -118,9 +120,6 @@ function QualityRig() {
   useEffect(() => {
     if (config.quality !== 'auto') useStore.setState({ tier: config.quality })
   }, [])
-  useEffect(() => {
-    setDpr(Math.max(1, Math.min(window.devicePixelRatio || 1, TIERS[tier].dpr)))
-  }, [tier, setDpr])
   useFrame((_, dt) => {
     const next = governor?.frame(dt)
     if (next) useStore.setState({ tier: next })
@@ -138,7 +137,7 @@ function useOnScreen<T extends Element>() {
   useEffect(() => {
     const el = ref.current
     if (!el || typeof IntersectionObserver === 'undefined') return
-    const observer = new IntersectionObserver(([entry]) => setOnScreen(entry.isIntersecting))
+    const observer = new IntersectionObserver((entries) => setOnScreen(onScreenNow(entries)))
     observer.observe(el)
     return () => observer.disconnect()
   }, [])
@@ -186,6 +185,8 @@ const STALE_AFTER = 5000
 
 export function WarehouseScene() {
   const [wrap, onScreen] = useOnScreen<HTMLDivElement>()
+  // The tier's pixel-ratio cap is a prop of the canvas, so every render of the canvas keeps it.
+  const tier = useStore((s) => s.tier)
   // The dev-only `?bg` switch exists to keep rendering while hidden, so it wins.
   const running = onScreen || new URLSearchParams(location.search).has('bg')
   const pausedAt = useRef(0)
@@ -200,7 +201,7 @@ export function WarehouseScene() {
       frameloop={running ? 'always' : 'never'}
       shadows="percentage"
       flat
-      dpr={[1, 1.75]}
+      dpr={dprRange(tier)}
       camera={{ fov: FOV, near: 5, far: 4000, position: [300, 230, 300] }}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
       onPointerMissed={() => {

@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest'
+import { CARRIERS } from '../../data/catalog'
+import { DARK_TEXT, LIGHT_TEXT, contrast, textOn } from './contrast'
+
+// The colour tokens of both themes, read from the stylesheet itself. From disk: an import would hand the file to the CSS pipeline, which tests leave out.
+type Fs = { readFileSync(path: URL, encoding: 'utf8'): string }
+const fs = (globalThis as unknown as { process: { getBuiltinModule(id: 'node:fs'): Fs } }).process.getBuiltinModule('node:fs')
+const css = fs.readFileSync(new URL('../../index.css', import.meta.url), 'utf8')
+const tokens = (block: string) => Object.fromEntries([...block.matchAll(/--color-([\w-]+):\s*(#[0-9a-f]{6})\b/gi)].map((m) => [m[1], m[2]]))
+const light = tokens(css.slice(css.indexOf('@theme'), css.indexOf(':root {')))
+const dark = { ...light, ...tokens(css.slice(css.indexOf(":root[data-theme='dark']"))) }
+const themes = { light, dark }
+
+/** Share `t` of `a` over `b`, as CSS color-mix(in srgb) does. */
+const mix = (a: string, b: string, t: number) => {
+  const [x, y] = [a, b].map((h) => Number.parseInt(h.slice(1), 16))
+  const c = (shift: number) => Math.round(((x >> shift) & 255) * t + ((y >> shift) & 255) * (1 - t))
+  return `#${[16, 8, 0].map((s) => c(s).toString(16).padStart(2, '0')).join('')}`
+}
+
+const AA = 4.5
+
+describe('text contrast (WCAG AA, 4.5:1)', () => {
+  it.each(Object.entries(themes))('holds for the %s theme’s text on the surfaces it sits on', (_, c) => {
+    const pairs: [string, string, string][] = [
+      ['mute', 'card', 'sub-labels on cards'],
+      ['mute', 'tile', 'tile labels'],
+      ['mute', 'seg', 'inactive counts'],
+      ['ink-2', 'card', 'secondary text'],
+      ['brand-ink', 'card', 'eyebrows and links'],
+      ['brand-ink', 'raised', 'the active segment'],
+      ['brand-ink', 'brand-50', 'selected rows'],
+      ['brand-ink', 'brand-100', 'blue chips'],
+      ['ok-ink', 'ok-bg', 'green chips'],
+      ['warn-ink', 'warn-bg', 'amber chips'],
+      ['bad-ink', 'bad-bg', 'red chips'],
+      ['warn-ink', 'card', 'warning labels'],
+    ]
+    for (const [text, surface, what] of pairs) expect(contrast(c[text], c[surface]), `${text} on ${surface} (${what})`).toBeGreaterThanOrEqual(AA)
+    expect(contrast(LIGHT_TEXT, c.brand), 'white on the brand colour ("Step inside", primary buttons)').toBeGreaterThanOrEqual(AA)
+    expect(contrast(LIGHT_TEXT, c['brand-600']), 'white on a brand button under the pointer').toBeGreaterThanOrEqual(AA)
+    expect(contrast(LIGHT_TEXT, c['bad-strong']), 'white on the bell’s red count').toBeGreaterThanOrEqual(AA)
+  })
+
+  it.each(Object.entries(themes))('holds for the dock timeline’s bars in the %s theme', (_, c) => {
+    for (const carrier of Object.values(CARRIERS)) {
+      // On now and booked visits the id sits on the carrier's own colour.
+      expect(contrast(textOn(carrier.color), carrier.color), carrier.name).toBeGreaterThanOrEqual(AA)
+      // Past visits are the colour washed into the card, with the theme's secondary text.
+      expect(contrast(c['ink-2'], mix(carrier.color, c.card, 0.34)), `${carrier.name}, past`).toBeGreaterThanOrEqual(AA)
+    }
+  })
+
+  it('picks white on dark fills and dark text on light ones', () => {
+    expect(textOn('#1d2f7c')).toBe(LIGHT_TEXT)
+    expect(textOn('#f07a26')).toBe(DARK_TEXT)
+    expect(contrast('#ffffff', '#000000')).toBeCloseTo(21)
+    expect(contrast('#777777', '#777777')).toBe(1)
+  })
+})

@@ -239,7 +239,11 @@ export default (wt) => {
 ```
 
 A module on another origin needs CORS headers, as any module import does. One that cannot be loaded, or has
-no default export, is reported on the console and skipped.
+no default export, is reported on the console and skipped. The modules load together, and one that has not
+arrived within 10 seconds is skipped so the view can start. Their default exports run in the order listed,
+but each module's own top-level code runs as it arrives, in no set order; and the browser cannot cancel one
+that was skipped, so if it arrives later its top-level code still runs while its default export is not
+called. Keep the work in the default export.
 
 **Or push it onto a global before the app loads.** A deployment that templates its own `index.html` can add
 an ordinary script anywhere in the page:

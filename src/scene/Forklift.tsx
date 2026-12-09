@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { lit } from '../app/motion'
 import { groundY } from '../data/sites'
 import { world } from '../sim/world'
 import type { Forklift as ForkliftData } from '../types'
@@ -27,8 +28,8 @@ export function Forklift({ data }: { data: ForkliftData }) {
     g.rotation.y = data.heading
     forks.current.position.y = data.lift * FORK_TRAVEL
     const l = load.current
-    // amber beacon strobes whenever the truck is off its charger
-    if (beacon.current) beacon.current.visible = data.state !== 'charging' && (clock.elapsedTime * 1.8 + data.homeX) % 1 < 0.35
+    // amber beacon strobes whenever the truck is off its charger (steady, with less motion)
+    if (beacon.current) beacon.current.visible = data.state !== 'charging' && lit(clock.elapsedTime, 1.8, 0.35, data.homeX)
     l.visible = !!data.carrying
     if (data.carrying) {
       const geo = palletGeo(`${data.carrying}:0`)

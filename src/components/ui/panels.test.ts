@@ -1,0 +1,125 @@
+import { createElement, type FunctionComponent } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+// Each test draws panels over a world of its own.
+async function fresh() {
+  vi.resetModules()
+  const { world } = await import('../../sim/world')
+  const { primeWorld } = await import('../../sim/simulation')
+  const source = await import('../../sim/source')
+  const { useStore } = await import('../../store/useStore')
+  primeWorld()
+  const draw = (component: FunctionComponent) => renderToStaticMarkup(createElement(component))
+  return { world, useStore, draw, ...source }
+}
+
+describe('what the panels claim', () => {
+  let ctx: Awaited<ReturnType<typeof fresh>>
+  beforeEach(async () => {
+    ctx = await fresh()
+  })
+
+  it('calls the built-in simulation a demo, and only a backend live', async () => {
+    const { SimClock } = await import('./SimClock')
+    const demo = ctx.draw(SimClock)
+    expect(demo).toContain('>Demo<')
+    expect(demo).not.toContain('>Live<')
+    // Not in the green that means a backend is up.
+    expect(demo).not.toContain('bg-ok-bg')
+
+    ctx.setWorldSource({ ...ctx.demoSource, name: 'live', live: true })
+    ctx.world.link = 'live'
+    expect(ctx.draw(SimClock)).toContain('>Live<')
+  })
+
+  it('gives a booked bay the same state in the ops panel as on its own card', async () => {
+    const { OpsPanel } = await import('./OpsPanel')
+    const { dockStatus, dockSummary } = await import('../../sim/view')
+    const { world } = ctx
+    const site = ctx.useStore.getState().activeSite
+    const truck = world.trucks.find((t) => t.siteId === site && t.phase === 'enroute')!
+    const dock = world.docks.find((d) => d.id === truck.dockId)!
+    expect(dock.truckId).toBe(truck.id)
+    expect(dockStatus(dock)).toEqual({ label: 'Booked', tone: 'blue' })
+
+    const html = ctx.draw(OpsPanel)
+    const row = html.slice(html.indexOf(`>${dock.label}<`), html.indexOf('</button>', html.indexOf(`>${dock.label}<`)))
+    expect(row).toContain('>Booked<')
+    expect(row).toContain(truck.id)
+    expect(row).not.toContain('Available')
+    expect(row).not.toContain('No truck assigned')
+    // Once: its bay row says it is coming, so it is not listed again below the bays.
+    expect(html.split(truck.id).length - 1).toBe(1)
+
+    // A bay with nothing booked says so in the card's words.
+    const free = world.docks.find((d) => d.siteId === site && !d.truckId)
+    if (free) {
+      const at = html.indexOf(`>${free.label}<`)
+      expect(html.slice(at, html.indexOf('</button>', at))).toContain(dockSummary(free))
+    }
+
+    // Closed with a truck still booked: the bay says it is closed, and still names the truck.
+    dock.closed = true
+    expect(dockStatus(dock)).toEqual({ label: 'Closed', tone: 'red' })
+    const closed = ctx.draw(OpsPanel)
+    const closedRow = closed.slice(closed.indexOf(`>${dock.label}<`), closed.indexOf('</button>', closed.indexOf(`>${dock.label}<`)))
+    expect(closedRow).toContain('>Closed<')
+    expect(closedRow).toContain(truck.id)
+  })
+
+  it('shows who is signed in without a menu that opens nothing', async () => {
+    const { TopBar } = await import('./TopBar')
+    const html = ctx.draw(TopBar)
+    const at = html.indexOf('Alex Chen')
+    expect(at).toBeGreaterThan(0)
+    // The nearest control opened before the name is not one that wraps it.
+    const before = html.slice(0, at)
+    expect(before.lastIndexOf('<button')).toBeLessThan(before.lastIndexOf('</button>'))
+  })
+})
+
+describe('search results', () => {
+  it('say when nothing matched, in the reader’s language', async () => {
+    vi.resetModules()
+    const { SearchResults } = await import('./TopBar')
+    const { setLang } = await import('../../i18n')
+    const { searchWorld } = await import('../../sim/search')
+    const draw = (q: string) => renderToStaticMarkup(createElement(SearchResults, { q, hits: searchWorld(q), cursor: 0, onChoose: () => {}, onCursor: () => {} }))
+
+    expect(draw(' zzzz ')).toContain('No results for “zzzz”')
+    expect(draw('WH-01')).not.toContain('No results')
+    expect(draw('WH-01')).toContain('WH-01')
+    setLang('zh')
+    expect(draw('zzzz')).toContain('没有与“zzzz”匹配的结果')
+    setLang('en')
+  })
+})
+
+describe('site status', () => {
+  beforeEach(() => vi.resetModules())
+
+  it('comes from the site’s own alerts and the link, not a constant', async () => {
+    const { world } = await import('../../sim/world')
+    const { siteStatus } = await import('../../sim/view')
+    const alert = (severity: 'critical' | 'warning' | 'info', siteId: 'WH-01' | 'WH-02') => ({ id: `${severity}:${siteId}`, code: 'custom' as const, severity, params: {}, ref: null, siteId, since: 0 })
+
+    expect(siteStatus([], 'WH-01')).toEqual({ label: 'Operational', tone: 'green' })
+    // A closed bay is a notice, not a problem.
+    expect(siteStatus([alert('info', 'WH-01')], 'WH-01').tone).toBe('green')
+    expect(siteStatus([alert('warning', 'WH-01')], 'WH-01')).toEqual({ label: 'Needs attention', tone: 'amber' })
+    expect(siteStatus([alert('warning', 'WH-01'), alert('critical', 'WH-01')], 'WH-01')).toEqual({ label: 'Action needed', tone: 'red' })
+    // Another site's trouble is not this one's; the network has all of it.
+    expect(siteStatus([alert('critical', 'WH-02')], 'WH-01').tone).toBe('green')
+    expect(siteStatus([alert('critical', 'WH-02')]).tone).toBe('red')
+    // Low stock is a reorder task shown on the inventory row, not trouble at the site.
+    const low = { ...alert('warning', 'WH-01'), id: 'low:WH-01:helmet', code: 'stock.low' as const }
+    expect(siteStatus([low], 'WH-01')).toEqual({ label: 'Operational', tone: 'green' })
+    expect(siteStatus([low]).tone).toBe('green')
+
+    for (const link of ['offline', 'connecting'] as const) {
+      world.link = link
+      expect(siteStatus([], 'WH-01')).toEqual({ label: 'Status unknown', tone: 'grey' })
+    }
+  })
+})

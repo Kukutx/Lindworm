@@ -5,6 +5,7 @@
 export const zh: Record<string, string> = {
   // 顶栏
   'Search sites, trucks, forklifts, pallets, shipments…': '搜索站点、卡车、叉车、托盘、运单…',
+  'No results for “{q}”': '没有与“{q}”匹配的结果',
   'Network overview': '全网总览',
   'Zoom out to all {n} sites': '缩小查看全部 {n} 个站点',
   '{n} sites · {d} docked': '{n} 个站点 · {d} 辆靠泊',
@@ -19,6 +20,7 @@ export const zh: Record<string, string> = {
   Pallet: '托盘',
   Container: '集装箱',
   Live: '实时',
+  Demo: '演示',
   Paused: '已暂停',
   Offline: '已断开',
   Connecting: '连接中',
@@ -33,6 +35,7 @@ export const zh: Record<string, string> = {
   Notifications: '通知',
   Activity: '动态',
   'live · all sites': '实时 · 全部站点',
+  'demo · all sites': '演示 · 全部站点',
   Language: '语言',
   Dismiss: '关闭提示',
   'Switch to the light theme': '切换到浅色主题',
@@ -69,6 +72,7 @@ export const zh: Record<string, string> = {
   'Not possible right now — its status has changed': '当前无法执行 — 状态已发生变化',
   'Could not reach the backend — nothing was changed': '无法连接后端 — 未做任何更改',
   'The request was not understood': '请求无法识别',
+  'That did not work — please try again': '操作未成功，请重试',
   'You are not allowed to do that here': '当前没有执行该操作的权限',
 
   // 指标卡
@@ -79,6 +83,7 @@ export const zh: Record<string, string> = {
   '{n} inbound · {scope}': '在途 {n} 辆 · {scope}',
   'last 30 days · {scope}': '近 30 天 · {scope}',
   '{n} sites': '{n} 个站点',
+  'Change since {time}': '自 {time} 以来的变化',
 
   // 场景里的站点卡片
   '{pct}% full': '库容 {pct}%',
@@ -109,6 +114,8 @@ export const zh: Record<string, string> = {
   'Save a screenshot': '保存截图',
   'Screenshot saved': '截图已保存',
   'The scene is not ready yet': '场景尚未就绪',
+  'The settings file could not be read, so the defaults are shown': '配置文件无法读取，当前显示的是默认设置',
+  'Start-up did not finish; some settings may be missing': '启动未完成，部分设置可能未生效',
   'Full screen': '全屏',
   'Leave full screen': '退出全屏',
 
@@ -118,6 +125,9 @@ export const zh: Record<string, string> = {
   'Stop following': '停止跟随',
   Close: '关闭',
   Operational: '运行正常',
+  'Needs attention': '需要关注',
+  'Action needed': '需要处理',
+  'Status unknown': '状态未知',
   '{a} docked · {b} arriving · {c} staged': '靠泊 {a} · 到达中 {b} · 备货 {c}',
   '{a} docked · {b} arriving · {c} forklifts out': '靠泊 {a} · 到达中 {b} · 作业叉车 {c}',
   'Truck bays': '装卸车位',
@@ -132,7 +142,6 @@ export const zh: Record<string, string> = {
   'Low Stock': '库存偏低',
   'Forklift fleet': '叉车车队',
   '{a}/{b} working': '作业中 {a}/{b}',
-  'Automation status': '自动化状态',
   'Network · {n} sites': '网络 · {n} 个站点',
   'Northern New Jersey · click a site to open it': '新泽西北部 · 点击站点进入',
   Sites: '站点',
@@ -290,7 +299,6 @@ export const zh: Record<string, string> = {
   Docks: '车位',
   Forklifts: '叉车',
   Trucks: '卡车',
-  Inbound: '在途',
   docking: '靠泊中',
   'To {site}': '前往 {site}',
   'From {site}': '离开 {site}',

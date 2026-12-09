@@ -6,7 +6,8 @@
   /* Every colour the interface uses is a token, so a theme is a second set of values (below). */
   --color-ink: #121a30;
   --color-ink-2: #3b4560;
-  --color-mute: #6f7890;
+  /* Text colours are chosen to read at 4.5:1 or better on the cards, tiles and chips they sit on (WCAG AA). */
+  --color-mute: #626b82;
   --color-faint: #9aa2b6;
   --color-line: #e8ebf3;
   --color-line-2: #dfe3ee;
@@ -24,15 +25,19 @@
   --color-brand-600: #2650d8;
   --color-brand-50: #e9efff;
   --color-brand-100: #e2eaff;
+  /* Brand-coloured text. The fill (brand) carries white text; text in the brand colour needs its own shade in the dark theme. */
+  --color-brand-ink: #2f5cea;
   --color-ok: #1fa152;
-  --color-ok-ink: #15803d;
+  --color-ok-ink: #147a3a;
   --color-ok-bg: #dcf5e5;
   --color-warn: #e08a1e;
-  --color-warn-ink: #c2670c;
+  --color-warn-ink: #a35607;
   --color-warn-bg: #fdebd1;
   --color-bad: #e04848;
   --color-bad-ink: #c62828;
   --color-bad-bg: #fde4e4;
+  /* A red fill that carries white text (the bell's count), the same in both themes. */
+  --color-bad-strong: #d93636;
 
   --shadow-card: 0 1px 2px rgb(26 40 92 / 0.05), 0 10px 28px -8px rgb(31 50 120 / 0.2);
   --shadow-pop: 0 2px 4px rgb(26 40 92 / 0.06), 0 18px 44px -10px rgb(31 50 120 / 0.28);
@@ -62,15 +67,16 @@
   --color-seg: #232c42;
   --color-track: #323c58;
   --color-card: #1a2236;
-  --color-raised: #3b4768;
+  --color-raised: #37425f;
   --color-app: #0d1220;
   --color-map: #1c2540;
   --color-bar: rgb(18 24 40 / 0.86);
   --color-edge: rgb(255 255 255 / 0.07);
-  --color-brand: #4f7bff;
-  --color-brand-600: #7397ff;
+  --color-brand: #3a66f0;
+  --color-brand-600: #2f5cea;
   --color-brand-50: #202c52;
   --color-brand-100: #273663;
+  --color-brand-ink: #93aeff;
   --color-ok: #2fbf6c;
   --color-ok-ink: #63d694;
   --color-ok-bg: #14382a;
@@ -178,6 +184,12 @@ body {
   }
   .timeline-bar--booked {
     background: repeating-linear-gradient(-45deg, var(--bar) 0 4px, color-mix(in srgb, var(--bar) 62%, transparent) 4px 8px);
+  }
+  .timeline-bar__tag {
+    margin-left: -2px;
+    padding: 0 2px;
+    border-radius: 2px;
+    background: var(--bar);
   }
 }
 
@@ -312,7 +324,7 @@ body {
   white-space: nowrap;
 }
 .site-card__meta em {
-  color: var(--color-brand);
+  color: var(--color-brand-ink);
   font-style: normal;
   font-weight: 600;
 }

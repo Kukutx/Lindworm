@@ -43,6 +43,26 @@ describe('what a deployment can add through its config file', () => {
     expect(catalog.PRODUCTS.vague).toMatchObject({ look: 'cardboard', category: 'General' })
   })
 
+  it('names every object already has are refused, and change nothing', async () => {
+    const { catalog, alerts, resolveConfig, applyConfigExtensions } = await fresh()
+    const warnings = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    // Written as JSON is read: `__proto__` is then an ordinary key of the file, not the object's prototype.
+    const file = JSON.parse(
+      '{"catalog":{"carriers":{"__proto__":{"name":"Evil","color":"#000000"},"constructor":{"name":"Evil","color":"#000000"}},' +
+        '"products":{"__proto__":{"name":"Evil"},"toString":{"name":"Evil"}}},"alerts":{"toString":5,"__proto__":5}}',
+    )
+    applyConfigExtensions(resolveConfig(file, {}, ''))
+    expect(Object.getPrototypeOf(catalog.CARRIERS)).toBe(Object.prototype)
+    expect(Object.getPrototypeOf(catalog.PRODUCTS)).toBe(Object.prototype)
+    expect(Object.hasOwn(catalog.CARRIERS, 'constructor')).toBe(false)
+    expect(Object.hasOwn(catalog.PRODUCTS, 'toString')).toBe(false)
+    expect(catalog.addedCarriers()).toEqual([])
+    expect(typeof alerts.ALERT_RULES.toString).toBe('function')
+    expect(String(alerts.ALERT_RULES)).toBe('[object Object]')
+    expect(warnings).toHaveBeenCalled()
+    warnings.mockRestore()
+  })
+
   it('an added carrier takes its turn on the road in the demo', async () => {
     const { world, stepWorld, catalog } = await fresh()
     catalog.registerCarrier('sf-express', { name: 'SF Express', color: '#d0021b' })
@@ -203,6 +223,43 @@ describe('what a deployment can add with a script', () => {
     expect(catalog.CARRIERS.yto?.name).toBe('YTO')
     expect(error).toHaveBeenCalledTimes(2)
     error.mockRestore()
+  })
+
+  it('a module that never arrives is given up on, and the view starts without it', async () => {
+    vi.useFakeTimers()
+    try {
+      const { loadExtensionModules } = await fresh()
+      const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const run = () => {}
+      const loading = loadExtensionModules(['./hangs.js', './fine.js'], (url) => (url.endsWith('hangs.js') ? new Promise(() => {}) : Promise.resolve({ default: run })), 10_000)
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(await loading).toEqual([run])
+      expect(errors).toHaveBeenCalledWith(expect.stringContaining('hangs.js'), expect.anything())
+      errors.mockRestore()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('modules that never arrive are waited for together, not one after another', async () => {
+    vi.useFakeTimers()
+    try {
+      const { loadExtensionModules } = await fresh()
+      const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const first = () => {}
+      const last = () => {}
+      const loading = loadExtensionModules(['./a.js', './hangs1.js', './hangs2.js', './hangs3.js', './z.js'], (url) =>
+        url.includes('hangs') ? new Promise(() => {}) : Promise.resolve({ default: url.endsWith('a.js') ? first : last }),
+      )
+      let done = false
+      void loading.then(() => (done = true))
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(done).toBe(true)
+      expect(await loading).toEqual([first, last])
+      errors.mockRestore()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('one broken extension does not stop the others', async () => {

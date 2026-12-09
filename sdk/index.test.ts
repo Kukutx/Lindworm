@@ -115,13 +115,41 @@ describe('embedding SDK', () => {
     const { frame } = page({ deaf: true })
     const { WareTrackClient } = await import('./index')
     const client = new WareTrackClient(frame, { timeout: 2000 })
+    let settled = false
     const outcome = client.ready.then(
       () => 'ready',
       (error: Error) => error.message,
     )
-    await vi.advanceTimersByTimeAsync(4000)
+    void outcome.then(() => (settled = true))
+    await vi.advanceTimersByTimeAsync(1990)
+    expect(settled).toBe(false)
+    // It gives up when the time is up, not an attempt later.
+    await vi.advanceTimersByTimeAsync(20)
+    expect(settled).toBe(true)
     expect(await outcome).toContain('did not answer within 2000 ms')
     client.destroy()
+  })
+
+  it('lets the page run while the frame cannot be reached, and leaves nothing waiting behind', async () => {
+    for (const broken of ['no window', 'origin that cannot be posted to']) {
+      const { frame } = page()
+      if (broken === 'no window') Object.assign(frame, { contentWindow: null })
+      else
+        Object.assign(frame.contentWindow!, {
+          postMessage: () => {
+            throw new SyntaxError("Failed to execute 'postMessage' on 'Window': Invalid target origin 'null'")
+          },
+        })
+      const { WareTrackClient } = await import('./index')
+      const client = new WareTrackClient(frame, { timeout: 800 })
+      // The handshake keeps failing at once; the page's own timers must still run on time.
+      const started = Date.now()
+      const late = await new Promise<number>((resolve) => setTimeout(() => resolve(Date.now() - started), 5))
+      expect(late, broken).toBeLessThan(200)
+      await expect(client.ready, broken).rejects.toThrow('did not answer within 800 ms')
+      expect((client as unknown as { pending: Map<number, unknown> }).pending.size, broken).toBe(0)
+      client.destroy()
+    }
   })
 
   it('fails what is still waiting when destroyed, and stops listening', async () => {

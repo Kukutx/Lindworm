@@ -1,9 +1,9 @@
-import { CARRIERS, PRODUCTS } from '../data/catalog'
+import { CARRIERS, PRODUCTS, isCarrier, isProduct } from '../data/catalog'
 import { SITES } from '../data/sites'
 import { t } from '../i18n'
 import type { RejectReason } from '../protocol/contract'
 import type { Alert } from './alerts'
-import type { CarrierId, Charger, Dock, EntityRef, Forklift, OpsEvent, ProductKey, SiteId, Truck } from '../types'
+import type { Charger, Dock, EntityRef, Forklift, OpsEvent, ProductKey, SiteId, Truck } from '../types'
 import { dockLabel, dockTruck, fmtClock, truckMinutesLeft } from './view'
 import { findCharger, findContainer, findDock, findForklift, findPallet, findTruck, world } from './world'
 
@@ -83,12 +83,19 @@ export function truckProgressLine(tr: Truck) {
 /* ---------------------------------------------------------------- */
 /*  Docks, chargers, forklifts                                        */
 /* ---------------------------------------------------------------- */
+/**
+ * A bay's state. A closed bay says so even while a truck booked before it
+ * closed is still on its way or at work; the line beside it names that truck.
+ * Booked and arriving are the plan going ahead, so they are blue, not the
+ * amber of something to act on.
+ */
 export function dockStatus(d: Dock): Status {
+  if (d.closed) return { label: t('Closed'), tone: 'red' }
   const tr = dockTruck(d)
-  if (!tr) return d.closed ? { label: t('Closed'), tone: 'red' } : { label: t('Available'), tone: 'grey' }
+  if (!tr) return { label: t('Available'), tone: 'grey' }
   if (tr.phase === 'working') return truckStatus(tr)
-  if (tr.phase === 'docking') return { label: t('Arriving'), tone: 'amber' }
-  return { label: t('Booked'), tone: 'amber' }
+  if (tr.phase === 'docking') return { label: t('Arriving'), tone: 'blue' }
+  return { label: t('Booked'), tone: 'blue' }
 }
 
 export function dockSummary(d: Dock) {
@@ -120,6 +127,21 @@ export function chargerStatus(c: Charger): Status {
   const f = findForklift(c.forkliftId)
   if (!f || f.state !== 'charging') return { label: t('Free'), tone: 'grey' }
   return f.battery >= 99.5 ? { label: t('Docked'), tone: 'green' } : { label: t('Charging'), tone: 'amber' }
+}
+
+/**
+ * How a site's operations are doing, from its own alerts (warnings and worse;
+ * a closed bay is a notice, not a problem). Low stock is a reorder task: it
+ * shows on the inventory row and in the bell, and does not turn the site
+ * amber. Without a site, the whole network. While the link to the backend is
+ * down or not yet up, nobody can say.
+ */
+export function siteStatus(alerts: readonly Alert[], siteId?: SiteId): Status {
+  if (world.link === 'offline' || world.link === 'connecting') return { label: t('Status unknown'), tone: 'grey' }
+  const own = alerts.filter((a) => a.code !== 'stock.low' && (!siteId || a.siteId === siteId))
+  if (own.some((a) => a.severity === 'critical')) return { label: t('Action needed'), tone: 'red' }
+  if (own.some((a) => a.severity === 'warning')) return { label: t('Needs attention'), tone: 'amber' }
+  return { label: t('Operational'), tone: 'green' }
 }
 
 /* ---------------------------------------------------------------- */
@@ -164,7 +186,7 @@ export function eventText(e: OpsEvent): string {
   const p = e.params
   switch (e.code) {
     case 'truck.inbound':
-      return t('{truck} ({carrier}) is inbound to {site} · {dock}', { ...p, carrier: CARRIERS[p.carrier as CarrierId]?.name ?? p.carrier })
+      return t('{truck} ({carrier}) is inbound to {site} · {dock}', { ...p, carrier: isCarrier(p.carrier) ? CARRIERS[p.carrier].name : p.carrier })
     case 'truck.gate':
       return t('{truck} is checking in at the {site} gate', p)
     case 'truck.docked':
@@ -178,7 +200,7 @@ export function eventText(e: OpsEvent): string {
     case 'truck.early':
       return t('{truck} cleared to leave early · {done}/{total} pallets', p)
     case 'stock.low':
-      return t('{product} is running low at {site} · {units} units', { ...p, product: PRODUCTS[p.product as ProductKey] ? productName(p.product as ProductKey) : p.product })
+      return t('{product} is running low at {site} · {units} units', { ...p, product: isProduct(p.product) ? productName(p.product) : p.product })
     case 'dock.closed':
       return t('{dock} · {site} closed to new trucks', p)
     case 'dock.reopened':
@@ -221,7 +243,7 @@ export function alertText(a: Alert): string {
     case 'forklift.battery':
       return t('{forklift} is down to {battery}% battery · {site}', p)
     case 'stock.low':
-      return t('{product} is running low at {site} · {units} units', { ...p, product: PRODUCTS[p.product as ProductKey] ? productName(p.product as ProductKey) : p.product })
+      return t('{product} is running low at {site} · {units} units', { ...p, product: isProduct(p.product) ? productName(p.product) : p.product })
     case 'site.full':
       return t('{site} is {pct}% full', p)
     case 'custom':

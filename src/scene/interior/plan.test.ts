@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { SITE_ORDER, SITES } from '../../data/sites'
 import { world } from '../../sim/world'
-import { DOOR, HALLS, RACK, planInterior, zoneFill } from './plan'
+import { DOOR, HALLS, RACK, planInterior, stockZones, zoneAt, zoneFill } from './plan'
 
 const planFor = (id: (typeof SITE_ORDER)[number]) =>
   planInterior(
@@ -92,5 +92,23 @@ describe('interior floor plan', () => {
     expect(zoneFill(0.8, true)).toBeLessThan(zoneFill(0.8, false) / 2)
     expect(zoneFill(1, false)).toBeLessThan(1)
     expect(zoneFill(0, false)).toBe(0)
+  })
+})
+
+describe('stock on the racks', () => {
+  it('shares the hall out by units held', () => {
+    const zones = stockZones([
+      { product: 'cardboard', units: 300 },
+      { product: 'tape', units: 100 },
+    ])
+    expect(zones.map((z) => z.upTo)).toEqual([0.75, 1])
+    expect(zoneAt(zones, 0.5)?.item.product).toBe('cardboard')
+    expect(zoneAt(zones, 0.9)?.item.product).toBe('tape')
+  })
+
+  it('has no zone at all when no product is known, rather than an undefined one', () => {
+    // A backend may report only products this build has no artwork for; they are left out, and the list can be empty.
+    expect(stockZones([])).toEqual([])
+    expect(zoneAt(stockZones([]), 0.4)).toBeUndefined()
   })
 })

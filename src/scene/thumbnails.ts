@@ -9,10 +9,13 @@ import { chargerGeo, containerGeo, forkliftBodyGeo, forkliftForksGeo, iconGeo, p
 
 /**
  * Renders the same models the scene uses into small transparent PNGs, so the
- * panels show the real object rather than a stand-in icon.
+ * panels show the real object rather than a stand-in icon. Where the renderer
+ * cannot start (no WebGL2, graphics switched off) there are no pictures, and
+ * the panels go on without them.
  */
 const SIZE = 168
 const cache = new Map<string, string>()
+let unavailable = false
 let renderer: THREE.WebGLRenderer | null = null
 let scene: THREE.Scene | null = null
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 400)
@@ -86,9 +89,24 @@ export type ThumbKey =
   | 'dock'
   | 'charger'
 
-export function thumbnail(key: ThumbKey): string {
+/** A picture of the model, or null where this browser cannot draw one. */
+export function thumbnail(key: ThumbKey): string | null {
   const hit = cache.get(key)
   if (hit) return hit
+  if (unavailable) return null
+  try {
+    const url = draw(key)
+    cache.set(key, url)
+    return url
+  } catch (error) {
+    // Asked during a panel's render: a throw here would take the whole interface down, not just the picture.
+    unavailable = true
+    console.warn('[waretrack] object pictures are off: the renderer could not start', error)
+    return null
+  }
+}
+
+function draw(key: ThumbKey): string {
   const [kind, arg] = key.split(':') as [string, string]
   let url: string
   if (kind === 'truck') {
@@ -105,6 +123,5 @@ export function thumbnail(key: ThumbKey): string {
   else if (kind === 'container') url = shoot(solid(containerGeo(arg)), 0.7, 0.45)
   else if (kind === 'dock') url = shoot(dockModel(), 0.55, 0.4)
   else url = shoot(solid(chargerGeo()), 0.6, 0.38)
-  cache.set(key, url)
   return url
 }

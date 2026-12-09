@@ -58,6 +58,9 @@ describe('MCP server', () => {
     const hint = (name: string) => tools.find((t: { name: string }) => t.name === name).annotations.readOnlyHint
     expect(hint('get_yard_overview')).toBe(true)
     expect(hint('set_dock_closed')).toBe(false)
+    // Only sending a truck off early cannot be taken back.
+    const destructive = tools.filter((t: { annotations: { destructiveHint: boolean } }) => t.annotations.destructiveHint).map((t: { name: string }) => t.name)
+    expect(destructive).toEqual(['depart_truck_now'])
   })
 
   it('offers no commands when read-only', async () => {
@@ -80,6 +83,18 @@ describe('MCP server', () => {
     expect(one.sites.map((s: { id: string }) => s.id)).toEqual(['WH-02'])
     expect(one.trucks.every((t: { site: string }) => t.site === 'WH-02')).toBe(true)
     expect(one.docks.every((d: { id: string }) => d.id.startsWith('WH-02:'))).toBe(true)
+    // Its forklifts, idle ones included, and no other site's.
+    const all = (await ctx.backend.snapshot()).forklifts
+    const own = all.filter((f) => f.siteId === 'WH-02').map((f) => f.id)
+    expect(own.length).toBeGreaterThan(0)
+    expect(one.forklifts.map((f: { id: string }) => f.id).sort()).toEqual(own.sort())
+    expect(all.some((f) => f.siteId !== 'WH-02' && !f.truckId)).toBe(true)
+
+    // A backend that does not say where its forklifts are: only those serving the site's trucks can be placed.
+    const unplaced: Backend = { ...ctx.backend, snapshot: async () => { const s = await ctx.backend.snapshot(); for (const f of s.forklifts) delete f.siteId; return s } }
+    server = createMcpServer(unplaced)
+    const guessed = JSON.parse((await call('get_yard_overview', { site: 'WH-02' })).content[0].text)
+    expect(guessed.forklifts.every((f: { truck: string | null }) => f.truck && one.trucks.some((t: { id: string }) => t.id === f.truck))).toBe(true)
 
     const docked = JSON.parse((await call('list_trucks', { status: 'docked' })).content[0].text)
     expect(docked.length).toBeGreaterThan(0)
@@ -134,6 +149,11 @@ describe('backend over HTTP', () => {
     expect(calls[0][0]).toBe('http://yard.test/api/v1/snapshot')
     expect(calls[1][0]).toBe('http://yard.test/api/v1/commands')
     expect(calls[1][1]).toMatchObject({ method: 'POST', body: '{"type":"truck.departNow","truckId":"TRK-1"}' })
+
+    for (const status of [413, 415]) {
+      const limited = httpBackend('http://yard.test/api/v1', (async () => new Response(JSON.stringify({ ok: false, reason: 'invalid' }), { status })) as typeof fetch)
+      expect(await limited.command({ type: 'truck.departNow', truckId: 'TRK-1' })).toEqual({ ok: false, reason: 'invalid' })
+    }
 
     const broken = httpBackend('http://yard.test/api/v1', (async () => new Response('oops', { status: 502 })) as typeof fetch)
     await expect(broken.snapshot()).rejects.toThrow('502')

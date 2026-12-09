@@ -2,6 +2,7 @@ import { Html } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
+import { reducedMotion, swing } from '../app/motion'
 import { SITES, SITE_ORDER } from '../data/sites'
 import { t } from '../i18n'
 import { labelOf, poseOf, siteStats, type Pose } from '../sim/view'
@@ -86,7 +87,7 @@ function DockGlow({ id }: { id: string }) {
   const ref = useRef<THREE.Mesh>(null)
   const dock = findDock(id)
   useFrame(({ clock }) => {
-    if (ref.current) (ref.current.material as THREE.MeshBasicMaterial).opacity = 0.75 + Math.sin(clock.elapsedTime * 2.2) * 0.2
+    if (ref.current) (ref.current.material as THREE.MeshBasicMaterial).opacity = 0.75 + swing(clock.elapsedTime, 2.2) * 0.2
   })
   if (!dock) return null
   return (
@@ -216,14 +217,15 @@ function Route({ truckId }: { truckId: string }) {
       })
       dots.current.instanceMatrix.needsUpdate = true
     }
-    const pulse = (clock.elapsedTime * 0.8) % 1
+    // The ring spreads out and fades, again and again; with less motion it stays put, part-way out.
+    const pulse = reducedMotion() ? 0.4 : (clock.elapsedTime * 0.8) % 1
     if (ring.current) {
       ring.current.scale.setScalar(0.9 + pulse * 0.9)
       ringMat.opacity = 0.85 * (1 - pulse)
     }
     if (pin.current) {
       pin.current.rotation.y = cam.az
-      pin.current.position.y = 0.5 + Math.sin(clock.elapsedTime * 1.6) * 0.14
+      pin.current.position.y = 0.5 + swing(clock.elapsedTime, 1.6) * 0.14
     }
   })
 

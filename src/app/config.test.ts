@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { FEATURES, resolveConfig, type WareTrackConfig } from './config'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { FEATURES, readConfigFile, resolveConfig, siteLabels, type WareTrackConfig } from './config'
 
 // The files a deployer actually reads: the schema their editor validates against, and the example they copy.
 const files = import.meta.glob<Record<string, any>>('../../public/waretrack.config.*.json', { import: 'default', eager: true })
@@ -16,6 +16,20 @@ describe('settings', () => {
     expect(c.user).toMatchObject({ name: 'Alex Chen' })
     expect(FEATURES.every((f) => c.features[f])).toBe(true)
     expect(c.embedOrigins).toEqual([])
+  })
+
+  it('ignore a field of the wrong type, and keep the rest of the file', () => {
+    const typo = { source: 'live', brand: { name: 5 }, user: { name: 7 }, apiBase: 9, sites: 'all', features: 'none', ui: 'compact' } as unknown as WareTrackConfig
+    const c = resolveConfig(typo, {}, '')
+    expect(c.live).toBe(true)
+    expect(c.ui).toBe('compact')
+    expect(c.brand.name).toBe('WareTrack')
+    expect(c.user).toEqual({ name: 'Alex Chen', role: 'Operations Manager' })
+    expect(c.apiBase).toBe('/api/v1')
+    expect(c.sites).toEqual({})
+    expect(resolveConfig({ user: null }, {}, '').user).toBeNull()
+    expect(resolveConfig({ user: { name: ' Dana ' } }, {}, '').user).toEqual({ name: 'Dana' })
+    expect(resolveConfig({ source: 5 } as unknown as WareTrackConfig, {}, '?source=live').live).toBe(true)
   })
 
   it('take the deployment’s word over the build’s, and the URL’s over both', () => {
@@ -71,6 +85,13 @@ describe('settings', () => {
     expect(resolveConfig({ language: 'ja' }, {}, '').language).toBe('ja')
   })
 
+  it('read site names as own keys of the sites the build has, and nothing else', () => {
+    const file = JSON.parse('{"__proto__": {"name": "polluted"}, "WH-02": {"name": "Suzhou DC", "capacity": 1, "enabled": true}, "WH-09": {"name": "nowhere"}, "WH-03": null}')
+    const labels = siteLabels(resolveConfig({ sites: file }, {}, '').sites, ['WH-01', 'WH-02', 'WH-03'])
+    expect(labels).toEqual([['WH-02', { name: 'Suzhou DC' }]])
+    expect(({} as Record<string, unknown>).name).toBeUndefined()
+  })
+
   it('choose a rendering quality, adapting by default', () => {
     expect(resolveConfig({}, {}, '').quality).toBe('auto')
     expect(resolveConfig({ quality: 'low' }, {}, '').quality).toBe('low')
@@ -94,5 +115,79 @@ describe('settings', () => {
     expect(c.brand.name).toBe('Acme Yard')
     expect(c.user).toEqual({ name: 'Li Wei', role: 'Dispatch Lead' })
     expect(c.embedOrigins).toEqual(['https://erp.example.com'])
+  })
+})
+
+describe('the config file', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+  const answer = (status: number, body: string, type: string) => (async () => new Response(body, { status, headers: { 'Content-Type': type } })) as unknown as typeof fetch
+
+  it('is absent on a 404, or when the app itself answers in its place', async () => {
+    expect(await readConfigFile('/c.json', answer(404, 'Not found', 'text/plain'))).toEqual({ state: 'none' })
+    expect(await readConfigFile('/c.json', answer(200, '<!doctype html><div id="root">', 'text/html; charset=utf-8'))).toEqual({ state: 'none' })
+  })
+
+  it('is read for what it holds, whatever type the host labels it', async () => {
+    for (const type of ['application/json', 'text/plain', 'application/octet-stream', '']) {
+      expect(await readConfigFile('/c.json', answer(200, '{"source":"live"}', type)), type).toEqual({ state: 'loaded', file: { source: 'live' } })
+    }
+  })
+
+  it('is there but unusable when it is not a JSON object, the server fails, or it never arrives', async () => {
+    for (const [status, body] of [
+      [200, '{"source": "live",}'],
+      [200, '[1, 2]'],
+      [200, 'null'],
+      [503, '{}'],
+      [403, 'Forbidden'],
+    ] as const) {
+      expect((await readConfigFile('/c.json', answer(status, body, 'application/json'))).state, `${status} ${body}`).toBe('unreadable')
+    }
+    const offline = (async () => {
+      throw new TypeError('Failed to fetch')
+    }) as unknown as typeof fetch
+    expect(await readConfigFile('/c.json', offline)).toEqual({ state: 'unreadable', reason: 'it could not be fetched' })
+
+    vi.useFakeTimers()
+    const silent = ((_: string, init?: RequestInit) =>
+      new Promise((_, reject) => init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))))) as unknown as typeof fetch
+    const waiting = readConfigFile('/c.json', silent, 10_000)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(await waiting).toEqual({ state: 'unreadable', reason: 'it did not arrive within 10 s' })
+
+    // Headers in time, then a body that stops: still a timeout, not bad JSON.
+    const stalled = ((_: string, init?: RequestInit) =>
+      Promise.resolve({
+        status: 200,
+        ok: true,
+        headers: new Headers({ 'content-type': 'application/json' }),
+        text: () => new Promise((_, reject) => init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))),
+      })) as unknown as typeof fetch
+    const halfway = readConfigFile('/c.json', stalled, 10_000)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(await halfway).toEqual({ state: 'unreadable', reason: 'it did not arrive within 10 s' })
+  })
+
+  it('when unusable, leaves the defaults and says so for the view and a host to show', async () => {
+    vi.resetModules()
+    vi.stubGlobal('location', { search: '' })
+    vi.stubGlobal('fetch', answer(200, '{"source": "live",}', 'application/json'))
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { loadConfig } = await import('./config')
+    const { startupState } = await import('./startup')
+    const settings = await loadConfig()
+    expect(startupState.config).toBe('unreadable')
+    expect(settings.live).toBe(false)
+    expect(errors).toHaveBeenCalledWith(expect.stringContaining('not valid JSON'))
+    errors.mockRestore()
+
+    vi.resetModules()
+    vi.stubGlobal('fetch', answer(200, '{"source": "live"}', 'application/json'))
+    const fresh = await import('./config')
+    expect((await fresh.loadConfig()).live).toBe(true)
+    expect((await import('./startup')).startupState.config).toBe('loaded')
   })
 })

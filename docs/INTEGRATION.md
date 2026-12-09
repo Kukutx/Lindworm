@@ -44,7 +44,7 @@ All paths are under one base, `/api/v1` by default. A machine-readable descripti
 | --- | --- | --- |
 | `GET /api/v1/snapshot` | Full state, taken on connect and after every reconnect | `200` with a `Snapshot` |
 | `GET /api/v1/stream` | Changes as they happen | `200`, `text/event-stream`, one `Sequenced` message per `data:` line |
-| `POST /api/v1/commands` | An operator action | `200`, `400`, `403`, `404` or `409` with a `CommandResult` |
+| `POST /api/v1/commands` | An operator action | `200`, `400`, `403`, `404`, `409`, `413` or `415` with a `CommandResult` |
 | `GET /api/v1/health` | Liveness, for a load balancer or a script | `200` with `{ ok, clients, seq }` |
 
 `health` is a convenience of the reference server; the client never calls it. The reference server also has
@@ -91,7 +91,7 @@ A fragment, with the values the reference backend starts from (arrays shortened)
   "docks": [{ "id": "WH-01:Bay 1", "closed": false, "trucksToday": 6 }],
   "chargers": [{ "id": "WH-01:C1", "sessionsToday": 7, "energyToday": 31.4 }],
   "forklifts": [
-    { "id": "FL-01", "battery": 75, "movesToday": 28, "status": "working", "truckId": "TRK-2051", "operator": "Sam Haddad" }
+    { "id": "FL-01", "battery": 75, "movesToday": 28, "status": "working", "truckId": "TRK-2051", "operator": "Sam Haddad", "siteId": "WH-01" }
   ],
   "trucks": [
     {
@@ -144,7 +144,8 @@ Field notes:
 | `TruckState.etaMinutes` | Optional, while `enroute`: minutes until the gate. The client uses it to place a truck along its approach |
 | `ForkliftState.status` | `charging`, `working` or `resting` (stood down by an operator) |
 | `ForkliftState.truckId` | The truck it serves while `working`, otherwise `null`. The client treats this as the assignment |
-| `SiteState.onTime` | On-time delivery over the last 30 days, percent |
+| `ForkliftState.siteId` | Optional: the site it works at. The view knows its own layout and does not need it; a one-site `get_yard_overview` uses it to list that site's idle forklifts, and without it leaves idle forklifts out |
+| `SiteState.onTime` | On-time delivery over the last 30 days, percent. The contract carries no trends: the change shown beside a KPI is what the view saw move |
 | `EventState.id` | Monotonically increasing; the client de-duplicates on it and keeps the 40 most recent |
 | `EventState.ref` | What the entry is about; clicking the entry selects it |
 
@@ -220,6 +221,12 @@ state has actually changed.
 - Every time the stream opens, including after a dropped connection, the client takes a fresh snapshot.
   Messages missed while offline are not requested again; the snapshot replaces them. The stream therefore
   needs no replay buffer and no `Last-Event-ID` support.
+- Only the answer to the latest snapshot request is applied. A snapshot that arrives after a newer one was
+  asked for, or after the stream went down again, is dropped. Each request starts with nothing held back, so
+  messages from before a backend restart (whose numbering starts again) are never replayed over the new state.
+  At most 5,000 messages are held back while a snapshot loads; past that the snapshot is asked for again.
+- A snapshot that fails while the stream stays up is asked for again after 1 s, then 2 s, 4 s and so on, up
+  to 30 s.
 - Sequence numbers only need to be consistent between a snapshot and the stream that follows it, because the
   client resets its position from each snapshot.
 - While the link is down the status chip shows Offline and an alert is raised. The yard keeps animating from
@@ -243,19 +250,22 @@ type CommandResult = { ok: true } | { ok: false; reason: RejectReason }
 | HTTP status | Body | Meaning |
 | --- | --- | --- |
 | `200` | `{ "ok": true }` | Accepted. The change will arrive on the stream |
-| `400` | `{ "ok": false, "reason": "invalid" }` | The request is malformed: not JSON, an unknown `type`, a field of the wrong type, or a body over 16 KiB |
+| `400` | `{ "ok": false, "reason": "invalid" }` | The request is malformed: not JSON, an unknown `type`, or a field that is missing or of the wrong type (the id included: this is checked before anything is looked up) |
 | `403` | `{ "ok": false, "reason": "forbidden" }` | Whoever asked is not allowed to do this, by the backend's own access rules |
 | `404` | `{ "ok": false, "reason": "not_found" }` | The dock, truck or forklift does not exist, or no longer does |
 | `409` | `{ "ok": false, "reason": "invalid_state" }` | It exists, but the action does not apply right now |
 
-The reference backend has no access rules, so it never answers `403` itself. The status and the reason exist
-so that a real backend can refuse a command and have the view show it as a refusal ("You are not allowed to
-do that here") instead of a broken link. A view that was set up read-only answers its own callers with
-`forbidden` too, without sending anything; see [read-only mode](#read-only-mode).
+The reference backend has no access rules. It answers `403` only to a browser request sent from a page on
+another origin that `CORS_ORIGIN` does not name (see below). The status and the reason exist so that a real
+backend can refuse a command and have the view show it as a refusal ("You are not allowed to do that here")
+instead of a broken link. A view that was set up read-only answers its own callers with `forbidden` too,
+without sending anything; see [read-only mode](#read-only-mode).
 
-`network` is never sent by a server. The client produces it when the request did not get an answer, and it
-treats any status other than the five above as that case. The reference server answers `500` with
-`{ "ok": false, "error": "..." }` if it fails internally.
+`network` is never sent by a server. The client produces it when the request did not get an answer within
+ten seconds, and it treats any status other than the five above as that case. The reference server also answers `413` to a body
+over 16 KiB (counted in bytes; it stops reading and closes the connection), `415` to a body that is not sent
+as `application/json`, and `500` with `{ "ok": false, "error": "..." }` if it fails internally. A real
+backend does not need these three.
 
 What each command does in the reference backend (`src/sim/commands.ts`), which is the behaviour a real
 backend should match:
@@ -359,14 +369,32 @@ The standalone server takes these options, as flags or environment variables:
 | Flag | Environment variable | Default | Effect |
 | --- | --- | --- | --- |
 | `--port` | `PORT` | 8787 | Port to listen on |
+| `--host` | `WARETRACK_HOST` | `127.0.0.1` | Address to listen on. The default lets only this machine in; `0.0.0.0` (or `::`) accepts other machines. The Docker image uses `0.0.0.0` inside the container. `HOST` is not read: some shells and CI images set it to the machine's name |
+| `--allowed-hosts` | `ALLOWED_HOSTS` | none | Host names the server answers to besides `localhost`, `*.localhost` and any IP address, comma or space separated; `.example.com` (or `*.example.com`) for a domain and every name under it; `*` for any. A request for another name gets `403`, so a site that points its own name at the server's address cannot reach it. Behind a proxy, the name the browser used (in `X-Forwarded-Host`) must be allowed too. A refused page names the host it was asked for; an API request for it is answered `{ "ok": false, "reason": "forbidden" }`. Each refused name is logged once an hour, fifty names an hour at most |
 | `--static` | `STATIC_DIR` | none | A folder of static files to serve as well, such as `dist` |
 | `--frame-ancestors` | `FRAME_ANCESTORS` | not sent | Who may put the app in a frame, as a CSP source list; see [Origin trust](#origin-trust) |
-| | `CORS_ORIGIN` | `*` | The value of `Access-Control-Allow-Origin` on the API |
+| | `CORS_ORIGIN` | `*` | Who may use the API from a page on another origin: `*` lets any page read it; a list of origins (comma or space separated) lets those pages read it and send commands. Each is read as a browser sends it (`https://ERP.example.com/` is `https://erp.example.com`); anything that is not an `http` or `https` origin is reported at start-up and ignored |
 
 If the backend is on another origin it must allow cross-origin `GET` requests and a `POST` with
-`Content-Type: application/json`, which is preflighted. The client sends no cookies, tokens or other
-credentials. Until it does, the practical way to put it in front of an authenticated backend is to serve the
-app and the API from one origin behind something that handles sign-in.
+`Content-Type: application/json`, which is preflighted. The reference server accepts commands from a page on
+another origin only when `CORS_ORIGIN` names that origin; its own pages and programs that are not browsers
+are accepted. The client sends no cookies, tokens or other credentials. Until it does, the practical
+way to put it in front of an authenticated backend is to serve the app and the API from one origin behind
+something that handles sign-in.
+
+Behind a reverse proxy on the same machine:
+
+- The public name goes in `ALLOWED_HOSTS`. The server checks the name in `Host` and every name in
+  `X-Forwarded-Host`; nginx passes its upstream (`127.0.0.1:8787`) as `Host` by default, Caddy and Traefik
+  the public name.
+- A proxy that rewrites `Host` must pass the browser's name on: `proxy_set_header X-Forwarded-Host $host;`
+  (or `proxy_set_header Host $host;`), always. Without it the server cannot see the name a page used, so a
+  site that points its own name at the proxy (DNS rebinding) can read the state through it; Chrome blocks
+  that by default, Firefox and Safari do not. Commands stay refused either way.
+- Over plain HTTP to a name other than `localhost`, browsers do not send `Sec-Fetch-Site`, so the server
+  tells the app's own pages from other sites by comparing `Origin` with the host the page asked for, which
+  is the forwarded name behind a proxy. Without it the app's own commands are refused with `403`. Over HTTPS
+  this does not arise.
 
 ### Writing another transport
 
@@ -380,7 +408,10 @@ interface Feed {
 }
 ```
 
-`httpFeed` in `src/sim/feeds.ts` is the implementation over `fetch` and `EventSource`, in under thirty lines.
+`httpFeed` in `src/sim/feeds.ts` is the implementation over `fetch` and `EventSource`. It gives a snapshot or a
+command ten seconds, answer included. The browser reconnects a stream that drops by itself, but gives up for
+good when the server answers it with an error (a proxy's `502` while the backend restarts, say); `httpFeed`
+then opens it again after 1 s, then 2 s, 4 s and so on, up to 30 s, starting from 1 s again once it is up.
 To use WebSocket, MQTT or anything else, write another function that returns a `Feed` next to it and pass it
 to `createLiveSource` in `src/main.tsx` in place of `httpFeed(...)`.
 
@@ -389,7 +420,8 @@ What an implementation must do:
 - `subscribe` starts delivering messages and returns a function that stops. It must call `onLink(true)`
   every time the connection comes up, including the first time, because that call is what makes the source
   take a snapshot. It should call `onLink(false)` when the connection drops, and reconnect by itself.
-- `snapshot` resolves with the full state or rejects. A rejection marks the link offline.
+- `snapshot` resolves with the full state or rejects. A rejection marks the link offline, and the source asks
+  again while the link stays up. It should not take forever: give it a timeout.
 - `send` resolves with the backend's `CommandResult` whenever the backend answered, including a rejection. It
   rejects only when the backend could not be reached; the source turns that into
   `{ ok: false, reason: 'network' }`.
@@ -427,7 +459,7 @@ export function wsFeed(socketUrl: string, base = '/api/v1'): Feed {
     },
     async send(command) {
       const res = await http('/commands', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(command) })
-      if (res.ok || [400, 403, 404, 409].includes(res.status)) return res.json()
+      if (res.ok || [400, 403, 404, 409, 413, 415].includes(res.status)) return res.json()
       throw new Error(`command failed: ${res.status}`)
     },
   }
@@ -479,8 +511,14 @@ come from four places, each overriding the one before:
 
 The deployment config is the layer to use for anything that differs per customer or per environment, because
 it needs no rebuild. The app fetches `waretrack.config.json` once at start-up, before anything is drawn. A
-missing file is not an error: the defaults stand. The file must be served with a JSON content type. If
-`window.WARETRACK_CONFIG` is set, the file is not fetched.
+missing file (a `404`, or the app itself served in its place) is not an error: the defaults stand. A file that
+is there but cannot be used is: an error status, content that is not a JSON object, or no answer within 10
+seconds. A host must answer a missing file with `404`: S3 behind CloudFront answers `403` for a key that is
+not there unless the bucket grants `s3:ListBucket`, so grant it or map `403` to `404` for this path. A `403`
+is not taken as "missing", since that would hide a file whose permissions are wrong. The view then runs on the defaults and says so on screen until the notice is dismissed, in the
+console, and in `getState().startup`; a field of the wrong type is ignored on its own and the rest of the
+file applies. The content decides, not the content type, so a host that labels `.json` as `text/plain` is
+fine. If `window.WARETRACK_CONFIG` is set, the file is not fetched.
 
 `public/waretrack.config.example.json` is an example and `public/waretrack.config.schema.json` is a JSON
 Schema for the file, which an editor can validate against through the `$schema` line. Both are copied into
@@ -564,7 +602,7 @@ Every part of the interface and every capability that can be switched off has a 
 | `search` | The search box in the top bar, and the `/` shortcut |
 | `notifications` | The bell, with its Alerts and Activity lists |
 | `account` | The account chip in the top bar |
-| `kpi` | The KPI cards |
+| `kpi` | The KPI cards. The small change beside a number is measured by the view itself, over the last hour of the clock it has watched; it is hidden when nothing changed and its tooltip says since when |
 | `detail` | The detail card for the active site or the selection |
 | `controls` | The camera controls |
 | `minimap` | The network minimap, and the `M` shortcut |
@@ -851,6 +889,7 @@ interface StateSummary {
   trucks: { id; site; dock; carrier; flow; status; held; palletsDone; palletsTotal; minutesLeft }[]
   forklifts: { id; site; status; battery; truck; resting }[]
   alerts: { id; code; severity; text; ref; since }[]
+  startup: { finished: boolean; config: 'none' | 'loaded' | 'unreadable' }  // see below
 }
 ```
 
@@ -871,6 +910,10 @@ Notes on the values:
   and the view is waiting for the browser to restore it; `failed` after the scene threw an error and was
   replaced by a notice, and in a browser with no WebGL at all, which shows an explanation in place of the
   scene. A host can use it to tell its user why the picture is not there.
+- `startup.config` is `none` without a config file, `loaded`, or `unreadable` when the file is there but
+  could not be used, so the view runs on its defaults (see [Configuration](#configuration)).
+  `startup.finished` is false when start-up stopped part way. The view shows both as a notice that stays
+  until dismissed; a host that hides the view's own interface (`ui: 'none'`) should show them itself.
 
 An abbreviated example:
 
@@ -1266,7 +1309,7 @@ printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | node dist-mcp/m
 
 | Tool | Arguments | Effect | What it does |
 | --- | --- | --- | --- |
-| `get_yard_overview` | optional `site` | read | A summary of the backend's snapshot: the clock; each site's fill, stock, on-time figure, low-stock products, trucks docked and inbound, closed bays; every truck, dock and forklift; the eight latest events |
+| `get_yard_overview` | optional `site` | read | A summary of the backend's snapshot: the clock; each site's fill, stock, on-time figure, low-stock products, trucks docked and inbound, closed bays; every truck, dock and forklift (with `site`, that site's only); the eight latest events |
 | `list_trucks` | optional `site`, optional `status` (`enroute`, `gate`, `docking`, `docked`) | read | The trucks, filtered |
 | `find_free_docks` | optional `site` | read | The ids of bays that are open and have no truck on them or booked for them |
 | `set_dock_closed` | `dock_id`, `closed` | operation | Closes a bay to new trucks, or reopens it |
@@ -1283,8 +1326,9 @@ Results are text. A read tool returns JSON as text. An accepted command returns 
 show in get_yard_overview shortly." A rejected command, a bad argument and an unreachable backend each come
 back as a tool result marked as an error, with a message the model can read, not as a protocol error.
 
-Each tool is listed with a title and hints: the read tools are marked read-only, and every tool except
-`depart_truck_now` is marked idempotent.
+Each tool is listed with a title and hints: the read tools are marked read-only, every tool except
+`depart_truck_now` is marked idempotent, and `depart_truck_now` is marked destructive (the pallets not yet
+moved stay behind, and it cannot be undone).
 
 ### Offering the read tools only
 

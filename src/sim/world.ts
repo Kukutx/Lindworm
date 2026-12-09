@@ -48,6 +48,9 @@ export interface World {
   link: 'demo' | 'connecting' | 'live' | 'offline'
 }
 
+/** Shipments are keyed by ids a backend chooses: a map with no prototype keeps an id such as `"__proto__"` an ordinary key. */
+export const shipmentMap = (): Record<string, Shipment> => Object.create(null)
+
 export const world: World = {
   elapsed: 0,
   clock: 9 * 60 + 40,
@@ -59,7 +62,7 @@ export const world: World = {
   pallets: [],
   containers: [],
   events: [],
-  shipments: {},
+  shipments: shipmentMap(),
   onTruckGone: null,
   authority: 'local',
   link: 'demo',
@@ -80,6 +83,8 @@ export const toWorld = (siteId: SiteId, p: Vec2): Vec2 => {
   return [o[0] + p[0], o[1] + p[1]]
 }
 export const findDock = (id: string) => world.docks.find((d) => d.id === id)
+/** A site by an id from outside. Own keys only, so `"__proto__"` names no site and nothing is written onto a prototype. */
+export const siteById = (id: unknown) => (typeof id === 'string' && Object.hasOwn(world.sites, id) ? world.sites[id as SiteId] : undefined)
 export const findTruck = (id: string) => world.trucks.find((t) => t.id === id && t.phase !== 'scheduled')
 export const findForklift = (id: string) => world.forklifts.find((f) => f.id === id)
 export const findPallet = (id: string) => world.pallets.find((p) => p.id === id)
@@ -431,6 +436,6 @@ export function resetWorld() {
   eventCounter = 0
   truckCounter = 2612
   shipmentCounter = 78470
-  Object.assign(world, { elapsed: 0, clock: 9 * 60 + 40, sites: structuredClone(SITES), docks: [], chargers: [], trucks: [], forklifts: [], pallets: [], containers: [], events: [], shipments: {} })
+  Object.assign(world, { elapsed: 0, clock: 9 * 60 + 40, sites: structuredClone(SITES), docks: [], chargers: [], trucks: [], forklifts: [], pallets: [], containers: [], events: [], shipments: shipmentMap() })
   initWorld()
 }

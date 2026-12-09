@@ -135,7 +135,8 @@ export function summariseSnapshot(s: Snapshot, site?: string) {
     })),
     trucks: trucks.map((t) => ({ id: t.id, site: t.siteId, dock: t.dockId, carrier: t.carrier, flow: t.flow, status: t.status, held: t.held, pallets: `${t.palletsDone}/${t.palletsTotal}`, ...(t.etaMinutes === undefined ? {} : { etaMinutes: t.etaMinutes }), destination: t.shipment.destination })),
     docks: docks.map((d) => ({ id: d.id, closed: d.closed, truck: s.trucks.find((t) => t.dockId === d.id && t.status !== 'enroute' && t.status !== 'gate')?.id ?? null, trucksToday: d.trucksToday })),
-    forklifts: s.forklifts.map((f) => ({ id: f.id, status: f.status, battery: f.battery, truck: f.truckId })).filter((f) => !site || !f.truck || trucks.some((t) => t.id === f.truck)),
+    // A forklift is at the site it is reported at; failing that, at the site of the truck it serves. An idle one with no site given cannot be placed, so a one-site summary leaves it out.
+    forklifts: s.forklifts.filter((f) => !site || (f.siteId === undefined ? trucks.some((t) => t.id === f.truckId) : f.siteId === site)).map((f) => ({ id: f.id, status: f.status, battery: f.battery, truck: f.truckId })),
     recentEvents: s.events.slice(0, 8).map((e) => ({ at: hhmm(e.at), code: e.code, ...e.params })),
   }
 }
