@@ -83,15 +83,16 @@ export function DockTimeline({ docks }: { docks: Dock[] }) {
   for (let m = Math.ceil(t0 / 30) * 30; m <= t0 + SPAN; m += 30) ticks.push(m)
 
   return (
-    <div className="relative shrink-0 pt-[15px] pb-[2px]" style={{ paddingLeft: LABEL_W }}>
+    <div className="relative shrink-0 pt-[15px] pb-[2px] @max-[600px]:pt-[18px]" style={{ paddingLeft: LABEL_W }}>
       <div className="absolute inset-y-0 right-0" style={{ left: LABEL_W }}>
         {ticks.map((m) => (
           <span key={m} className="absolute inset-y-0 border-l border-line" style={{ left: pct(m) }}>
-            <span className="tnum absolute top-0 left-[3px] text-[9px] leading-none text-mute">{fmtClock(m)}</span>
+            {/* On a phone the larger "now" label would sit on a half hour close to it. */}
+            <span className={cx('tnum absolute top-0 left-[3px] text-[9px] leading-none text-mute @max-[600px]:text-[10.5px]', Math.abs(m - now) < 16 && '@max-[600px]:invisible')}>{fmtClock(m)}</span>
           </span>
         ))}
         <span className="absolute inset-y-0 w-px bg-brand" style={{ left: pct(now) }}>
-          <span className="tnum absolute top-0 left-[-14px] z-[2] rounded-[4px] bg-brand px-[3px] py-[1.5px] text-[8.5px] leading-none font-bold text-white">{fmtClock(now)}</span>
+          <span className="tnum absolute top-0 left-[-14px] z-[2] rounded-[4px] bg-brand px-[3px] py-[1.5px] text-[8.5px] leading-none font-bold text-white @max-[600px]:left-[-17px] @max-[600px]:text-[10.5px]">{fmtClock(now)}</span>
         </span>
       </div>
 
@@ -103,14 +104,14 @@ export function DockTimeline({ docks }: { docks: Dock[] }) {
           <Fragment key={dock.id}>
             {head && (
               <div className="relative" style={{ height: HEAD_H }}>
-                <span className="tnum absolute bottom-0 text-[10px] font-semibold text-mute" style={{ left: -LABEL_W }}>
+                <span className="tnum absolute bottom-0 text-[10px] font-semibold text-mute @max-[600px]:text-[11px]" style={{ left: -LABEL_W }}>
                   {dock.siteId}
                 </span>
               </div>
             )}
-            <div className="relative flex items-center border-b border-line last:border-b-0" style={{ height: ROW_H }}>
+            <div className="relative flex items-center border-b border-line last:border-b-0 @max-[600px]:!h-[36px]" style={{ height: ROW_H }}>
               <button
-                className={cx('tnum absolute truncate text-left text-[10.5px] font-bold', on ? 'text-brand-ink' : dock.closed ? 'text-mute line-through' : 'text-ink')}
+                className={cx('tnum absolute truncate text-left text-[10.5px] font-bold @max-[600px]:py-[8px] @max-[600px]:text-[11.5px]', on ? 'text-brand-ink' : dock.closed ? 'text-mute line-through' : 'text-ink')}
                 style={{ left: -LABEL_W, width: LABEL_W - 4 }}
                 onClick={() => select({ kind: 'dock', id: dock.id })}
                 title={dock.closed ? t('Closed to new trucks') : dock.label}
@@ -129,7 +130,7 @@ export function DockTimeline({ docks }: { docks: Dock[] }) {
                       onPointerEnter={() => setHover(b.ref)}
                       onPointerLeave={() => setHover(null)}
                       className={cx(
-                        'timeline-bar absolute z-[1] h-[15px] overflow-hidden rounded-[4px] px-[4px] text-left text-[9px] leading-[15px] font-semibold whitespace-nowrap',
+                        'timeline-bar absolute z-[1] h-[15px] overflow-hidden rounded-[4px] px-[4px] text-left text-[9px] leading-[15px] font-semibold whitespace-nowrap @max-[600px]:h-[24px] @max-[600px]:rounded-[5px] @max-[600px]:text-ellipsis @max-[600px]:text-[10.5px] @max-[600px]:leading-[24px]',
                         b.kind === 'past' && 'timeline-bar--past',
                         b.kind === 'booked' && 'timeline-bar--booked',
                         chosen && 'ring-2 ring-brand ring-offset-1 ring-offset-card',
