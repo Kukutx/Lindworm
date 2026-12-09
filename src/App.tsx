@@ -9,6 +9,7 @@ import { InsideBanner } from './components/ui/InsideBanner'
 import { MiniMap } from './components/ui/MiniMap'
 import { OpsPanel } from './components/ui/OpsPanel'
 import { PerfStats } from './components/ui/PerfStats'
+import { PhoneSheet } from './components/ui/PhoneSheet'
 import { SceneGuard } from './components/ui/SceneGuard'
 import { ShipmentTracker } from './components/ui/ShipmentTracker'
 import { ShortcutsHelp } from './components/ui/ShortcutsHelp'
@@ -218,11 +219,13 @@ export default function App() {
           {has('topbar') && <TopBar />}
           {has('kpi') && <KpiCards />}
           {has('controls') && <CameraControls />}
-          {has('detail') && <DetailPanel />}
+          {!phone && has('detail') && <DetailPanel />}
           {has('minimap') && !inside && <MiniMap />}
           {inside && <InsideBanner />}
-          {has('tracker') && <ShipmentTracker />}
-          {has('operations') && <OpsPanel />}
+          {!phone && has('tracker') && <ShipmentTracker />}
+          {!phone && has('operations') && <OpsPanel />}
+          {/* The detail card, the operations panel and the tracker, in one sheet. */}
+          {phone && <PhoneSheet />}
           <Toasts />
           <ShortcutsHelp />
           {config.stats && <PerfStats />}

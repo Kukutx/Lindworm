@@ -51,6 +51,9 @@ export const zh: Record<string, string> = {
   'Tour every site': '自动巡视各站点',
   'Stop the tour': '停止巡视',
   Inside: '室内',
+  Network: '全网',
+  'Show more': '展开',
+  'Show less': '收起',
 
   // 快捷键
   'Keyboard shortcuts': '键盘快捷键',

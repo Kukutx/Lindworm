@@ -47,6 +47,50 @@ describe('on a phone', () => {
     }
   })
 
+  it('the sheet opens on the operations lists, with the site and the shipment a tab and a scroll away', async () => {
+    const { draw, show } = await phone()
+    const { PhoneSheet } = await import('./PhoneSheet')
+    show({ tab: 'docks', selection: null })
+    const html = draw(PhoneSheet)
+    expect(html).toContain('role="tablist"')
+    for (const tab of ['>Site<', '>Docks<', '>Forklifts<', '>Trucks<', '>Timeline<']) expect(html).toContain(tab)
+    expect(html).toMatch(/aria-selected="true"[^>]*>Docks</)
+    expect(html).toContain('>Bay 1<')
+    expect(html).toContain('Shipment Tracking')
+    // The tracker's truck is one tap away.
+    expect(html).toContain('To: ')
+    // Collapsed to its tabs until asked.
+    expect(html).toContain('translateY(calc(100% - 88px))')
+    show({ sheet: true })
+    expect(draw(PhoneSheet)).toContain('translateY(0)')
+  })
+
+  it('the sheet shows a selection’s details in place of the tabs, with its shipment, and a way to close it', async () => {
+    const { draw, show, world } = await phone()
+    const { PhoneSheet } = await import('./PhoneSheet')
+    const truck = world.trucks.find((t) => t.phase === 'working')!
+    show({ selection: { kind: 'truck', id: truck.id } })
+    const html = draw(PhoneSheet)
+    expect(html).not.toContain('role="tablist"')
+    expect(html).toContain(`>${truck.id}<`)
+    expect(html).toContain('aria-label="Close"')
+    expect(html).toContain(`#${truck.shipmentId}`)
+    // Its shipment is the open truck's own: no second card to open it.
+    expect(html).not.toContain('To: ')
+  })
+
+  it('in a compact view the sheet holds only the details, which head it', async () => {
+    const { draw, show, ui, world } = await phone()
+    const { PhoneSheet } = await import('./PhoneSheet')
+    ui('?ui=compact')
+    show({ selection: null })
+    const html = draw(PhoneSheet)
+    expect(html).not.toContain('role="tablist"')
+    expect(html).not.toContain('Shipment Tracking')
+    expect(html).toContain(world.sites['WH-01'].name)
+    expect(html).toContain('Step inside')
+  })
+
   it('inside a building, the way back out sits above the sheet with the site named', async () => {
     const { draw, show, world } = await phone()
     const { InsideBanner } = await import('./InsideBanner')

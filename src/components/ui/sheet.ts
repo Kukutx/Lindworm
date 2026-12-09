@@ -1,0 +1,31 @@
+/** The phone's bottom sheet: open or collapsed, and how it was before the current selection. */
+export interface SheetState {
+  open: boolean
+  /** Whether it was open before something was selected; null while nothing is. */
+  back: boolean | null
+}
+
+/**
+ * A selection opens the sheet on its details; clearing it puts the sheet back
+ * the way it was, so a truck picked from the open list returns to the list,
+ * and one tapped in the scene leaves the scene clear again.
+ */
+export function followSelection(state: SheetState, selected: boolean): SheetState {
+  if (selected) return { open: true, back: state.back ?? state.open }
+  if (state.back === null) return state
+  return { open: state.back, back: null }
+}
+
+/** Shorter than this (px) a drag on the sheet's head is a tap, not a swipe. */
+export const SWIPE = 24
+
+/** What a vertical drag of `dy` px on the sheet's head asks for: open (up), collapsed (down), or nothing. */
+export function swipeTo(dy: number): boolean | null {
+  if (Math.abs(dy) < SWIPE) return null
+  return dy < 0
+}
+
+/** A tab of the sheet tapped: another one switches to it and opens; the current one opens or collapses. */
+export function tapTab(open: boolean, current: boolean): boolean {
+  return current ? !open : true
+}
