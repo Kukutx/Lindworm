@@ -146,8 +146,12 @@ agrees. Details of that catching-up:
 
 The live source (`createLiveSource` in `src/sim/source.ts`) handles synchronisation. Every time the feed
 reports that the link is up it takes a fresh snapshot; messages that arrive before the snapshot has been
-applied are buffered and replayed; any message with `seq` at or below the last one applied is dropped. A
-failed command send becomes `{ ok: false, reason: 'network' }` rather than an exception.
+applied are buffered and replayed; any message with `seq` at or below the last one applied is dropped. Each
+snapshot request is numbered and only the latest one's answer is applied, so a late answer never overwrites a
+newer state or calls a dropped link live; each starts with an empty buffer, which holds at most 5,000
+messages. A snapshot that fails while the link stays up is asked for again with a growing wait. A failed
+command send becomes `{ ok: false, reason: 'network' }` rather than an exception. `httpFeed`
+(`src/sim/feeds.ts`) gives requests ten seconds and reopens a stream the browser has given up on.
 
 The reference backend is the same simulation running on the server. `src/backend/mockBackend.ts` runs
 `stepWorld` with local authority and publishes only what a real system would know, as contract messages.

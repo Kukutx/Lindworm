@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Command, CommandResult, Feed, Sequenced, Snapshot } from '../protocol/contract'
 
 /**
@@ -222,6 +222,151 @@ describe('live source', () => {
     wire.failSends = true
     await expect(source.command({ type: 'dock.setClosed', dockId: dock.id, closed: false })).resolves.toEqual({ ok: false, reason: 'network' })
     expect(dock.closed).toBe(true)
+  })
+})
+
+/**
+ * A feed whose every snapshot request waits until the test answers it, so
+ * requests can be made to overlap, fail or arrive late.
+ */
+async function manual() {
+  vi.resetModules()
+  const { createMockBackend } = await import('../backend/mockBackend')
+  const backend = createMockBackend()
+  vi.resetModules()
+  const { world } = await import('./world')
+  const { createLiveSource, MAX_BACKLOG, RESYNC_MS } = await import('./source')
+
+  const asked: { resolve: (s: Snapshot) => void; reject: (e: Error) => void }[] = []
+  let deliver: (m: Sequenced) => void = () => {}
+  let onLink: (up: boolean) => void = () => {}
+  const feed: Feed = {
+    snapshot: () => new Promise<Snapshot>((resolve, reject) => asked.push({ resolve, reject })),
+    subscribe(message, link) {
+      deliver = message
+      onLink = link ?? (() => {})
+      return () => {}
+    },
+    send: async (command) => backend.command(command),
+  }
+  const source = createLiveSource(feed)
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
+  /** The backend's state now, as a snapshot would carry it. */
+  const take = () => structuredClone(backend.snapshot())
+  return { backend, world, source, asked, take, settle, MAX_BACKLOG, RESYNC_MS, deliver: (m: Sequenced) => deliver(m), link: (up: boolean) => onLink(up) }
+}
+
+describe('live source recovery', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('asks again for a snapshot that failed, waiting longer each time, while the stream is up', async () => {
+    vi.useFakeTimers()
+    const { world, source, asked, take, link, RESYNC_MS } = await manual()
+    source.start()
+    link(true)
+    expect(asked).toHaveLength(1)
+    asked[0].reject(new Error('503'))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(world.link).toBe('offline')
+
+    await vi.advanceTimersByTimeAsync(RESYNC_MS.first - 1)
+    expect(asked).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(asked).toHaveLength(2)
+    asked[1].reject(new Error('503'))
+    await vi.advanceTimersByTimeAsync(RESYNC_MS.first * 2 - 1)
+    expect(asked).toHaveLength(2)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(asked).toHaveLength(3)
+
+    asked[2].resolve(take())
+    await vi.advanceTimersByTimeAsync(0)
+    expect(world.link).toBe('live')
+  })
+
+  it('stops asking once the stream is down, and starts again when it is back', async () => {
+    vi.useFakeTimers()
+    const { world, source, asked, take, link } = await manual()
+    source.start()
+    link(true)
+    asked[0].reject(new Error('503'))
+    await vi.advanceTimersByTimeAsync(0)
+    link(false)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(asked).toHaveLength(1)
+    link(true)
+    expect(asked).toHaveLength(2)
+    asked[1].resolve(take())
+    await vi.advanceTimersByTimeAsync(0)
+    expect(world.link).toBe('live')
+  })
+
+  it('never lets an older snapshot overwrite a newer one', async () => {
+    const { world, backend, source, asked, take, link, settle } = await manual()
+    source.start()
+    link(true)
+    const older = take()
+    for (let i = 0; i < 600; i++) backend.step(0.1)
+    backend.poll()
+    // The view comes back on screen and asks again before the first answer is in.
+    source.resync?.()
+    const newer = take()
+    expect(newer.clock).toBeGreaterThan(older.clock)
+
+    asked[1].resolve(newer)
+    await settle()
+    asked[0].resolve(older)
+    await settle()
+    expect(world.clock).toBeCloseTo(newer.clock, 5)
+    expect(world.link).toBe('live')
+  })
+
+  it('does not call a dropped link live when a snapshot asked for before the drop arrives', async () => {
+    const { world, source, asked, take, link, settle } = await manual()
+    source.start()
+    link(true)
+    link(false)
+    asked[0].resolve(take())
+    await settle()
+    expect(world.link).toBe('offline')
+  })
+
+  it('starts each snapshot with nothing held back, so a backend that restarted its numbering is followed', async () => {
+    const { world, source, asked, take, link, deliver, settle } = await manual()
+    source.start()
+    link(true)
+    // From before the restart: numbered far ahead of anything the restarted backend will send.
+    deliver({ type: 'clock', clock: 900, seq: 5000 })
+    link(false)
+    link(true)
+    const fresh = { ...take(), seq: 10, clock: 600 }
+    asked[1].resolve(fresh)
+    await settle()
+    expect(world.clock).toBe(600)
+    deliver({ type: 'clock', clock: 601, seq: 11 })
+    expect(world.clock).toBe(601)
+    // The answer to the request from before the restart changes nothing.
+    asked[0].resolve({ ...take(), seq: 4999, clock: 899 })
+    await settle()
+    expect(world.clock).toBe(601)
+  })
+
+  it('holds back a bounded number of messages while a snapshot loads', async () => {
+    const { world, source, asked, take, link, deliver, settle, MAX_BACKLOG } = await manual()
+    source.start()
+    link(true)
+    for (let i = 1; i <= MAX_BACKLOG + 1; i++) deliver({ type: 'clock', clock: 600 + i / 1000, seq: i })
+    // Too many to replay: the snapshot is asked for again, and the first answer no longer counts.
+    expect(asked).toHaveLength(2)
+    asked[0].resolve(take())
+    await settle()
+    expect(world.link).not.toBe('live')
+    asked[1].resolve({ ...take(), seq: MAX_BACKLOG + 1, clock: 700 })
+    await settle()
+    expect(world.link).toBe('live')
+    expect(world.clock).toBe(700)
   })
 })
 

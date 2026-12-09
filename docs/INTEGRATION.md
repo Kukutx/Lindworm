@@ -220,6 +220,12 @@ state has actually changed.
 - Every time the stream opens, including after a dropped connection, the client takes a fresh snapshot.
   Messages missed while offline are not requested again; the snapshot replaces them. The stream therefore
   needs no replay buffer and no `Last-Event-ID` support.
+- Only the answer to the latest snapshot request is applied. A snapshot that arrives after a newer one was
+  asked for, or after the stream went down again, is dropped. Each request starts with nothing held back, so
+  messages from before a backend restart (whose numbering starts again) are never replayed over the new state.
+  At most 5,000 messages are held back while a snapshot loads; past that the snapshot is asked for again.
+- A snapshot that fails while the stream stays up is asked for again after 1 s, then 2 s, 4 s and so on, up
+  to 30 s.
 - Sequence numbers only need to be consistent between a snapshot and the stream that follows it, because the
   client resets its position from each snapshot.
 - While the link is down the status chip shows Offline and an alert is raised. The yard keeps animating from
@@ -254,8 +260,8 @@ backend can refuse a command and have the view show it as a refusal ("You are no
 instead of a broken link. A view that was set up read-only answers its own callers with `forbidden` too,
 without sending anything; see [read-only mode](#read-only-mode).
 
-`network` is never sent by a server. The client produces it when the request did not get an answer, and it
-treats any status other than the five above as that case. The reference server also answers `413` to a body
+`network` is never sent by a server. The client produces it when the request did not get an answer within
+ten seconds, and it treats any status other than the five above as that case. The reference server also answers `413` to a body
 over 16 KiB (counted in bytes; it stops reading and closes the connection), `415` to a body that is not sent
 as `application/json`, and `500` with `{ "ok": false, "error": "..." }` if it fails internally. A real
 backend does not need these three.
@@ -386,7 +392,10 @@ interface Feed {
 }
 ```
 
-`httpFeed` in `src/sim/feeds.ts` is the implementation over `fetch` and `EventSource`, in under thirty lines.
+`httpFeed` in `src/sim/feeds.ts` is the implementation over `fetch` and `EventSource`. It gives a snapshot or a
+command ten seconds, answer included. The browser reconnects a stream that drops by itself, but gives up for
+good when the server answers it with an error (a proxy's `502` while the backend restarts, say); `httpFeed`
+then opens it again after 1 s, then 2 s, 4 s and so on, up to 30 s, starting from 1 s again once it is up.
 To use WebSocket, MQTT or anything else, write another function that returns a `Feed` next to it and pass it
 to `createLiveSource` in `src/main.tsx` in place of `httpFeed(...)`.
 
@@ -395,7 +404,8 @@ What an implementation must do:
 - `subscribe` starts delivering messages and returns a function that stops. It must call `onLink(true)`
   every time the connection comes up, including the first time, because that call is what makes the source
   take a snapshot. It should call `onLink(false)` when the connection drops, and reconnect by itself.
-- `snapshot` resolves with the full state or rejects. A rejection marks the link offline.
+- `snapshot` resolves with the full state or rejects. A rejection marks the link offline, and the source asks
+  again while the link stays up. It should not take forever: give it a timeout.
 - `send` resolves with the backend's `CommandResult` whenever the backend answered, including a rejection. It
   rejects only when the backend could not be reached; the source turns that into
   `{ ok: false, reason: 'network' }`.
