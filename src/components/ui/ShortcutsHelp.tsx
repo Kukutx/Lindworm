@@ -1,10 +1,11 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { X } from 'lucide-react'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { has } from '../../app/config'
 import { t } from '../../i18n'
 import { worldSource } from '../../sim/source'
 import { useLang, useStore } from '../../store/useStore'
+import { modalKey } from './modal'
 
 const Key = ({ children }: { children: string }) => (
   <kbd className="tnum grid h-[20px] min-w-[20px] place-items-center rounded-[5px] border border-line-2 bg-tile px-[5px] font-sans text-[10.5px] font-semibold text-ink-2">{children}</kbd>
@@ -16,17 +17,18 @@ export function ShortcutsHelp() {
   const open = useStore((s) => s.help)
   const close = () => useStore.setState({ help: false })
 
+  const card = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!open) return
-    const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation()
-        useStore.setState({ help: false })
-      }
-    }
-    // Before the app's own handler, so Esc closes the card and nothing else.
+    // Focus goes back where it was when the card closes.
+    const before = document.activeElement
+    const key = (e: KeyboardEvent) => modalKey(e, card.current, document.activeElement, () => useStore.setState({ help: false }))
+    // Before the app's own handlers, so keys act on the card and nothing behind it.
     window.addEventListener('keydown', key, true)
-    return () => window.removeEventListener('keydown', key, true)
+    return () => {
+      window.removeEventListener('keydown', key, true)
+      if (before instanceof HTMLElement && before.isConnected) before.focus()
+    }
   }, [open])
 
   // Only what this deployment actually offers is listed.
@@ -60,6 +62,7 @@ export function ShortcutsHelp() {
           onClick={close}
         >
           <motion.div
+            ref={card}
             role="dialog"
             aria-modal="true"
             aria-label={t('Keyboard shortcuts')}
