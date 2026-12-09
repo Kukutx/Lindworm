@@ -54,7 +54,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A booked bay shows the same state in the ops panel as on its card and label, and the truck on its way is
   listed once; truck ids are no longer cut off. A closed bay reads "Closed" everywhere, even with a truck
   still booked, which the line beside it names. Booked and arriving are blue, the plan going ahead, not
-  the amber of something to act on.
+  the amber of something to act on. The lamp beside each dock door sits in a dark housing, so its colour
+  reads on any wall or trim, in both themes.
 - The built-in simulation is labelled "Demo", in the brand's colour rather than the green of a live link,
   and the alerts header says "demo"; "Live" is kept for a backend.
 - The account chip and the "Automation status" button, which did nothing, are no longer buttons.
