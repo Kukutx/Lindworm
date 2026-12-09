@@ -142,7 +142,8 @@ function Action({ children, onClick, primary }: { children: ReactNode; onClick: 
 function Link({ to, children }: { to: EntityRef; children: ReactNode }) {
   const select = useStore((s) => s.select)
   return (
-    <button className="font-semibold text-brand-ink hover:underline @max-[600px]:py-[10px]" onClick={() => select(to)}>
+    // On a phone, padded for a finger without moving the text around it.
+    <button className="font-semibold text-brand-ink hover:underline @max-[600px]:-mx-[6px] @max-[600px]:px-[6px] @max-[600px]:py-[10px]" onClick={() => select(to)}>
       {children}
     </button>
   )

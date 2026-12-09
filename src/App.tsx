@@ -1,6 +1,7 @@
 import { MotionConfig } from 'framer-motion'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { config, has } from './app/config'
+import { isPhoneWidth } from './app/layout'
 import { formatView, parseView } from './app/urlState'
 import { CameraControls } from './components/ui/CameraControls'
 import { DetailPanel } from './components/ui/DetailPanel'
@@ -139,6 +140,8 @@ function useViewInUrl() {
     if (view.tab) s.setTab(view.tab)
     if (view.network) s.goOverview()
     else if (view.site) s.goToSite(view.site)
+    // The opening view is set for the desktop; a phone frames the first site its own way.
+    else if (isPhoneWidth(window.innerWidth)) s.goToSite(s.activeSite)
     if (view.inside) s.enterSite(view.inside)
     if (view.tour) s.setTour(true)
 
@@ -171,6 +174,15 @@ export default function App() {
   useEffect(() => installBridge(), [])
   useViewInUrl()
 
+  // Across the phone width the panels move: what is selected, or the hall, is framed again for the new ones.
+  const wasPhone = useRef(phone)
+  useEffect(() => {
+    if (wasPhone.current === phone) return
+    wasPhone.current = phone
+    const { selection, inside, focusSelection } = useStore.getState()
+    if (selection || inside) focusSelection()
+  }, [phone])
+
   // World-space pills live inside the canvas layer; hand them the same scale.
   useEffect(() => {
     document.documentElement.style.setProperty('--ui', String(scale))
@@ -199,7 +211,8 @@ export default function App() {
   return (
     // Panels slide and fade in unless the system asks for less motion.
     <MotionConfig reducedMotion="user">
-    <div className="relative h-full w-full overflow-hidden bg-app">
+    {/* Clipped, not hidden: focus on something out of view, such as the collapsed sheet's rows, cannot scroll the whole app. */}
+    <div className="relative h-full w-full overflow-clip bg-app">
       <div className="absolute inset-0 transition-opacity duration-700" style={{ opacity: ready ? 1 : 0 }}>
         <SceneGuard>
           <WarehouseScene />

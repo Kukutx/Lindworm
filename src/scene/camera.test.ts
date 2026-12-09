@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { phoneLift } from '../app/layout'
+import { PHONE_PEEK, PHONE_TOP, phoneLift } from '../app/layout'
 import { ELEVATION, cam, frameScale, panBy, panelShift } from './camera'
 
 describe('centring a selection where the panels leave room', () => {
@@ -34,5 +34,74 @@ describe('centring a selection where the panels leave room', () => {
     panBy(0, -phoneLift(844))
     expect(cam.gx).toBeCloseTo(dx)
     expect(cam.gz).toBeCloseTo(dz)
+  })
+})
+
+describe('home and network views on a phone', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  // Where a ground point (x, z, height) lands on screen for a view, by the rig's axes.
+  const onScreen = (f: { x: number; z: number; zoom: number; az: number }, [x, z, y]: number[], w: number, h: number) => {
+    const px = f.zoom * frameScale(w, h)
+    const [sin, cos] = [Math.sin(f.az), Math.cos(f.az)]
+    const across = (x - f.x) * cos - (z - f.z) * sin
+    const down = ((x - f.x) * sin + (z - f.z) * cos) * Math.sin(ELEVATION) - y * Math.cos(ELEVATION)
+    return [w / 2 + across * px, h / 2 + down * px]
+  }
+
+  it('keeps every building and the trucks at its bays between the top panels and the sheet', async () => {
+    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const { world } = await import('../sim/world')
+    const { primeWorld } = await import('../sim/simulation')
+    primeWorld()
+    const { siteFrame } = await import('./camera')
+    const [w, h] = [390, 844]
+    vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
+    for (const id of SITE_ORDER) {
+      const s = SITES[id]
+      const bays = world.docks.filter((d) => d.siteId === id)
+      const f = siteFrame(s, bays)
+      // Never closer than the desktop's own view of it.
+      expect(f.zoom).toBeLessThanOrEqual(s.zoom + 1e-9)
+      const { c, s: size } = s.bounds
+      const corners = [-1, 1].flatMap((dx) => [-1, 1].map((dz) => [s.origin[0] + c[0] + (dx * size[0]) / 2, s.origin[1] + c[2] + (dz * size[2]) / 2, 0]))
+      for (const p of [...corners, ...bays.map((b) => [b.x, b.z, 0])]) {
+        const [sx, sy] = onScreen(f, p, w, h)
+        expect(sx).toBeGreaterThanOrEqual(0)
+        expect(sx).toBeLessThanOrEqual(w)
+        expect(sy).toBeGreaterThanOrEqual(PHONE_TOP)
+        expect(sy).toBeLessThanOrEqual(h - PHONE_PEEK)
+      }
+    }
+  })
+
+  it('leaves room for the site names in the network view', async () => {
+    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const { overviewFrame } = await import('./camera')
+    const [w, h] = [390, 844]
+    vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
+    const f = overviewFrame(SITE_ORDER.map((id) => SITES[id]))
+    const ys: number[] = []
+    for (const id of SITE_ORDER) {
+      const s = SITES[id]
+      const [sx, sy] = onScreen(f, [s.origin[0] + s.labelAt[0], s.origin[1] + s.labelAt[2], s.labelAt[1]], w, h)
+      ys.push(sy)
+      // A name about 200 px wide, standing above its anchor.
+      expect(sx).toBeGreaterThanOrEqual(100 - 1e-6)
+      expect(sx).toBeLessThanOrEqual(w - 100 + 1e-6)
+      expect(sy).toBeGreaterThanOrEqual(PHONE_TOP + 40)
+      expect(sy).toBeLessThanOrEqual(h - PHONE_PEEK)
+    }
+    // Their middle mid-strip, a little low for the names above them; not mid-screen, half behind the top panels.
+    expect((Math.min(...ys) + Math.max(...ys)) / 2).toBeCloseTo((PHONE_TOP + h - PHONE_PEEK) / 2 + 20, 3)
+  })
+
+  it('keeps the desktop views as they were set', async () => {
+    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const { HOME_AZIMUTH, OVERVIEW, overviewFrame, siteFrame } = await import('./camera')
+    vi.stubGlobal('window', { innerWidth: 1440, innerHeight: 900 })
+    const s = SITES['WH-01']
+    expect(siteFrame(s, [])).toEqual({ x: s.origin[0] + s.focus[0], z: s.origin[1] + s.focus[1], zoom: s.zoom, az: HOME_AZIMUTH + (s.turn ?? 0) })
+    expect(overviewFrame(SITE_ORDER.map((id) => SITES[id]))).toMatchObject({ x: OVERVIEW.x, z: OVERVIEW.z, az: HOME_AZIMUTH })
   })
 })

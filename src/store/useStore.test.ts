@@ -22,12 +22,47 @@ describe('recovering the scene', () => {
   })
 
   it('stays where it is when the yard is what failed', async () => {
+    // A site's view is framed for the window too.
+    vi.stubGlobal('window', { innerWidth: 1440, innerHeight: 900 })
     vi.resetModules()
     const { useStore } = await import('./useStore')
     useStore.getState().goToSite('WH-03')
     useStore.setState({ graphics: 'failed' })
     useStore.getState().recoverScene()
     expect(useStore.getState()).toMatchObject({ inside: null, activeSite: 'WH-03', graphics: 'ok' })
+  })
+})
+
+describe('picking inside a hall', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  const pickForklift = async (width: number, height: number) => {
+    vi.useFakeTimers()
+    vi.stubGlobal('window', { innerWidth: width, innerHeight: height })
+    vi.resetModules()
+    const { useStore } = await import('./useStore')
+    const { cam } = await import('../scene/camera')
+    const { world } = await import('../sim/world')
+    useStore.getState().enterSite('WH-01')
+    await vi.advanceTimersByTimeAsync(300)
+    const before = { x: cam.gx, z: cam.gz }
+    const forklift = world.forklifts.find((f) => f.siteId === 'WH-01')!
+    useStore.getState().select({ kind: 'forklift', id: forklift.id })
+    expect(useStore.getState().selection).toEqual({ kind: 'forklift', id: forklift.id })
+    return { before, after: { x: cam.gx, z: cam.gz } }
+  }
+
+  it('on a phone, moves the hall up above the sheet that opens on it', async () => {
+    const { before, after } = await pickForklift(390, 844)
+    expect(after).not.toEqual(before)
+  })
+
+  it('on a desktop, leaves the view where it is', async () => {
+    const { before, after } = await pickForklift(1440, 900)
+    expect(after).toEqual(before)
   })
 })
 

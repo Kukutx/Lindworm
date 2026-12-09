@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
 import { has } from '../../app/config'
 import { PHONE_PEEK, PHONE_SHEET } from '../../app/layout'
 import { t } from '../../i18n'
@@ -8,7 +8,7 @@ import { useCardFocus } from '../../hooks/useCardFocus'
 import { useDetail } from '../../hooks/useDetail'
 import { useOps } from '../../hooks/useOps'
 import { OpsList } from './OpsPanel'
-import { followSelection, swipeTo, tapTab } from './sheet'
+import { followSelection, pulledClosed, swipeTo, tapTab } from './sheet'
 import { TrackerSection } from './ShipmentTracker'
 
 type Section = 'site' | OpsTab
@@ -38,17 +38,45 @@ export function PhoneSheet() {
   const swiped = useRef(false)
   const card = useRef<HTMLDivElement>(null)
   useCardFocus(card)
+  const pull = useRef<number | null>(null)
+
+  // Tabs cut off at the right edge fade out there, so the strip reads as one that scrolls.
+  const tablist = useRef<HTMLDivElement>(null)
+  const [more, setMore] = useState(false)
+  const measure = useCallback(() => {
+    const el = tablist.current
+    setMore(!!el && el.scrollLeft + el.clientWidth < el.scrollWidth - 1)
+  }, [])
+  useLayoutEffect(measure)
+  useEffect(() => {
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [measure])
 
   const selected = showDetail && detail.selected ? detail.key : null
+  // Each pick, the same thing again included, opens the sheet on it.
+  const selection = useStore((s) => s.selection)
   useEffect(() => {
     const next = followSelection({ open: useStore.getState().sheet, back: back.current }, selected !== null)
     back.current = next.back
     useStore.getState().setSheet(next.open)
-  }, [selected])
+  }, [selected, selection])
+
+  // Stepping in or out is to look at the hall or the yard, so the sheet makes way.
+  const inside = useStore((s) => s.inside)
+  const entered = useRef(inside)
+  useEffect(() => {
+    if (entered.current === inside) return
+    entered.current = inside
+    useStore.getState().setSheet(false)
+  }, [inside])
 
   // Whatever it shows next starts at the top.
   const current: Section = onSite ? 'site' : tab
   useEffect(() => {
+    // Except where the keyboard just put the focus, other than on the details themselves, which start at the top.
+    const focused = document.activeElement
+    if (focused && focused !== card.current && body.current?.contains(focused) && focused.matches(':focus-visible')) return
     body.current?.scrollTo({ top: 0 })
   }, [open, selected, current])
 
@@ -117,7 +145,13 @@ export function PhoneSheet() {
         </button>
         {strip && (
           // Scrolls sideways when the tabs are wider than the screen; up and down is the sheet's swipe.
-          <div role="tablist" className="no-scrollbar flex touch-pan-x overflow-x-auto border-b border-line px-[6px]">
+          <div className="border-b border-line">
+          <div
+            ref={tablist}
+            role="tablist"
+            onScroll={measure}
+            className={cx('no-scrollbar flex touch-pan-x overflow-x-auto px-[6px]', more && '[mask-image:linear-gradient(to_left,transparent,#000_36px)]')}
+          >
             {tabs.map((item) => {
               const on = item.key === current
               return (
@@ -126,7 +160,11 @@ export function PhoneSheet() {
                   role="tab"
                   aria-selected={on}
                   aria-controls="sheet-body"
-                  onClick={() => choose(item.key)}
+                  onClick={(e) => {
+                    choose(item.key)
+                    // One cut off at the edge comes fully into view.
+                    e.currentTarget.scrollIntoView({ inline: 'nearest', block: 'nearest' })
+                  }}
                   className={cx('relative flex h-[44px] min-w-[48px] shrink-0 grow items-center justify-center gap-[5px] px-[9px] text-[12.5px] font-semibold whitespace-nowrap transition-colors', on ? 'text-ink' : 'text-ink-2')}
                 >
                   {item.label}
@@ -137,11 +175,25 @@ export function PhoneSheet() {
               )
             })}
           </div>
+          </div>
         )}
       </div>
       <div
         id="sheet-body"
         ref={body}
+        // Tabbing into the collapsed sheet opens it on what took the focus; a tap on the head's buttons does not.
+        onFocus={(e) => {
+          if (!open && e.target.matches(':focus-visible')) setSheet(true)
+        }}
+        // Pulled down from the top of what it shows, the open sheet collapses.
+        onTouchStart={(e) => {
+          pull.current = open && e.currentTarget.scrollTop <= 0 ? e.touches[0].clientY : null
+        }}
+        onTouchEnd={(e) => {
+          const from = pull.current
+          pull.current = null
+          if (from !== null && e.currentTarget.scrollTop <= 0 && pulledClosed(e.changedTouches[0].clientY - from)) setSheet(false)
+        }}
         className={cx(
           'thin-scroll min-h-0 flex-1 overscroll-contain px-[14px] pb-[18px]',
           strip ? 'pt-[6px]' : 'pt-[4px]',

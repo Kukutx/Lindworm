@@ -16,8 +16,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   and speed, the theme, the language, the tour and who is signed in. The KPIs are one row of three cards,
   the camera controls are zoom and reset, and the detail card, the operations lists and the shipment
   tracker share a bottom sheet: collapsed it shows its tabs, a tap or a swipe opens it, and a selection
-  opens it on its details while the camera keeps the selection in view above it. Zoomed out to the network,
-  the map names the sites and the sheet holds their figures.
+  opens it on its details while the camera keeps the selection in view above it. Each site opens framed on
+  its building and the trucks at its bays, and the network view fills the screen with the sites' names clear
+  of each other, their figures in the sheet. Stepping into or out of a building collapses the sheet, and
+  something picked inside moves the hall up above it; a pull down from the top of the sheet's content
+  collapses it, and tabs cut off at the edge fade out. With a keyboard, Esc closes the search and the More
+  menu back to their buttons, and tabbing into the collapsed sheet opens it.
 
 ### Changed
 
@@ -32,6 +36,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   site picker, the overview's site list, the site labels in the scene and the site and network cards, whose
   "arriving" also counted trucks reversing in. "Docked" counts a truck reversing into its bay, as "on site"
   does, so each truck on its way or at a bay is in one of the two.
+- The network overview's top bar counted only the trucks working at a bay; its "docked" now agrees with
+  "Trucks on site".
 - The network overview no longer shows the last opened site in the operations panel and the shipment
   tracker: the panel lists the bays, forklifts and trucks of every site, the timeline names each site above
   its bays, and the tracker follows the network's most active shipment.
