@@ -91,7 +91,7 @@ A fragment, with the values the reference backend starts from (arrays shortened)
   "docks": [{ "id": "WH-01:Bay 1", "closed": false, "trucksToday": 6 }],
   "chargers": [{ "id": "WH-01:C1", "sessionsToday": 7, "energyToday": 31.4 }],
   "forklifts": [
-    { "id": "FL-01", "battery": 75, "movesToday": 28, "status": "working", "truckId": "TRK-2051", "operator": "Sam Haddad" }
+    { "id": "FL-01", "battery": 75, "movesToday": 28, "status": "working", "truckId": "TRK-2051", "operator": "Sam Haddad", "siteId": "WH-01" }
   ],
   "trucks": [
     {
@@ -144,6 +144,7 @@ Field notes:
 | `TruckState.etaMinutes` | Optional, while `enroute`: minutes until the gate. The client uses it to place a truck along its approach |
 | `ForkliftState.status` | `charging`, `working` or `resting` (stood down by an operator) |
 | `ForkliftState.truckId` | The truck it serves while `working`, otherwise `null`. The client treats this as the assignment |
+| `ForkliftState.siteId` | Optional: the site it works at. The view knows its own layout and does not need it; a one-site `get_yard_overview` uses it to list that site's idle forklifts, and without it leaves idle forklifts out |
 | `SiteState.onTime` | On-time delivery over the last 30 days, percent. The contract carries no trends: the change shown beside a KPI is what the view saw move |
 | `EventState.id` | Monotonically increasing; the client de-duplicates on it and keeps the 40 most recent |
 | `EventState.ref` | What the entry is about; clicking the entry selects it |
@@ -249,7 +250,7 @@ type CommandResult = { ok: true } | { ok: false; reason: RejectReason }
 | HTTP status | Body | Meaning |
 | --- | --- | --- |
 | `200` | `{ "ok": true }` | Accepted. The change will arrive on the stream |
-| `400` | `{ "ok": false, "reason": "invalid" }` | The request is malformed: not JSON, an unknown `type`, or a field of the wrong type |
+| `400` | `{ "ok": false, "reason": "invalid" }` | The request is malformed: not JSON, an unknown `type`, or a field that is missing or of the wrong type (the id included: this is checked before anything is looked up) |
 | `403` | `{ "ok": false, "reason": "forbidden" }` | Whoever asked is not allowed to do this, by the backend's own access rules |
 | `404` | `{ "ok": false, "reason": "not_found" }` | The dock, truck or forklift does not exist, or no longer does |
 | `409` | `{ "ok": false, "reason": "invalid_state" }` | It exists, but the action does not apply right now |
@@ -1299,8 +1300,9 @@ Results are text. A read tool returns JSON as text. An accepted command returns 
 show in get_yard_overview shortly." A rejected command, a bad argument and an unreachable backend each come
 back as a tool result marked as an error, with a message the model can read, not as a protocol error.
 
-Each tool is listed with a title and hints: the read tools are marked read-only, and every tool except
-`depart_truck_now` is marked idempotent.
+Each tool is listed with a title and hints: the read tools are marked read-only, every tool except
+`depart_truck_now` is marked idempotent, and `depart_truck_now` is marked destructive (the pallets not yet
+moved stay behind, and it cannot be undone).
 
 ### Offering the read tools only
 

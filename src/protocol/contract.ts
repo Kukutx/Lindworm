@@ -75,6 +75,8 @@ export interface ForkliftState {
   /** The truck it is serving while `working`. */
   truckId: string | null
   operator?: string
+  /** Optional: the site it works at. With it, a summary of one site can list that site's idle forklifts too. */
+  siteId?: string
 }
 
 export interface ChargerState {

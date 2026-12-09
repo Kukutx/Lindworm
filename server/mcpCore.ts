@@ -132,7 +132,8 @@ export function createMcpServer(backend: Backend, options: McpOptions = {}) {
             title: TITLES[tool.name],
             description: tool.description,
             inputSchema: tool.input_schema,
-            annotations: { readOnlyHint: tool.effect === 'read', destructiveHint: false, idempotentHint: tool.name !== 'depart_truck_now', openWorldHint: false },
+            // Sending a truck off early cannot be undone: the pallets not yet moved stay behind.
+            annotations: { readOnlyHint: tool.effect === 'read', destructiveHint: tool.name === 'depart_truck_now', idempotentHint: tool.name !== 'depart_truck_now', openWorldHint: false },
           })),
         })
       case 'tools/call': {

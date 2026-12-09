@@ -140,7 +140,8 @@ paths:
               example: { ok: true }
         '400':
           description: |
-            The request is malformed: the body is not JSON, `type` is unknown, or a field has the wrong type.
+            The request is malformed: the body is not JSON, `type` is unknown, or a field is missing or has
+            the wrong type. The id is checked too, before anything is looked up.
           content:
             application/json:
               schema:
@@ -388,6 +389,9 @@ components:
           description: The truck it is serving while `working`.
         operator:
           type: string
+        siteId:
+          type: string
+          description: Optional. The site it works at; lets a summary of one site list that site's idle forklifts too.
 
     ChargerState:
       type: object

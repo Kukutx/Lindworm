@@ -49,6 +49,11 @@ describe('operator commands', () => {
     expect(send({ type: 'warp.drive' })).toEqual({ ok: false, reason: 'invalid' })
     expect(send(null)).toEqual({ ok: false, reason: 'invalid' })
     expect(send({ type: 'dock.setClosed', dockId: world.docks[0].id, closed: 'yes' })).toEqual({ ok: false, reason: 'invalid' })
+    // A missing or wrong-typed id is malformed, not "no longer on site".
+    for (const bad of [{ type: 'dock.setClosed', closed: true }, { type: 'dock.setClosed', dockId: 7, closed: true }, { type: 'truck.setHeld', truckId: ['TRK-1'], held: true }, { type: 'truck.departNow' }, { type: 'forklift.setResting', forkliftId: null, resting: true }])
+      expect(send(bad), JSON.stringify(bad)).toEqual({ ok: false, reason: 'invalid' })
+    // And a wrong-typed value is malformed even when the id names nothing.
+    expect(send({ type: 'forklift.setResting', forkliftId: 'FL-99', resting: 'yes' })).toEqual({ ok: false, reason: 'invalid' })
   })
 
   it('holds only a truck that has not passed the gate', () => {
