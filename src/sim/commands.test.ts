@@ -35,6 +35,24 @@ describe('operator commands', () => {
     expect(world.events[0].code).toBe('dock.reopened')
   })
 
+  // A command that got no answer may have been carried out, and the operator is told to try again: that must do no harm.
+  it('carries out a command sent twice only once', () => {
+    const { world, applyCommand } = ctx
+    const truck = world.trucks.find((t) => t.phase === 'enroute')!
+    const forklift = world.forklifts.find((f) => f.truckId)!
+    for (const command of [
+      { type: 'truck.setHeld', truckId: truck.id, held: true },
+      { type: 'forklift.setResting', forkliftId: forklift.id, resting: true },
+    ] as const) {
+      expect(applyCommand(command)).toEqual({ ok: true })
+      const logged = world.events[0].id
+      const state = JSON.stringify([truck, forklift])
+      expect(applyCommand(command)).toEqual({ ok: true })
+      expect(world.events[0].id, command.type).toBe(logged)
+      expect(JSON.stringify([truck, forklift]), command.type).toBe(state)
+    }
+  })
+
   it('refuses what does not exist', () => {
     const { applyCommand } = ctx
     expect(applyCommand({ type: 'dock.setClosed', dockId: 'WH-99:Bay 9', closed: true })).toEqual({ ok: false, reason: 'not_found' })

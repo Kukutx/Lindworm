@@ -42,6 +42,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   as is a charger's lamp, which breathes like a dock lamp.
 - In the network overview a site's card no longer covers another's on a smaller window: the farther card
   is lifted clear, with a line down to its site.
+- An action that got no answer from the backend no longer says "nothing was changed", which a slow backend
+  could make untrue: it says "No answer from the backend — if nothing changes, try again". Every command sets
+  a state, so one sent again does no harm.
 
 ## [0.1.1] - 2026-12-09
 

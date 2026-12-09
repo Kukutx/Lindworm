@@ -71,7 +71,7 @@ export const zh: Record<string, string> = {
   // 操作被拒绝
   'That is no longer on site': '该对象已不在场内',
   'Not possible right now — its status has changed': '当前无法执行 — 状态已发生变化',
-  'Could not reach the backend — nothing was changed': '无法连接后端 — 未做任何更改',
+  'No answer from the backend — if nothing changes, try again': '后端没有回应 — 如果没有变化，请再试一次',
   'The request was not understood': '请求无法识别',
   'That did not work — please try again': '操作未成功，请重试',
   'You are not allowed to do that here': '当前没有执行该操作的权限',

@@ -424,8 +424,10 @@ What an implementation must do:
 - `snapshot` resolves with the full state or rejects. A rejection marks the link offline, and the source asks
   again while the link stays up. It should not take forever: give it a timeout.
 - `send` resolves with the backend's `CommandResult` whenever the backend answered, including a rejection. It
-  rejects only when the backend could not be reached; the source turns that into
-  `{ ok: false, reason: 'network' }`.
+  rejects only when no answer came (the backend could not be reached, or did not answer in time); the source
+  turns that into `{ ok: false, reason: 'network' }`. A command that got no answer may still have been carried
+  out, so the view asks the operator to try again only if nothing changes; a backend should accept a command
+  for the state that already holds and change nothing, as the reference backend does.
 
 A sketch of a WebSocket feed (not part of the repository, and untested):
 

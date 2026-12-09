@@ -224,7 +224,8 @@ export function rejectText(reason: RejectReason): string {
     case 'forbidden':
       return t('You are not allowed to do that here')
     case 'network':
-      return t('Could not reach the backend — nothing was changed')
+      // A request that timed out may still have been carried out; every command sets a state, so sending it again does no harm.
+      return t('No answer from the backend — if nothing changes, try again')
     default:
       return t('The request was not understood')
   }
