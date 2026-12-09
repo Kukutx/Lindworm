@@ -196,8 +196,8 @@ function SiteSelector({ phone = false }: { phone?: boolean }) {
   const ring = open ? 'border-brand/50 shadow-[0_0_0_3px_rgb(47_92_234/0.12)]' : 'border-line-2'
   const current = (
     <>
-      {/* On the narrowest phones the site's name has the room; its code is in the list. */}
-      <SiteChip id={overview ? 'ALL' : active} className={phone ? '@max-[360px]:hidden' : undefined} />
+      {/* On narrow phones (360 px is common) the site's name has the room; its code is in the list. */}
+      <SiteChip id={overview ? 'ALL' : active} className={phone ? '@max-[380px]:hidden' : undefined} />
       <span className="min-w-0 flex-1 leading-tight">
         <span className="block truncate text-[12.5px] font-semibold text-ink">{overview ? t('Network overview') : stats.site.name}</span>
         <span className="tnum block truncate text-[10.5px] text-mute">

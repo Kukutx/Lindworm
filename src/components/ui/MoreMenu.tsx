@@ -61,7 +61,14 @@ export function MoreMenu() {
 
   return (
     // The menu is placed against the top bar, not this button.
-    <div ref={ref} className="shrink-0">
+    <div
+      ref={ref}
+      className="shrink-0"
+      // Tabbing on past its last item closes it, as Esc would; it is not left open behind the focus.
+      onBlur={(e) => {
+        if (open && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false)
+      }}
+    >
       <button
         ref={trigger}
         className={cx('grid h-[44px] w-[44px] place-items-center rounded-[12px] text-ink-2 hover:bg-tile', open && 'bg-tile')}

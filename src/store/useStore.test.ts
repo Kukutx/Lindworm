@@ -33,49 +33,89 @@ describe('recovering the scene', () => {
   })
 })
 
-describe('picking inside a hall', () => {
+describe('the view and the phone sheet', () => {
   afterEach(() => {
     vi.useRealTimers()
     vi.unstubAllGlobals()
   })
 
-  const inHall = async (width: number, height: number) => {
+  const setUp = async (width: number, height: number) => {
     vi.useFakeTimers()
     vi.stubGlobal('window', { innerWidth: width, innerHeight: height })
     vi.resetModules()
     const { useStore } = await import('./useStore')
-    const { cam, panelShift } = await import('../scene/camera')
+    const { INDOOR, cam, panelShift } = await import('../scene/camera')
     const { world } = await import('../sim/world')
-    useStore.getState().enterSite('WH-01')
-    await vi.advanceTimersByTimeAsync(300)
-    // The reader has panned away from the middle of the hall.
-    cam.gx += 12
-    cam.gz -= 5
-    const forklifts = world.forklifts.filter((f) => f.siteId === 'WH-01')
-    const pick = (i: number) => useStore.getState().select({ kind: 'forklift', id: forklifts[i].id })
+    const { indoorSpots } = await import('../scene/interior/spots')
     const at = () => ({ x: cam.gx, z: cam.gz })
-    return { useStore, at, pick, shift: panelShift(undefined, true) }
+    const near = (a: { x: number; z: number }, b: { x: number; z: number }) => {
+      expect(a.x).toBeCloseTo(b.x)
+      expect(a.z).toBeCloseTo(b.z)
+    }
+    return { useStore, INDOOR, cam, panelShift, world, indoorSpots, at, near }
   }
 
-  it('on a phone, moves what is in view up above the sheet, once, and back down when cleared', async () => {
-    const { useStore, at, pick, shift } = await inHall(390, 844)
+  it('on a phone, moves what is in view up above the opened sheet, from wherever it is, and back down', async () => {
+    const { useStore, cam, panelShift, at, near } = await setUp(390, 844)
+    // The reader has panned somewhere.
+    cam.gx += 12
+    cam.gz -= 5
     const before = at()
-    pick(0)
-    expect(useStore.getState().selection?.kind).toBe('forklift')
-    expect(at().x - before.x).toBeCloseTo(shift[0])
-    expect(at().z - before.z).toBeCloseTo(shift[1])
-    pick(1)
-    expect(at().x - before.x).toBeCloseTo(shift[0])
-    useStore.getState().select(null)
-    expect(at().x).toBeCloseTo(before.x)
-    expect(at().z).toBeCloseTo(before.z)
+    const [dx, dz] = panelShift(undefined, true)
+    useStore.getState().setSheet(true)
+    near(at(), { x: before.x + dx, z: before.z + dz })
+    useStore.getState().setSheet(true)
+    near(at(), { x: before.x + dx, z: before.z + dz })
+    useStore.getState().setSheet(false)
+    near(at(), before)
   })
 
   it('on a desktop, leaves the view where it is', async () => {
-    const { at, pick } = await inHall(1440, 900)
+    const { useStore, at } = await setUp(1440, 900)
     const before = at()
-    pick(0)
+    useStore.getState().setSheet(true)
     expect(at()).toEqual(before)
+  })
+
+  it('frames a site above the sheet that is open, and drops it when the sheet collapses', async () => {
+    const { useStore, cam, panelShift, at, near } = await setUp(390, 844)
+    useStore.getState().setSheet(true)
+    useStore.getState().goToSite('WH-02')
+    const { siteFrame } = await import('../scene/camera')
+    const { SITES } = await import('../data/sites')
+    const { world } = await import('../sim/world')
+    const home = siteFrame(SITES['WH-02'], world.docks.filter((d) => d.siteId === 'WH-02'))
+    expect(cam.gzoom).toBeCloseTo(home.zoom)
+    const [dx, dz] = panelShift(undefined, true)
+    near(at(), { x: home.x + dx, z: home.z + dz })
+    useStore.getState().setSheet(false)
+    near(at(), home)
+  })
+
+  it('does not lift twice when a selection already framed itself above the sheet', async () => {
+    const { useStore, world, at, near } = await setUp(390, 844)
+    const forklift = world.forklifts.find((f) => f.siteId === 'WH-01')!
+    useStore.getState().select({ kind: 'forklift', id: forklift.id })
+    const framed = at()
+    useStore.getState().setSheet(true)
+    near(at(), framed)
+  })
+
+  it('inside a hall on a phone, frames a pick where the hall says it stands, above the sheet', async () => {
+    const { useStore, INDOOR, world, indoorSpots, panelShift, at, near } = await setUp(390, 844)
+    useStore.getState().enterSite('WH-01')
+    await vi.advanceTimersByTimeAsync(300)
+    const forklift = world.forklifts.find((f) => f.siteId === 'WH-01')!
+    indoorSpots.set(`forklift:${forklift.id}`, { x: 10, z: -4 })
+    useStore.getState().select({ kind: 'forklift', id: forklift.id })
+    const [dx, dz] = panelShift(undefined, true)
+    near(at(), { x: INDOOR.x + 10 + dx, z: INDOOR.z - 4 + dz })
+    // The sheet that opens on it does not lift it again; cleared and collapsed, the view goes down.
+    useStore.getState().setSheet(true)
+    near(at(), { x: INDOOR.x + 10 + dx, z: INDOOR.z - 4 + dz })
+    useStore.getState().select(null)
+    useStore.getState().setSheet(false)
+    near(at(), { x: INDOOR.x + 10, z: INDOOR.z - 4 })
   })
 })
 

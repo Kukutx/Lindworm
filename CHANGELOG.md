@@ -16,10 +16,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   tracker share a bottom sheet: collapsed it shows its tabs, a tap or a swipe opens it, and a selection
   opens it on its details while the camera keeps the selection in view above it. Each site opens framed on
   its building and the trucks at its bays, and the network view fills the screen with the sites' names clear
-  of each other, their figures in the sheet. Stepping into or out of a building collapses the sheet, and
-  something picked inside moves the hall up above it; a pull down from the top of the sheet's content
-  collapses it, and tabs cut off at the edge fade out. With a keyboard, Esc closes the search and the More
-  menu back to their buttons, and tabbing into the collapsed sheet opens it.
+  of each other, their figures in the sheet. Opening the sheet moves the view up so that what was in view
+  stays above it, and collapsing it moves the view back. Stepping into or out of a building collapses the
+  sheet, and a bay or forklift picked inside is brought into view above it; a pull down from the top of the
+  sheet's content collapses it, and tabs cut off at the edge fade out. With a keyboard, Esc closes the
+  search and the More menu back to their buttons, tabbing out of the More menu closes it, and tabbing into
+  the collapsed sheet opens it.
 
 ### Changed
 

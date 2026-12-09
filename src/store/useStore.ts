@@ -5,6 +5,7 @@ import { getLang, isLang, setLang as applyLang, type Lang } from '../i18n'
 import { SITES, SITE_ORDER, hasSite } from '../data/sites'
 import { HOME_AZIMUTH, INDOOR, cam, flyTo, overviewFrame, panelShift, siteFrame } from '../scene/camera'
 import { HALLS } from '../scene/interior/plan'
+import { indoorSpots, spotKey } from '../scene/interior/spots'
 import type { Quality } from '../scene/quality'
 import { isMoving, poseOf, siteOf, type Pose } from '../sim/view'
 import { world } from '../sim/world'
@@ -108,30 +109,44 @@ function initialTheme(): Theme {
 
 let toastId = 0
 
-/** Where the yard camera was when a building was entered, to return to on the way out. */
-let outdoors: { x: number; z: number; zoom: number; az: number } | null = null
+const onPhone = () => isPhoneWidth(window.innerWidth)
 
 /**
- * Inside a hall on a phone: how far the view was moved up above the sheet for
- * a selection, so it can move back down when the selection is cleared.
+ * On a phone, how far the camera's goal stands moved up the screen because the
+ * sheet is open over the lower half, so that collapsing it moves the view back
+ * down by as much, wherever the reader has panned since.
  */
-let lifted: [number, number] | null = null
+let sheetLift: [number, number] = [0, 0]
+
+/** The lift an open sheet asks for, at the goal's zoom and heading; none collapsed or on a desktop. */
+const liftFor = (open: boolean): [number, number] => (open && onPhone() ? panelShift(undefined, true) : [0, 0])
+
+/** Flies to a view framed for the collapsed sheet, moved up above the sheet if it is open. */
+function flyFramed(x: number, z: number, zoom?: number, az?: number) {
+  flyTo(x, z, zoom, az)
+  sheetLift = liftFor(useStore.getState().sheet)
+  cam.gx += sheetLift[0]
+  cam.gz += sheetLift[1]
+}
+
+/** Where the yard camera was when a building was entered, to return to on the way out. */
+let outdoors: { x: number; z: number; zoom: number; az: number; lift: [number, number] } | null = null
 
 /** Puts the camera back out in the yard. */
 function leaveHall() {
   cam.bounds = null
-  lifted = null
   if (!outdoors) return
   cam.gx = cam.x = outdoors.x
   cam.gz = cam.z = outdoors.z
   cam.gzoom = cam.zoom = outdoors.zoom
   cam.gaz = cam.az = outdoors.az
+  sheetLift = outdoors.lift
   outdoors = null
 }
 /** Heads for a site's home view, on this screen. */
 function flyHome(id: SiteId) {
   const f = siteFrame(SITES[id], world.docks.filter((d) => d.siteId === id))
-  flyTo(f.x, f.z, f.zoom, f.az)
+  flyFramed(f.x, f.z, f.zoom, f.az)
 }
 
 const same = (a: EntityRef | null, b: EntityRef | null) => a?.kind === b?.kind && a?.id === b?.id
@@ -164,9 +179,6 @@ export const useStore = create<UIState>((set, get) => ({
   select: (ref, fly = true) => {
     if (!ref) {
       cam.follow = null
-      // Inside, on a phone, the view goes back down once the sheet no longer covers it.
-      if (lifted && get().inside) flyTo(cam.gx - lifted[0], cam.gz - lifted[1])
-      lifted = null
       set({ selection: null, follow: false })
       return
     }
@@ -179,13 +191,13 @@ export const useStore = create<UIState>((set, get) => ({
     if (inside) {
       // Something in this building is looked at from where we stand; anything else means stepping out.
       if (site === inside) {
-        const first = !get().selection
         set({ selection: ref, follow: false })
-        // A phone's sheet opens over the lower half: what is in view moves up above it, from
-        // wherever the reader has panned and zoomed to, once for as long as something is picked.
-        if (fly && first && isPhoneWidth(window.innerWidth)) {
-          lifted = panelShift(undefined, true)
-          flyTo(cam.gx + lifted[0], cam.gz + lifted[1])
+        // On a phone the pick is brought into view above the sheet that opens on it, where the hall
+        // knows where it stands; otherwise the sheet's own lift keeps what is in view above it.
+        const spot = fly && onPhone() ? indoorSpots.get(spotKey(ref)) : undefined
+        if (spot) {
+          sheetLift = liftFor(true)
+          flyTo(INDOOR.x + spot.x + sheetLift[0], INDOOR.z + spot.z + sheetLift[1])
         }
         return
       }
@@ -200,6 +212,8 @@ export const useStore = create<UIState>((set, get) => ({
       const zoom = cam.gzoom < 13 ? 19 : undefined
       const [dx, dz] = panelShift(zoom)
       flyTo(pose.x + dx, pose.z + dz, zoom)
+      // On a phone that shift is the lift for the sheet the selection opens.
+      sheetLift = onPhone() ? [dx, dz] : [0, 0]
     }
   },
 
@@ -229,7 +243,7 @@ export const useStore = create<UIState>((set, get) => ({
     }
     cam.follow = null
     const frame = overviewFrame(SITE_ORDER.map((id) => SITES[id]))
-    flyTo(frame.x, frame.z, frame.zoom, frame.az)
+    flyFramed(frame.x, frame.z, frame.zoom, frame.az)
     set({ overview: true, selection: null, follow: false })
   },
 
@@ -274,11 +288,12 @@ export const useStore = create<UIState>((set, get) => ({
     // Draw the curtain, change the set behind it, open again.
     set({ veil: true, tour: false })
     setTimeout(() => {
-      if (!get().inside) outdoors = { x: cam.gx, z: cam.gz, zoom: cam.gzoom, az: cam.gaz }
+      if (!get().inside) outdoors = { x: cam.gx, z: cam.gz, zoom: cam.gzoom, az: cam.gaz, lift: sheetLift }
       const hall = HALLS[SITES[id].style]
       const zoom = Math.min((1440 * 0.6) / hall.width, (900 * 0.74) / hall.depth)
       cam.follow = null
-      lifted = null
+      // The hall is framed for the collapsed sheet, which stepping in collapses.
+      sheetLift = [0, 0]
       cam.bounds = { x0: INDOOR.x - hall.width / 2, x1: INDOOR.x + hall.width / 2, z0: INDOOR.z - hall.depth / 2, z1: INDOOR.z + hall.depth / 2 + 12, zoomMin: zoom * 0.6 }
       cam.gaz = cam.az = HOME_AZIMUTH
       cam.gzoom = cam.zoom = zoom
@@ -313,7 +328,13 @@ export const useStore = create<UIState>((set, get) => ({
   },
 
   setSheet: (sheet) => {
-    if (get().sheet !== sheet) set({ sheet })
+    if (get().sheet === sheet) return
+    set({ sheet })
+    // On a phone what is in view moves up above the opened sheet, and back down after, from
+    // wherever the reader has panned; a followed truck is framed by the rig itself.
+    const want = liftFor(sheet)
+    if (!cam.follow) flyTo(cam.gx + want[0] - sheetLift[0], cam.gz + want[1] - sheetLift[1])
+    sheetLift = want
   },
 
   toast: (text, tone = 'red', sticky = false) => {
@@ -339,15 +360,24 @@ export const useStore = create<UIState>((set, get) => ({
   focusSelection: () => {
     const { selection, activeSite } = get()
     if (get().inside) {
+      if (onPhone()) {
+        // The pick where the hall knows it, else the hall, above the sheet if it is open.
+        const spot = selection ? indoorSpots.get(spotKey(selection)) : undefined
+        if (spot) flyFramed(INDOOR.x + spot.x, INDOOR.z + spot.z)
+        else flyFramed(INDOOR.x, INDOOR.z + 3)
+        return
+      }
       const [dx, dz] = panelShift(undefined, !!selection)
       flyTo(INDOOR.x + dx, INDOOR.z + 3 + dz)
-      lifted = selection && isPhoneWidth(window.innerWidth) ? [dx, dz] : null
       return
     }
     if (selection && poseOf(selection, pose)) {
       const zoom = Math.max(cam.gzoom, FOCUS_ZOOM[selection.kind])
-      const [dx, dz] = panelShift(zoom)
-      flyTo(pose.x + dx, pose.z + dz, zoom)
+      if (onPhone()) flyFramed(pose.x, pose.z, zoom)
+      else {
+        const [dx, dz] = panelShift(zoom)
+        flyTo(pose.x + dx, pose.z + dz, zoom)
+      }
     }
     else flyHome(activeSite)
   },

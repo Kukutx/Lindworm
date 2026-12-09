@@ -160,7 +160,8 @@ export function CameraRig() {
     cam.scale = frameScale(size.width, size.height)
 
     if (cam.follow && poseOf(cam.follow, pose)) {
-      const [dx, dz] = panelShift()
+      // On a phone, raised above the sheet only while it is open.
+      const [dx, dz] = panelShift(undefined, useStore.getState().sheet)
       cam.gx = pose.x + dx
       cam.gz = pose.z + dz
     }
