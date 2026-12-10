@@ -38,6 +38,24 @@ const unwrap = (text: string) => /^\[JavaScript (?:Warning|Error): "([\s\S]*?)"(
 
 export const isPhone = (info: TestInfo) => info.project.name.endsWith('-phone')
 
+/**
+ * Whether a console message or page error in `page` is in `list` for this engine, counting the `once` entries
+ * since the page's document last loaded: a reload or a new address, not a change of the address within the same
+ * document (history.replaceState). The load's request comes before anything the new document logs.
+ */
+export function allowedIn(page: Page, browserName: Engine, list = ALLOWED_MESSAGES) {
+  const seen = new Map<RegExp, number>()
+  page.on('request', (r) => {
+    if (r.isNavigationRequest() && r.frame() === page.mainFrame()) seen.clear()
+  })
+  return (text: string) => {
+    const entry = list.find((a) => a.text.test(text) && (!a.engines || a.engines.includes(browserName)))
+    if (!entry) return false
+    seen.set(entry.text, (seen.get(entry.text) ?? 0) + 1)
+    return !entry.once || seen.get(entry.text) === 1
+  }
+}
+
 export const test = base.extend<{ problems: string[] }>({
   // Collects what goes wrong in the page while the test runs, and fails the test with it at the end.
   problems: [
@@ -45,17 +63,7 @@ export const test = base.extend<{ problems: string[] }>({
       const channel = info.project.use.channel
       info.annotations.push({ type: 'browser', description: `${channel ?? browserName} ${page.context().browser()?.version() ?? ''}` })
       const problems: string[] = []
-      // How often each allowed message has been seen since the page last loaded.
-      const seen = new Map<RegExp, number>()
-      page.on('framenavigated', (frame) => {
-        if (frame === page.mainFrame()) seen.clear()
-      })
-      const allowed = (text: string) => {
-        const entry = ALLOWED_MESSAGES.find((a) => a.text.test(text) && (!a.engines || a.engines.includes(browserName)))
-        if (!entry) return false
-        seen.set(entry.text, (seen.get(entry.text) ?? 0) + 1)
-        return !entry.once || seen.get(entry.text) === 1
-      }
+      const allowed = allowedIn(page, browserName)
       // A canvas in the page that loses its WebGL context is the scene's (the capability probe's is never in the page),
       // which not every engine reports on its own.
       await page.addInitScript(() =>
