@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-10
+
 ### Added
 
 - A layout for phones (windows narrower than 600 px), which are no longer shown a shrunken desktop. The top

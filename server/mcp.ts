@@ -26,7 +26,7 @@ const flag = (name: string) => {
 const api = flag('api') || process.env.WARETRACK_API || 'http://localhost:8787/api/v1'
 const readOnly = process.argv.includes('--read-only') || process.env.WARETRACK_READ_ONLY === '1'
 
-const server = createMcpServer(httpBackend(api), { readOnly, version: process.env.npm_package_version ?? '0.1.1' })
+const server = createMcpServer(httpBackend(api), { readOnly, version: process.env.npm_package_version ?? '0.1.2' })
 console.error(`waretrack MCP server · backend ${api}${readOnly ? ' · read-only' : ''}`)
 
 const send = (message: unknown) => process.stdout.write(`${JSON.stringify(message)}\n`)
