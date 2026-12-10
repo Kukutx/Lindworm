@@ -93,9 +93,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The example configuration translated "Trucks on site"; it translates "Docked trucks".
 - The network view keeps the site cards clear of the KPI cards on windows narrower than 1120 px, and allows for
   cards as wide as they are drawn, long customer names included.
-- An embed collapsed to 0 × 0 and shown again draws its scene again instead of staying blank.
+- An embed collapsed to 0 × 0 and shown again draws its scene again instead of staying blank; one opened while
+  hidden (display:none or a 0 × 0 frame) shows the site, network, hall or pick its link asks for once it is shown,
+  and "Back to the yard" from a hall opened that way shows the yard.
+- In the desktop network view the site cards keep clear of the network map, open or closed, and move as the map
+  opens or closes.
 - On a phone, a keyboard that resizes the page (an Android app's web view) no longer moves the view the reader had
-  set when the search field is focused.
+  set, coming up or going down, also when the search field has lost focus by then.
 - Following a truck inside a building ends when it drives out of its door.
 - Stepping from one building straight into another (host API, MCP), "Back to the yard" goes to the second site.
 
