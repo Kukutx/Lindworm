@@ -12,13 +12,13 @@ describe('KPI change', () => {
   })
 
   it('where up is good, points up in the good tone and down in the bad tone, and says since when', () => {
-    const rise = draw(0.4, fmtChange(0.4, 1, '%'), true)
+    const rise = draw(0.4, fmtChange(0.4, 1, true), true)
     expect(rise).toContain('+0.4%')
     expect(rise).toContain('lucide-arrow-up')
     expect(rise).toContain('text-ok-ink')
     expect(rise).toContain('Change since 09:40')
 
-    const fall = draw(-0.4, fmtChange(-0.4, 1, '%'), true)
+    const fall = draw(-0.4, fmtChange(-0.4, 1, true), true)
     expect(fall).toContain('−0.4%')
     expect(fall).toContain('lucide-arrow-down')
     expect(fall).toContain('text-bad-ink')

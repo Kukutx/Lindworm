@@ -5,7 +5,7 @@ import type { RejectReason } from '../protocol/contract'
 import type { Alert } from './alerts'
 import type { Visit } from './history'
 import type { Charger, Dock, EntityRef, Forklift, OpsEvent, ProductKey, SiteId, Truck } from '../types'
-import { dockLabel, dockTruck, fmtClock, fmtInt, truckMinutesLeft } from './view'
+import { dockLabel, dockTruck, fmtInt, fmtNum, fmtTime, truckMinutesLeft } from './view'
 import { findCharger, findContainer, findDock, findForklift, findPallet, findTruck, isCharged, world } from './world'
 
 /**
@@ -40,12 +40,16 @@ export const dockedCount = (n: number) => t('{n} docked', { n })
 /** How far a truck's work on its bay has got: loaded onto an outbound truck, unloaded from an inbound one. */
 export const palletsMoved = (flow: Truck['flow'], done: number, total: number) =>
   t(flow === 'outbound' ? '{a}/{b} pallets loaded' : '{a}/{b} pallets unloaded', { a: done, b: total })
+/** Pallets moved of a truck's load, short, where the state beside it says which way: a list's progress. */
+export const palletCount = (done: number, total: number) => t('{a}/{b} pallets', { a: done, b: total })
 /** Speeds in whole km/h, a vehicle that stands still as "0 km/h". */
 export const speedText = (kmh: number) => t('{n} km/h', { n: Math.round(kmh) })
 /** Weights in kilograms, grouped ("7,200 kg"), whatever their size, so two weights compare at a glance. */
 export const weightText = (kg: number) => t('{n} kg', { n: fmtInt(kg) })
+/** Energy in kilowatt-hours, to a tenth ("32.7 kWh"). */
+export const energyText = (kwh: number) => t('{n} kWh', { n: fmtNum(kwh, 1) })
 /** A truck's visit to a bay that is over: when, and how far its work got. */
-export const visitText = (v: Visit) => `${fmtClock(v.start)}–${fmtClock(v.end ?? world.clock)} · ${palletsMoved(v.flow, v.pallets, v.total)}`
+export const visitText = (v: Visit) => `${fmtTime(v.start)}–${fmtTime(v.end ?? world.clock)} · ${palletsMoved(v.flow, v.pallets, v.total)}`
 /** Distance a vehicle still has to drive, spelled out so that it does not read as minutes beside a time. */
 export const distanceText = (metres: number) => {
   const n = Math.max(0, Math.round(metres))
@@ -93,7 +97,7 @@ export function truckEta(tr: Truck) {
   const n = truckMinutesLeft(tr)
   if (tr.phase === 'working') return tr.done >= tr.total ? t('Ready to leave') : t('Done in {n} min', { n })
   if (tr.phase === 'departing') return t('On its way')
-  return `${fmtClock(world.clock + n)} (${t('{n} min', { n })})`
+  return `${fmtTime(world.clock + n)} (${t('{n} min', { n })})`
 }
 
 /** What is on board, against the pallet spaces the truck has, and its weight. */
@@ -106,8 +110,8 @@ export const truckCargo = (tr: Truck) => {
 export function truckProgress(tr: Truck): { when: string; where: string } {
   const n = truckMinutesLeft(tr)
   if (tr.phase === 'working') return { when: tr.done >= tr.total ? t('ready') : t('{n} min left', { n }), where: `${tr.siteId} · ${dockLabel(tr)}` }
-  if (tr.phase === 'departing') return { when: '', where: t('Left {site} · {time}', { site: tr.siteId, time: fmtClock(world.clock) }) }
-  return { when: t('{n} min', { n }), where: t('Arriving {time}', { time: fmtClock(world.clock + n) }) }
+  if (tr.phase === 'departing') return { when: '', where: t('Left {site} · {time}', { site: tr.siteId, time: fmtTime(world.clock) }) }
+  return { when: t('{n} min', { n }), where: t('Arriving {time}', { time: fmtTime(world.clock + n) }) }
 }
 
 /* ---------------------------------------------------------------- */
@@ -159,10 +163,11 @@ export function forkliftActivity(f: Forklift) {
   return t(tr.flow === 'inbound' ? 'Unloading {truck} at {bay}' : 'Loading {truck} at {bay}', { truck: tr.id, bay: dockLabel(tr) })
 }
 
+/** A charger's state: charging its forklift, done with it (the forklift on it is full), or free for one. */
 export function chargerStatus(c: Charger): Status {
   const f = findForklift(c.forkliftId)
   if (!f || f.state !== 'charging') return { label: t('Free'), tone: 'grey' }
-  return isCharged(f) ? { label: t('Docked'), tone: 'green' } : { label: t('Charging'), tone: 'blue' }
+  return isCharged(f) ? { label: t('Charged'), tone: 'green' } : { label: t('Charging'), tone: 'blue' }
 }
 
 /**

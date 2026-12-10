@@ -62,6 +62,38 @@ describe("a timeline's visits", () => {
     expect(html).not.toContain('Show truck')
   })
 
+  it("puts a visit's details right after its bar for the keyboard, before the row's later bars", async () => {
+    // The open visit is the timeline's own state: drawn on the server, it is handed to it through useState.
+    let open = ''
+    vi.doMock('react', async (importOriginal) => {
+      const react = await importOriginal<typeof import('react')>()
+      return { ...react, useState: <T,>() => [open as T, () => {}] as const }
+    })
+    try {
+      const { world, barsFor, DockTimeline } = await fresh()
+      const docks = world.docks.filter((d) => d.siteId === world.docks[0].siteId)
+      // A visit that is over with a later bar on its row, inside the chart's window (70 minutes back, 30 ahead).
+      let later = ''
+      for (const dock of docks) {
+        const row = barsFor(dock, world.clock).filter((b) => b.to > world.clock - 70 && b.from < world.clock + 30)
+        const i = row.findIndex((b, j) => b.kind === 'past' && j < row.length - 1)
+        if (i >= 0 && !open) [open, later] = [row[i].key, row[i + 1].title]
+      }
+      expect(open).not.toBe('')
+      const html = renderToStaticMarkup(createElement(DockTimeline, { docks }))
+      const bar = html.indexOf('aria-expanded="true"')
+      const details = html.indexOf('role="group"')
+      expect(bar).toBeGreaterThan(0)
+      expect(details).toBeGreaterThan(bar)
+      expect(html.indexOf(`aria-label="${later}"`)).toBeGreaterThan(details)
+      // Between the bar and its details, nothing the keyboard stops at.
+      expect(html.slice(bar, details).match(/<button/g)).toBeNull()
+    } finally {
+      vi.doUnmock('react')
+      vi.resetModules()
+    }
+  })
+
   it("says who was on the bay, when and how far the work got, and offers the truck while it is still about", () => {
     const { world, history, barsFor, VisitDetails } = ctx
     const dock = world.docks.find((d) => history.visitsOf(d.id).some((v) => v.end !== null))!

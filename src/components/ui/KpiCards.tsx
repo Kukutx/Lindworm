@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { SITE_ORDER } from '../../data/sites'
 import { t } from '../../i18n'
 import { changeOf, totalOf } from '../../sim/trend'
-import { fmtChange, fmtClock, fmtInt, siteStats } from '../../sim/view'
+import { fmtChange, fmtInt, fmtPct, fmtTime, siteStats } from '../../sim/view'
 import { useMakeWay } from '../../hooks/usePhone'
 import { useStore, useTick } from '../../store/useStore'
 import { cx } from './cx'
@@ -19,7 +19,7 @@ export function Change({ by, text, since, judged = false }: { by: number; text: 
   if (!by) return null
   const up = by > 0
   const Arrow = up ? ArrowUp : ArrowDown
-  const label = t('Change since {time}', { time: fmtClock(since) })
+  const label = t('Change since {time}', { time: fmtTime(since) })
   const tone = !judged ? 'neutral' : up ? 'good' : 'bad'
   return (
     <span className="flex items-center gap-[4px]" title={label}>
@@ -112,7 +112,7 @@ export function KpiCards() {
         index={1}
         icon={<TruckGlyph />}
         label={t('Docked trucks')}
-        value={String(now.onSite)}
+        value={fmtInt(now.onSite)}
         change={change && <Change by={change.onSite} text={fmtChange(change.onSite)} since={change.since} />}
         sub={t('{n} inbound · {scope}', { n: onTheWay, scope })}
       />
@@ -121,8 +121,8 @@ export function KpiCards() {
         icon={<ClockGlyph />}
         label={t('On-time delivery')}
         short={t('On time')}
-        value={`${now.onTime.toFixed(1)}%`}
-        change={change && <Change by={change.onTime} text={fmtChange(change.onTime, 1, '%')} since={change.since} judged />}
+        value={fmtPct(now.onTime, 1)}
+        change={change && <Change by={change.onTime} text={fmtChange(change.onTime, 1, true)} since={change.since} judged />}
         sub={t('last 30 days · {scope}', { scope })}
       />
     </div>
