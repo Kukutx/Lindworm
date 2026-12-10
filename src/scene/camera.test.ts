@@ -421,6 +421,50 @@ describe('the view on stepping into a hall', () => {
     }
   })
 
+  it('without the card, keeps the floor and its racking clear of the panels drawn over the room, and the design where they are clear', async () => {
+    const { HALLS, RACK, SERVICE, STAGING, CROSS_AISLE } = await import('./interior/plan')
+    const { hallFrame, INDOOR } = await import('./camera')
+    const { config, resolveConfig } = await import('../app/config')
+    Object.assign(config, resolveConfig({}, {}, '?features=-detail'))
+    try {
+      for (const [w, h] of [[1024, 768], [1280, 720], [1366, 768], [1440, 900], [1920, 1080]] as const) {
+        vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
+        const ui = uiScale(w, false, h)
+        const [L, H] = [w / ui, h / ui]
+        // As drawn, in px of the 1440 layout: the operations panel at its tallest (on the tracker below 1360 px), the
+        // KPI cards in a column below 1120 px, and the banner that leads back out (31 px in, its foot 157 px up).
+        const panels = [
+          { name: 'operations panel', box: [L - 456, L - 26, H - (L < 1360 ? 157 : 26) - 202, H - (L < 1360 ? 157 : 26)] },
+          ...(L < 1120 ? [{ name: 'KPI cards', box: [31, 243, 77, 300] }] : []),
+          { name: 'banner', box: [31, 31 + 340, H - 157 - 38, H - 157] },
+        ]
+        for (const style of ['depot', 'dc', 'cold', 'sawtooth', 'highbay'] as const) {
+          const spec = HALLS[style]
+          const f = hallFrame(spec)
+          const px = f.zoom * frameScale(w, h)
+          const distance = h / (2 * px * Math.tan((15 * Math.PI) / 360))
+          const top = RACK.first + spec.levels * RACK.level
+          const corners = [
+            ...[-1, 1].flatMap((sx) => [-1, 1].map((sz) => [(sx * spec.width) / 2, (sz * spec.depth) / 2, 0])),
+            ...[-spec.width / 2 + SERVICE, spec.width / 2 - 1.2].flatMap((x) => [-spec.depth / 2 + 1.4, spec.depth / 2 - STAGING - CROSS_AISLE].map((z) => [x, z, top])),
+          ]
+          for (const [x, z, y] of corners) {
+            const [dx, dz] = [INDOOR.x + x - f.x, INDOOR.z + z - f.z]
+            const across = dx * Math.cos(f.az) - dz * Math.sin(f.az)
+            const down = (dx * Math.sin(f.az) + dz * Math.cos(f.az)) * Math.sin(ELEVATION) - y * Math.cos(ELEVATION)
+            const k = distance / (distance - ((dx * Math.sin(f.az) + dz * Math.cos(f.az)) * Math.cos(ELEVATION) + y * Math.sin(ELEVATION)))
+            const [sx, sy] = [(w / 2 + across * px * k) / ui, (h / 2 + down * px * k) / ui]
+            for (const { name, box: [l, r, t, b] } of panels) expect(sx > l && sx < r && sy > t && sy < b, `${style} at ${w} x ${h}: ${x}, ${z} at ${sx.toFixed(0)}, ${sy.toFixed(0)} under the ${name}`).toBe(false)
+          }
+          // Where nothing is in the way, the design as before.
+          if (w === 1440) expect(f).toEqual({ x: INDOOR.x, z: INDOOR.z + 3, zoom: Math.min(864 / spec.width, 666 / spec.depth), az: f.az })
+        }
+      }
+    } finally {
+      Object.assign(config, resolveConfig({}, {}, ''))
+    }
+  })
+
   it('keeps the design on a phone', async () => {
     const { HALLS } = await import('./interior/plan')
     const { hallFrame } = await import('./camera')

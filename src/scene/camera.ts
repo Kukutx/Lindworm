@@ -3,7 +3,7 @@ import { CONTROLS_BELOW, KPI_COLUMN_BELOW, OPS_ON_TRACKER_BELOW, PHONE_CONTROLS_
 import { SITES, SITE_ORDER, TRUCK } from '../data/sites'
 import type { EntityRef, SiteId } from '../types'
 import { declutter } from './declutter'
-import type { HallSpec } from './interior/plan'
+import { CROSS_AISLE, RACK, SERVICE, STAGING, type HallSpec } from './interior/plan'
 import type { PlateSize } from './plates'
 
 /** Isometric rig constants. Elevation is fixed so the scene can never flip. */
@@ -110,19 +110,22 @@ function deskBox(w = window.innerWidth, h = window.innerHeight): Box {
  * the tracker below `OPS_ON_TRACKER_BELOW`, else at the foot; up to 202 px tall, 266 on a touch screen,
  * `DESK_SIZES`); and the network map
  * (MiniMap: 31 px in, its foot 157 px up), 210 by 224 px when `mapOpen`, else its 36 px button, drawn
- * where the open map would fit 8 px under the KPI cards or the top bar.
+ * where the open map would fit 8 px under the KPI cards or the top bar; `inside` a hall, the banner that leads
+ * back out in its place (InsideBanner: 31 px in, its foot 157 px up, 38 px tall, 52 on a touch screen, and
+ * taken as `BANNER_W` wide).
  */
-function deskPanels(w = window.innerWidth, h = window.innerHeight, mapOpen = false): Box[] {
+function deskPanels(w = window.innerWidth, h = window.innerHeight, mapOpen = false, inside = false, gap = 8): Box[] {
   const ui = uiScale(w, undefined, h)
   const up = has('topbar') ? 0 : TOP_BAR
   const column = has('kpi') && w / ui < KPI_COLUMN_BELOW
   const panels: Box[] = []
-  if (column) panels.push({ left: 0, right: (31 + 212 + 8) * ui, top: 0, bottom: (300 - up + 8) * ui })
-  if (has('operations')) panels.push({ left: w - (26 + 430 + 8) * ui, right: w, top: h - ((w / ui < OPS_ON_TRACKER_BELOW ? 157 : 26) + deskSizes().ops + 8) * ui, bottom: h })
+  if (column) panels.push({ left: 0, right: (31 + 212 + gap) * ui, top: 0, bottom: (300 - up + gap) * ui })
+  if (has('operations')) panels.push({ left: w - (26 + 430 + gap) * ui, right: w, top: h - ((w / ui < OPS_ON_TRACKER_BELOW ? 157 : 26) + deskSizes().ops + gap) * ui, bottom: h })
   const foot = h / ui - 157
-  if (has('minimap') && foot - 224 >= (has('kpi') ? (column ? 300 : 146) : 64) - up + 8) {
+  if (inside) panels.push({ left: 0, right: (31 + BANNER_W + gap) * ui, top: (foot - (touchScreen() ? 52 : 38) - gap) * ui, bottom: (foot + gap) * ui })
+  else if (has('minimap') && foot - 224 >= (has('kpi') ? (column ? 300 : 146) : 64) - up + 8) {
     const [mw, mh] = mapOpen ? [210, 224] : [36, 36]
-    panels.push({ left: 0, right: (31 + mw + 8) * ui, top: (foot - mh - 8) * ui, bottom: (foot + 8) * ui })
+    panels.push({ left: 0, right: (31 + mw + gap) * ui, top: (foot - mh - gap) * ui, bottom: (foot + gap) * ui })
   }
   return panels
 }
@@ -418,21 +421,84 @@ function roomBeside(w: number, h: number): [number, number] {
   return [(middle - box.left) / fs, (box.right - middle) / fs]
 }
 
+/** The px a hall's view keeps clear of a panel: less than the network's 8, so a hall the design frames clear of the panels is left as it is. */
+const HALL_GAP = 2
+
+/** About as wide as the banner inside a hall draws with a site's name ("Back to the yard", the code, "Northgate DC · Inside"). */
+const BANNER_W = 340
+
 /**
  * The view on stepping into a hall: its middle, 3 m towards the doors, at the heading the yard
  * opens at, as close as the 1440 x 900 design shows the whole floor. A smaller desktop window
  * shows it smaller, so that it takes the same share of the room beside the right-hand card as
- * there, rather than lying under the card.
+ * there, rather than lying under the card. Where the floor or its racking would then lie under a
+ * panel drawn over that room (`deskPanels`: the KPI cards in a column, the operations panel, the
+ * banner that leads back out), the view moves the least that clears them, no further than the
+ * room or where the hall already reached, and shows the hall smaller where no move does.
  */
 export function hallFrame(spec: HallSpec) {
   const design = Math.min((1440 * 0.6) / spec.width, (900 * 0.74) / spec.depth)
-  let share = 1
-  if (!inPhoneLayout()) {
-    const [left, right] = roomBeside(window.innerWidth, window.innerHeight)
-    const [l0, r0] = roomBeside(1440, 900)
-    share = Math.max(0.2, Math.min(1, left / l0, right / r0))
+  const centre = { x: INDOOR.x, z: INDOOR.z + 3, az: HOME_AZIMUTH }
+  if (inPhoneLayout()) return { ...centre, zoom: design }
+  const w = window.innerWidth
+  const h = window.innerHeight
+  const [left, right] = roomBeside(w, h)
+  const [l0, r0] = roomBeside(1440, 900)
+  let share = Math.max(0.2, Math.min(1, left / l0, right / r0))
+  const fs = frameScale(w, h)
+  const panels = deskPanels(w, h, false, true, HALL_GAP)
+  const outline = hallOutline(spec)
+  const set = alongScreen([[centre.x, centre.z, 0]], centre.az)
+  const mid = { across: set.across[0], down: set.down[0] }
+  // Where the framed point stands on screen: left of the card where one is drawn.
+  const at = { x: w / 2 - deskHold(w, h).side * fs, y: h / 2 }
+  // The outline's points on screen, as 2 px boxes, at a zoom and with the framed point at `mid`; the lens shows
+  // nearer ones larger, as in the network view.
+  const place = (px: number) => {
+    const distance = h / (2 * px * Math.tan((FOV * Math.PI) / 360))
+    const { across, down } = alongScreen(outline, centre.az)
+    const middle = (mid.down / Math.sin(ELEVATION)) * Math.cos(ELEVATION)
+    return outline.map(([x, z, y], i): Box => {
+      const near = (x * Math.sin(centre.az) + z * Math.cos(centre.az)) * Math.cos(ELEVATION) + y * Math.sin(ELEVATION)
+      const k = cam.perspective ? distance / (distance - (near - middle)) : 1
+      const [sx, sy] = [at.x + (across[i] - mid.across) * px * k, at.y + (down[i] - mid.down) * px * k]
+      return { left: sx - 1, right: sx + 1, top: sy - 1, bottom: sy + 1 }
+    })
   }
-  return { x: INDOOR.x, z: INDOOR.z + 3, zoom: design * share, az: HOME_AZIMUTH }
+  const first = extent(place(design * share * fs))
+  const box = deskBox(w, h)
+  const room: Box = { left: Math.min(box.left, first.left), right: Math.max(box.right, first.right), top: Math.min(box.top, first.top), bottom: Math.max(box.bottom, first.bottom) }
+  // Moving changes what the lens enlarges: a few tries, each a move or a step smaller.
+  for (let i = 0; i < 40; i++) {
+    const px = design * share * fs
+    const { x, y, over } = leastMove(place(px), room, panels)
+    if (over > 0 && share > 0.2) {
+      share = Math.max(0.2, share * 0.96)
+      continue
+    }
+    if (Math.abs(x) < 0.01 && Math.abs(y) < 0.01) break
+    mid.across -= x / px
+    mid.down -= y / px
+  }
+  const move = onGround(mid.across - set.across[0], mid.down - set.down[0], centre.az)
+  return { x: centre.x + move.x, z: centre.z + move.z, zoom: design * share, az: centre.az }
+}
+
+/**
+ * The points a hall's view keeps clear of the panels (x, z and height, in metres): the floor's edges, and the top
+ * of its racking (plan.ts: from the service strip to the right wall, from the back wall to the cross aisle).
+ */
+function hallOutline(spec: HallSpec): number[][] {
+  const top = RACK.first + spec.levels * RACK.level
+  const floor = { x0: -spec.width / 2, x1: spec.width / 2, z0: -spec.depth / 2, z1: spec.depth / 2, y: 0 }
+  const racks = { x0: floor.x0 + SERVICE, x1: floor.x1 - 1.2, z0: floor.z0 + 1.4, z1: floor.z1 - STAGING - CROSS_AISLE, y: top }
+  const points: number[][] = []
+  for (const r of [floor, racks])
+    for (let i = 0; i <= 8; i++) {
+      const [x, z] = [r.x0 + ((r.x1 - r.x0) * i) / 8, r.z0 + ((r.z1 - r.z0) * i) / 8]
+      points.push([INDOOR.x + x, INDOOR.z + r.z0, r.y], [INDOOR.x + x, INDOOR.z + r.z1, r.y], [INDOOR.x + r.x0, INDOOR.z + z, r.y], [INDOOR.x + r.x1, INDOOR.z + z, r.y])
+    }
+  return points
 }
 
 /**
