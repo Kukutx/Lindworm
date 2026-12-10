@@ -22,6 +22,16 @@ export function followSelection(state: SheetState, selected: boolean): SheetStat
 /** Shorter than this (px) a drag on the sheet's head is a tap, not a swipe. */
 export const SWIPE = 24
 
+/** Moved less than this (px), a press on the sheet is still a tap, and the sheet stays where it is. */
+export const SLOP = 8
+
+/**
+ * Where the sheet stands, in px below its open place, while a drag of `dy` px
+ * that began with it `open` (or collapsed, `travel` px lower) is under way: it
+ * follows the finger, and goes no higher than open nor lower than collapsed.
+ */
+export const dragTo = (open: boolean, dy: number, travel: number) => Math.min(travel, Math.max(0, (open ? 0 : travel) + dy))
+
 /** What a vertical drag of `dy` px on the sheet's head asks for: open (up), collapsed (down), or nothing. */
 export function swipeTo(dy: number): boolean | null {
   if (Math.abs(dy) < SWIPE) return null

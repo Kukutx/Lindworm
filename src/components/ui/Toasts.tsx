@@ -31,7 +31,7 @@ export function Toasts() {
             >
               <Icon size={15} strokeWidth={2.3} style={{ color }} className="shrink-0" />
               <span className="truncate text-[12px] font-medium text-ink phone:text-[12.5px]">{toast.text}</span>
-              <button className="grid h-[22px] w-[22px] shrink-0 place-items-center rounded-md text-mute hover:bg-tile hover:text-ink phone:h-[40px] phone:w-[40px] phone:rounded-[10px]" onClick={() => dismiss(toast.id)} aria-label={t('Dismiss')}>
+              <button className="grid h-[22px] w-[22px] shrink-0 place-items-center rounded-md text-mute hover:bg-tile hover:text-ink phone:h-[40px] phone:w-[40px] phone:rounded-[10px] touch:h-[40px] touch:w-[40px] touch:rounded-[10px]" onClick={() => dismiss(toast.id)} aria-label={t('Dismiss')}>
                 <X size={12} strokeWidth={2.4} />
               </button>
             </motion.div>

@@ -39,11 +39,20 @@ export function moveFocus(e: KeyboardEvent<HTMLElement>, selector: string, acros
 /**
  * A tab strip's keys: the arrows, Home and End move to a tab and show it, as a
  * click would; on the tab already shown they only move the focus there (a click
- * on it may mean more, such as folding a sheet). Put it on the element with
- * role="tablist"; give the shown tab `tabIndex={0}` and the others -1, so Tab
- * passes the strip in one step.
+ * on it may mean more, such as folding a sheet). Up and down do nothing on the
+ * row: while it has the focus every arrow is its own, so none pans the camera
+ * behind it (with the focus in the scene or on the page they still do). Put it
+ * on the element with role="tablist"; give the shown tab `tabIndex={0}` and the
+ * others -1, so Tab passes the strip in one step.
  */
 export function tabKeys(e: KeyboardEvent<HTMLElement>) {
   const tab = moveFocus(e, '[role="tab"]', true)
   if (tab && tab.getAttribute('aria-selected') !== 'true') tab.click()
+  if (!tab && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.altKey && !e.ctrlKey && !e.metaKey) {
+    e.preventDefault()
+    e.stopPropagation()
+  }
 }
+
+/** Esc in a search field takes two steps, as search boxes have it: the first clears what was typed, the next leaves. */
+export const escapeStep = (q: string): 'clear' | 'leave' => (q ? 'clear' : 'leave')

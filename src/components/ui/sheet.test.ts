@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PULL, SWIPE, followSelection, pulledClosed, swipeTo, tapTab } from './sheet'
+import { PULL, SLOP, SWIPE, dragTo, followSelection, pulledClosed, swipeTo, tapTab } from './sheet'
 
 describe('the phone sheet', () => {
   it('opens on a selection and goes back to how it was once the selection is cleared', () => {
@@ -40,6 +40,19 @@ describe('the phone sheet', () => {
     expect(swipeTo(SWIPE - 1)).toBeNull()
     expect(swipeTo(-SWIPE)).toBe(true)
     expect(swipeTo(80)).toBe(false)
+  })
+
+  it('follows the finger while dragged, between open and collapsed and no further', () => {
+    // 300 px between open and collapsed.
+    expect(dragTo(true, 0, 300)).toBe(0)
+    expect(dragTo(true, 120, 300)).toBe(120)
+    expect(dragTo(false, -120, 300)).toBe(180)
+    // Past either end it stops there.
+    expect(dragTo(true, -60, 300)).toBe(0)
+    expect(dragTo(false, 60, 300)).toBe(300)
+    expect(dragTo(true, 900, 300)).toBe(300)
+    // A drag starts beyond the slop of a tap, and settles only past the swipe's length.
+    expect(SLOP).toBeLessThan(SWIPE)
   })
 
   it('collapses on a pull down from the top of its content, but not on a nudge or a scroll up', () => {

@@ -2,6 +2,14 @@
 
 /* The phone layout, chosen in app/layout.ts and marked on the root element: `phone:` styles it. */
 @custom-variant phone (&:where([data-layout="phone"] *));
+/* The desktop layout on a touch screen (a tablet on its side): `touch:` gives its controls a finger's 44 px. */
+@custom-variant touch {
+  @media (pointer: coarse) {
+    &:where([data-layout='desktop'] *) {
+      @slot;
+    }
+  }
+}
 
 @theme {
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
@@ -56,6 +64,10 @@
   --pill: #ffffff;
   --pill-shadow: 0 1px 2px rgb(26 40 92 / 0.1), 0 6px 16px -4px rgb(31 50 120 / 0.3);
   --scroll-thumb: #d5daea;
+  /* The shadow at a scrolling box's foot while more lies below it. */
+  --scroll-shade: rgb(26 40 92 / 0.16);
+  /* The light stripes of a booked bar's hatching, mixed with its colour. */
+  --hatch: #fff;
   color-scheme: light;
 }
 
@@ -103,6 +115,9 @@
   --pill: #232d47;
   --pill-shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 6px 16px -4px rgb(0 0 0 / 0.6);
   --scroll-thumb: #3a4563;
+  --scroll-shade: rgb(0 0 0 / 0.5);
+  /* Light on the dark panel too: stripes of the bar's colour over it vanish where the carrier's colour is dark. */
+  --hatch: #c9d2ea;
   color-scheme: dark;
 }
 
@@ -217,6 +232,15 @@ body {
     background: var(--color-card);
     backdrop-filter: none;
   }
+  /* The top bar: glass as the cards are, and solid on the low tier, in the colour it has over a plain page. */
+  .top-bar {
+    background: var(--color-bar);
+    backdrop-filter: blur(24px);
+  }
+  :root[data-tier='low'] .top-bar {
+    background: linear-gradient(var(--color-bar), var(--color-bar)) var(--color-app);
+    backdrop-filter: none;
+  }
   /* The card's hairline is an outline too; keyboard focus still gets the ring every control has. */
   .card:focus-visible,
   .pop:focus-visible {
@@ -258,11 +282,13 @@ body {
     color: var(--color-ink-2);
   }
   .timeline-bar--booked {
-    background: repeating-linear-gradient(-45deg, var(--bar) 0 4px, color-mix(in srgb, var(--bar) 62%, transparent) 4px 8px);
+    background: repeating-linear-gradient(-45deg, var(--bar) 0 4px, color-mix(in srgb, var(--bar) 62%, var(--hatch)) 4px 8px);
   }
   /* A card's action row stays in view at its foot while the card scrolls, opaque so rows pass under it unseen.
-     While more of the card lies below (`data-more` on the scrolling card), a fade over the rows says so;
-     a card without an action row shows the fade at its own foot (`card-end`). Where nothing follows the
+     While more of the card lies below (`data-more` on the scrolling card), it casts a shadow over the rows,
+     as an edge they pass under; a card or a list without an action row shows the shadow at its own foot
+     (`card-end`). A shadow, not a fade to the card's colour: that greys the last row out, and where the
+     card is cut between two rows it lies over blank space and shows nothing. Where nothing follows the
      row in its scroller, it also covers the scroller's bottom padding (`--foot-pad`), so no row shows
      beneath it; `--foot-gap` is the room under its buttons. */
   .card-foot {
@@ -279,29 +305,28 @@ body {
     position: absolute;
     inset-inline: 0;
     bottom: 100%;
-    height: 22px;
-    background: linear-gradient(to top, var(--pop), transparent);
+    height: 12px;
+    background: linear-gradient(to top, var(--scroll-shade), transparent);
     opacity: 0;
     transition: opacity 0.2s;
     pointer-events: none;
   }
+  /* Stuck below the window's foot by the padding, the shadow is drawn up from the foot itself. */
   .card-end {
     position: sticky;
     bottom: calc(-1 * var(--foot-pad, 0px));
     height: 0;
   }
+  .card-end::before {
+    bottom: calc(100% + var(--foot-pad, 0px));
+  }
   [data-more] .card-foot::before,
   [data-more] .card-end::before {
     opacity: 1;
   }
-  /* A list in a see-through panel: its rows themselves fade out at the foot while more lies below, as a
-     band of the card's colour would show on the glass. */
-  .fade-more[data-more] {
-    mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
-  }
-  /* A row the keyboard reaches is scrolled clear of the fade. */
+  /* A list that scrolls, with a `card-end` after its rows: a row the keyboard reaches is scrolled clear of the shadow. */
   .fade-more {
-    scroll-padding-bottom: 24px;
+    scroll-padding-bottom: 12px;
   }
   [data-more]:has(.card-foot) .card-end {
     display: none;

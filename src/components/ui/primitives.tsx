@@ -49,8 +49,8 @@ export function IconButton({ active, title, onClick, children }: { active?: bool
       onClick={onClick}
       // On a phone: a finger's size, filled rather than outlined so three in a row stay light.
       className={cx(
-        'grid h-[26px] w-[26px] place-items-center rounded-lg border transition-colors phone:h-[44px] phone:w-[44px] phone:rounded-full',
-        active ? 'border-brand bg-brand text-white' : 'border-line-2 bg-card text-ink-2 hover:bg-hover phone:border-transparent phone:bg-tile',
+        'grid h-[26px] w-[26px] place-items-center rounded-lg border transition-colors phone:h-[44px] phone:w-[44px] phone:rounded-full touch:h-[44px] touch:w-[44px] touch:rounded-full',
+        active ? 'border-brand bg-brand text-white' : 'border-line-2 bg-card text-ink-2 hover:bg-hover phone:border-transparent phone:bg-tile touch:border-transparent touch:bg-tile',
       )}
     >
       {children}
@@ -90,6 +90,17 @@ export function Segmented<T extends string | number>({ label, value, options, on
           </button>
         )
       })}
+    </div>
+  )
+}
+
+/** A labelled line of a menu: the label on the left, wrapping rather than cut short, its control on the right. */
+export function MenuLine({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-[12px] px-[10px] py-[5px]">
+      <span className="min-w-0 text-[12.5px] leading-[1.25] text-ink-2">{label}</span>
+      {/* Never narrower than its options: the label wraps instead. */}
+      <div className="w-[min(184px,62%)] min-w-fit shrink-0">{children}</div>
     </div>
   )
 }
