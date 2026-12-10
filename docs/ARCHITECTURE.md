@@ -260,12 +260,14 @@ outside React: UI code nudges the goal values (`flyTo`, `zoomBy`, `rotateBy`, `p
   network view is fitted again. A phone's keyboard that resizes the page does not: coming up over a field
   being typed in it leaves the view as the reader set it, and going down again (typed in still or not) the
   view only settles, keeping what is in the middle (`resizeFollower()` in `src/app/layout.ts`).
-- A window with no size (an embed hidden, or collapsed to nothing) is not framed for: what is asked of the
-  view meanwhile (a link's site, network, hall or pick, a host's `goToSite`) leaves it as it is and marks it
-  as waiting (`viewWaits()` in `src/store/useStore.ts`); once the window has a size, `reframe()` frames it at
-  once and whole for what it shows, and the way out of a hall stepped into meanwhile is the site's home. The
-  rig draws nothing and changes no site while the window has no size or the view waits, and never takes a
-  goal that is not a number (`keepFinite()`).
+- A window with no room (under 50 px either way, `noRoom()`: an embed hidden, collapsed, or squeezed to a
+  line) is not framed for. A view asked for meanwhile (a link's site, network, hall or pick, a host's
+  `goToSite`) leaves the camera as it is and marks it as waiting (`viewWaits()` in `src/store/useStore.ts`);
+  once the window has room, `reframe()` frames it at once and whole for what it shows (a pick at the zoom it
+  asked for, a followed truck where it is), and the way out of a hall stepped into meanwhile is the site's
+  home. A plain hide and show asks for nothing, so the view the reader set is kept. The rig draws nothing
+  and changes no site while there is no room or the view waits, and never takes a goal that is not a number
+  (`keepFinite()`).
 - The network view keeps its designed framing where the site cards already fit; otherwise it zooms out and
   moves the least that clears the KPI cards (in a row, or the column they form below 1120 px), the tracker,
   the camera controls, the operations panel and the network map, open or its button (`leastMove()`, framed
@@ -538,7 +540,7 @@ module registry and import them afresh. There are 48 test files with 384 tests:
 | `server/static.test.ts` | Static-file resolution: real files, the app-shell fallback, and that no path escapes the served folder. Response headers: `nosniff`, the referrer policy, and `frame-ancestors`, including a bad list failing closed |
 | `src/scene/quality.test.ts` | The rendering tiers and the governor: the pixel-ratio cap per tier, the latest visibility change; it leaves a smooth view alone, steps down within seconds when frames are slow, ignores pauses and its own hitches, climbs back one tier at a time, respects its ceiling, and backs off after a step up that does not hold |
 | `src/scene/capability.test.ts` | Detecting WebGL2 without throwing |
-| `src/store/useStore.test.ts` | "Try again" leaves the building the scene failed in; the view and the phone sheet: lifting what is in view above the open sheet and back, across layout flips, in and out of a hall; picks and centring inside, on a phone and a desktop; a pick placed late framed once, or let go; re-framing after a resize or a turned phone, not while the window has no size, and an embed opened with no size framed for its link once shown (a site, its hall and the way out); the network clear of the desktop's map as it opens and closes; Follow and H inside a hall, and a followed truck let go when it leaves through its door; a link straight into a hall and its way out, and from one hall into another; a yard pallet picked from inside; notices that pass and that stay |
+| `src/store/useStore.test.ts` | "Try again" leaves the building the scene failed in; the view and the phone sheet: lifting what is in view above the open sheet and back, across layout flips, in and out of a hall; picks and centring inside, on a phone and a desktop; a pick placed late framed once, or let go; re-framing after a resize or a turned phone, not while the window has no room (a dot or a line too), the view the reader set kept through a hide and a show, and an embed opened with no size framed for its link once shown (a site, its hall and the way out, a pick at its zoom, a truck followed); the network clear of the desktop's map as it opens and closes; Follow and H inside a hall, and a followed truck let go when it leaves through its door; a link straight into a hall and its way out, and from one hall into another; a yard pallet picked from inside; notices that pass and that stay |
 | `src/app/startup.test.ts` | A start-up that fails still shows the view |
 | `src/app/motion.test.ts` | Lights and pins hold still when the system asks for less motion |
 | `server/http.test.ts` | The reference server over HTTP: commands from programs and its own pages, cross-site refusals, the byte cap, an unreadable file answered without a crash, the SDK's cross-origin header on the resolved path, the bind address and `CORS_ORIGIN` |

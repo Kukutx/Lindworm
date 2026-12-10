@@ -1,7 +1,7 @@
 import { MotionConfig } from 'framer-motion'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { config, has } from './app/config'
-import { TOP_BAR, inPhoneLayout, measureStrip, resizeFollower, takesText } from './app/layout'
+import { TOP_BAR, inPhoneLayout, measureStrip, noRoom, resizeFollower, takesText } from './app/layout'
 import { formatView, linkedPick, parseView } from './app/urlState'
 import { CameraControls } from './components/ui/CameraControls'
 import { DetailPanel } from './components/ui/DetailPanel'
@@ -180,13 +180,14 @@ export default function App() {
     let timer = 0
     const follow = resizeFollower([window.innerWidth, window.innerHeight])
     const settled = () => {
-      const asks = follow([window.innerWidth, window.innerHeight], takesText(document.activeElement))
+      const asks = follow([window.innerWidth, window.innerHeight], takesText(document.activeElement), inPhoneLayout(), viewWaits())
       if (asks === 'reframe') useStore.getState().reframe()
       else if (asks === 'settle') useStore.getState().settleSheet()
     }
+    // Losing its room, or getting it back for a view that waits, is not waited out.
     const resized = () => {
       clearTimeout(timer)
-      if (viewWaits()) settled()
+      if (noRoom() || viewWaits()) settled()
       else timer = window.setTimeout(settled, 200)
     }
     window.addEventListener('resize', resized)

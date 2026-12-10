@@ -8,7 +8,7 @@ import ops from '../components/ui/OpsPanel.tsx?raw'
 import tracker from '../components/ui/ShipmentTracker.tsx?raw'
 import topBar from '../components/ui/TopBar.tsx?raw'
 import { resolveConfig, type Feature } from './config'
-import { CONTROLS_BELOW, KPI_COLUMN_BELOW, OPS_ON_TRACKER_BELOW, PHONE_SHEET, PHONE_TOP, PHONE_TOP_SHORT, STRIP_BELOW, STRIP_QUERY, TOP_BAR, TRACKER_UNDER_BELOW, desktopRoom, inPhoneLayout, isPhoneLayout, measureStrip, mediaQuery, phoneLift, phoneQuery, phoneTop, resizeFollower, takesText, uiScale } from './layout'
+import { CONTROLS_BELOW, KPI_COLUMN_BELOW, OPS_ON_TRACKER_BELOW, PHONE_SHEET, PHONE_TOP, PHONE_TOP_SHORT, STRIP_BELOW, STRIP_QUERY, TOP_BAR, TRACKER_UNDER_BELOW, desktopRoom, inPhoneLayout, isPhoneLayout, measureStrip, mediaQuery, phoneLift, phoneQuery, phoneTop, noRoom, resizeFollower, takesText, uiScale } from './layout'
 
 /** What a preset draws. */
 const drawn = (search: string) => {
@@ -237,6 +237,28 @@ describe('the two layouts', () => {
     expect(resizeFollower([390, 844])([390, 844], false, true)).toBe('none')
     // Shown again after having no size: framed again.
     expect(resizeFollower([0, 0])([390, 844], false, true)).toBe('reframe')
+    // A view that waits for room is framed once there is room, even when the size came back as it was (hidden
+    // and shown within the wait), or only the height changed while a field has focus; not while there is none.
+    expect(resizeFollower([390, 844])([390, 844], false, true, true)).toBe('reframe')
+    expect(resizeFollower([390, 844])([390, 524], true, true, true)).toBe('reframe')
+    expect(resizeFollower([390, 844])([390, 0], true, true, true)).not.toBe('reframe')
+  })
+
+  it('take a window squeezed to a dot or a line for one with no room to frame a view in', () => {
+    for (const [w, h] of [
+      [0, 0],
+      [1, 1],
+      [2, 2],
+      [300, 1],
+      [49, 900],
+    ])
+      expect(noRoom(w, h), `${w}x${h}`).toBe(true)
+    for (const [w, h] of [
+      [50, 50],
+      [312, 675],
+      [1280, 720],
+    ])
+      expect(noRoom(w, h), `${w}x${h}`).toBe(false)
     // What takes typing: fields and editable text, not buttons.
     const el = (tagName: string, isContentEditable = false) => ({ tagName, isContentEditable }) as unknown as Element
     expect([el('INPUT'), el('TEXTAREA'), el('DIV', true)].map(takesText)).toEqual([true, true, true])

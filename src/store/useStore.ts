@@ -152,11 +152,14 @@ function shiftTo(want: Hold) {
 
 /** The view waits to be framed for a window that had no size when it was asked for (see `blank`). */
 let waiting = false
+/** The zoom the last pick asked for while the view waited, if it asked for one. */
+let askedZoom: number | undefined
 
 /**
- * Whether the window has no size to frame for (an embed hidden, or collapsed to nothing): what is worked
- * out from its size would not be a number. The view is then left as it is and waits: once the window has a
- * size again, `reframe` frames it whole for what it shows.
+ * Whether the window has no size to frame a view that is asked for (an embed hidden, or collapsed to nothing):
+ * what is worked out from its size would be meaningless. The view is then left as it is and waits: once the
+ * window has a size again, `reframe` frames it whole for what it shows. Only a new view asked for waits; the
+ * view as the reader left it is kept through a hide and a show.
  */
 function blank() {
   if (!noRoom()) return false
@@ -169,7 +172,7 @@ export const viewWaits = () => waiting
 
 /** Takes the hold the view asks for now; a followed pick is framed by the rig. */
 function settle() {
-  if (blank()) return
+  if (noRoom()) return
   if (cam.follow) cam.hold = wantHold()
   else shiftTo(wantHold())
 }
@@ -183,7 +186,10 @@ function flyFramed(x: number, z: number, zoom?: number, az?: number) {
 
 /** Flies so that the point (x, z) stands in the middle of the room the panels leave, by the hold `want` asks for once there. */
 function frameAt(x: number, z: number, zoom?: number, az?: number, want: () => Hold = wantHold) {
-  if (blank()) return
+  if (blank()) {
+    askedZoom = zoom
+    return
+  }
   flyTo(x, z, zoom, az)
   cam.hold = want()
   const [dx, dz] = holdAt(cam.hold)
@@ -462,10 +468,12 @@ export const useStore = create<UIState>((set, get) => ({
     if (!has('interior') || !hasSite(id) || get().inside === id || get().veil) return
     const go = () => {
       const { inside, activeSite, overview } = get()
+      // A yard that waits to be framed is not the yard as it was.
+      const stale = waiting
       const none = blank()
       // The way back: the yard as it was if it was this site's, else this site's home, outside the door it is left
       // by; from another site's hall, this site's home too, once the window has a size to frame it for.
-      outdoors = !inside && activeSite === id && !overview ? { x: cam.gx, z: cam.gz, zoom: cam.gzoom, az: cam.gaz, hold: cam.hold } : none ? null : homeOf(id)
+      outdoors = !stale && !inside && activeSite === id && !overview ? { x: cam.gx, z: cam.gz, zoom: cam.gzoom, az: cam.gaz, hold: cam.hold } : none ? null : homeOf(id)
       const spec = HALLS[SITES[id].style]
       const f = hallFrame(spec)
       const b = hallBounds(
@@ -526,18 +534,25 @@ export const useStore = create<UIState>((set, get) => ({
   settleSheet: () => settle(),
 
   reframe: () => {
-    if (blank()) return
+    if (noRoom()) return
     const { selection, inside, overview, activeSite } = get()
     // A view that waited for the window to have a size is framed whole for what it shows, at once: none of
-    // it has been seen. Else what is picked, or what was in view, is framed again for the room left.
+    // it has been seen; a pick at the zoom it asked for. Else what is picked, or what was in view, is framed
+    // again for the room left.
     const whole = waiting
+    const zoom = whole ? askedZoom : undefined
     waiting = false
+    askedZoom = undefined
     // A hall framed smaller for a smaller window may be zoomed out as far again.
     if (inside && cam.bounds) cam.bounds.zoomMin = Math.min(cam.bounds.zoomMin, hallFrame(HALLS[SITES[inside].style]).zoom * 0.6)
     const spot = !selection ? undefined : inside ? indoorSpots.get(spotKey(selection)) : poseOf(selection, pose) ? { x: pose.x, z: pose.z } : undefined
-    if (cam.follow) settle()
-    else if (overview) frameNetwork()
-    else if (spot) frameAt((inside ? INDOOR.x : 0) + spot.x, (inside ? INDOOR.z : 0) + spot.z)
+    if (cam.follow) {
+      settle()
+      if (zoom !== undefined) cam.gzoom = zoom
+      // Where the rig would take it: what is followed, at once.
+      if (whole) trackFollow()
+    } else if (overview) frameNetwork()
+    else if (spot) frameAt((inside ? INDOOR.x : 0) + spot.x, (inside ? INDOOR.z : 0) + spot.z, zoom)
     else if (!whole) settle()
     else if (inside) {
       const f = hallFrame(HALLS[SITES[inside].style])

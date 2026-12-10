@@ -598,13 +598,11 @@ describe('framing what is picked, or in view, for the room the panels leave', ()
         world.docks.filter((d) => d.siteId === id),
       )
     // Hidden (display:none, or a 0 x 0 frame): a link to WH-03, or a host's goToSite, then into its hall and out.
-    const opening = at()
     useStore.getState().goToSite('WH-03')
     useStore.getState().enterSite('WH-03', true)
     useStore.getState().exitSite()
     await vi.advanceTimersByTimeAsync(300)
-    expect([cam.gx, cam.gz, cam.gzoom].every(Number.isFinite)).toBe(true)
-    near(at(), opening)
+    expect([cam.gx, cam.gz, cam.gzoom, cam.x, cam.z, cam.zoom].every(Number.isFinite)).toBe(true)
     expect(viewWaits()).toBe(true)
     // Shown: WH-03's home view, at once, nothing glided to from the view it waited with.
     vi.stubGlobal('window', { innerWidth: 1280, innerHeight: 720 })
@@ -627,6 +625,92 @@ describe('framing what is picked, or in view, for the room the panels leave', ()
     useStore.getState().exitSite()
     await vi.advanceTimersByTimeAsync(300)
     near(at(), home('WH-02'))
+
+    // Hidden, WH-03 asked for and its hall stepped into; shown, then out: WH-03's yard, not the one in view before.
+    vi.stubGlobal('window', { innerWidth: 0, innerHeight: 0 })
+    useStore.getState().goToSite('WH-03')
+    useStore.getState().enterSite('WH-03', true)
+    vi.stubGlobal('window', { innerWidth: 1280, innerHeight: 720 })
+    useStore.getState().reframe()
+    useStore.getState().exitSite()
+    await vi.advanceTimersByTimeAsync(300)
+    near(at(), home('WH-03'))
+  })
+
+  it('keeps the view the reader set through a hide and a show', async () => {
+    const { useStore, cam, at, near } = await setUp(1280, 720)
+    const { viewWaits } = await import('./useStore')
+    useStore.getState().goToSite('WH-01')
+    // Panned and zoomed in by the reader.
+    cam.gx += 25
+    cam.gz += 10
+    cam.gzoom = 40
+    const before = { ...at(), zoom: cam.gzoom, hold: cam.hold }
+    // Collapsed: the resize, the layout flip and the strip's measure all reach the view.
+    vi.stubGlobal('window', { innerWidth: 0, innerHeight: 0 })
+    useStore.getState().reframe()
+    useStore.getState().settleSheet()
+    expect(viewWaits()).toBe(false)
+    vi.stubGlobal('window', { innerWidth: 1280, innerHeight: 720 })
+    useStore.getState().reframe()
+    expect(cam.gzoom).toBe(before.zoom)
+    expect(cam.hold).toEqual(before.hold)
+    near(at(), before)
+  })
+
+  it('a pick asked for while hidden is shown as a pick is: moved in from far out, a moving truck followed', async () => {
+    const { useStore, cam, world, holdAt, deskHold, at, near, placeOf } = await setUp(1280, 720)
+    useStore.getState().goOverview()
+    const far = cam.gzoom
+    expect(far).toBeLessThan(13)
+    vi.stubGlobal('window', { innerWidth: 0, innerHeight: 0 })
+    const dock = world.docks.find((d) => d.siteId === 'WH-02')!
+    useStore.getState().select({ kind: 'dock', id: dock.id })
+    vi.stubGlobal('window', { innerWidth: 1280, innerHeight: 720 })
+    useStore.getState().reframe()
+    // As a pick made in view is: at 19, not as far out as the network was.
+    expect(cam.gzoom).toBe(19)
+    const p = placeOf({ kind: 'dock', id: dock.id })
+    const [dx, dz] = holdAt(deskHold())
+    near(at(), { x: p.x + dx, z: p.z + dz })
+    near({ x: cam.x, z: cam.z }, at())
+    // A truck on the move, picked while hidden: followed, and the view goes straight to it.
+    const { isMoving } = await import('../sim/view')
+    const truck = world.trucks.find((t) => isMoving({ kind: 'truck', id: t.id }))
+    expect(truck).toBeTruthy()
+    if (truck) {
+      useStore.getState().goOverview()
+      vi.stubGlobal('window', { innerWidth: 0, innerHeight: 0 })
+      useStore.getState().select({ kind: 'truck', id: truck.id })
+      expect(cam.follow).toEqual({ kind: 'truck', id: truck.id })
+      vi.stubGlobal('window', { innerWidth: 1280, innerHeight: 720 })
+      useStore.getState().reframe()
+      expect(cam.gzoom).toBe(19)
+      const t = placeOf({ kind: 'truck', id: truck.id })
+      near(at(), { x: t.x + dx, z: t.z + dz })
+      near({ x: cam.x, z: cam.z }, at())
+    }
+  })
+
+  it('takes a window squeezed to a line or a dot for one with no room', async () => {
+    const { useStore, cam, siteFrame, at, near } = await setUp(1280, 720)
+    const { SITES } = await import('../data/sites')
+    for (const [w, h] of [
+      [1, 1],
+      [2, 2],
+      [300, 1],
+      [40, 800],
+    ]) {
+      useStore.getState().goToSite('WH-01')
+      const before = at()
+      vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
+      useStore.getState().goToSite('WH-03')
+      near(at(), before)
+      vi.stubGlobal('window', { innerWidth: 1280, innerHeight: 720 })
+      useStore.getState().reframe()
+      near(at(), siteFrame(SITES['WH-03'], []))
+      expect(cam.gzoom).toBeCloseTo(SITES['WH-03'].zoom)
+    }
   })
 
   it('keeps the network clear of the desktop map, framing it again as the map opens or closes', async () => {
