@@ -1,5 +1,5 @@
 import { X } from 'lucide-react'
-import { Fragment, useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { Fragment, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { CARRIERS } from '../../data/catalog'
 import { t } from '../../i18n'
 import { visitsOf } from '../../sim/history'
@@ -30,6 +30,8 @@ export function DockTimeline({ docks, legend = true }: { docks: Dock[]; legend?:
   // The visit that is over whose details are open under its bay, by its bar's key: one at a time.
   const [open, setOpen] = useState<string | null>(null)
   const bars = useRef(new Map<string, HTMLButtonElement>())
+  // The details' element id: a bay's own id has spaces and colons, which an id reference cannot hold.
+  const detailsId = `${useId()}visit`
   /** Closes the details from the keyboard, back on the bar that opened them, before Esc clears the selection. */
   const escape = (e: KeyboardEvent) => {
     if (e.key !== 'Escape' || !open) return
@@ -115,7 +117,7 @@ export function DockTimeline({ docks, legend = true }: { docks: Dock[]; legend?:
                       title={b.title}
                       aria-label={b.title}
                       aria-expanded={past ? open === b.key : undefined}
-                      aria-controls={past && open === b.key ? `visit-${dock.id}` : undefined}
+                      aria-controls={past && open === b.key ? detailsId : undefined}
                       onClick={() => (past ? setOpen(open === b.key ? null : b.key) : select(b.ref))}
                       onKeyDown={escape}
                       onPointerEnter={() => setHover(b.ref)}
@@ -154,7 +156,7 @@ export function DockTimeline({ docks, legend = true }: { docks: Dock[]; legend?:
               {details && (
                 <VisitDetails
                   key={details.key}
-                  id={`visit-${dock.id}`}
+                  id={detailsId}
                   dock={dock}
                   bar={details}
                   onKeyDown={escape}
