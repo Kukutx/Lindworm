@@ -70,6 +70,29 @@ describe('moveFocus and tabKeys', () => {
     expect(list.filter((x) => x.click.mock.calls.length)).toHaveLength(1)
   })
 
+  it('keeps up and down on a tab strip from the camera, and leaves them to the page with a modifier', () => {
+    const list = items(0)
+    vi.stubGlobal('document', { activeElement: list[0] })
+    for (const key of ['ArrowUp', 'ArrowDown']) {
+      const e = press(key, list)
+      tabKeys(e)
+      expect(e.preventDefault).toHaveBeenCalled()
+      expect(e.stopPropagation).toHaveBeenCalled()
+      const held = press(key, list, { altKey: true })
+      tabKeys(held)
+      expect(held.stopPropagation).not.toHaveBeenCalled()
+    }
+    // Neither moves to another tab.
+    expect(list.some((x) => x.focus.mock.calls.length || x.click.mock.calls.length)).toBe(false)
+    // Other keys, Tab and Enter among them, go on as before.
+    for (const key of ['Tab', 'Enter', 'q']) {
+      const e = press(key, list)
+      tabKeys(e)
+      expect(e.preventDefault).not.toHaveBeenCalled()
+      expect(e.stopPropagation).not.toHaveBeenCalled()
+    }
+  })
+
   it('on the tab already shown, a key only moves the focus there', () => {
     const list = items(0)
     vi.stubGlobal('document', { activeElement: list[2] })

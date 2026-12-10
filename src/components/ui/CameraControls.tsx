@@ -1,8 +1,9 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { Camera, DoorOpen, Ellipsis, House, Keyboard, LogOut, Maximize, Minimize, Minus, Play, Plus, RotateCcw, RotateCw, Square } from 'lucide-react'
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { flushSync } from 'react-dom'
 import { has } from '../../app/config'
-import { PHONE_PEEK, PHONE_SHEET } from '../../app/layout'
+import { PHONE_PEEK, PHONE_SHEET, PHONE_TOP, PHONE_TOP_SHORT, touchScreen } from '../../app/layout'
 import { useMakeWay, usePhone } from '../../hooks/usePhone'
 import { usePopover } from '../../hooks/usePopover'
 import { useUiScale } from '../../hooks/useUiScale'
@@ -11,9 +12,9 @@ import { rotateBy, zoomBy } from '../../scene/camera'
 import { captureScene } from '../../scene/capture'
 import { useLang, useStore } from '../../store/useStore'
 import { cx } from './cx'
-import { toolsThatFit } from './toolbar'
+import { TOOL, TOUCH_BUTTON, phoneToolsFit, toolsThatFit, withoutKey } from './toolbar'
 
-function Btn({ title, onClick, active, disabled, big, children }: { title: string; onClick: () => void; active?: boolean; disabled?: boolean; big?: boolean; children: ReactNode }) {
+function Btn({ title, onClick, active, disabled, big, row, children }: { title: string; onClick: () => void; active?: boolean; disabled?: boolean; big?: boolean; row?: boolean; children: ReactNode }) {
   return (
     <button
       title={title}
@@ -21,7 +22,7 @@ function Btn({ title, onClick, active, disabled, big, children }: { title: strin
       aria-pressed={active}
       disabled={disabled}
       onClick={onClick}
-      className={cx('grid w-full place-items-center hover:bg-seg active:bg-track disabled:pointer-events-none disabled:opacity-35', big ? 'h-[44px] rounded-[11px]' : 'h-[31px] rounded-[9px]', active ? 'text-brand-ink' : 'text-ink')}
+      className={cx('grid place-items-center hover:bg-seg active:bg-track disabled:pointer-events-none disabled:opacity-35', row ? 'w-[44px]' : 'w-full', big ? 'h-[44px] rounded-[11px]' : 'h-[31px] rounded-[9px] touch:h-[44px] touch:rounded-[11px]', active ? 'text-brand-ink' : 'text-ink')}
     >
       {children}
     </button>
@@ -81,36 +82,50 @@ function still() {
 /**
  * On a phone: only zoom and the home view, sized for a finger, at the right
  * edge just above the bottom sheet. Turning is a two-finger twist there. On a
- * screen too short for them beside the open sheet they make way; a pinch zooms.
+ * screen too short for their column under the panels at the top (a phone on
+ * its side, a short window), they stand in a row; with no room even for that,
+ * or beside the open sheet where there is none, they make way: a pinch zooms,
+ * and the site menu goes to a site's home view.
  */
 function PhoneControls() {
   const inside = useStore((s) => s.inside)
   const goHome = useStore((s) => s.goHome)
   const sheet = useStore((s) => s.sheet)
   const makeWay = useMakeWay('controls')
+  const stripAway = useMakeWay('strip')
+  // The room between what stands at the top (the KPI strip, or the top bar) and the sheet, measured.
+  const place = useRef<HTMLDivElement>(null)
+  const fit = phoneToolsFit(useHeight(place))
+  const hidden = makeWay || fit === 'none'
+  const row = fit === 'row'
+  const bottom = sheet ? `calc(${PHONE_SHEET * 100}% + 10px)` : PHONE_PEEK + 10
   return (
-    <motion.div
-      initial={{ opacity: 0, x: 10 }}
-      animate={{ opacity: 1, x: 0 }}
-      transition={{ duration: 0.5, delay: 0.3, ease: [0.22, 1, 0.36, 1] }}
-      aria-hidden={makeWay || undefined}
-      className={cx(
-        'card pointer-events-auto absolute right-[8px] z-10 flex w-[48px] flex-col gap-[1px] !rounded-[14px] p-[2px] transition-[bottom,opacity,visibility] duration-300 ease-out',
-        makeWay && 'invisible opacity-0',
-      )}
-      style={{ bottom: sheet ? `calc(${PHONE_SHEET * 100}% + 10px)` : PHONE_PEEK + 10 }}
-    >
-      <Btn big title={t('Zoom in')} onClick={() => zoomBy(1.3)}>
-        <Plus size={19} strokeWidth={2.1} />
-      </Btn>
-      <Btn big title={t('Zoom out')} onClick={() => zoomBy(1 / 1.3)}>
-        <Minus size={19} strokeWidth={2.1} />
-      </Btn>
-      <Rule />
-      <Btn big title={t('Reset view')} onClick={() => (inside ? useStore.getState().focusSelection() : goHome())}>
-        <House size={17} strokeWidth={2.1} />
-      </Btn>
-    </motion.div>
+    <>
+      <div ref={place} aria-hidden className="pointer-events-none invisible absolute right-0 w-0" style={{ top: has('kpi') && !stripAway ? PHONE_TOP : PHONE_TOP_SHORT, bottom }} />
+      <motion.div
+        initial={{ opacity: 0, x: 10 }}
+        animate={{ opacity: 1, x: 0 }}
+        transition={{ duration: 0.5, delay: 0.3, ease: [0.22, 1, 0.36, 1] }}
+        aria-hidden={hidden || undefined}
+        className={cx(
+          'card pointer-events-auto absolute right-[8px] z-10 flex gap-[1px] !rounded-[14px] p-[2px] transition-[bottom,opacity,visibility] duration-300 ease-out',
+          row ? 'h-[48px] flex-row' : 'w-[48px] flex-col',
+          hidden && 'invisible opacity-0',
+        )}
+        style={{ bottom }}
+      >
+        <Btn big row={row} title={t('Zoom in')} onClick={() => zoomBy(1.3)}>
+          <Plus size={19} strokeWidth={2.1} />
+        </Btn>
+        <Btn big row={row} title={t('Zoom out')} onClick={() => zoomBy(1 / 1.3)}>
+          <Minus size={19} strokeWidth={2.1} />
+        </Btn>
+        {row ? <span className="mx-[3px] my-[6px] w-px bg-line" /> : <Rule />}
+        <Btn big row={row} title={t('Reset view')} onClick={() => (inside ? useStore.getState().focusSelection() : goHome())}>
+          <House size={17} strokeWidth={2.1} />
+        </Btn>
+      </motion.div>
+    </>
   )
 }
 
@@ -128,20 +143,26 @@ interface Tool {
   title: string
   /** Its wording in the More tools menu, where it differs from the button's title: what it does. */
   label?: string
+  /** Its keyboard shortcut, as the shortcut list (ShortcutsHelp) gives it: shown at the right of its line in the menu. */
+  keys?: string
   icon: ReactNode
   onClick: () => void
   active?: boolean
   disabled?: boolean
 }
 
-/** The height of `el`, kept current. */
+/**
+ * The height of `el`, kept current. A change is drawn in the frame that made it: the
+ * observer reports before the paint, and the column is laid out again before it, so
+ * a window that grows the interface's zoom never shows it running past its foot.
+ */
 function useHeight(el: RefObject<HTMLElement | null>) {
   const [height, setHeight] = useState(Infinity)
   useLayoutEffect(() => {
     const node = el.current
     if (!node) return
     const measure = () => setHeight(node.clientHeight)
-    const watch = new ResizeObserver(measure)
+    const watch = new ResizeObserver(() => flushSync(measure))
     watch.observe(node)
     measure()
     return () => watch.disconnect()
@@ -158,6 +179,8 @@ function DeskControls() {
   const tour = useStore((s) => s.tour)
   const help = useStore((s) => s.help)
   const perspective = projection === 'perspective'
+  // A touch screen's buttons are a finger's size (`touch:`), so fewer fit.
+  const touch = touchScreen()
   const [fullscreen, toggleFullscreen] = useFullscreen()
   const place = useRef<HTMLDivElement>(null)
   const room = useHeight(place)
@@ -165,32 +188,34 @@ function DeskControls() {
   // In groups, most used first: a short window keeps the first and folds the rest into a menu.
   const groups: Tool[][] = [
     [
-      { key: 'in', title: t('Zoom in'), icon: <Plus size={16} strokeWidth={2.1} />, onClick: () => zoomBy(1.3) },
-      { key: 'out', title: t('Zoom out'), icon: <Minus size={16} strokeWidth={2.1} />, onClick: () => zoomBy(1 / 1.3) },
+      { key: 'in', title: t('Zoom in'), keys: '+', icon: <Plus size={16} strokeWidth={2.1} />, onClick: () => zoomBy(1.3) },
+      { key: 'out', title: t('Zoom out'), keys: '−', icon: <Minus size={16} strokeWidth={2.1} />, onClick: () => zoomBy(1 / 1.3) },
     ],
     [
-      { key: 'left', title: t('Rotate left'), icon: <RotateCcw size={14} strokeWidth={2.2} />, onClick: () => rotateBy(-Math.PI / 4) },
-      { key: 'right', title: t('Rotate right'), icon: <RotateCw size={14} strokeWidth={2.2} />, onClick: () => rotateBy(Math.PI / 4) },
-      { key: 'home', title: t('Reset view'), icon: <House size={14} strokeWidth={2.2} />, onClick: () => (inside ? useStore.getState().focusSelection() : goHome()) },
+      { key: 'left', title: t('Rotate left'), keys: 'Q', icon: <RotateCcw size={14} strokeWidth={2.2} />, onClick: () => rotateBy(-Math.PI / 4) },
+      { key: 'right', title: t('Rotate right'), keys: 'E', icon: <RotateCw size={14} strokeWidth={2.2} />, onClick: () => rotateBy(Math.PI / 4) },
+      // H is the site's home view, which inside a hall is the yard's: there the button does not leave the hall.
+      { key: 'home', title: t('Reset view'), keys: inside ? undefined : 'H', icon: <House size={14} strokeWidth={2.2} />, onClick: () => (inside ? useStore.getState().focusSelection() : goHome()) },
     ],
     [
       {
         key: 'lens',
         title: perspective ? t('Perspective lens — switch to isometric (P)') : t('Isometric lens — switch to perspective (P)'),
         label: perspective ? t('Switch to isometric (P)') : t('Switch to perspective (P)'),
+        keys: 'P',
         icon: <LensGlyph perspective={perspective} />,
         onClick: toggleProjection,
         active: perspective,
       },
       ...(inside
-        ? [{ key: 'inside', title: t('Back to the yard (I)'), icon: <LogOut size={14} strokeWidth={2.2} />, onClick: () => useStore.getState().exitSite(), active: true }]
+        ? [{ key: 'inside', title: t('Back to the yard (I)'), keys: 'I', icon: <LogOut size={14} strokeWidth={2.2} />, onClick: () => useStore.getState().exitSite(), active: true }]
         : has('interior')
-          ? [{ key: 'inside', title: t('Step inside this building (I)'), icon: <DoorOpen size={15} strokeWidth={2.1} />, onClick: () => useStore.getState().enterSite(useStore.getState().activeSite), disabled: overview }]
+          ? [{ key: 'inside', title: t('Step inside this building (I)'), keys: 'I', icon: <DoorOpen size={15} strokeWidth={2.1} />, onClick: () => useStore.getState().enterSite(useStore.getState().activeSite), disabled: overview }]
           : []),
     ],
     [
       ...(has('tour')
-        ? [{ key: 'tour', title: tour ? t('Stop the tour (T)') : t('Tour every site (T)'), icon: tour ? <Square size={12} strokeWidth={2.6} fill="currentColor" /> : <Play size={13} strokeWidth={2.4} />, onClick: () => useStore.getState().setTour(!tour), active: tour }]
+        ? [{ key: 'tour', title: tour ? t('Stop the tour (T)') : t('Tour every site (T)'), keys: 'T', icon: tour ? <Square size={12} strokeWidth={2.6} fill="currentColor" /> : <Play size={13} strokeWidth={2.4} />, onClick: () => useStore.getState().setTour(!tour), active: tour }]
         : []),
       ...(has('capture')
         ? [
@@ -199,12 +224,13 @@ function DeskControls() {
           ]
         : []),
     ],
-    keyboard ? [{ key: 'keys', title: t('Keyboard shortcuts (?)'), icon: <Keyboard size={15} strokeWidth={2} />, onClick: () => useStore.setState({ help: !help }), active: help }] : [],
+    keyboard ? [{ key: 'keys', title: t('Keyboard shortcuts (?)'), keys: '?', icon: <Keyboard size={15} strokeWidth={2} />, onClick: () => useStore.setState({ help: !help }), active: help }] : [],
   ].filter((group) => group.length)
 
   const shown = toolsThatFit(
     groups.map((group) => group.length),
     room,
+    touch ? TOUCH_BUTTON : TOOL.button,
   )
   const rest = groups.flat().slice(shown)
   let left = shown
@@ -212,7 +238,7 @@ function DeskControls() {
   return (
     // The column ends above the operations panel; what does not fit goes into a menu at its foot,
     // which opens over the panels beside it.
-    <div ref={place} className="pointer-events-none absolute top-[79px] right-[373px] bottom-[max(var(--ops-room,16px),var(--tracker-room,16px))] z-20 w-[37px]">
+    <div ref={place} className="pointer-events-none absolute top-[79px] right-[373px] bottom-[max(var(--ops-room,16px),var(--tracker-room,16px))] z-20 w-[37px] touch:w-[50px]">
       <motion.div
         initial={{ opacity: 0, x: 10 }}
         animate={{ opacity: 1, x: 0 }}
@@ -267,8 +293,10 @@ function MoreTools({ tools }: { tools: Tool[] }) {
       if (top !== undefined) setRoom((window.innerHeight - top) / scale - 12)
     }
     measure()
-    window.addEventListener('resize', measure)
-    return () => window.removeEventListener('resize', measure)
+    // Before the frame is drawn, as the column's own height is.
+    const resized = () => flushSync(measure)
+    window.addEventListener('resize', resized)
+    return () => window.removeEventListener('resize', resized)
   }, [open, scale])
   return (
     <div ref={root} onBlur={onBlur}>
@@ -279,7 +307,7 @@ function MoreTools({ tools }: { tools: Tool[] }) {
         aria-expanded={open}
         aria-controls="more-tools"
         onClick={() => setOpen((o) => !o)}
-        className={cx('grid h-[31px] w-full place-items-center rounded-[9px] hover:bg-seg active:bg-track', open ? 'bg-seg text-brand-ink' : 'text-ink')}
+        className={cx('grid h-[31px] w-full place-items-center rounded-[9px] hover:bg-seg active:bg-track touch:h-[44px] touch:rounded-[11px]', open ? 'bg-seg text-brand-ink' : 'text-ink')}
       >
         <Ellipsis size={16} strokeWidth={2.1} />
       </button>
@@ -302,6 +330,7 @@ function MoreTools({ tools }: { tools: Tool[] }) {
               {tools.map((tool) => (
                 <button
                   key={tool.key}
+                  aria-keyshortcuts={tool.keys}
                   aria-pressed={tool.label ? undefined : tool.active}
                   disabled={tool.disabled}
                   onClick={() => {
@@ -309,12 +338,18 @@ function MoreTools({ tools }: { tools: Tool[] }) {
                     tool.onClick()
                   }}
                   className={cx(
-                    'flex min-h-[36px] w-full items-center gap-[10px] rounded-[9px] px-[8px] py-[6px] text-left text-[12.5px] leading-snug hover:bg-tile active:bg-track disabled:pointer-events-none disabled:opacity-35',
+                    'flex min-h-[36px] w-full items-center gap-[10px] rounded-[9px] px-[8px] py-[6px] text-left text-[12.5px] leading-snug hover:bg-tile active:bg-track disabled:pointer-events-none disabled:opacity-35 touch:min-h-[44px]',
                     tool.active && !tool.label ? 'font-semibold text-brand-ink' : 'text-ink',
                   )}
                 >
                   <span className="grid w-[18px] shrink-0 place-items-center">{tool.icon}</span>
-                  {tool.label ?? tool.title}
+                  {/* The key at the right, as menus have it, rather than in brackets after the name. */}
+                  <span className="min-w-0 flex-1">{withoutKey(tool.label ?? tool.title)}</span>
+                  {tool.keys && (
+                    <kbd className="tnum shrink-0 pl-[8px] font-sans text-[11.5px] font-medium text-mute" aria-hidden>
+                      {tool.keys}
+                    </kbd>
+                  )}
                 </button>
               ))}
             </motion.div>

@@ -13,6 +13,7 @@ import { DockTimeline, TimelineKey } from './DockTimeline'
 import { DockGlyph } from './icons'
 import { cx } from './cx'
 import { Bar, Chip } from './primitives'
+import { pickKey } from './returnFocus'
 import { tabKeys } from './roving'
 
 function Line({ to, head, sub, children, status, tail }: { to: EntityRef; head: string; sub: string; children: ReactNode; status: Status; tail: ReactNode }) {
@@ -22,7 +23,8 @@ function Line({ to, head, sub, children, status, tail }: { to: EntityRef; head: 
   const on = selection?.kind === to.kind && selection.id === to.id
   return (
     <button
-      className={cx('flex h-[32px] w-full shrink-0 items-center gap-[8px] border-b border-line pr-[2px] pl-[6px] text-left transition-colors last:border-b-0 phone:h-[50px] phone:pl-[4px]', on ? 'bg-brand-50' : 'hover:bg-hover')}
+      data-pick={pickKey(to)}
+      className={cx('flex h-[32px] w-full shrink-0 items-center gap-[8px] border-b border-line pr-[2px] pl-[6px] text-left transition-colors last:border-b-0 phone:h-[50px] phone:pl-[4px] touch:h-[44px]', on ? 'bg-brand-50' : 'hover:bg-hover')}
       onClick={() => select(to)}
       onPointerEnter={() => setHover(to)}
       onPointerLeave={() => setHover(null)}
@@ -155,7 +157,7 @@ export function OpsPanel() {
               aria-controls="ops-panel"
               tabIndex={tab === item.key ? 0 : -1}
               onClick={() => setTab(item.key)}
-              className={cx('flex h-[24px] items-center gap-[5px] rounded-[7px] px-[8px] text-[11.5px] font-semibold transition-all', tab === item.key ? 'bg-raised text-ink shadow-seg' : 'text-ink-2 hover:text-ink')}
+              className={cx('flex h-[24px] items-center gap-[5px] rounded-[7px] px-[8px] text-[11.5px] font-semibold transition-all touch:h-[40px] touch:px-[11px]', tab === item.key ? 'bg-raised text-ink shadow-seg' : 'text-ink-2 hover:text-ink')}
             >
               {item.label}
               {item.count && <span className={cx('tnum text-[10.5px] font-semibold', tab === item.key ? 'text-brand-ink' : 'text-mute')}>{item.count}</span>}
@@ -165,11 +167,12 @@ export function OpsPanel() {
         <span className="ml-auto truncate pr-[6px] text-[11px] text-ink-2">{ops.s.place}</span>
       </div>
 
-      {/* A site with more bays than show fades the last one out, so the list reads as one that scrolls. */}
-      <div id="ops-panel" role="tabpanel" aria-labelledby={`ops-tab-${tab}`} className="thin-scroll fade-more relative flex max-h-[128px] flex-col overflow-y-auto">
+      {/* A site with more bays than show has a shadow at the list's foot, so the list reads as one that scrolls. */}
+      <div id="ops-panel" role="tabpanel" aria-labelledby={`ops-tab-${tab}`} className="thin-scroll fade-more inset-focus relative flex max-h-[128px] flex-col overflow-y-auto touch:max-h-[176px]">
         <div ref={markRunsOn} className="flex flex-col">
           <OpsList tab={tab} ops={ops} legend={false} />
         </div>
+        <div className="card-end" aria-hidden />
       </div>
       {/* Under the rows, not after them: the list scrolls, the key stays in view. */}
       {tab === 'timeline' && <TimelineKey className="mt-[5px] pl-[2px] text-[10.5px]" />}

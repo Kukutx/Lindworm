@@ -1,8 +1,9 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { useRef } from 'react'
+import { useCallback, useRef } from 'react'
 import { useCardFocus } from '../../hooks/useCardFocus'
 import { useDetail } from '../../hooks/useDetail'
 import { markRunsOn } from '../../hooks/markRunsOn'
+import { useReturnFocus } from './returnFocus'
 
 /** Right-hand card: the active site by default, or whatever is selected. */
 export function DetailPanel() {
@@ -10,6 +11,7 @@ export function DetailPanel() {
   const panel = useRef<HTMLDivElement>(null)
   // The card shown now, found when a search needs it: one that comes back during its exit animation is the same element.
   useCardFocus(() => panel.current?.querySelector<HTMLElement>(`[data-card="${CSS.escape(key)}"]`))
+  useReturnFocus(useCallback(() => panel.current, []))
   return (
     // Above the operations panel and the tracker where they reach under it (`--ops-room`, `--tracker-room`,
     // set by them), or the foot of the window; scrolling within.

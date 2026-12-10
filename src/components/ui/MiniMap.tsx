@@ -103,7 +103,7 @@ export function MiniMap() {
           >
             <div className="flex h-[22px] items-center justify-between pr-[1px] pb-[5px] pl-[4px]">
               <span className="text-[11px] font-bold text-ink">{t('Network map')}</span>
-              <button className="grid h-[18px] w-[18px] place-items-center rounded-md text-mute hover:bg-seg hover:text-ink" onClick={toggle} title={t('Hide map (M)')} aria-label={t('Hide map')}>
+              <button className="grid h-[18px] w-[18px] place-items-center rounded-md text-mute hover:bg-seg hover:text-ink touch:h-[36px] touch:w-[36px] touch:-m-[9px]" onClick={toggle} title={t('Hide map (M)')} aria-label={t('Hide map')}>
                 <X size={12} strokeWidth={2.4} />
               </button>
             </div>

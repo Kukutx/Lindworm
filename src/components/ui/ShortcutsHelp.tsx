@@ -33,14 +33,15 @@ export function ShortcutsHelp() {
     }
   }, [open])
 
-  // Only what this deployment actually offers is listed.
+  // Only what this deployment actually offers is listed, named as the buttons and the More tools menu name it.
   const rows: [string[], string][] = [
     [['←', '↑', '↓', '→'], t('Pan')],
     [['+', '−'], t('Zoom')],
-    [['Q', 'E'], t('Turn the scene')],
+    [['Q'], t('Rotate left')],
+    [['E'], t('Rotate right')],
     [['1', '…', '5'], t('Jump to a site')],
     [['0'], t('Network overview')],
-    [['H'], t('Home view of the site')],
+    [['H'], t('Reset view')],
     [['F'], t('Follow the selected vehicle')],
     [['P'], t('Perspective or isometric lens')],
     ...(has('interior') ? [[['I'], t('Step inside the building, or back out')] as [string[], string]] : []),

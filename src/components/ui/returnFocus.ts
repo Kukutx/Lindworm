@@ -1,0 +1,56 @@
+import { useEffect } from 'react'
+import { useStore } from '../../store/useStore'
+import type { EntityRef } from '../../types'
+
+/**
+ * What the control that opened a card becomes when the selection changes:
+ * `take` the element in focus as the opener (a first pick, or one made from
+ * outside the card), `keep` it (a pick made inside the card, such as its
+ * truck), `return` the focus to it (cleared while the keyboard was in the
+ * card, whose buttons are about to go), or `drop` it (cleared from elsewhere).
+ */
+export function openerStep(before: boolean, after: boolean, inCard: boolean): 'take' | 'keep' | 'return' | 'drop' {
+  if (after) return before && inCard ? 'keep' : 'take'
+  return inCard ? 'return' : 'drop'
+}
+
+/** The mark a row carries for what it selects, so the row drawn again for it can be found. */
+export const pickKey = (ref: EntityRef) => `${ref.kind}:${ref.id}`
+
+/**
+ * Closing a card with the keyboard gives the focus back to what opened it (a
+ * row of a list, the search field, the button of the menu it was picked in),
+ * rather than dropping it on the page. `card` is where the cards are shown; a
+ * row drawn again since (the phone's sheet shows the card in place of its
+ * list) is found there by its `data-pick`.
+ */
+export function useReturnFocus(card: () => HTMLElement | null | undefined) {
+  useEffect(() => {
+    let opener: HTMLElement | null = null
+    // Read when the selection changes, before the card is drawn again.
+    return useStore.subscribe((state, prev) => {
+      if (state.selection === prev.selection) return
+      const focused = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null
+      const inCard = !!focused && !!card()?.contains(focused)
+      const step = openerStep(!!prev.selection, !!state.selection, inCard)
+      if (step === 'take') opener = focused && openerOf(focused)
+      if (step === 'keep' || step === 'take') return
+      const back = opener
+      const closed = prev.selection
+      opener = null
+      if (step === 'drop' || !back || !closed || !focused?.matches(':focus-visible')) return
+      // Once the card has gone and what it covered is drawn.
+      requestAnimationFrame(() => {
+        if (document.activeElement && document.activeElement !== document.body) return
+        const target = back.isConnected ? back : card()?.querySelector<HTMLElement>(`[data-pick="${CSS.escape(pickKey(closed))}"]`)
+        target?.focus()
+      })
+    })
+  }, [card])
+}
+
+/** A pick made in a menu, which closes with it, was opened by the menu's button. */
+function openerOf(el: HTMLElement): HTMLElement {
+  const menu = el.closest<HTMLElement>('[role="dialog"][id]')
+  return (menu && document.querySelector<HTMLElement>(`[aria-controls="${CSS.escape(menu.id)}"]`)) || el
+}

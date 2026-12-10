@@ -52,7 +52,7 @@ export function Notifications({ phone = false }: { phone?: boolean }) {
     <div ref={root} className={phone ? 'shrink-0' : 'relative ml-[14px]'} onBlur={onBlur}>
       <button
         ref={trigger}
-        className={cx('relative grid place-items-center text-ink-2 hover:bg-tile', phone ? 'h-[44px] w-[44px] rounded-[12px]' : 'h-8 w-8 rounded-lg', open && 'bg-tile')}
+        className={cx('relative grid place-items-center text-ink-2 hover:bg-tile', phone ? 'h-[44px] w-[44px] rounded-[12px]' : 'h-8 w-8 rounded-lg touch:h-[44px] touch:w-[44px] touch:rounded-[12px]', open && 'bg-tile')}
         aria-label={`${t('Notifications')} · ${urgent}`}
         aria-expanded={open}
         aria-controls="notifications"
@@ -108,7 +108,7 @@ export function Notifications({ phone = false }: { phone?: boolean }) {
                       aria-controls="notifications-list"
                       tabIndex={tab === key ? 0 : -1}
                       onClick={() => show(key)}
-                      className={phone ? 'flex h-full p-[3px]' : cx('flex h-[24px] items-center gap-[5px] rounded-[7px] px-[9px] text-[11.5px] font-semibold transition-all', tab === key ? 'bg-raised text-ink shadow-seg' : 'text-ink-2 hover:text-ink')}
+                      className={phone ? 'flex h-full p-[3px]' : cx('flex h-[24px] items-center gap-[5px] rounded-[7px] px-[9px] text-[11.5px] font-semibold transition-all touch:h-[40px] touch:px-[12px]', tab === key ? 'bg-raised text-ink shadow-seg' : 'text-ink-2 hover:text-ink')}
                     >
                       {phone ? (
                         // The whole 44 px is the target; the pill is drawn inside it.
@@ -135,7 +135,7 @@ export function Notifications({ phone = false }: { phone?: boolean }) {
                   alerts.map((a) => (
                     <button
                       key={a.id}
-                      className="flex w-full items-start gap-[9px] rounded-[10px] px-[9px] py-[7px] text-left hover:bg-tile phone:min-h-[44px] phone:py-[9px]"
+                      className="flex w-full items-start gap-[9px] rounded-[10px] px-[9px] py-[7px] text-left hover:bg-tile phone:min-h-[44px] phone:py-[9px] touch:min-h-[44px]"
                       onClick={() => {
                         if (a.ref) select(a.ref)
                         close()
@@ -165,7 +165,7 @@ export function Notifications({ phone = false }: { phone?: boolean }) {
                 world.events.slice(0, 14).map((e) => (
                   <button
                     key={e.id}
-                    className="flex w-full items-start gap-[9px] rounded-[10px] px-[9px] py-[7px] text-left hover:bg-tile phone:min-h-[44px] phone:py-[9px]"
+                    className="flex w-full items-start gap-[9px] rounded-[10px] px-[9px] py-[7px] text-left hover:bg-tile phone:min-h-[44px] phone:py-[9px] touch:min-h-[44px] touch:py-[13px]"
                     onClick={() => {
                       select(e.ref)
                       close()

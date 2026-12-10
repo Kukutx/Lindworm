@@ -1,0 +1,193 @@
+import { createElement, type FunctionComponent } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { openerStep } from './returnFocus'
+import { PHONE_TOOLS, phoneToolsFit, withoutKey } from './toolbar'
+
+// The style sheet as shipped, read from disk.
+type Fs = { readFileSync(path: URL, encoding: 'utf8'): string }
+const fs = (globalThis as unknown as { process: { getBuiltinModule(id: 'node:fs'): Fs } }).process.getBuiltinModule('node:fs')
+const css = fs.readFileSync(new URL('../../index.css', import.meta.url), 'utf8')
+
+// Drawn on the server over a fresh world; `phone` makes the layout's media query match, as on a phone.
+async function fresh(phone = false) {
+  vi.resetModules()
+  if (phone) {
+    const { phoneQuery } = await import('../../app/layout')
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === phoneQuery(), addEventListener() {}, removeEventListener() {} }))
+  }
+  const { primeWorld } = await import('../../sim/simulation')
+  const { useStore } = await import('../../store/useStore')
+  primeWorld()
+  const draw = <P extends object>(component: FunctionComponent<P>, props?: P) => renderToStaticMarkup(createElement(component as FunctionComponent<object>, props ?? {}))
+  // Drawing on the server reads the store's initial state, so that is the state these draws see.
+  const show = (state: object) => Object.assign(useStore.getInitialState(), state)
+  return { useStore, draw, show }
+}
+
+describe('keyboard focus in the panels', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('draws the ring inside the rows of a list that cuts off what is outside it', async () => {
+    const { draw, show } = await fresh()
+    const { OpsPanel } = await import('./OpsPanel')
+    show({ tab: 'forklifts' })
+    expect(draw(OpsPanel)).toMatch(/id="ops-panel"[^>]*class="[^"]*\binset-focus\b[^"]*overflow-y-auto/)
+  })
+
+  it('and inside the tabs of the phone sheet, a strip that scrolls sideways', async () => {
+    const { draw, show } = await fresh(true)
+    const { PhoneSheet } = await import('./PhoneSheet')
+    show({ tab: 'docks', selection: null })
+    expect(draw(PhoneSheet)).toMatch(/role="tablist"[^>]*class="[^"]*\binset-focus\b[^"]*overflow-x-auto/)
+  })
+
+  it('leaves the site plates on the map out of the Tab order, still buttons with their names', async () => {
+    await fresh()
+    const { SitePlate } = await import('../../scene/Overlays')
+    const { SITES } = await import('../../data/sites')
+    for (const card of [false, true]) {
+      const html = renderToStaticMarkup(createElement(SitePlate, { id: 'WH-02', card, on: false, onOpen: () => {} }))
+      expect(html).toMatch(/^<button tabindex="-1"/)
+      expect(html).toContain(`>${SITES['WH-02'].name}<`)
+    }
+  })
+})
+
+describe('the menus and the shortcut list', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('name a tool without the key in brackets, which the menu shows at the right', () => {
+    expect(withoutKey('Switch to isometric (P)')).toBe('Switch to isometric')
+    expect(withoutKey('切换为等距（P）')).toBe('切换为等距')
+    expect(withoutKey('Keyboard shortcuts (?)')).toBe('Keyboard shortcuts')
+    expect(withoutKey('Rotate left')).toBe('Rotate left')
+  })
+
+  it('give each key the name its button has', async () => {
+    const { draw, show } = await fresh()
+    const { ShortcutsHelp } = await import('./ShortcutsHelp')
+    const { CameraControls } = await import('./CameraControls')
+    show({ help: true })
+    const help = draw(ShortcutsHelp)
+    const named = (key: string) => help.match(new RegExp(`>${key.replace(/[?+]/g, '\\$&')}</kbd></span><span[^>]*>([^<]+)<`))?.[1]
+    const titles = [...draw(CameraControls).matchAll(/title="([^"]+)"/g)].map((m) => withoutKey(m[1]))
+    for (const key of ['Q', 'E', 'H']) expect(titles).toContain(named(key))
+    expect([named('Q'), named('E'), named('H')]).toEqual(['Rotate left', 'Rotate right', 'Reset view'])
+  })
+
+  it('label the clock\'s speed in the desktop\'s More menu, as the theme and the language are', async () => {
+    const { draw } = await fresh()
+    const { MenuItems } = await import('./MoreMenu')
+    const html = draw(MenuItems, { onDone: () => {}, desk: true })
+    for (const label of ['Simulation speed', 'Theme', 'Language']) expect(html).toMatch(new RegExp(`<span class="[^"]*text-ink-2[^"]*">${label}</span>`))
+  })
+})
+
+describe('the top bar', () => {
+  it('is solid on the low rendering tier, as the cards are', async () => {
+    const { draw } = await fresh()
+    const { TopBar } = await import('./TopBar')
+    expect(draw(TopBar)).toMatch(/<header class="[^"]*\btop-bar\b/)
+    const low = css.match(/:root\[data-tier='low'\] \.top-bar \{([^}]*)\}/)?.[1] ?? ''
+    expect(low).toContain('backdrop-filter: none')
+    expect(css).not.toMatch(/backdrop-blur/)
+  })
+})
+
+describe('more below', () => {
+  it('a list that scrolls marks its foot with a shadow, not by fading its last row', async () => {
+    const { draw } = await fresh()
+    const { OpsPanel } = await import('./OpsPanel')
+    expect(draw(OpsPanel)).toMatch(/id="ops-panel"[^>]*>.*<div class="card-end" aria-hidden="true"><\/div><\/div>/)
+    expect(css).not.toMatch(/mask-image/)
+    expect(css).toMatch(/\.card-end::before \{[^}]*linear-gradient\(to top, var\(--scroll-shade\), transparent\)/)
+  })
+})
+
+describe('closing a card', () => {
+  it('gives the focus back to what opened it only when the keyboard was in the card', () => {
+    // A first pick takes what had the focus; one from outside the card takes it again; one inside keeps it.
+    expect(openerStep(false, true, false)).toBe('take')
+    expect(openerStep(false, true, true)).toBe('take')
+    expect(openerStep(true, true, false)).toBe('take')
+    expect(openerStep(true, true, true)).toBe('keep')
+    // Cleared from inside the card, whose buttons go with it: back to the opener. From elsewhere: left alone.
+    expect(openerStep(true, false, true)).toBe('return')
+    expect(openerStep(true, false, false)).toBe('drop')
+  })
+})
+
+describe('search', () => {
+  it('takes two presses of Esc to leave: the first clears what was typed', async () => {
+    const { escapeStep } = await import('./TopBar')
+    expect(escapeStep('TRK')).toBe('clear')
+    expect(escapeStep('')).toBe('leave')
+  })
+})
+
+describe('search results', () => {
+  it('mark the kind with an icon, named for screen readers, and name the site at the right', async () => {
+    const { draw } = await fresh()
+    const { SearchResults } = await import('./TopBar')
+    const { searchWorld } = await import('../../sim/search')
+    const { world } = await import('../../sim/world')
+    const truck = world.trucks.find((t) => t.phase !== 'scheduled')!
+    const html = draw(SearchResults, { q: truck.id, hits: searchWorld(truck.id), cursor: 0, onChoose: () => {}, onCursor: () => {} })
+    expect(html).toContain('<span class="sr-only">Truck</span>')
+    expect(html).not.toMatch(/w-\[58px\]/)
+    expect(html).toMatch(new RegExp(`>${truck.siteId}</span></button>`))
+    // A bay's words were its site alone: the site stands at the right, not twice.
+    const dock = world.docks[0]
+    const bay = draw(SearchResults, { q: dock.label, hits: searchWorld(dock.label).filter((h) => h.ref.id === dock.id), cursor: 0, onChoose: () => {}, onCursor: () => {} })
+    expect(bay.split(`>${dock.siteId}<`).length - 1).toBe(1)
+  })
+})
+
+describe('a touch screen given the desktop layout', () => {
+  it('has a variant for a finger\'s 44 px, and the controls take it', async () => {
+    expect(css).toMatch(/@custom-variant touch \{\s*@media \(pointer: coarse\) \{\s*&:where\(\[data-layout='desktop'\] \*\)/)
+    const { draw, show } = await fresh()
+    const { OpsPanel } = await import('./OpsPanel')
+    const { CameraControls } = await import('./CameraControls')
+    show({ tab: 'docks' })
+    const ops = draw(OpsPanel)
+    expect(ops).toMatch(/role="tab"[^>]*class="[^"]*touch:h-\[40px\]/)
+    expect(ops).toMatch(/data-pick="dock:[^"]*" class="[^"]*touch:h-\[44px\]/)
+    expect(draw(CameraControls)).toMatch(/aria-label="Zoom in"[^>]*class="[^"]*touch:h-\[44px\]/)
+  })
+
+  it('fits fewer of the bigger camera tools in the same room', async () => {
+    const { TOUCH_BUTTON, toolsThatFit } = await import('./toolbar')
+    expect(toolsThatFit([2, 3, 2, 3, 1], 389)).toBe(11)
+    expect(toolsThatFit([2, 3, 2, 3, 1], 389, TOUCH_BUTTON)).toBe(7)
+  })
+})
+
+describe('the phone sheet', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('is no wider than a sheet on a wide screen, centred', async () => {
+    const { draw, show } = await fresh(true)
+    const { PhoneSheet } = await import('./PhoneSheet')
+    show({ tab: 'docks', selection: null })
+    expect(draw(PhoneSheet)).toMatch(/<section class="sheet [^"]*\bmx-auto\b[^"]*\bmax-w-\[640px\]/)
+  })
+
+  it('has a handle a finger can take: 36 px, and 8 more above the sheet', async () => {
+    const { draw } = await fresh(true)
+    const { PhoneSheet } = await import('./PhoneSheet')
+    expect(draw(PhoneSheet)).toMatch(/data-sheet-handle="true" class="[^"]*\bh-\[36px\][^"]*before:-top-\[8px\] before:h-\[8px\]/)
+  })
+})
+
+describe('the phone camera controls', () => {
+  it('stand in a column, in a row where the column does not fit, or make way', () => {
+    expect(phoneToolsFit(Infinity)).toBe('column')
+    expect(phoneToolsFit(PHONE_TOOLS.column)).toBe('column')
+    expect(phoneToolsFit(PHONE_TOOLS.column - 1)).toBe('row')
+    // A phone on its side, 312 px tall at 125 % text, with the sheet collapsed: 312 - 128 - 98.
+    expect(phoneToolsFit(312 - 128 - 98)).toBe('row')
+    expect(phoneToolsFit(PHONE_TOOLS.row - 1)).toBe('none')
+  })
+})
