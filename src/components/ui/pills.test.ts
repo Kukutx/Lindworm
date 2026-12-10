@@ -11,6 +11,8 @@ describe('pills over the scene', () => {
     // A customer's "Northgate Cross-Dock & Returns Hub East" ran off a 312 px screen.
     expect(rule('.world-pill')).toContain('max-width: 60vw;')
     expect(rule('.world-pill b')).toContain('flex-shrink: 0;')
+    // Unless the code alone is wider than the pill: an interior pill's code is a product's name.
+    expect(rule('.world-pill b')).toContain('max-width: 100%;')
     const name = rule('.world-pill > span')
     for (const line of ['min-width: 0;', 'overflow: hidden;', 'text-overflow: ellipsis;']) expect(name).toContain(line)
     // On the pill, not on its tail, which hangs below it.

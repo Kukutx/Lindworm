@@ -393,7 +393,11 @@ body {
   max-width: 60vw;
 }
 .world-pill b {
+  /* Whole beside the name; cut only if it alone is wider than the pill (a deployment's long product name inside). */
   flex-shrink: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--color-ink);
   font-weight: 700;
   font-size: 11px;
