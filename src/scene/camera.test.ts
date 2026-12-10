@@ -106,6 +106,20 @@ describe('which site is in view', () => {
     }
   })
 
+  it('is measured as the camera stands mid-turn, not where it is turning to', async () => {
+    vi.stubGlobal('window', { innerWidth: 390, innerHeight: 844 })
+    const { SITES } = await import('../data/sites')
+    const [ox, oz] = SITES['WH-02'].origin
+    cam.zoom = cam.gzoom = 12
+    // A key turned the goal a quarter; the camera has not followed yet.
+    cam.az = 0.9
+    cam.gaz = 0.9 + Math.PI / 2
+    const [dx, dz] = liftAt(sheetLift(), 12, cam.az)
+    cam.x = ox + dx
+    cam.z = oz + dz
+    expect(siteInView(sheetLift())).toBe('WH-02')
+  })
+
   it('is none far from every site', () => {
     vi.stubGlobal('window', { innerWidth: 1440, innerHeight: 900 })
     cam.x = 5000

@@ -12,7 +12,8 @@ export interface SheetState {
  * meanwhile, it stays collapsed.
  */
 export function followSelection(state: SheetState, selected: boolean): SheetState {
-  if (selected) return { open: true, back: state.back ?? state.open }
+  // A pick that finds the sheet collapsed by hand goes back to it collapsed.
+  if (selected) return { open: true, back: state.open ? (state.back ?? true) : false }
   if (state.back === null) return state
   // Back to the list it came from, unless the reader collapsed the sheet to look at the scene.
   return { open: state.open && state.back, back: null }

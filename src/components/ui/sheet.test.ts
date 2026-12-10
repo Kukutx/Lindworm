@@ -15,6 +15,10 @@ describe('the phone sheet', () => {
 
     // Picked from the list, then collapsed to look at the scene: cleared, it stays collapsed.
     expect(followSelection({ ...fromList, open: false }, false)).toEqual({ open: false, back: null })
+    // So it does when something else is picked in the scene before clearing.
+    const next = followSelection({ ...fromList, open: false }, true)
+    expect(next.open).toBe(true)
+    expect(followSelection(next, false).open).toBe(false)
   })
 
   it('opens again for the next selection, and still goes back to how it was before the first', () => {

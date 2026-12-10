@@ -142,11 +142,11 @@ export function sheetLift(): number {
   return phoneLift(window.innerHeight) / (frameScale(window.innerWidth, window.innerHeight) * Math.sin(ELEVATION))
 }
 
-/** A lift of that size on the ground, at a zoom and the heading the view is going to: towards the viewer moves a point up the screen. */
-export function liftAt(lift: number, zoom = cam.gzoom): [number, number] {
+/** A lift of that size on the ground, at a zoom and heading (by default those the view is going to): towards the viewer moves a point up the screen. */
+export function liftAt(lift: number, zoom = cam.gzoom, az = cam.gaz): [number, number] {
   if (!lift) return [0, 0]
   const d = lift / zoom
-  return [Math.sin(cam.gaz) * d, Math.cos(cam.gaz) * d]
+  return [Math.sin(az) * d, Math.cos(az) * d]
 }
 
 /**
@@ -168,7 +168,8 @@ export function holdInHall(lift: number) {
  * the camera's centre by the lift.
  */
 export function siteInView(lift: number): SiteId | null {
-  const [lx, lz] = liftAt(lift, cam.zoom)
+  // As the camera stands now, mid-turn included.
+  const [lx, lz] = liftAt(lift, cam.zoom, cam.az)
   const x = cam.x - lx
   const z = cam.z - lz
   let best: SiteId | null = null
