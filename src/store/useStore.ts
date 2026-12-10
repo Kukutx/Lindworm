@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { has, type Theme } from '../app/config'
-import { inPhoneLayout, noRoom } from '../app/layout'
+import { inPhoneLayout, measureStrip, noRoom } from '../app/layout'
 import { getLang, isLang, setLang as applyLang, type Lang } from '../i18n'
 import { SITES, SITE_ORDER, hasSite } from '../data/sites'
 import { HOME_AZIMUTH, INDOOR, NO_HOLD, cam, deskHold, flyTo, hallFrame, holdAt, overviewFrame, pillAbove, sheetHold, siteFrame, type Hold } from '../scene/camera'
@@ -9,6 +9,7 @@ import { HALLS, hallBounds } from '../scene/interior/plan'
 import { indoorSpots, spotKey } from '../scene/interior/spots'
 import { fontsLoading, plateSizes } from '../scene/plates'
 import type { Quality } from '../scene/quality'
+import type { ViewState } from '../app/urlState'
 import { isMoving, poseOf, siteOf, type Pose } from '../sim/view'
 import { world } from '../sim/world'
 import type { EntityRef, SiteId } from '../types'
@@ -634,6 +635,39 @@ world.onTruckGone = (id) => {
   const { selection, hover } = useStore.getState()
   if (selection?.kind === 'truck' && selection.id === id) useStore.getState().select(null)
   if (hover?.kind === 'truck' && hover.id === id) useStore.getState().setHover(null)
+}
+
+/**
+ * Opens on the view a link describes (`parseView`), before the first paint, so a link into a hall never shows the
+ * yard first. Without a site or the network asked for, the first site: the camera starts on its desktop home,
+ * which allows for the desktop's right-hand card; a phone, or a desktop without the card, frames it its own way.
+ */
+export function openView(view: ViewState) {
+  const s = useStore.getState()
+  cam.hold = inPhoneLayout() ? NO_HOLD : deskHold()
+  if (view.lang) s.setLang(view.lang)
+  if (view.theme) s.setTheme(view.theme)
+  if (view.lens) s.setProjection(view.lens)
+  if (view.tab) s.setTab(view.tab)
+  if (view.network) s.goOverview()
+  else if (view.site) s.goToSite(view.site)
+  else if (inPhoneLayout() || !has('detail')) s.goToSite(s.activeSite)
+  if (view.inside) s.enterSite(view.inside, true)
+  if (view.tour) s.setTour(true)
+}
+
+/**
+ * On a phone, where the KPI strip's foot is as drawn (its labels may wrap): what makes way for the open sheet and
+ * what is lifted above it go by it. The network is framed again for the room under the strip; elsewhere the view
+ * takes the lift it now asks for.
+ */
+export function stripMeasured(foot: number) {
+  if (!measureStrip(foot)) return
+  const s = useStore.getState()
+  if (s.overview) s.refitNetwork()
+  else s.settleSheet()
+  // The strip's own query is read again on the next beat.
+  s.bump()
 }
 
 /** Subscribes a component to the simulation heartbeat. */

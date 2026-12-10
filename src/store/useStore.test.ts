@@ -61,6 +61,27 @@ describe('the view and the phone sheet', () => {
     return { useStore, INDOOR, cam, holdAt, sheetHold, deskHold, sheet, desk, world, indoorSpots, at, near }
   }
 
+  it('opens a desktop without the right-hand card on its first site framed for the room it has, as a phone is', async () => {
+    const { useStore, at, near } = await setUp(1440, 900)
+    const { openView } = await import('./useStore')
+    const { config } = await import('../app/config')
+    const start = at()
+    // With the card: the camera's own start, the first site's desktop home, which allows for the card.
+    openView({})
+    near(at(), start)
+    config.features.detail = false
+    try {
+      openView({})
+      const opened = at()
+      expect(Math.hypot(opened.x - start.x, opened.z - start.z)).toBeGreaterThan(1)
+      // Where its home view frames it.
+      useStore.getState().goToSite(useStore.getState().activeSite)
+      near(at(), opened)
+    } finally {
+      config.features.detail = true
+    }
+  })
+
   it('on a phone, moves what is in view up above the opened sheet, from wherever it is, and back down', async () => {
     const { useStore, cam, sheet, at, near } = await setUp(390, 844)
     // The reader has panned somewhere.
@@ -929,22 +950,21 @@ describe('framing what is picked, or in view, for the room the panels leave', ()
     const { useStore, cam, overviewFrame, at, near } = await setUp(312, 675)
     const { SITES, SITE_ORDER } = await import('../data/sites')
     const { measureStrip } = await import('../app/layout')
+    const { stripMeasured } = await import('./useStore')
     const sites = SITE_ORDER.map((id) => SITES[id])
     useStore.getState().goOverview()
     useStore.getState().setSheet(true)
     const before = at()
     try {
-      // Its labels wrapped onto a second line: the strip ends 13 px lower.
-      measureStrip(131)
-      useStore.getState().refitNetwork()
+      // Its labels wrapped onto a second line: the strip ends 13 px lower (App measures it).
+      stripMeasured(131)
       const f = overviewFrame(sites, true, null, false)
       near(at(), f)
       expect(Math.hypot(f.x - before.x, f.z - before.z)).toBeGreaterThan(0.5)
       // Zoomed in by the reader since: left as it is when the strip's foot moves again.
       cam.gzoom *= 1.3
       const zoomed = at()
-      measureStrip(118)
-      useStore.getState().refitNetwork()
+      stripMeasured(118)
       near(at(), zoomed)
       // Out of the network view: nothing to fit.
       useStore.getState().goToSite('WH-01')

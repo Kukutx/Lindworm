@@ -112,6 +112,7 @@ describe('the two layouts', () => {
   })
 
   it('take the touch sizes from the panels that draw them', () => {
+    // Text checks: the sizes are Tailwind classes, which only a browser lays out, and the tests have no DOM.
     expect(camera).toContain("touch ? TOUCH_BUTTON : TOOL.button")
     expect(camera).toContain('touch:w-[50px]')
     expect(ops).toContain('touch:h-[40px]')
@@ -280,15 +281,10 @@ describe('the two layouts', () => {
   })
 
   it('measure the KPI strip with the phone\'s styles: the layout is marked before the strip is measured', () => {
-    // Layout effects run in the order they are declared (App.tsx).
+    // Layout effects run in the order they are declared (App.tsx). A text check: the tests have no DOM to render
+    // App in, and the strip's ResizeObserver measures it again once the styles are in.
     expect(app.indexOf('dataset.layout =')).toBeGreaterThan(0)
-    expect(app.indexOf('dataset.layout =')).toBeLessThan(app.indexOf('measureStrip('))
-    // A strip that ends elsewhere changes the room the network's pills are framed in: framed again there.
-    expect(app).toMatch(/measureStrip\([^]*if \(s\.overview\) s\.refitNetwork\(\)\s+else s\.settleSheet\(\)/)
-  })
-
-  it('open a desktop without the right-hand card on its first site framed for the room it has, as a phone is', () => {
-    expect(app).toContain("else if (inPhoneLayout() || !has('detail')) s.goToSite(s.activeSite)")
+    expect(app.indexOf('dataset.layout =')).toBeLessThan(app.indexOf('stripMeasured('))
   })
 
   it('frame the view again after a resize, but not for a phone keyboard that resizes the page over a field being typed in', () => {
