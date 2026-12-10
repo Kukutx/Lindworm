@@ -30,5 +30,10 @@ dist-mcp
 # Test coverage
 coverage
 
+# The browser check's build and results (npm run check:browsers)
+dist-browsers
+test-results
+playwright-report
+
 # A deployment's own settings; the example and the schema are what is kept here
 public/waretrack.config.json
