@@ -7,6 +7,85 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Follow works inside a building: a picked truck or forklift is kept in view as it moves, and the button reads
+  "Stop following" until the view is moved or the hall is left.
+- On the timeline, a visit that is over opens its details under its bay (truck, carrier, from–to, pallets, and the
+  truck while it is still about), by touch or keyboard. Bars show "TRK-2051" where it fits; on a phone the rows
+  and every bar are 44 px tall to tap.
+- The phone sheet follows the finger while it is dragged and settles open or collapsed when let go; its handle is
+  44 px.
+- On a touch screen that gets the desktop layout (a tablet on its side), the camera controls, the top bar's
+  buttons, search, the site picker, the operations tabs and rows, the notifications and the hall banner are 44 px;
+  the clock's speed, the theme and the language move into the More menu there.
+
+### Changed
+
+- Every count says what it counts, in the same words everywhere: trucks at a bay or reversing in are "docked",
+  those on the road or at the gate "inbound". The KPI "Trucks on site" is now "Docked trucks" (its line "1
+  inbound"); the site switcher reads "78% full · 1 docked"; a site's "Truck bays" and the Docks tab count the bays
+  in use; a truck's meter reads "2/6 pallets loaded", its cargo "3/7 pallet spaces · 1,200 kg", the tracker
+  "Loading 2/6 pallets", and a distance beside a time is spelled out ("112 metres to go"). Weights are in kg,
+  speeds in whole km/h, and a one-site list no longer names the site under every bay and forklift.
+- A forklift at its charger says which one ("Charging at C3"); one sent to charge says "no jobs until full"
+  (it said "Stood down"), and the buttons that send it say so before they are pressed. A forklift on its way back
+  to charge is no longer counted as working.
+- Follow shows a map's location arrow, filled while following.
+- Turning the view (Q, E, the rotate buttons) turns it about the point a pick is framed at, so the pick stays
+  where it is instead of swinging under the panels.
+- Inside a building, H and the Reset view button show the hall as it was stepped into and keep the pick; H used
+  to leave for the yard.
+- On a desktop narrower than 1440 px a hall opens in the same share of the room beside the card as at
+  1440 × 900, instead of mostly under the card. On a phone with the sheet open, a pick is framed in the middle of
+  the room left of the zoom buttons.
+- The network view on a short window is zoomed out and moved just enough for every site card to clear the KPI
+  cards, the tracker, the camera controls and the operations panel; on a phone it is fitted above the open sheet.
+- "More tools" shows each tool's key at the right of its line, and the keyboard shortcut list names Q, E and H
+  as the buttons do. The More menu labels the simulation speed; on a phone on its side the clock stands beside who
+  is signed in, so the menu fits. The phone sheet is at most 640 px wide, centred.
+- A list or card with more below shows a soft shadow at its foot instead of fading its last row out.
+- Esc in the search box first clears it, then leaves. Search results mark their kind with an icon and name the
+  site at the right of every row.
+- Site names and cards on the map are no longer Tab stops; the site menu and keys 1–5 reach every site, and
+  screen readers still read and press them.
+- A card's head, with its name and Close, stays at the top while a short card scrolls (not on windows under
+  500 px tall).
+- On a phone narrower than 340 px the top bar's mark gives its room to the site's line, so it is no longer cut at
+  125 % text.
+- Interface strings renamed, for deployments that translate them: "Trucks on site" → "Docked trucks"; the
+  "on the way", "busy", "m left", "Stood down", "at bay", "Loading/Unloading {a}/{b}", status-line, low-stock,
+  cleared-to-leave and stood-down-to-recharge strings, and the site switcher's and site cards' "{a}/{b} docked",
+  are replaced by the wording above (`src/sim/wording.ts`, `src/i18n/zh.ts`). A translation of an old string
+  falls back to English until it is translated again.
+
+### Fixed
+
+- Turning a phone or resizing a window with something picked frames it again once the window settles, in the
+  yard and inside a building; with nothing picked, what was in the middle stays there.
+- A link into a building (`?inside=`) opens on the hall at once, without a few frames of the yard's panels, and
+  "Back to the yard" leads out of that site, not the first one.
+- A yard pallet or container picked from inside its site's building (search, host or assistant) steps out and
+  flies to it instead of showing nothing.
+- A truck at a side door (WH-04 Out 1–3) is framed where other picks are, also while it reverses in.
+- Without a right-hand card (`ui=none`, `features=-detail`) picks and the hall are framed in the middle of the
+  view, not to the left.
+- On a short landscape phone the picked forklift's name pill no longer sits under the top bar; on a narrow phone
+  whose KPI labels wrap, the KPI strip makes way where the zoom buttons would overlap it.
+- The focus ring of a row in the operations list, and of the phone sheet's tabs, was cut off; it is drawn inside.
+- Up and Down on a focused tab strip panned the camera; they stay with the strip.
+- Closing a card with the keyboard dropped the focus on the page; it goes back to what opened it.
+- On the low rendering tier the top bar kept its blur; it is solid, as the cards are.
+- In the dark theme, booked bars lost their stripes on a dark carrier colour; they are hatched with light stripes.
+- On a phone layout too short for the camera controls' column, they stand in a row above the sheet, or make way.
+- Low stock reads right for a plural name ("Nitrile Gloves stock is low at WH-02"), and in Chinese a Latin
+  product name no longer runs into the words around it.
+- With larger text on a phone, the line under a card's name and its status line wrap between their parts instead
+  of being cut, and the KPI says "On time" where "On-time delivery" would take two lines.
+- MCP `list_trucks` with status `docked` lists trucks reversing into their bay too, as `trucksDocked` counts them.
+- The example configuration translated "Trucks on site"; it translates "Docked trucks".
+
+
 ## [0.1.4] - 2026-12-10
 
 ### Added
