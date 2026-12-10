@@ -195,11 +195,15 @@ describe('a touch screen given the desktop layout', () => {
 describe('the phone sheet', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('is no wider than a sheet on a wide screen, centred', async () => {
+  it('is no wider than a sheet on a wide screen, centred, and as wide as the screen until 48 px of map show beside it', async () => {
     const { draw, show } = await fresh(true)
     const { PhoneSheet } = await import('./PhoneSheet')
     show({ tab: 'docks', selection: null })
-    expect(draw(PhoneSheet)).toMatch(/<section class="sheet [^"]*\bmx-auto\b[^"]*\bmax-w-\[640px\]/)
+    const section = draw(PhoneSheet).match(/<section class="(sheet [^"]*)"/)![1].split(' ')
+    expect(section).toContain('mx-auto')
+    // 640 px and a margin of 48 either side; below that, slivers of map beside the sheet only look cut.
+    expect(section).toContain(`@min-[${640 + 2 * 48}px]:max-w-[640px]`)
+    expect(section.filter((c) => c.endsWith('max-w-[640px]'))).toHaveLength(1)
   })
 
   it('has a handle a finger can take: 36 px, and 8 more above the sheet', async () => {
