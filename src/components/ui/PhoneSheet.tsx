@@ -123,11 +123,13 @@ export function PhoneSheet() {
     const el = sheet.current
     if (!el || (open && !head.current?.contains(e.target as Node))) return
     const from = e.clientY
+    const fromX = e.clientX
     const travel = el.offsetHeight - PHONE_PEEK
     let dragging = false
     const move = (ev: globalThis.PointerEvent) => {
       const dy = ev.clientY - from
-      if (!dragging && Math.abs(dy) < SLOP) return
+      // Up or down, past a tap's slop; sideways is the tab strip's own scroll.
+      if (!dragging && (Math.abs(dy) < SLOP || Math.abs(dy) < Math.abs(ev.clientX - fromX))) return
       dragging = true
       el.style.transition = 'none'
       el.style.transform = `translateY(${dragTo(open, dy, travel)}px)`

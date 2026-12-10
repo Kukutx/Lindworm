@@ -95,6 +95,14 @@ describe('the top bar', () => {
   })
 })
 
+describe('the dark theme', () => {
+  it('hatches a booked bar with light stripes, which show on its dark panel whatever the carrier\'s colour', () => {
+    expect(css).toMatch(/\.timeline-bar--booked \{[^}]*color-mix\(in srgb, var\(--bar\) 62%, var\(--hatch\)\)/)
+    const dark = css.slice(css.indexOf(":root[data-theme='dark'] {"))
+    expect(dark.slice(0, dark.indexOf('}'))).toMatch(/--hatch: #c9d2ea;/)
+  })
+})
+
 describe('more below', () => {
   it('a list that scrolls marks its foot with a shadow, not by fading its last row', async () => {
     const { draw } = await fresh()
@@ -120,7 +128,7 @@ describe('closing a card', () => {
 
 describe('search', () => {
   it('takes two presses of Esc to leave: the first clears what was typed', async () => {
-    const { escapeStep } = await import('./TopBar')
+    const { escapeStep } = await import('./roving')
     expect(escapeStep('TRK')).toBe('clear')
     expect(escapeStep('')).toBe('leave')
   })
@@ -141,6 +149,11 @@ describe('search results', () => {
     const dock = world.docks[0]
     const bay = draw(SearchResults, { q: dock.label, hits: searchWorld(dock.label).filter((h) => h.ref.id === dock.id), cursor: 0, onChoose: () => {}, onCursor: () => {} })
     expect(bay.split(`>${dock.siteId}<`).length - 1).toBe(1)
+    // Nor at the end of a forklift's words, after its driver.
+    const forklift = world.forklifts[0]
+    const fl = draw(SearchResults, { q: forklift.id, hits: searchWorld(forklift.id).filter((h) => h.ref.id === forklift.id), cursor: 0, onChoose: () => {}, onCursor: () => {} })
+    expect(fl).toContain(`>${forklift.operator}<`)
+    expect(fl.split(forklift.siteId).length - 1).toBe(1)
   })
 })
 

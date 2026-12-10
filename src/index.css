@@ -66,6 +66,8 @@
   --scroll-thumb: #d5daea;
   /* The shadow at a scrolling box's foot while more lies below it. */
   --scroll-shade: rgb(26 40 92 / 0.16);
+  /* The light stripes of a booked bar's hatching, mixed with its colour. */
+  --hatch: #fff;
   color-scheme: light;
 }
 
@@ -114,6 +116,8 @@
   --pill-shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 6px 16px -4px rgb(0 0 0 / 0.6);
   --scroll-thumb: #3a4563;
   --scroll-shade: rgb(0 0 0 / 0.5);
+  /* Light on the dark panel too: stripes of the bar's colour over it vanish where the carrier's colour is dark. */
+  --hatch: #c9d2ea;
   color-scheme: dark;
 }
 
@@ -278,7 +282,7 @@ body {
     color: var(--color-ink-2);
   }
   .timeline-bar--booked {
-    background: repeating-linear-gradient(-45deg, var(--bar) 0 4px, color-mix(in srgb, var(--bar) 62%, transparent) 4px 8px);
+    background: repeating-linear-gradient(-45deg, var(--bar) 0 4px, color-mix(in srgb, var(--bar) 62%, var(--hatch)) 4px 8px);
   }
   /* A card's action row stays in view at its foot while the card scrolls, opaque so rows pass under it unseen.
      While more of the card lies below (`data-more` on the scrolling card), it casts a shadow over the rows,

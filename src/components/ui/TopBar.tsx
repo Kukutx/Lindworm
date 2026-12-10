@@ -16,7 +16,7 @@ import { MoreMenu } from './MoreMenu'
 import { Notifications } from './Notifications'
 import { cx } from './cx'
 import { Bar } from './primitives'
-import { moveFocus } from './roving'
+import { escapeStep, moveFocus } from './roving'
 import { SimClock } from './SimClock'
 
 export function TopBar() {
@@ -340,9 +340,6 @@ const kindLabel = (kind: EntityKind) => {
       return t('Container')
   }
 }
-
-/** Esc in the search field takes two steps, as search boxes have it: the first clears what was typed, the next leaves. */
-export const escapeStep = (q: string): 'clear' | 'leave' => (q ? 'clear' : 'leave')
 
 /**
  * The search field and its results. On a `phone` it fills the bar while open,

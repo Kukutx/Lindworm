@@ -53,3 +53,6 @@ export function tabKeys(e: KeyboardEvent<HTMLElement>) {
     e.stopPropagation()
   }
 }
+
+/** Esc in a search field takes two steps, as search boxes have it: the first clears what was typed, the next leaves. */
+export const escapeStep = (q: string): 'clear' | 'leave' => (q ? 'clear' : 'leave')
