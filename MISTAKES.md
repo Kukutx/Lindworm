@@ -6,3 +6,9 @@
   same assumed geometry. Instead: for anything that switches on and off (a fade, a highlight, a badge),
   check in the browser a case where it must show and one where it must not, and take the numbers a test
   rests on from the real page.
+- 2026-12-10 (round 6, found by the code reviews before release): opening a timeline visit's details
+  swapped its row's wrapper, so React remounted the bars and keyboard focus fell to the page; a 60vw cap
+  for site pills also cut the units and state off the hall's rack pill; and a fix checked on a pill placed
+  in the middle of the screen hid that it ran off the edge at a real rack. Markup tests and the centred
+  placement all passed. Instead: check focus in a browser (`document.activeElement` after each key and
+  click), and measure overlays on the real element at real anchor positions, the screen's edges included.
