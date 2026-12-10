@@ -154,6 +154,7 @@ export const zh: Record<string, string> = {
   '{n} forklifts working': '作业叉车 {n}',
   'Truck bays': '装卸车位',
   '/ {n} in use': '/ {n} 使用中',
+  '/ {n} pallets': '/ {n} 托盘',
   'Outbound today': '今日出库',
   'Put-aways today': '今日上架',
   trucks: '车次',
@@ -191,7 +192,9 @@ export const zh: Record<string, string> = {
   '{n} metres to go': '还有 {n} 米',
   '{n} km/h': '{n} km/h',
   '{n} kg': '{n} kg',
+  '{n} kWh': '{n} kWh',
   '{a}/{b} pallet spaces': '{a}/{b} 托位',
+  '{a}/{b} pallets': '{a}/{b} 托盘',
   'Hold at gate': '门口扣留',
   'Release from gate': '放行',
   'Depart now': '立即发车',
@@ -280,6 +283,7 @@ export const zh: Record<string, string> = {
   'Show truck': '查看卡车',
   'Closed to new trucks': '已停止接收新车',
   'No truck assigned': '未分配车辆',
+  'No truck': '暂无卡车',
   '{truck} is reversing in': '{truck} 正在倒车入位',
   '{truck} due in {n} min': '{truck} 预计 {n} 分钟后到达',
 
@@ -287,7 +291,7 @@ export const zh: Record<string, string> = {
   'Charger · {site}': '充电桩 · {site}',
   '48 V lithium-ion forklift charger': '48 V 锂电叉车充电桩',
   Free: '空闲',
-  Docked: '已归位',
+  Charged: '已充满',
   Unassigned: '未分配',
   '{forklift} is out · {activity}': '{forklift} 外出作业 · {activity}',
   'battery {n}%': '电量 {n}%',
@@ -337,7 +341,7 @@ export const zh: Record<string, string> = {
   Trucks: '卡车',
   'To {site}': '前往 {site}',
   'From {site}': '离开 {site}',
-  'No trucks on site right now': '当前没有在场卡车',
+  'No trucks right now': '当前没有卡车',
 
   // 货品
   'Cardboard Box (M)': '纸箱（中号）',

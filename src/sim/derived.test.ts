@@ -131,6 +131,23 @@ describe('bay history', () => {
     expect(b.world.trucks.map((t) => `${t.id}:${t.phase}:${t.done}`)).toEqual(plain)
   })
 
+  it('puts a truck docking on its bay, as every count calls it docked, and no longer books it', async () => {
+    const { world, recordHistory, visitsOf, bookingsOf, minutesOnBay, MINUTES_PER_PALLET } = await fresh()
+    const truck = world.trucks.find((t) => t.phase === 'enroute')!
+    expect(bookingsOf(truck.dockId, () => 5).map((b) => b.truck.id)).toEqual([truck.id])
+    Object.assign(truck, { phase: 'docking', leg: 2, s: 0 })
+    recordHistory()
+    expect(bookingsOf(truck.dockId, () => 5)).toEqual([])
+    expect(visitsOf(truck.dockId).at(-1)).toMatchObject({ truckId: truck.id, end: null, start: world.clock, pallets: 0 })
+    // Still reversing in, it holds the bay until its whole load has moved; at work, until the rest has.
+    expect(minutesOnBay(truck, () => 1)).toBeCloseTo(1 + truck.total * MINUTES_PER_PALLET, 5)
+    truck.phase = 'working'
+    expect(minutesOnBay(truck, () => 4)).toBe(4)
+    // Once at work, it is the same visit.
+    recordHistory()
+    expect(visitsOf(truck.dockId).filter((v) => v.truckId === truck.id)).toHaveLength(1)
+  })
+
   it('estimates when a booked truck will hold its bay', async () => {
     const { world, bookingsOf, MINUTES_PER_PALLET } = await fresh()
     const truck = world.trucks.find((t) => t.phase === 'enroute')!

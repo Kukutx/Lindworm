@@ -62,6 +62,20 @@ describe('what the interface says', () => {
     expect(distanceText(-3)).toBe('0 metres to go')
   })
 
+  it("writes every figure in the reader's language", () => {
+    const { i18n, weightText, energyText, palletCount, distanceText, siteLine } = ctx
+    expect(energyText(32.68)).toBe('32.7 kWh')
+    expect(palletCount(2, 6)).toBe('2/6 pallets')
+    expect(distanceText(1234.4)).toBe('1,234 metres to go')
+    // A deployment's German: "7,200 kg" would read as seven point two kilograms there.
+    i18n.registerLanguage('de', { label: 'DE', locale: 'de-DE', messages: { '{pct}% full · {n} docked': '{pct} % voll · {n} angedockt' } })
+    i18n.setLang('de')
+    expect(weightText(7200)).toBe('7.200 kg')
+    expect(distanceText(1234.4)).toBe('1.234 metres to go')
+    expect(energyText(32.68)).toBe('32,7 kWh')
+    expect(siteLine(78, 1)).toBe('78 % voll · 1 angedockt')
+  })
+
   it('gives the same lines in Chinese, with the counts in them', () => {
     const { i18n, trucksLine, siteLine, palletsMoved } = ctx
     i18n.setLang('zh')

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { PRODUCTS } from '../data/catalog'
 import { REGION, SITES } from '../data/sites'
-import { setLang, t } from './index'
+import { formatNumber, formatPercent, formatTime, registerLanguage, setLang, t } from './index'
 import { zh } from './zh'
 import example from '../../public/waretrack.config.example.json?raw'
 
@@ -94,6 +94,37 @@ describe('translations', () => {
     ]
     expect(keys.length).toBeGreaterThan(0)
     expect(keys.filter((key) => !used.has(key))).toEqual([])
+  })
+
+  it("writes numbers, percentages and times as the reader's language does", () => {
+    // English: grouped with commas, a point for decimals; the 24-hour clock.
+    expect(t('{n} kg', { n: 7200 })).toBe('7,200 kg')
+    expect(t('{n} metres to go', { n: 1234 })).toBe('1,234 metres to go')
+    expect(formatNumber(32.7, 1)).toBe('32.7')
+    expect(formatPercent(96.4, 1)).toBe('96.4%')
+    expect(formatTime(9 * 60 + 5)).toBe('09:05')
+    expect(formatTime(24 * 60 + 30)).toBe('00:30')
+    setLang('zh')
+    expect(t('{n} kg', { n: 7200 })).toBe('7,200 kg')
+    expect(formatTime(14 * 60)).toBe('14:00')
+    // A language a deployment adds brings its locale: in German "7,200" would read as seven point two.
+    registerLanguage('de', { label: 'DE', locale: 'de-DE' })
+    setLang('de')
+    expect(t('{n} kg', { n: 7200 })).toBe('7.200 kg')
+    expect(formatNumber(32.7, 1)).toBe('32,7')
+    expect(formatPercent(96.4, 1)).toMatch(/^96,4\s%$/)
+    expect(formatTime(9 * 60 + 5)).toBe('09:05')
+    registerLanguage('it', { label: 'IT', locale: 'it-IT' })
+    setLang('it')
+    expect(t('{n} kg', { n: 12000 })).toBe('12.000 kg')
+    expect(formatNumber(0.5, 1)).toBe('0,5')
+    // Text is left as it is, numbers inside it included.
+    expect(t('{n} units', { n: '1,200' })).toBe('1,200 units')
+    // A locale that is not a tag at all gives English figures rather than none.
+    registerLanguage('xx', { label: 'XX', locale: 'not a tag' })
+    setLang('xx')
+    expect(t('{n} kg', { n: 7200 })).toBe('7,200 kg')
+    expect(formatTime(9 * 60 + 5)).toBe('09:05')
   })
 
   it('falls back to English for an unknown string and fills placeholders', () => {

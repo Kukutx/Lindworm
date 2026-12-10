@@ -3,7 +3,7 @@ import { Fragment, useEffect, useId, useRef, useState, type KeyboardEvent } from
 import { CARRIERS } from '../../data/catalog'
 import { t } from '../../i18n'
 import { visitsOf } from '../../sim/history'
-import { fmtClock, visitText } from '../../sim/view'
+import { fmtTime, visitText } from '../../sim/view'
 import { findTruck, world } from '../../sim/world'
 import { useStore } from '../../store/useStore'
 import type { Dock } from '../../types'
@@ -18,6 +18,8 @@ const SPAN = BACK + AHEAD
 const LABEL_W = 46
 const ROW_H = 27
 const HEAD_H = 15
+/** A bay's row; on a phone a finger's height, and so are its bars' and its name's targets. */
+const ROW = 'relative flex items-center border-b phone:!h-[44px]'
 
 /**
  * The bays of a site against the clock: who was on each, who is there now and
@@ -82,11 +84,11 @@ export function DockTimeline({ docks, legend = true }: { docks: Dock[]; legend?:
                 className={cx('tnum absolute top-0 ml-[3px] text-[10px] leading-none text-mute phone:text-[10.5px]', Math.abs(m - now) < 14 && 'invisible', Math.abs(m - now) < 16 && 'phone:invisible')}
                 style={{ left: pct(m) }}
               >
-                {fmtClock(m)}
+                {fmtTime(m)}
               </span>
             ))}
             <span className="tnum absolute top-0 ml-[-14px] rounded-[4px] bg-brand px-[3px] py-[1.5px] text-[9px] leading-none font-bold text-white phone:ml-[-17px] phone:text-[10.5px]" style={{ left: pct(now) }}>
-              {fmtClock(now)}
+              {fmtTime(now)}
             </span>
           </div>
         </div>
@@ -97,6 +99,72 @@ export function DockTimeline({ docks, legend = true }: { docks: Dock[]; legend?:
           const head = several && docks[i - 1]?.siteId !== dock.siteId
           const shown = rows[i]
           const details = shown.find((b) => b.key === open && b.kind === 'past')
+          const bay = (
+            <button
+              data-bay={dock.id}
+              className={cx('tnum absolute truncate text-left text-[10.5px] font-bold phone:h-full phone:text-[11.5px]', on ? 'text-brand-ink' : dock.closed ? 'text-mute line-through' : 'text-ink')}
+              style={{ left: -LABEL_W, width: LABEL_W - 4 }}
+              onClick={() => select({ kind: 'dock', id: dock.id })}
+              title={dock.closed ? t('Closed to new trucks') : dock.label}
+            >
+              {dock.label}
+            </button>
+          )
+          const bar = (b: Bar) => {
+            const chosen = selection?.kind === b.ref.kind && selection.id === b.ref.id && b.ref.kind === 'truck'
+            // A visit that is over has no card of its own: its bar opens its details under the row. The others
+            // open their truck, whose card has them.
+            const past = b.kind === 'past'
+            const booked = b.kind === 'booked'
+            return (
+              <button
+                key={b.key}
+                ref={(el) => {
+                  if (el) bars.current.set(b.key, el)
+                  else bars.current.delete(b.key)
+                }}
+                title={b.title}
+                aria-label={b.title}
+                aria-expanded={past ? open === b.key : undefined}
+                aria-controls={past && open === b.key ? detailsId : undefined}
+                onClick={() => {
+                  if (!past) return select(b.ref)
+                  openBay.current = dock.id
+                  setOpen(open === b.key ? null : b.key)
+                }}
+                onKeyDown={escape}
+                onPointerEnter={() => setHover(b.ref)}
+                onPointerLeave={() => setHover(null)}
+                className="@container absolute z-[1] flex h-[18px] items-center rounded-[4px] phone:h-full phone:rounded-[5px]"
+                style={{ left: pct(b.from), width: width(b.from, b.to), minWidth: 3 }}
+              >
+                <span
+                  className={cx(
+                    'timeline-bar block h-[18px] w-full overflow-hidden rounded-[4px] px-[4px] text-left text-[10.5px] leading-[18px] font-semibold whitespace-nowrap phone:h-[24px] phone:rounded-[5px] phone:leading-[24px]',
+                    past && 'timeline-bar--past',
+                    booked && 'timeline-bar--booked',
+                    (chosen || open === b.key) && 'ring-2 ring-brand ring-offset-1 ring-offset-card',
+                  )}
+                  // Past visits are washed out and take the theme's text colour (see the stylesheet); on a carrier's own colour, white or dark, whichever reads.
+                  style={{ '--bar': b.color, color: past ? undefined : textOn(b.color) } as React.CSSProperties}
+                >
+                  {/* A booked visit is hatched; its id sits on a solid patch of the colour so the stripes do not run through it,
+                      a patch 4 px wider than the text, so its bar needs as much more room. The whole id where it fits, else
+                      the number; a bar too short for a few letters shows none, its title still names it. */}
+                  <span className={cx('inline-block max-w-full truncate align-top', booked ? 'timeline-bar__tag @max-[40px]:hidden' : '@max-[36px]:hidden')}>
+                    {b.tag === b.label ? (
+                      b.tag
+                    ) : (
+                      <>
+                        <span className={booked ? 'hidden @min-[68px]:inline' : 'hidden @min-[64px]:inline'}>{b.label}</span>
+                        <span className={booked ? '@min-[68px]:hidden' : '@min-[64px]:hidden'}>{b.tag}</span>
+                      </>
+                    )}
+                  </span>
+                </span>
+              </button>
+            )
+          }
           return (
             <Fragment key={dock.id}>
               {head && (
@@ -106,84 +174,35 @@ export function DockTimeline({ docks, legend = true }: { docks: Dock[]; legend?:
                   </span>
                 </div>
               )}
-              {/* On a phone a row is a finger's height, and so are its bars' and its name's targets. */}
-              <div className="relative flex items-center border-b border-line last:border-b-0 phone:!h-[44px]" style={{ height: ROW_H }}>
-                <button
-                  data-bay={dock.id}
-                  className={cx('tnum absolute truncate text-left text-[10.5px] font-bold phone:h-full phone:text-[11.5px]', on ? 'text-brand-ink' : dock.closed ? 'text-mute line-through' : 'text-ink')}
-                  style={{ left: -LABEL_W, width: LABEL_W - 4 }}
-                  onClick={() => select({ kind: 'dock', id: dock.id })}
-                  title={dock.closed ? t('Closed to new trucks') : dock.label}
-                >
-                  {dock.label}
-                </button>
-                {shown.map((b) => {
-                  const chosen = selection?.kind === b.ref.kind && selection.id === b.ref.id && b.ref.kind === 'truck'
-                  // A visit that is over has no card of its own: its bar opens its details under the row. The others
-                  // open their truck, whose card has them.
-                  const past = b.kind === 'past'
-                  return (
-                    <button
-                      key={b.key}
-                      ref={(el) => {
-                        if (el) bars.current.set(b.key, el)
-                        else bars.current.delete(b.key)
-                      }}
-                      title={b.title}
-                      aria-label={b.title}
-                      aria-expanded={past ? open === b.key : undefined}
-                      aria-controls={past && open === b.key ? detailsId : undefined}
-                      onClick={() => {
-                        if (!past) return select(b.ref)
-                        openBay.current = dock.id
-                        setOpen(open === b.key ? null : b.key)
-                      }}
-                      onKeyDown={escape}
-                      onPointerEnter={() => setHover(b.ref)}
-                      onPointerLeave={() => setHover(null)}
-                      className="@container absolute z-[1] flex h-[18px] items-center rounded-[4px] phone:h-full phone:rounded-[5px]"
-                      style={{ left: pct(b.from), width: width(b.from, b.to), minWidth: 3 }}
-                    >
-                      <span
-                        className={cx(
-                          'timeline-bar block h-[18px] w-full overflow-hidden rounded-[4px] px-[4px] text-left text-[10.5px] leading-[18px] font-semibold whitespace-nowrap phone:h-[24px] phone:rounded-[5px] phone:leading-[24px]',
-                          past && 'timeline-bar--past',
-                          b.kind === 'booked' && 'timeline-bar--booked',
-                          (chosen || open === b.key) && 'ring-2 ring-brand ring-offset-1 ring-offset-card',
-                        )}
-                        // Past visits are washed out and take the theme's text colour (see the stylesheet); on a carrier's own colour, white or dark, whichever reads.
-                        style={{ '--bar': b.color, color: past ? undefined : textOn(b.color) } as React.CSSProperties}
-                      >
-                        {/* A booked visit is hatched; its id sits on a solid patch of the colour so the stripes do not run through it.
-                            The whole id where it fits, else the number; a bar too short for a few letters shows none, its title
-                            still names it. */}
-                        <span className={cx('inline-block max-w-full truncate align-top @max-[36px]:hidden', b.kind === 'booked' && 'timeline-bar__tag')}>
-                          {b.tag === b.label ? (
-                            b.tag
-                          ) : (
-                            <>
-                              <span className="hidden @min-[64px]:inline">{b.label}</span>
-                              <span className="@min-[64px]:hidden">{b.tag}</span>
-                            </>
-                          )}
-                        </span>
-                      </span>
-                    </button>
-                  )
-                })}
-              </div>
-              {details && (
-                <VisitDetails
-                  key={details.key}
-                  id={detailsId}
-                  dock={dock}
-                  bar={details}
-                  onKeyDown={escape}
-                  onClose={() => {
-                    bars.current.get(details.key)?.focus()
-                    setOpen(null)
-                  }}
-                />
+              {details ? (
+                // The details follow their bar for the keyboard, before the row's later bars, and lie under the row
+                // on screen: those bars are drawn in the row's place, over it.
+                <div className="grid">
+                  <div className={cx(ROW, 'border-line last:border-b-0 [grid-area:1/1]')} style={{ height: ROW_H }}>
+                    {bay}
+                    {shown.slice(0, shown.indexOf(details) + 1).map(bar)}
+                  </div>
+                  <VisitDetails
+                    key={details.key}
+                    id={detailsId}
+                    className="[grid-area:2/1]"
+                    dock={dock}
+                    bar={details}
+                    onKeyDown={escape}
+                    onClose={() => {
+                      bars.current.get(details.key)?.focus()
+                      setOpen(null)
+                    }}
+                  />
+                  <div className={cx(ROW, 'pointer-events-none border-transparent [grid-area:1/1] *:pointer-events-auto')} style={{ height: ROW_H }}>
+                    {shown.slice(shown.indexOf(details) + 1).map(bar)}
+                  </div>
+                </div>
+              ) : (
+                <div className={cx(ROW, 'border-line last:border-b-0')} style={{ height: ROW_H }}>
+                  {bay}
+                  {shown.map(bar)}
+                </div>
               )}
             </Fragment>
           )
@@ -205,7 +224,7 @@ export function visitDrawn(open: string | null, rows: readonly (readonly Bar[])[
  * work got, and the truck itself while it is still about. The bar's tooltip says the same to a mouse; this is
  * for a finger and the keyboard too.
  */
-export function VisitDetails({ id, dock, bar, onClose, onKeyDown }: { id: string; dock: Dock; bar: Bar; onClose: () => void; onKeyDown: (e: KeyboardEvent) => void }) {
+export function VisitDetails({ id, className, dock, bar, onClose, onKeyDown }: { id: string; className?: string; dock: Dock; bar: Bar; onClose: () => void; onKeyDown: (e: KeyboardEvent) => void }) {
   const select = useStore((s) => s.select)
   const box = useRef<HTMLDivElement>(null)
   const visit = visitsOf(dock.id).find((v) => v.truckId === bar.label && v.start === bar.from)
@@ -223,7 +242,7 @@ export function VisitDetails({ id, dock, bar, onClose, onKeyDown }: { id: string
       role="group"
       aria-label={bar.label}
       onKeyDown={onKeyDown}
-      className="relative z-[2] my-[4px] flex items-center gap-[9px] rounded-[10px] border border-line-2 bg-(--pop) py-[6px] pr-[4px] pl-[10px] shadow-seg phone:my-[6px] phone:py-[4px]"
+      className={cx('relative z-[2] my-[4px] flex items-center gap-[9px] rounded-[10px] border border-line-2 bg-(--pop) py-[6px] pr-[4px] pl-[10px] shadow-seg phone:my-[6px] phone:py-[4px]', className)}
       style={{ marginLeft: -LABEL_W }}
     >
       <span className="h-[8px] w-[8px] shrink-0 rounded-full" style={{ background: bar.color }} aria-hidden />

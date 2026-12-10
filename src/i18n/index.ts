@@ -92,8 +92,62 @@ export function restoreLang(fallback?: Lang): Lang {
   return lang
 }
 
+/**
+ * Fills a string's placeholders. A number is written as the reader's language writes it ("7,200" in English,
+ * "7.200" in German), as a message format does; anything else as it is.
+ */
 export function t(text: string, params?: Record<string, string | number>): string {
   // English is the key, so its dictionary is empty unless a deployment has reworded something.
   const s = dictionaries.get(lang)?.[text] ?? text
-  return params ? s.replace(/\{(\w+)\}/g, (_, k: string) => String(params[k] ?? '')) : s
+  return params ? s.replace(/\{(\w+)\}/g, (_, k: string) => (typeof params[k] === 'number' ? formatNumber(params[k]) : String(params[k] ?? ''))) : s
+}
+
+/* ---------------------------------------------------------------- */
+/*  Numbers and times in the reader's language                        */
+/* ---------------------------------------------------------------- */
+
+/** The BCP 47 locale of the language shown, which numbers and times are written in. */
+export const locale = () => registry.get(lang)?.locale ?? lang
+
+// Formatters are costly to make and are asked for on every tick: one per locale and style.
+const numberFormats = new Map<string, Intl.NumberFormat>()
+const timeFormats = new Map<string, Intl.DateTimeFormat>()
+
+function cached<T>(cache: Map<string, T>, key: string, make: (tag: string) => T): T {
+  let format = cache.get(key)
+  if (!format) {
+    const tag = key.split('|')[0]
+    try {
+      format = make(tag)
+    } catch {
+      // A deployment's locale that is not a valid tag: English figures rather than none.
+      format = make('en')
+    }
+    cache.set(key, format)
+  }
+  return format
+}
+
+/**
+ * A number as the reader's language writes it: its digits, grouping and decimal mark ("7,200" and "1.5" in
+ * English, "7.200" and "1,5" in German). `digits` fixes the decimals; without it, up to three show as needed.
+ */
+export function formatNumber(n: number, digits?: number): string {
+  const options: Intl.NumberFormatOptions = digits === undefined ? {} : { minimumFractionDigits: digits, maximumFractionDigits: digits }
+  return cached(numberFormats, `${locale()}|n${digits ?? ''}`, (tag) => new Intl.NumberFormat(tag, options)).format(n)
+}
+
+/** A percentage given out of 100, as the reader's language writes it: "78%", "96.4%"; "78 %", "96,4 %" in German. */
+export function formatPercent(n: number, digits = 0): string {
+  return cached(numberFormats, `${locale()}|p${digits}`, (tag) => new Intl.NumberFormat(tag, { style: 'percent', minimumFractionDigits: digits, maximumFractionDigits: digits })).format(n / 100)
+}
+
+/**
+ * A time of day, from minutes since midnight, as the reader's language writes it. Always the 24-hour clock, as
+ * dispatch and logistics work by it, with the locale's separator ("09:05"; "09.05" in Finnish).
+ */
+export function formatTime(minutes: number): string {
+  // A day's minutes past the end roll over to the next day, as on a clock.
+  const at = new Date(Date.UTC(2000, 0, 1, 0, Math.floor(minutes)))
+  return cached(timeFormats, locale(), (tag) => new Intl.DateTimeFormat(tag, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'UTC' })).format(at)
 }

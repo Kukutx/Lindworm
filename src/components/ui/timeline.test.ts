@@ -37,9 +37,13 @@ describe('the dock timeline', () => {
     const bars = [...ctx.draw().matchAll(/<button[^>]*aria-label="(TRK-(\d+)) ·[^"]*"[^>]*>([\s\S]*?)<\/button>/g)]
     expect(bars.length).toBeGreaterThan(3)
     // Bare numbers read like years: "TRK-2051" where the bar has room (a container query on the bar), "2051" where not.
+    // A booked bar's id sits on a patch 4 px wider than its text, so it needs 4 px more: at 64 px it showed "TRK-20…".
+    const booked = bars.filter(([, , , inner]) => inner.includes('timeline-bar--booked'))
+    expect(booked.length).toBeGreaterThan(0)
     for (const [, id, number, inner] of bars) {
-      expect(inner).toContain(`<span class="hidden @min-[64px]:inline">${id}</span>`)
-      expect(inner).toContain(`<span class="@min-[64px]:hidden">${number}</span>`)
+      const room = inner.includes('timeline-bar--booked') ? 68 : 64
+      expect(inner).toContain(`<span class="hidden @min-[${room}px]:inline">${id}</span>`)
+      expect(inner).toContain(`<span class="@min-[${room}px]:hidden">${number}</span>`)
     }
   })
 
@@ -56,6 +60,21 @@ describe('the dock timeline', () => {
     const others = [...tags].filter(([id]) => id.startsWith('TRK-'))
     expect(others.length).toBeGreaterThan(0)
     for (const [id, tag] of others) expect(tag).toBe(id.slice(4))
+  })
+
+  it('draws a truck reversing in on its bay, as the counts call it docked, until its load is done', () => {
+    const { world, history, barsFor } = ctx
+    const truck = world.trucks.find((t) => t.phase === 'enroute')!
+    const dock = world.docks.find((d) => d.id === truck.dockId)!
+    const bars = () => barsFor(dock, world.clock).filter((b) => b.label === truck.id)
+    expect(bars().map((b) => b.kind)).toEqual(['booked'])
+    Object.assign(truck, { phase: 'docking', leg: 2, s: 0 })
+    history.recordHistory()
+    const [bar] = bars()
+    expect(bars()).toHaveLength(1)
+    expect(bar.kind).toBe('now')
+    expect(bar.ref).toEqual({ kind: 'truck', id: truck.id })
+    expect(bar.to - world.clock).toBeGreaterThan(truck.total * history.MINUTES_PER_PALLET)
   })
 
   it('says what the fills mean, unless the panel shows the key itself', () => {

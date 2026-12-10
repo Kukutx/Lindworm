@@ -567,7 +567,7 @@ Every field is optional:
 | `embedOrigins` | string array | Origins allowed to drive the view from a frame, added to those in `VITE_EMBED_ORIGINS` |
 | `quality` | `auto`, `high`, `medium`, `low` | Rendering tier. `auto`, the default, adapts to the device; a tier name pins it. `?quality=` overrides it for one page load. See [PERFORMANCE.md](PERFORMANCE.md) |
 | `catalog` | `{ carriers: { id: {...} }, products: { key: {...} } }` | Carriers and products of the deployment's own, beside the built-in ones |
-| `languages` | `{ code: { label?, locale?, messages? } }` | Languages beyond English and Chinese |
+| `languages` | `{ code: { label?, locale?, messages? } }` | Languages beyond English and Chinese. `locale` also decides how numbers and times are written (`7.200 kg` for `de-DE`) |
 | `messages` | `{ code: { "English string": "replacement" } }` | Rewording for a language that exists |
 | `alerts` | `{ name: number }` | Thresholds of the built-in alert rules |
 | `extensions` | array of URLs | ES modules loaded at start-up, each default-exporting an extension function. See [EXTENDING.md](EXTENDING.md#loading-a-script) |

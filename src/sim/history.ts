@@ -38,7 +38,12 @@ export function resetHistory() {
   visits.clear()
 }
 
-const onBay = (dock: Dock): Truck | undefined => world.trucks.find((t) => t.dockId === dock.id && t.phase === 'working')
+/** At work on the bay, or pulling up to it and reversing in: docked, as every count calls it. */
+const onBay = (dock: Dock): Truck | undefined => world.trucks.find((t) => t.dockId === dock.id && (t.phase === 'working' || t.phase === 'docking'))
+
+/** Minutes until a truck on its bay leaves it: the rest of its way in, if it is still docking, and of its work. */
+export const minutesOnBay = (truck: Truck, minutesLeft: (t: Truck) => number) =>
+  truck.phase === 'docking' ? minutesLeft(truck) + (truck.total - truck.done) * MINUTES_PER_PALLET : Math.max(1, minutesLeft(truck))
 
 /** Call every frame (it is a handful of comparisons): opens, updates and closes visits. */
 export function recordHistory() {
@@ -107,10 +112,10 @@ export interface Booking {
   end: number
 }
 
-/** Trucks on their way to a bay, with when they are expected to occupy it. */
+/** Trucks on their way to a bay, on the road or at the gate, with when they are expected to occupy it. One docking is on it. */
 export function bookingsOf(dockId: string, minutesLeft: (t: Truck) => number): Booking[] {
   return world.trucks
-    .filter((t) => t.dockId === dockId && (t.phase === 'enroute' || t.phase === 'gate' || t.phase === 'docking'))
+    .filter((t) => t.dockId === dockId && (t.phase === 'enroute' || t.phase === 'gate'))
     .map((truck) => {
       const start = world.clock + minutesLeft(truck)
       return { truck, start, end: start + truck.total * MINUTES_PER_PALLET }

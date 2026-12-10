@@ -8,7 +8,7 @@ import { usePopover } from '../../hooks/usePopover'
 import { languages, t, type Lang } from '../../i18n'
 import { searchWorld, type Hit } from '../../sim/search'
 import { totalOf } from '../../sim/trend'
-import { siteLine, siteOf, siteStats, trucksLine } from '../../sim/view'
+import { fmtPct, siteLine, siteOf, siteStats, trucksLine } from '../../sim/view'
 import { useLang, useStore, useTick } from '../../store/useStore'
 import type { EntityKind, SiteId } from '../../types'
 import { Avatar, Logo } from './icons'
@@ -297,7 +297,7 @@ function SiteSelector({ phone = false }: { phone?: boolean }) {
                   <span className="min-w-0 flex-1 leading-tight">
                     <span className="flex items-baseline justify-between">
                       <span className="truncate text-[12.5px] font-semibold text-ink">{s.site.name}</span>
-                      <span className="tnum text-[11.5px] font-semibold text-ink">{s.pct}%</span>
+                      <span className="tnum text-[11.5px] font-semibold text-ink">{fmtPct(s.pct)}</span>
                     </span>
                     <span className="mt-[5px] flex items-center gap-2">
                       <Bar value={s.pct / 100} className="w-[58px]" />

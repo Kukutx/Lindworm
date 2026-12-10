@@ -4,7 +4,7 @@ import { useRef } from 'react'
 import { CARRIERS } from '../../data/catalog'
 import { SITE_ORDER } from '../../data/sites'
 import { t } from '../../i18n'
-import { dockTruck, fmtClock, primaryTruck, truckMinutesLeft, truckProgress, truckStatus } from '../../sim/view'
+import { dockTruck, fmtTime, primaryTruck, truckMinutesLeft, truckProgress, truckStatus } from '../../sim/view'
 import { findDock, findForklift, findTruck, world } from '../../sim/world'
 import { useRoomAbove } from '../../hooks/useRoomAbove'
 import { useStore, useTick } from '../../store/useStore'
@@ -26,8 +26,8 @@ function stepsFor(tr: Truck): Step[] {
   const s = world.shipments[tr.shipmentId]
   const now = world.clock
   const left = truckMinutesLeft(tr)
-  const at = (m: number) => fmtClock(m)
-  const eta = (m: number) => t('ETA {time}', { time: fmtClock(m) })
+  const at = (m: number) => fmtTime(m)
+  const eta = (m: number) => t('ETA {time}', { time: fmtTime(m) })
   const count = { a: tr.done, b: tr.total }
   const base: Step[] = [
     { icon: FileText, label: t('Order Confirmed'), time: at(s?.confirmedAt ?? now - 170), state: 'done' },
