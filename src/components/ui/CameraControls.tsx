@@ -233,9 +233,16 @@ function DeskControls() {
   let left = shown
 
   return (
-    // The column ends above the operations panel; what does not fit goes into a menu at its foot,
-    // which opens over the panels beside it.
-    <div ref={place} className="pointer-events-none absolute top-[79px] right-[373px] bottom-[max(var(--ops-room,16px),var(--tracker-room,16px))] z-20 w-[37px] touch:w-[50px]">
+    // Beside the card, 10 px from it; without one, at the edge where the card would be, over the operations
+    // panel. The column ends above that panel; what does not fit goes into a menu at its foot, which opens over
+    // the panels beside it.
+    <div
+      ref={place}
+      className={cx(
+        'pointer-events-none absolute top-[79px] bottom-[max(var(--ops-room,16px),var(--tracker-room,16px))] z-20 w-[37px] touch:w-[50px]',
+        has('detail') ? 'right-[373px]' : 'right-[26px]',
+      )}
+    >
       <motion.div
         initial={{ opacity: 0, x: 10 }}
         animate={{ opacity: 1, x: 0 }}

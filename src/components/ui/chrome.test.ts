@@ -292,3 +292,22 @@ describe('the phone camera controls', () => {
     expect(phoneToolsFit(PHONE_TOOLS.row - 1)).toBe('none')
   })
 })
+
+describe('the desktop camera controls', () => {
+  it('stand beside the card, and without one at the edge where it would be, over the operations panel', async () => {
+    const { draw } = await fresh()
+    const { CameraControls } = await import('./CameraControls')
+    const { config, resolveConfig } = await import('../../app/config')
+    const column = () => draw(CameraControls).match(/^<div class="([^"]*)"/)![1].split(' ')
+    // The card is 26 px in from the right and 337 wide (DetailPanel); the operations panel 26 px in too (OpsPanel).
+    expect(column()).toContain('right-[373px]')
+    const was = { ...config.features }
+    try {
+      Object.assign(config.features, resolveConfig({}, {}, '?features=-detail').features)
+      expect(column()).toContain('right-[26px]')
+      expect(column()).not.toContain('right-[373px]')
+    } finally {
+      Object.assign(config.features, was)
+    }
+  })
+})
