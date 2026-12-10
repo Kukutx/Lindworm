@@ -8,8 +8,8 @@ import { defineConfig, devices, type Project } from '@playwright/test'
  * WebKit, on a desktop and on a phone, one browser at a time (see CONTRIBUTING.md).
  */
 
-// The machine may be shared: the runner, the server it starts and the browsers run below normal priority
-// (child processes inherit it).
+// The machine may be shared: the runner and the server it starts run below normal priority, and the browsers start
+// so (child processes inherit it), though on Windows Chrome and Firefox may set their page processes back to normal.
 try {
   os.setPriority(os.constants.priority.PRIORITY_BELOW_NORMAL)
 } catch {

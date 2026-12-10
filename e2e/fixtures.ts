@@ -1,6 +1,5 @@
 import { inflateSync } from 'node:zlib'
 import { test as base, expect, type Locator, type Page, type TestInfo } from '@playwright/test'
-import { keepBrowsersLow } from './priority'
 
 /**
  * Console messages and page errors that are known and harmless. Every other console error or warning, uncaught
@@ -31,18 +30,7 @@ const unwrap = (text: string) => /^\[JavaScript (?:Warning|Error): "([\s\S]*?)"(
 
 export const isPhone = (info: TestInfo) => info.project.name.endsWith('-phone')
 
-export const test = base.extend<{ problems: string[] }, { keepLow: void }>({
-  // The browsers stay below normal priority, as the runner is (playwright.config.ts).
-  keepLow: [
-    // Playwright reads a fixture's dependencies from this pattern, so an empty one says it has none.
-    // oxlint-disable-next-line no-empty-pattern
-    async ({}, use) => {
-      const stop = keepBrowsersLow(process.pid)
-      await use()
-      stop()
-    },
-    { scope: 'worker', auto: true },
-  ],
+export const test = base.extend<{ problems: string[] }>({
   // Collects what goes wrong in the page while the test runs, and fails the test with it at the end.
   problems: [
     async ({ page, browserName }, use, info) => {
