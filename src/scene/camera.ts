@@ -2,6 +2,7 @@ import { has } from '../app/config'
 import { CONTROLS_BELOW, KPI_COLUMN_BELOW, PHONE_CONTROLS_WIDE, PHONE_PEEK, PHONE_SHEET, TOP_BAR, inPhoneLayout, phoneLift, phoneTop, uiScale } from '../app/layout'
 import { SITES, SITE_ORDER, TRUCK } from '../data/sites'
 import type { EntityRef, SiteId } from '../types'
+import { declutter } from './declutter'
 import { HALLS, type HallSpec } from './interior/plan'
 
 /** Isometric rig constants. Elevation is fixed so the scene can never flip. */
@@ -119,13 +120,37 @@ export function overviewFrame(sites: readonly { origin: readonly number[]; label
   const ui = uiScale(w, undefined, h)
   const box = deskBox()
   const { across, down } = alongScreen(names, HOME_AZIMUTH)
-  // A site's card stands over its anchor, centred, some 160 px wide and 63 px tall with its tail (index.css).
-  const [cw, ch] = [160 * ui, 63 * ui]
-  const px = Math.max(ZOOM_MIN * fs, Math.min(Math.min(w / 400, (h * 0.74) / 250), (box.right - box.left - cw) / span(across), (box.bottom - box.top - ch) / span(down)))
   const centre = alongScreen([[OVERVIEW.x, OVERVIEW.z, 0]], HOME_AZIMUTH)
-  const at = (v: number, c: number, size: number) => size / 2 + (v - c) * px
-  const dx = into(at(Math.min(...across), centre.across[0], w) - cw / 2, at(Math.max(...across), centre.across[0], w) + cw / 2, box.left, box.right)
-  const dy = into(at(Math.min(...down), centre.down[0], h) - ch, at(Math.max(...down), centre.down[0], h), box.top, box.bottom)
+  // A site's card stands 8 px over its anchor, centred, some 160 px wide and 55 px tall (index.css), and is
+  // lifted clear of the cards below it (declutter, as Overlays does): the extent of them all, at a zoom.
+  const [cw, ch] = [160 * ui, 55 * ui]
+  const extent = (px: number) => {
+    const at = (v: number, c: number, size: number) => size / 2 + (v - c) * px
+    const cards: Box[] = across.map((a, i) => {
+      const [x, y] = [at(a, centre.across[0], w), at(down[i], centre.down[0], h) - 8 * ui]
+      return { left: x - cw / 2, right: x + cw / 2, top: y - ch, bottom: y }
+    })
+    const lifts = declutter(cards)
+    return {
+      left: Math.min(...cards.map((c) => c.left)),
+      right: Math.max(...cards.map((c) => c.right)),
+      top: Math.min(...cards.map((c, i) => c.top - lifts[i])),
+      bottom: Math.max(...cards.map((c) => c.bottom)) + 8 * ui,
+    }
+  }
+  // The view as set, zoomed out only as far as the cards need to fit beside the panels; a few tries, since
+  // cards drawn closer together are lifted further.
+  let px = Math.min(w / 400, (h * 0.74) / 250)
+  for (let i = 0; i < 6; i++) {
+    const e = extent(px)
+    const fit = Math.min(1, (box.right - box.left) / (e.right - e.left), (box.bottom - box.top) / (e.bottom - e.top))
+    if (fit >= 1 || px <= ZOOM_MIN * fs) break
+    px = Math.max(ZOOM_MIN * fs, px * fit * 0.995)
+  }
+  // Then moved only as far as brings them clear of the panels.
+  const e = extent(px)
+  const dx = into(e.left, e.right, box.left, box.right)
+  const dy = into(e.top, e.bottom, box.top, box.bottom)
   const move = onGround(-dx / px, -dy / px, HOME_AZIMUTH)
   return { x: OVERVIEW.x + move.x, z: OVERVIEW.z + move.z, zoom: px / fs, az: HOME_AZIMUTH }
 }

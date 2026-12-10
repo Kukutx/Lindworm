@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PHONE_CONTROLS_WIDE, PHONE_PEEK, PHONE_TOP, phoneLift, uiScale } from '../app/layout'
 import { ELEVATION, NO_HOLD, cam, deskHold, frameScale, holdAt, holdInHall, panBy, sheetHold, siteInView } from './camera'
+import { declutter } from './declutter'
 
 describe('centring a selection where the panels leave room', () => {
   afterEach(() => vi.unstubAllGlobals())
@@ -356,15 +357,20 @@ describe('the network view beside the panels', () => {
       vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
       const f = overviewFrame(sites)
       const ui = uiScale(w, false, h)
-      for (const s of sites) {
+      // Each card, some 160 px wide and 55 px tall, 8 px over its anchor, lifted clear of those below it as drawn.
+      const cards = sites.map((s) => {
         const [sx, sy] = onScreen(f, [s.origin[0] + s.labelAt[0], s.origin[1] + s.labelAt[2], s.labelAt[1]], w, h)
-        const where = `${s.id} at ${w}x${h}`
-        // Its card, some 160 px wide and 63 px tall over the anchor: below the KPI cards (146 px), above the
-        // tracker (147 px up) and left of the column of the camera controls and the card (410 px in).
-        expect(sy - 63 * ui, where).toBeGreaterThanOrEqual(154 * ui - 1e-6)
-        expect(sy, where).toBeLessThanOrEqual(h - 155 * ui + 1e-6)
-        expect(sx + 80 * ui, where).toBeLessThanOrEqual(w - 410 * ui + 1e-6)
-      }
+        return { id: s.id, left: sx - 80 * ui, right: sx + 80 * ui, top: sy - 63 * ui, bottom: sy - 8 * ui }
+      })
+      const lifts = declutter(cards)
+      cards.forEach((c, i) => {
+        const where = `${c.id} at ${w}x${h}`
+        // Below the KPI cards (146 px), above the tracker (147 px up) and left of the column of the camera
+        // controls and the card (410 px in).
+        expect(c.top - lifts[i], where).toBeGreaterThanOrEqual(154 * ui - 1e-6)
+        expect(c.bottom + 8 * ui, where).toBeLessThanOrEqual(h - 155 * ui + 1e-6)
+        expect(c.right, where).toBeLessThanOrEqual(w - 410 * ui + 1e-6)
+      })
     }
   })
 
