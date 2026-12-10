@@ -100,5 +100,12 @@ describe('on a phone', () => {
     expect(html).toContain('>Inside<')
     expect(html).toContain(`>${world.sites['WH-01'].name}<`)
     expect(html).toContain('bottom:98px')
+    // The site's card in the sheet does not offer it a second time; outside, it offers the way in.
+    const { SiteDetail } = await import('../warehouse/details')
+    const card = draw(SiteDetail, { id: 'WH-01' as const })
+    expect(card).toContain(`>${world.sites['WH-01'].name}<`)
+    expect(card).not.toContain('Back to the yard')
+    show({ inside: null })
+    expect(draw(SiteDetail, { id: 'WH-01' as const })).toContain('Step inside')
   })
 })

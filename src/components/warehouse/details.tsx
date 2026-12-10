@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { CARRIERS, PRODUCTS } from '../../data/catalog'
 import { SITES, SITE_ORDER } from '../../data/sites'
 import { has } from '../../app/config'
+import { usePhone } from '../../hooks/usePhone'
 import { t } from '../../i18n'
 import type { CommandResult } from '../../protocol/contract'
 import type { ThumbKey } from '../../scene/thumbnails'
@@ -167,7 +168,10 @@ function EnterButton({ id }: { id: SiteId }) {
   const inside = useStore((s) => s.inside)
   const enter = useStore((s) => s.enterSite)
   const exit = useStore((s) => s.exitSite)
+  const phone = usePhone()
   const here = inside === id
+  // On a phone the banner above the sheet is the way out, always in view; the card does not repeat it.
+  if (here && phone) return null
   return (
     <div className="card-foot pt-[9px] phone:pt-[12px]">
       <button
