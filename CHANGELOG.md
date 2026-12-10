@@ -72,9 +72,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - On tablets, landscape phones and laptops narrower than 1440 px the whole desktop was scaled down, with
   text of 5–8 px; text now stays at its own size (9 px and up) at every width.
-- A window wider than 1440 px and not much taller than 560 px scaled the desktop up by its width alone, so far
+- A window wider than 1440 px and up to about 640 px tall scaled the desktop up by its width alone, so far
   that the camera controls covered the operations panel; it now scales up only as far as its height leaves
   the panels room.
+- Without the top bar (the compact preset, or `features=-topbar`), on a window wider than 1440 px the panels
+  moved up by more than the bar's height: they sat too high, and above about 1960 px wide their tops were cut
+  off at the window's edge.
+- Inside a building on a desktop window narrower than about 800 px, the banner with the way back to the yard
+  was hidden. It shows, ending beside the operations panel (or the camera controls without one), and reads
+  "Northgate DC · Inside", so where it is cut short the site's name is the last to go.
 - The dock timeline: a bar shows its truck's number instead of an id cut mid-letter (the whole id where it
   is not a prefix and a number, or where two trucks on a bay share one; the full id is in its tooltip and
   read out by screen readers), and a bar too short for a few letters shows none; a key below the chart, in

@@ -126,7 +126,7 @@ export const zh: Record<string, string> = {
   'Back to the yard (I)': '返回场区（I）',
   'Step inside': '进入仓库',
   'Back to the yard': '返回场区',
-  'Inside · {site}': '室内 · {site}',
+  '{site} · Inside': '{site} · 室内',
   'Tour every site (T)': '自动巡视各站点（T）',
   'Stop the tour (T)': '停止巡视（T）',
   'Save a screenshot': '保存截图',

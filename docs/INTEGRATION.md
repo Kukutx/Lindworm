@@ -648,7 +648,7 @@ The size of the frame picks the layout. A frame narrower than 760 px, or than 10
 gets the phone layout: the selection opens in a sheet across the foot of the view. So does a frame too short
 for the panels the preset draws: with the whole interface, shorter than about 560 px below 1360 px wide and
 about 430 px wider; with `compact`, which has no KPI cards, operations panel or top bar, only a frame under
-about 150 px. Any other frame gets the desktop layout, with the selection in a card at the side. A frame
+about 210 px. Any other frame gets the desktop layout, with the selection in a card at the side. A frame
 wider than 1440 px scales the desktop up, to one and a half times at most, as far as its height leaves the
 panels room.
 

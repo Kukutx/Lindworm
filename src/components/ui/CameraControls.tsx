@@ -5,6 +5,7 @@ import { has } from '../../app/config'
 import { PHONE_PEEK, PHONE_SHEET } from '../../app/layout'
 import { useMakeWay, usePhone } from '../../hooks/usePhone'
 import { usePopover } from '../../hooks/usePopover'
+import { useUiScale } from '../../hooks/useUiScale'
 import { t } from '../../i18n'
 import { rotateBy, zoomBy } from '../../scene/camera'
 import { captureScene } from '../../scene/capture'
@@ -255,13 +256,20 @@ function MoreTools({ tools }: { tools: Tool[] }) {
   const { open, setOpen, close, root, trigger, panel, onBlur } = usePopover()
   const column = useRef<HTMLDivElement>(null)
   const [room, setRoom] = useState<number>()
-  const toggle = () => {
-    const top = column.current?.getBoundingClientRect().top
-    // In the layout's own px: the desktop is zoomed by --ui (App.tsx).
-    const zoom = Number(getComputedStyle(document.documentElement).getPropertyValue('--ui')) || 1
-    if (top !== undefined) setRoom((window.innerHeight - top) / zoom - 12)
-    setOpen((o) => !o)
-  }
+  // The desktop's zoom (App.tsx): the room is in the layout's own px.
+  const scale = useUiScale()
+  // Measured as it opens, before it is drawn, and again as the window's height changes (the popover stays
+  // open for that); a change that also changes the scale is measured once more when the new scale is drawn.
+  useLayoutEffect(() => {
+    if (!open) return
+    const measure = () => {
+      const top = column.current?.getBoundingClientRect().top
+      if (top !== undefined) setRoom((window.innerHeight - top) / scale - 12)
+    }
+    measure()
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [open, scale])
   return (
     <div ref={root} onBlur={onBlur}>
       <button
@@ -270,7 +278,7 @@ function MoreTools({ tools }: { tools: Tool[] }) {
         aria-label={t('More tools')}
         aria-expanded={open}
         aria-controls="more-tools"
-        onClick={toggle}
+        onClick={() => setOpen((o) => !o)}
         className={cx('grid h-[31px] w-full place-items-center rounded-[9px] hover:bg-seg active:bg-track', open ? 'bg-seg text-brand-ink' : 'text-ink')}
       >
         <Ellipsis size={16} strokeWidth={2.1} />

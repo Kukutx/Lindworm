@@ -3,8 +3,10 @@ import camera from '../components/ui/CameraControls.tsx?raw'
 import banner from '../components/ui/InsideBanner.tsx?raw'
 import kpis from '../components/ui/KpiCards.tsx?raw'
 import ops from '../components/ui/OpsPanel.tsx?raw'
+import tracker from '../components/ui/ShipmentTracker.tsx?raw'
+import topBar from '../components/ui/TopBar.tsx?raw'
 import { resolveConfig, type Feature } from './config'
-import { CONTROLS_BELOW, KPI_COLUMN_BELOW, OPS_ON_TRACKER_BELOW, PHONE_SHEET, PHONE_TOP, PHONE_TOP_SHORT, STRIP_BELOW, TOP_BAR, desktopRoom, inPhoneLayout, isPhoneLayout, mediaQuery, phoneLift, phoneQuery, uiScale } from './layout'
+import { CONTROLS_BELOW, KPI_COLUMN_BELOW, OPS_ON_TRACKER_BELOW, PHONE_SHEET, PHONE_TOP, PHONE_TOP_SHORT, STRIP_BELOW, TOP_BAR, TRACKER_UNDER_BELOW, desktopRoom, inPhoneLayout, isPhoneLayout, mediaQuery, phoneLift, phoneQuery, uiScale } from './layout'
 
 /** What a preset draws. */
 const drawn = (search: string) => {
@@ -79,12 +81,20 @@ describe('the two layouts', () => {
     expect(desktopRoom(KPI_COLUMN_BELOW - 1, noOps)).toBe(300 + 8 + 38 + 157)
     expect(desktopRoom(KPI_COLUMN_BELOW, noOps)).toBe(146 + 8 + 38 + 157)
     expect(phoneQuery(noOps)).toBe('(max-width: 759.98px), (pointer: coarse) and (max-width: 1023.98px), (max-width: 1119.98px) and (max-height: 502.98px), (max-height: 348.98px)')
-    // The compact preset (a panel inside another product) has neither, nor the top bar: a small embed
-    // keeps the desktop's card at the side of the scene.
-    expect(desktopRoom(1200, compact)).toBe(79 + 109 + 16 - TOP_BAR)
+    // Without either, the tracker: under the camera controls where it reaches under them, and below the
+    // top bar with the hall's banner on it anywhere.
+    const tracking = drawn('?features=-operations,-kpi')
+    expect(desktopRoom(TRACKER_UNDER_BELOW - 1, tracking)).toBe(79 + 109 + 12 + 121 + 26)
+    expect(desktopRoom(TRACKER_UNDER_BELOW, tracking)).toBe(64 + 8 + 38 + 157)
+    expect(phoneQuery(tracking)).toBe('(max-width: 759.98px), (pointer: coarse) and (max-width: 1023.98px), (max-width: 1312.98px) and (max-height: 346.98px), (max-height: 266.98px)')
+    // The compact preset (a panel inside another product) has none of them, nor the top bar: a small
+    // embed keeps the desktop's card at the side of the scene, and inside a hall its banner below the top.
+    expect(desktopRoom(1200, compact)).toBe(64 + 8 + 38 + 157 - TOP_BAR)
     expect(isPhoneLayout(1200, false, 480, compact)).toBe(false)
     expect(isPhoneLayout(1200, false, 480)).toBe(true)
-    expect(phoneQuery(compact)).toBe('(max-width: 759.98px), (pointer: coarse) and (max-width: 1023.98px), (max-height: 145.98px)')
+    expect(phoneQuery(compact)).toBe('(max-width: 759.98px), (pointer: coarse) and (max-width: 1023.98px), (max-height: 208.98px)')
+    // Without the hall either, only the camera controls and the card's head.
+    expect(desktopRoom(1200, drawn('?ui=compact&features=-interior'))).toBe(79 + 109 + 16 - TOP_BAR)
     // Narrow is narrow whatever is drawn.
     expect(isPhoneLayout(700, false, 900, compact)).toBe(true)
   })
@@ -96,6 +106,13 @@ describe('the two layouts', () => {
     expect(ops).toContain(`@max-[${OPS_ON_TRACKER_BELOW}px]:bottom-[157px]`)
     expect(ops).toContain(' bottom-[26px] ')
     expect(ops).toContain('max-h-[128px]')
+    expect(tracker).toContain('const RIGHT_COLUMN = 410')
+    expect(tracker).toMatch(/bottom-\[26px\] left-\[31px\] .*h-\[121px\] w-\[860px\]/)
+    expect(topBar).toMatch(/<header className="[^"]* h-16 /)
+    // The banner keeps clear of the right-hand column at its height: 31 px in, and 8 px short of the
+    // operations panel where it is drawn (430 px wide, 26 px from the edge), else of the camera controls.
+    expect(ops).toContain(' right-[26px] bottom-[26px] z-10 w-[430px] ')
+    expect(banner).toContain(`has('operations') ? 'max-w-[calc(100%-${31 + 430 + 26 + 8}px)]' : 'max-w-[calc(100%-${31 + 410 + 8}px)]'`)
     expect(camera).toContain('top-[79px]')
   })
 

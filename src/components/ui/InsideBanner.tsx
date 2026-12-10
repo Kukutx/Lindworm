@@ -1,14 +1,18 @@
 import { motion } from 'framer-motion'
 import { ArrowLeft } from 'lucide-react'
+import { has } from '../../app/config'
 import { PHONE_PEEK, PHONE_SHEET } from '../../app/layout'
 import { SITES } from '../../data/sites'
 import { usePhone } from '../../hooks/usePhone'
 import { t } from '../../i18n'
 import { useLang, useStore } from '../../store/useStore'
+import { cx } from './cx'
 
 /**
  * Says where you are while inside a building, and takes you back out. On a
- * phone it sits above the bottom sheet, beside the camera controls.
+ * phone it sits above the bottom sheet, beside the camera controls; on a narrow
+ * desktop it gives way to the operations panel beside it, or to the right-hand
+ * column without one (layout.test.ts): "· Inside" first, the site's name last.
  */
 export function InsideBanner() {
   useLang()
@@ -23,7 +27,10 @@ export function InsideBanner() {
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-      className="card pointer-events-auto absolute bottom-[157px] left-[31px] z-10 flex h-[38px] items-center gap-[9px] !rounded-[12px] pr-[13px] pl-[5px] phone:h-[52px] phone:max-w-[calc(100%-72px)] phone:!rounded-[14px] phone:pl-[4px] phone:transition-[bottom] phone:duration-300"
+      className={cx(
+        'card pointer-events-auto absolute bottom-[157px] left-[31px] z-10 flex h-[38px] items-center gap-[9px] !rounded-[12px] pr-[13px] pl-[5px] phone:h-[52px] phone:max-w-[calc(100%-72px)] phone:!rounded-[14px] phone:pl-[4px] phone:transition-[bottom] phone:duration-300',
+        has('operations') ? 'max-w-[calc(100%-495px)]' : 'max-w-[calc(100%-449px)]',
+      )}
       style={phone ? { left: 8, bottom: sheet ? `calc(${PHONE_SHEET * 100}% + 10px)` : PHONE_PEEK + 10 } : undefined}
     >
       <button className="flex h-[28px] shrink-0 items-center gap-[6px] rounded-[8px] bg-brand px-[10px] text-[11.5px] font-semibold text-white transition-colors hover:bg-brand-600 phone:h-[44px] phone:rounded-[11px] phone:px-[12px] phone:text-[12.5px]" onClick={exit}>
@@ -41,7 +48,7 @@ export function InsideBanner() {
           <span className="grid h-[20px] shrink-0 place-items-center rounded-[6px] px-[6px] text-[9.5px] font-bold text-white" style={{ background: site.accent }}>
             {site.id}
           </span>
-          <span className="truncate text-[12px] font-semibold text-ink">{t('Inside · {site}', { site: site.name })}</span>
+          <span className="truncate text-[12px] font-semibold text-ink">{t('{site} · Inside', { site: site.name })}</span>
         </>
       )}
     </motion.div>
