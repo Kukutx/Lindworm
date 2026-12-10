@@ -41,7 +41,7 @@ installed), Firefox and WebKit, each at 1440 x 900 and as a 390 x 844 touch phon
 computer stays usable: the runner and the server run below normal priority, and the browsers start so (on Windows,
 Chrome and Firefox may set their page processes back to normal). It takes about five minutes, more while the
 computer is busy, and ends with a line per browser and screen. It uses the default settings: your own
-`public/waretrack.config.json` is left out.
+`public/waretrack.config.json`, `.env` files and `VITE_*` variables are left out.
 
 - A test fails on an uncaught error, a console error or warning, or a failed request. Messages that are known
   and harmless are listed, each with its reason, in `ALLOWED_MESSAGES` in `e2e/fixtures.ts`.

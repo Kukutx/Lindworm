@@ -61,9 +61,10 @@ export default defineConfig({
     { name: `${name}-desktop`, use: { ...browser, ...desktop } },
     { name: `${name}-phone`, use: { ...browser, ...phone(name === 'firefox') } },
   ]),
-  // Built from the working tree into a folder of its own, served, and stopped when the run ends, failed or not.
+  // Built from the working tree into a folder of its own, with the default settings (e2e/serve.mjs), served, and
+  // stopped when the run ends, failed or not.
   webServer: {
-    command: `npx vite build --outDir ${out} --emptyOutDir --logLevel warn && npx vite preview --outDir ${out} --host 127.0.0.1 --port ${port} --strictPort`,
+    command: `node e2e/serve.mjs ${out} ${port}`,
     url: `http://127.0.0.1:${port}/`,
     reuseExistingServer: false,
     timeout: 120_000,
