@@ -5,6 +5,11 @@ dist-api
 dist-mcp
 coverage
 
+# The browser check's build and results (npm run check:browsers).
+dist-browsers
+test-results
+playwright-report
+
 # Not needed to build.
 .git
 .gitattributes
