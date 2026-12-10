@@ -110,8 +110,9 @@ describe('the two layouts', () => {
     expect(tracker).toMatch(/bottom-\[26px\] left-\[31px\] .*h-\[121px\] w-\[860px\]/)
     expect(topBar).toMatch(/<header className="[^"]* h-16 /)
     // The banner keeps clear of the right-hand column at its height: 31 px in, and 8 px short of the
-    // operations panel (430 px wide, 26 px from the edge) and the camera controls (410 px).
-    expect(banner).toContain('max-w-[calc(100%-495px)]')
+    // operations panel where it is drawn (430 px wide, 26 px from the edge), else of the camera controls.
+    expect(ops).toContain(' right-[26px] bottom-[26px] z-10 w-[430px] ')
+    expect(banner).toContain(`has('operations') ? 'max-w-[calc(100%-${31 + 430 + 26 + 8}px)]' : 'max-w-[calc(100%-${31 + 410 + 8}px)]'`)
     expect(camera).toContain('top-[79px]')
   })
 
