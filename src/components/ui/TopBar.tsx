@@ -35,17 +35,18 @@ export function TopBar() {
         <LangToggle />
         <ThemeToggle />
         {has('notifications') && <Notifications />}
-        {/* Narrower than 1100 px, the language, the theme and who is signed in move into a menu, as on a phone. */}
-        <div className="ml-[6px] hidden @max-[1100px]:block">
+        {/* Narrower than 1240 px, the clock's speed, the language, the theme and who is signed in move into a menu, as on a phone. */}
+        <div className="ml-[6px] hidden @max-[1240px]:block">
           <MoreMenu desk />
         </div>
         {has('account') && config.user && (
           <>
-            <span className="mx-[14px] h-7 w-px bg-line @max-[1100px]:hidden" />
+            <span className="mx-[14px] h-7 w-px bg-line @max-[1240px]:hidden" />
             {/* Who is signed in, shown, not a menu: there is nothing behind it to open. */}
-            <div className="flex items-center gap-[10px] py-1 pr-1 pl-1 @max-[1100px]:hidden">
+            <div className="flex items-center gap-[10px] py-1 pr-1 pl-1 @max-[1240px]:hidden" title={config.user.name}>
               <Avatar size={36} />
-              <span className="w-[118px] leading-tight @max-[1339px]:hidden">
+              {/* Without room for it, the name is still read out, and shown on pointing at the picture. */}
+              <span className="w-[118px] leading-tight @max-[1440px]:sr-only">
                 <span className="block truncate text-[13px] font-semibold text-ink">{config.user.name}</span>
                 {/* The built-in role is ours to translate; a deployment's own is shown as given. */}
                 {config.user.role && <span className="block truncate text-[11px] text-mute">{config.user.role === 'Operations Manager' ? t('Operations Manager') : config.user.role}</span>}
@@ -135,7 +136,7 @@ function LangToggle() {
   // Every language the deployment has, built in or added.
   const options = languages().map((l): [Lang, string] => [l.code, l.label])
   return (
-    <div className="ml-[10px] flex h-[28px] items-center rounded-full bg-seg p-[2px] @max-[1100px]:hidden" role="group" aria-label={t('Language')}>
+    <div className="ml-[10px] flex h-[28px] items-center rounded-full bg-seg p-[2px] @max-[1240px]:hidden" role="group" aria-label={t('Language')}>
       {options.map(([code, label]) => (
         <button
           key={code}
@@ -156,7 +157,7 @@ function ThemeToggle() {
   const dark = theme === 'dark'
   const title = dark ? t('Switch to the light theme') : t('Switch to the dark theme')
   return (
-    <button className="ml-[8px] grid h-8 w-8 place-items-center rounded-lg text-ink-2 hover:bg-tile @max-[1100px]:hidden" title={title} aria-label={title} onClick={() => setTheme(dark ? 'light' : 'dark')}>
+    <button className="ml-[8px] grid h-8 w-8 place-items-center rounded-lg text-ink-2 hover:bg-tile @max-[1240px]:hidden" title={title} aria-label={title} onClick={() => setTheme(dark ? 'light' : 'dark')}>
       {dark ? <Sun size={17} strokeWidth={1.9} /> : <Moon size={17} strokeWidth={1.9} />}
     </button>
   )
@@ -421,7 +422,7 @@ function GlobalSearch({ phone = false, onClose }: { phone?: boolean; onClose?: (
 }
 
 /** The rows under the search box, or a line saying nothing matched. */
-export function SearchResults({ q, hits, cursor, onChoose, onCursor }: { q: string; hits: Hit[]; cursor: number; onChoose: (hit: Hit) => void; onCursor: (i: number) => void }) {
+export function SearchResults({ q, hits, cursor, onChoose, onCursor }: { q: string; hits: Hit[]; cursor: number; onChoose: (hit: Hit, keyboard?: boolean) => void; onCursor: (i: number) => void }) {
   if (!hits.length) {
     return (
       <li role="status" className="flex h-[34px] items-center px-[9px] text-[11.5px] text-mute phone:h-[44px] phone:text-[12.5px]">
@@ -439,7 +440,7 @@ export function SearchResults({ q, hits, cursor, onChoose, onCursor }: { q: stri
         }}
         // Reached with Tab, Enter or Space opens it too (a pointer's click was handled on the way down).
         onClick={(e) => {
-          if (e.detail === 0) onChoose(h)
+          if (e.detail === 0) onChoose(h, true)
         }}
         onPointerEnter={() => onCursor(i)}
       >

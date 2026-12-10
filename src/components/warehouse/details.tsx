@@ -94,12 +94,12 @@ function Meter({ value, tone, children }: { value: number; tone: 'blue' | 'green
   )
 }
 
-/** Row of operator actions at the foot of a card. */
+/** Row of operator actions at the foot of a card; it stays in view while the card scrolls (`card-foot`). */
 function Actions({ children, hint }: { children: ReactNode; hint?: string }) {
   // A read-only view offers no actions at all, rather than buttons that refuse.
   if (!has('actions')) return null
   return (
-    <div className="flex items-center gap-[9px] pt-[9px] pb-[2px]">
+    <div className="card-foot flex items-center gap-[9px] pt-[9px]">
       {children}
       {hint && <span className="min-w-0 flex-1 truncate text-[10.5px] text-mute phone:text-[11.5px]">{hint}</span>}
     </div>
@@ -169,16 +169,18 @@ function EnterButton({ id }: { id: SiteId }) {
   const exit = useStore((s) => s.exitSite)
   const here = inside === id
   return (
-    <button
-      onClick={() => (here ? exit() : enter(id))}
-      className={cx(
-        'mt-[9px] flex h-[30px] w-full items-center justify-center gap-[7px] rounded-[9px] text-[11.5px] font-semibold transition-colors phone:mt-[12px] phone:h-[44px] phone:rounded-[11px] phone:text-[12.5px]',
-        here ? 'border border-line-2 bg-card text-ink hover:bg-tile' : 'bg-brand text-white hover:bg-brand-600',
-      )}
-    >
-      {here ? <LogOut size={13} strokeWidth={2.3} /> : <DoorOpen size={14} strokeWidth={2.2} />}
-      {here ? t('Back to the yard') : t('Step inside')}
-    </button>
+    <div className="card-foot pt-[9px] phone:pt-[12px]">
+      <button
+        onClick={() => (here ? exit() : enter(id))}
+        className={cx(
+          'flex h-[30px] w-full items-center justify-center gap-[7px] rounded-[9px] text-[11.5px] font-semibold transition-colors phone:h-[44px] phone:rounded-[11px] phone:text-[12.5px]',
+          here ? 'border border-line-2 bg-card text-ink hover:bg-tile' : 'bg-brand text-white hover:bg-brand-600',
+        )}
+      >
+        {here ? <LogOut size={13} strokeWidth={2.3} /> : <DoorOpen size={14} strokeWidth={2.2} />}
+        {here ? t('Back to the yard') : t('Step inside')}
+      </button>
+    </div>
   )
 }
 

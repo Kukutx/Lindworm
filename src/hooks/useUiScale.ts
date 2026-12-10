@@ -6,7 +6,7 @@ import { uiScale } from '../app/layout'
  * shrinks: narrower windows let the panels restack instead (see the container
  * queries on each panel). The phone layout is not scaled at all.
  */
-const measure = () => uiScale(window.innerWidth)
+const measure = () => uiScale(window.innerWidth, undefined, window.innerHeight)
 
 export function useUiScale() {
   const [scale, setScale] = useState(measure)

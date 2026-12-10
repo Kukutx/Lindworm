@@ -6,7 +6,7 @@ import { useStore } from '../../store/useStore'
 import type { Dock } from '../../types'
 import { textOn } from './contrast'
 import { cx } from './cx'
-import { barsFor, short, type Bar } from './timeline'
+import { barsFor, type Bar } from './timeline'
 
 /** Minutes shown either side of now. */
 const BACK = 70
@@ -35,93 +35,96 @@ export function DockTimeline({ docks, legend = true }: { docks: Dock[]; legend?:
   for (let m = Math.ceil(t0 / 30) * 30; m <= t0 + SPAN; m += 30) ticks.push(m)
 
   return (
-    <div className="relative shrink-0 pb-[2px]" style={{ paddingLeft: LABEL_W }}>
-      <div className="absolute inset-y-0 right-0" style={{ left: LABEL_W }}>
-        {ticks.map((m) => (
-          <span key={m} className="absolute inset-y-0 border-l border-line" style={{ left: pct(m) }} />
-        ))}
-        <span className="absolute inset-y-0 w-px bg-brand" style={{ left: pct(now) }} />
-      </div>
-      {/* The clock stays in view while the rows, their names too, scroll under it. */}
-      <div className="timeline-head sticky top-0 z-[3]" style={{ marginLeft: -LABEL_W, paddingLeft: LABEL_W }}>
-        <div className="relative h-[15px] phone:h-[18px]">
+    <>
+      <div className="relative shrink-0 pb-[2px]" style={{ paddingLeft: LABEL_W }}>
+        <div className="absolute inset-y-0 right-0" style={{ left: LABEL_W }}>
           {ticks.map((m) => (
-            // A half hour the "now" label would cover is left out.
-            <span
-              key={m}
-              className={cx('tnum absolute top-0 ml-[3px] text-[9px] leading-none text-mute phone:text-[10.5px]', Math.abs(m - now) < 14 && 'invisible', Math.abs(m - now) < 16 && 'phone:invisible')}
-              style={{ left: pct(m) }}
-            >
-              {fmtClock(m)}
-            </span>
+            <span key={m} className="absolute inset-y-0 border-l border-line" style={{ left: pct(m) }} />
           ))}
-          <span className="tnum absolute top-0 ml-[-14px] rounded-[4px] bg-brand px-[3px] py-[1.5px] text-[8.5px] leading-none font-bold text-white phone:ml-[-17px] phone:text-[10.5px]" style={{ left: pct(now) }}>
-            {fmtClock(now)}
-          </span>
+          <span className="absolute inset-y-0 w-px bg-brand" style={{ left: pct(now) }} />
         </div>
-      </div>
-
-      {docks.map((dock, i) => {
-        const on = selection?.kind === 'dock' && selection.id === dock.id
-        // Bays of several sites share labels, so each site's rows get its code above them.
-        const head = several && docks[i - 1]?.siteId !== dock.siteId
-        return (
-          <Fragment key={dock.id}>
-            {head && (
-              <div className="relative" style={{ height: HEAD_H }}>
-                <span className="tnum absolute bottom-0 text-[10px] font-semibold text-mute phone:text-[11px]" style={{ left: -LABEL_W }}>
-                  {dock.siteId}
-                </span>
-              </div>
-            )}
-            <div className="relative flex items-center border-b border-line last:border-b-0 phone:!h-[36px]" style={{ height: ROW_H }}>
-              <button
-                className={cx('tnum absolute truncate text-left text-[10.5px] font-bold phone:py-[8px] phone:text-[11.5px]', on ? 'text-brand-ink' : dock.closed ? 'text-mute line-through' : 'text-ink')}
-                style={{ left: -LABEL_W, width: LABEL_W - 4 }}
-                onClick={() => select({ kind: 'dock', id: dock.id })}
-                title={dock.closed ? t('Closed to new trucks') : dock.label}
+        {/* The clock stays in view while the rows, their names too, scroll under it. */}
+        <div className="timeline-head sticky top-0 z-[3]" style={{ marginLeft: -LABEL_W, paddingLeft: LABEL_W }}>
+          <div className="relative h-[15px] phone:h-[18px]">
+            {ticks.map((m) => (
+              // A half hour the "now" label would cover is left out.
+              <span
+                key={m}
+                className={cx('tnum absolute top-0 ml-[3px] text-[9px] leading-none text-mute phone:text-[10.5px]', Math.abs(m - now) < 14 && 'invisible', Math.abs(m - now) < 16 && 'phone:invisible')}
+                style={{ left: pct(m) }}
               >
-                {dock.label}
-              </button>
-              {barsFor(dock, now)
-                .filter((b) => b.to > t0 && b.from < t0 + SPAN)
-                .map((b) => {
-                  const chosen = selection?.kind === b.ref.kind && selection.id === b.ref.id && b.ref.kind === 'truck'
-                  return (
-                    <button
-                      key={b.key}
-                      title={b.title}
-                      aria-label={b.title}
-                      onClick={() => select(b.ref)}
-                      onPointerEnter={() => setHover(b.ref)}
-                      onPointerLeave={() => setHover(null)}
-                      className={cx(
-                        'timeline-bar @container absolute z-[1] h-[15px] overflow-hidden rounded-[4px] px-[4px] text-left text-[9px] leading-[15px] font-semibold whitespace-nowrap phone:h-[24px] phone:rounded-[5px] phone:text-[10.5px] phone:leading-[24px]',
-                        b.kind === 'past' && 'timeline-bar--past',
-                        b.kind === 'booked' && 'timeline-bar--booked',
-                        chosen && 'ring-2 ring-brand ring-offset-1 ring-offset-card',
-                      )}
-                      // Past visits are washed out and take the theme's text colour (see the stylesheet); on a carrier's own colour, white or dark, whichever reads.
-                      style={{ left: pct(b.from), width: width(b.from, b.to), minWidth: 3, '--bar': b.color, color: b.kind === 'past' ? undefined : textOn(b.color) } as React.CSSProperties}
-                    >
-                      {/* A booked visit is hatched; its id sits on a solid patch of the colour so the stripes do not run through it.
-                          A bar too short for a few letters shows none; its title still names it. */}
-                      <span className={cx('inline-block max-w-full truncate align-top @max-[34px]:hidden', b.kind === 'booked' && 'timeline-bar__tag')}>
-                        {short(b.label)}
-                      </span>
-                    </button>
-                  )
-                })}
-            </div>
-          </Fragment>
-        )
-      })}
+                {fmtClock(m)}
+              </span>
+            ))}
+            <span className="tnum absolute top-0 ml-[-14px] rounded-[4px] bg-brand px-[3px] py-[1.5px] text-[9px] leading-none font-bold text-white phone:ml-[-17px] phone:text-[10.5px]" style={{ left: pct(now) }}>
+              {fmtClock(now)}
+            </span>
+          </div>
+        </div>
+
+        {docks.map((dock, i) => {
+          const on = selection?.kind === 'dock' && selection.id === dock.id
+          // Bays of several sites share labels, so each site's rows get its code above them.
+          const head = several && docks[i - 1]?.siteId !== dock.siteId
+          return (
+            <Fragment key={dock.id}>
+              {head && (
+                <div className="relative" style={{ height: HEAD_H }}>
+                  <span className="tnum absolute bottom-0 text-[10px] font-semibold text-mute phone:text-[11px]" style={{ left: -LABEL_W }}>
+                    {dock.siteId}
+                  </span>
+                </div>
+              )}
+              <div className="relative flex items-center border-b border-line last:border-b-0 phone:!h-[36px]" style={{ height: ROW_H }}>
+                <button
+                  className={cx('tnum absolute truncate text-left text-[10.5px] font-bold phone:py-[8px] phone:text-[11.5px]', on ? 'text-brand-ink' : dock.closed ? 'text-mute line-through' : 'text-ink')}
+                  style={{ left: -LABEL_W, width: LABEL_W - 4 }}
+                  onClick={() => select({ kind: 'dock', id: dock.id })}
+                  title={dock.closed ? t('Closed to new trucks') : dock.label}
+                >
+                  {dock.label}
+                </button>
+                {barsFor(dock, now)
+                  .filter((b) => b.to > t0 && b.from < t0 + SPAN)
+                  .map((b) => {
+                    const chosen = selection?.kind === b.ref.kind && selection.id === b.ref.id && b.ref.kind === 'truck'
+                    return (
+                      <button
+                        key={b.key}
+                        title={b.title}
+                        aria-label={b.title}
+                        onClick={() => select(b.ref)}
+                        onPointerEnter={() => setHover(b.ref)}
+                        onPointerLeave={() => setHover(null)}
+                        className={cx(
+                          'timeline-bar @container absolute z-[1] h-[15px] overflow-hidden rounded-[4px] px-[4px] text-left text-[9px] leading-[15px] font-semibold whitespace-nowrap phone:h-[24px] phone:rounded-[5px] phone:text-[10.5px] phone:leading-[24px]',
+                          b.kind === 'past' && 'timeline-bar--past',
+                          b.kind === 'booked' && 'timeline-bar--booked',
+                          chosen && 'ring-2 ring-brand ring-offset-1 ring-offset-card',
+                        )}
+                        // Past visits are washed out and take the theme's text colour (see the stylesheet); on a carrier's own colour, white or dark, whichever reads.
+                        style={{ left: pct(b.from), width: width(b.from, b.to), minWidth: 3, '--bar': b.color, color: b.kind === 'past' ? undefined : textOn(b.color) } as React.CSSProperties}
+                      >
+                        {/* A booked visit is hatched; its id sits on a solid patch of the colour so the stripes do not run through it.
+                            A bar too short for a few letters shows none; its title still names it. */}
+                        <span className={cx('inline-block max-w-full truncate align-top @max-[28px]:hidden', b.kind === 'booked' && 'timeline-bar__tag')}>
+                          {b.tag}
+                        </span>
+                      </button>
+                    )
+                  })}
+              </div>
+            </Fragment>
+          )
+        })}
+      </div>
+      {/* Below the chart, clear of its grid lines. */}
       {legend && <TimelineKey className="mt-[8px] text-[11px]" />}
-    </div>
+    </>
   )
 }
 
-/** What the bars' fills mean; their colours are the carriers'. */
+/** What the bars' fills mean, drawn in grey: their colours are the carriers'. */
 export function TimelineKey({ className }: { className?: string }) {
   return (
     <div className={cx('flex flex-wrap items-center gap-x-[12px] gap-y-[2px] text-mute', className)}>
@@ -138,7 +141,7 @@ function Key({ kind, children }: { kind: Bar['kind']; children: string }) {
     <span className="flex items-center gap-[4px]">
       <span
         className={cx('timeline-bar inline-block h-[8px] w-[14px] rounded-[2px]', kind === 'past' && 'timeline-bar--past', kind === 'booked' && 'timeline-bar--booked')}
-        style={{ '--bar': 'var(--color-brand)' } as React.CSSProperties}
+        style={{ '--bar': 'var(--color-mute)' } as React.CSSProperties}
       />
       {children}
     </span>

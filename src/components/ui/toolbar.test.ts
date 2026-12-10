@@ -17,8 +17,8 @@ describe('the camera controls on a short window', () => {
   it('folds the last tools into a menu once they do not', () => {
     // One px short: the menu's button and its rule take the place of the last two, full screen and shortcuts.
     expect(toolsThatFit(GROUPS, FULL - 1)).toBe(ALL - 2)
-    // A 1280 x 600 window has about 247 px above the operations panel: zoom, turn and home stay.
-    expect(toolsThatFit(GROUPS, 247)).toBe(5)
+    // A 1280 x 600 window has 235 px above the operations panel: zoom, turn and home stay.
+    expect(toolsThatFit(GROUPS, 235)).toBe(5)
   })
 
   it('keeps zoom in and out whatever the room', () => {

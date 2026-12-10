@@ -250,11 +250,46 @@ body {
   .timeline-bar--booked {
     background: repeating-linear-gradient(-45deg, var(--bar) 0 4px, color-mix(in srgb, var(--bar) 62%, transparent) 4px 8px);
   }
-  /* The time axis over a panel's rows: the panel's own background, so the rows pass under it unseen. */
-  .timeline-head {
-    background: var(--glass);
+  /* A card's action row stays in view at its foot while the card scrolls, opaque so rows pass under it unseen.
+     While more of the card lies below (`data-more` on the scrolling card), a fade over the rows says so;
+     a card without an action row shows the fade at its own foot (`card-end`). Where nothing follows the
+     row in its scroller, it also covers the scroller's bottom padding (`--foot-pad`), so no row shows
+     beneath it; `--foot-gap` is the room under its buttons. */
+  .card-foot {
+    position: sticky;
+    bottom: calc(-1 * var(--foot-pad, 0px));
+    z-index: 1;
+    margin-bottom: calc(-1 * var(--foot-pad, 0px));
+    padding-bottom: calc(var(--foot-gap, 2px) + var(--foot-pad, 0px));
+    background: var(--pop);
   }
-  .sheet .timeline-head {
+  .card-foot::before,
+  .card-end::before {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    bottom: 100%;
+    height: 22px;
+    background: linear-gradient(to top, var(--pop), transparent);
+    opacity: 0;
+    transition: opacity 0.2s;
+    pointer-events: none;
+  }
+  .card-end {
+    position: sticky;
+    bottom: 0;
+    height: 0;
+  }
+  [data-more] .card-foot::before,
+  [data-more] .card-end::before {
+    opacity: 1;
+  }
+  [data-more]:has(.card-foot) .card-end {
+    display: none;
+  }
+
+  /* The time axis over a panel's rows: opaque, in the panel's colour, so the rows pass under it unseen. */
+  .timeline-head {
     background: var(--pop);
   }
   .timeline-bar__tag {

@@ -138,7 +138,7 @@ export function OpsPanel() {
       initial={{ opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.55, delay: 0.45, ease: [0.22, 1, 0.36, 1] }}
-      className="card pointer-events-auto absolute right-[26px] bottom-[26px] z-10 w-[430px] px-[12px] pt-[10px] pb-[8px] @max-[1339px]:bottom-[157px]"
+      className="card pointer-events-auto absolute right-[26px] bottom-[26px] z-10 w-[430px] px-[12px] pt-[10px] pb-[8px] @max-[1360px]:bottom-[157px]"
     >
       <div className="flex items-center gap-[9px] pb-[7px]">
         <DockGlyph />
@@ -161,7 +161,7 @@ export function OpsPanel() {
         <OpsList tab={tab} ops={ops} legend={false} />
       </div>
       {/* Under the rows, not after them: the list scrolls, the key stays in view. */}
-      {tab === 'timeline' && <TimelineKey className="mt-[5px] pl-[2px] text-[9.5px]" />}
+      {tab === 'timeline' && <TimelineKey className="mt-[5px] pl-[2px] text-[10.5px]" />}
     </motion.div>
   )
 }

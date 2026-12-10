@@ -5,6 +5,7 @@ import { SITE_ORDER } from '../../data/sites'
 import { t } from '../../i18n'
 import { changeOf, totalOf } from '../../sim/trend'
 import { fmtChange, fmtClock, fmtInt, siteStats } from '../../sim/view'
+import { useMakeWay } from '../../hooks/usePhone'
 import { useStore, useTick } from '../../store/useStore'
 import { cx } from './cx'
 import { ClockGlyph, CubeGlyph, TruckGlyph } from './icons'
@@ -77,9 +78,16 @@ export function KpiCards() {
   const now = totalOf(ids)!
   const change = changeOf(ids)
   const onTheWay = ids.reduce((a, id) => a + siteStats(id).onTheWay, 0)
+  const makeWay = useMakeWay()
 
   return (
-    <div className="absolute top-[77px] left-[31px] z-10 flex gap-[10px] @max-[1339px]:flex-col @max-[1339px]:gap-[8px] phone:inset-x-[8px] phone:top-[64px] phone:flex-row phone:gap-[6px]">
+    <div
+      aria-hidden={makeWay || undefined}
+      className={cx(
+        'absolute top-[77px] left-[31px] z-10 flex gap-[10px] transition-[opacity,visibility] duration-200 @max-[1339px]:flex-col @max-[1339px]:gap-[8px] phone:inset-x-[8px] phone:top-[64px] phone:flex-row phone:gap-[6px]',
+        makeWay && 'invisible opacity-0',
+      )}
+    >
       <Kpi
         index={0}
         icon={<CubeGlyph />}

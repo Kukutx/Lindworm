@@ -31,10 +31,27 @@ describe('the dock timeline', () => {
 
   it("shows a truck's running number on its bar and its full id to screen readers", () => {
     expect(ctx.short('TRK-2051')).toBe('2051')
-    expect(ctx.short('NOID')).toBe('NOID')
+    expect(ctx.short('NL12')).toBe('12')
+    // Ids that are not a prefix and a number stay whole.
+    for (const id of ['NOID', '3f2a-9b1c', 'TRK-20-51', '2051']) expect(ctx.short(id)).toBe(id)
     const bars = [...ctx.draw().matchAll(/<button[^>]*aria-label="(TRK-(\d+)) ·[^"]*"[^>]*>([\s\S]*?)<\/button>/g)]
     expect(bars.length).toBeGreaterThan(3)
     for (const [, , number, inner] of bars) expect(inner.replace(/<[^>]+>/g, '').trim()).toBe(number)
+  })
+
+  it("shows whole ids for a bay's trucks that share a number", () => {
+    const { world, history, barsFor } = ctx
+    const dock = world.docks[0]
+    const visits = history.visitsOf(dock.id) as import('../../sim/history').Visit[]
+    const base = { carrier: visits[0].carrier, flow: 'inbound' as const, pallets: 4, total: 4 }
+    visits.unshift({ ...base, truckId: 'NL-12', start: world.clock - 60, end: world.clock - 50 }, { ...base, truckId: 'CV-12', start: world.clock - 45, end: world.clock - 40 })
+    const tags = new Map(barsFor(dock, world.clock).map((b) => [b.label, b.tag]))
+    expect(tags.get('NL-12')).toBe('NL-12')
+    expect(tags.get('CV-12')).toBe('CV-12')
+    // The others keep their numbers.
+    const others = [...tags].filter(([id]) => id.startsWith('TRK-'))
+    expect(others.length).toBeGreaterThan(0)
+    for (const [id, tag] of others) expect(tag).toBe(id.slice(4))
   })
 
   it('says what the fills mean, unless the panel shows the key itself', () => {

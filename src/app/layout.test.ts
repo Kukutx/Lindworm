@@ -1,7 +1,9 @@
-import { describe, expect, it } from 'vitest'
-import { PHONE_QUERY, PHONE_SHEET, PHONE_TOP, isPhoneLayout, phoneLift, uiScale } from './layout'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { PHONE_QUERY, PHONE_SHEET, PHONE_TOP, PHONE_TOP_SHORT, inPhoneLayout, isPhoneLayout, mediaQuery, phoneLift, uiScale } from './layout'
 
 describe('the two layouts', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
   it('scale the desktop layout up on a wide window, never down, and leave the phone layout unscaled', () => {
     expect(uiScale(1440, false)).toBe(1)
     expect(uiScale(2880, false)).toBe(1.5)
@@ -24,7 +26,35 @@ describe('the two layouts', () => {
     // A tablet on its side and a touch laptop are wide enough for the desktop.
     expect(isPhoneLayout(1024, true)).toBe(false)
     expect(isPhoneLayout(1180, true)).toBe(false)
-    expect(PHONE_QUERY).toBe('(max-width: 759.98px), (pointer: coarse) and (max-width: 1023.98px)')
+    // A window too short for the desktop's panels, whatever its width: a phone on its side, a small embed.
+    expect(isPhoneLayout(1280, false, 499)).toBe(true)
+    expect(isPhoneLayout(1280, false, 500)).toBe(false)
+    expect(isPhoneLayout(844, true, 390)).toBe(true)
+    expect(PHONE_QUERY).toBe('(max-width: 759.98px), (pointer: coarse) and (max-width: 1023.98px), (max-height: 499.98px)')
+  })
+
+  it('follow the media query the styles follow, and the width rule without one', () => {
+    // No matchMedia (a test, a server): the width.
+    vi.stubGlobal('window', { innerWidth: 390 })
+    expect(inPhoneLayout()).toBe(true)
+    vi.stubGlobal('window', { innerWidth: 1440 })
+    expect(inPhoneLayout()).toBe(false)
+
+    // With one, its answer wins over a width that says otherwise (rounded, or following a pinch).
+    let phone = true
+    let made = 0
+    const matchMedia = (text: string) => {
+      made++
+      return { get matches() { return text === PHONE_QUERY ? phone : false } }
+    }
+    vi.stubGlobal('window', { innerWidth: 1440 })
+    vi.stubGlobal('matchMedia', matchMedia)
+    expect(inPhoneLayout()).toBe(true)
+    phone = false
+    expect(inPhoneLayout()).toBe(false)
+    // One list per query and window, kept: not a new one each frame.
+    expect(mediaQuery(PHONE_QUERY)).toBe(mediaQuery(PHONE_QUERY))
+    expect(made).toBe(1)
   })
 
   it('lift a selection into the middle of the strip between the top panels and the open sheet', () => {
@@ -34,7 +64,12 @@ describe('the two layouts', () => {
       expect(middle).toBeGreaterThan(PHONE_TOP)
       expect(middle).toBeLessThan(height * (1 - PHONE_SHEET))
     }
+    // On a short screen the KPI strip makes way while the sheet is open: the strip runs from the top bar.
+    for (const height of [360, 390, 430]) {
+      const middle = height / 2 - phoneLift(height)
+      expect(middle).toBeCloseTo((PHONE_TOP_SHORT + height * (1 - PHONE_SHEET)) / 2)
+    }
     // A screen too short for a strip is not pushed the other way.
-    expect(phoneLift(200)).toBe(0)
+    expect(phoneLift(100)).toBe(0)
   })
 })

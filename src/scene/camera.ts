@@ -1,4 +1,4 @@
-import { PHONE_PEEK, PHONE_TOP, isPhoneLayout, phoneLift, uiScale } from '../app/layout'
+import { PHONE_PEEK, PHONE_TOP, inPhoneLayout, phoneLift, uiScale } from '../app/layout'
 import { SITES, SITE_ORDER, TRUCK } from '../data/sites'
 import type { EntityRef, SiteId } from '../types'
 
@@ -57,7 +57,7 @@ function fitPhone(points: readonly (readonly number[])[], az: number, room: { ac
  * however many sites there are and wherever they stand.
  */
 export function overviewFrame(sites: readonly { origin: readonly number[]; labelAt: readonly number[] }[]) {
-  if (!isPhoneLayout(window.innerWidth) || !sites.length) return { x: OVERVIEW.x, z: OVERVIEW.z, zoom: overviewZoom(), az: HOME_AZIMUTH }
+  if (!inPhoneLayout() || !sites.length) return { x: OVERVIEW.x, z: OVERVIEW.z, zoom: overviewZoom(), az: HOME_AZIMUTH }
   const names = sites.map((s) => [s.origin[0] + s.labelAt[0], s.origin[1] + s.labelAt[2], s.labelAt[1]])
   // One or two sites are not zoomed in on so far that the view stops being the network's.
   return fitPhone(names, HOME_AZIMUTH, { across: 200, up: 80 }, 20, 0.9 * OVERVIEW_LEAVE * frameScale(window.innerWidth, window.innerHeight))
@@ -81,7 +81,7 @@ export function siteFrame(site: Framed, bays: readonly { x: number; z: number; h
   const az = HOME_AZIMUTH + (site.turn ?? 0)
   const w = window.innerWidth
   const h = window.innerHeight
-  if (!isPhoneLayout(w)) return { x: site.origin[0] + site.focus[0], z: site.origin[1] + site.focus[1], zoom: site.zoom, az }
+  if (!inPhoneLayout()) return { x: site.origin[0] + site.focus[0], z: site.origin[1] + site.focus[1], zoom: site.zoom, az }
   const { c, s } = site.bounds
   const points: number[][] = []
   for (const dx of [-1, 1]) for (const dz of [-1, 1]) for (const y of [0, c[1] + s[1] / 2]) points.push([site.origin[0] + c[0] + (dx * s[0]) / 2, site.origin[1] + c[2] + (dz * s[2]) / 2, y])
@@ -127,7 +127,7 @@ export const cam = {
  * (`selected`): the point then sits in the strip above the sheet.
  */
 export function panelShift(zoom = cam.gzoom, selected = true): [number, number] {
-  if (isPhoneLayout(window.innerWidth)) return selected ? liftAt(sheetLift(), zoom) : [0, 0]
+  if (inPhoneLayout()) return selected ? liftAt(sheetLift(), zoom) : [0, 0]
   const d = (170 * uiScale(window.innerWidth)) / (zoom * cam.scale)
   return [Math.cos(cam.gaz) * d, -Math.sin(cam.gaz) * d]
 }
@@ -138,7 +138,7 @@ export function panelShift(zoom = cam.gzoom, selected = true): [number, number] 
  * the window: a link's selection lands before the first frame sets `cam.scale`.
  */
 export function sheetLift(): number {
-  if (!isPhoneLayout(window.innerWidth)) return 0
+  if (!inPhoneLayout()) return 0
   return phoneLift(window.innerHeight) / (frameScale(window.innerWidth, window.innerHeight) * Math.sin(ELEVATION))
 }
 

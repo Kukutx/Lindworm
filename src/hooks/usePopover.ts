@@ -3,7 +3,8 @@ import { useEffect, useRef, useState, type FocusEvent } from 'react'
 /**
  * A button that opens a small menu beside it. Opened, the focus moves into the
  * menu; Esc, a press outside or tabbing past its last item closes it, and the
- * focus goes back to the button when it was inside the menu.
+ * focus goes back to the button when it was inside the menu. A change of the
+ * window's width closes it too.
  *
  * Put `root` on the element holding both, with `onBlur`; `trigger` on the
  * button and `panel` on the menu, which needs `tabIndex={-1}`.
@@ -32,11 +33,19 @@ export function usePopover() {
       e.stopPropagation()
       close()
     }
+    // A window made wider or narrower may hide its button, and the menu with it. Only the
+    // width counts: a phone's bars and keyboard change the height alone.
+    const width = window.innerWidth
+    const resized = () => {
+      if (window.innerWidth !== width) setOpen(false)
+    }
     window.addEventListener('pointerdown', outside)
     window.addEventListener('keydown', key, true)
+    window.addEventListener('resize', resized)
     return () => {
       window.removeEventListener('pointerdown', outside)
       window.removeEventListener('keydown', key, true)
+      window.removeEventListener('resize', resized)
     }
   }, [open])
 

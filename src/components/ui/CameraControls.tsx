@@ -3,7 +3,7 @@ import { Camera, DoorOpen, Ellipsis, House, Keyboard, LogOut, Maximize, Minimize
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { has } from '../../app/config'
 import { PHONE_PEEK, PHONE_SHEET } from '../../app/layout'
-import { usePhone } from '../../hooks/usePhone'
+import { useMakeWay, usePhone } from '../../hooks/usePhone'
 import { usePopover } from '../../hooks/usePopover'
 import { t } from '../../i18n'
 import { rotateBy, zoomBy } from '../../scene/camera'
@@ -79,18 +79,24 @@ function still() {
 
 /**
  * On a phone: only zoom and the home view, sized for a finger, at the right
- * edge just above the bottom sheet. Turning is a two-finger twist there.
+ * edge just above the bottom sheet. Turning is a two-finger twist there. On a
+ * screen too short for them beside the open sheet they make way; a pinch zooms.
  */
 function PhoneControls() {
   const inside = useStore((s) => s.inside)
   const goHome = useStore((s) => s.goHome)
   const sheet = useStore((s) => s.sheet)
+  const makeWay = useMakeWay()
   return (
     <motion.div
       initial={{ opacity: 0, x: 10 }}
       animate={{ opacity: 1, x: 0 }}
       transition={{ duration: 0.5, delay: 0.3, ease: [0.22, 1, 0.36, 1] }}
-      className="card pointer-events-auto absolute right-[8px] z-10 flex w-[48px] flex-col gap-[1px] !rounded-[14px] p-[2px] transition-[bottom] duration-300 ease-out"
+      aria-hidden={makeWay || undefined}
+      className={cx(
+        'card pointer-events-auto absolute right-[8px] z-10 flex w-[48px] flex-col gap-[1px] !rounded-[14px] p-[2px] transition-[bottom,opacity,visibility] duration-300 ease-out',
+        makeWay && 'invisible opacity-0',
+      )}
       style={{ bottom: sheet ? `calc(${PHONE_SHEET * 100}% + 10px)` : PHONE_PEEK + 10 }}
     >
       <Btn big title={t('Zoom in')} onClick={() => zoomBy(1.3)}>

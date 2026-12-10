@@ -1,7 +1,7 @@
 import { MotionConfig } from 'framer-motion'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { config, has } from './app/config'
-import { isPhoneLayout } from './app/layout'
+import { inPhoneLayout } from './app/layout'
 import { formatView, parseView } from './app/urlState'
 import { CameraControls } from './components/ui/CameraControls'
 import { DetailPanel } from './components/ui/DetailPanel'
@@ -141,7 +141,7 @@ function useViewInUrl() {
     if (view.network) s.goOverview()
     else if (view.site) s.goToSite(view.site)
     // The opening view is set for the desktop; a phone frames the first site its own way.
-    else if (isPhoneLayout(window.innerWidth)) s.goToSite(s.activeSite)
+    else if (inPhoneLayout()) s.goToSite(s.activeSite)
     if (view.inside) s.enterSite(view.inside)
     if (view.tour) s.setTour(true)
 

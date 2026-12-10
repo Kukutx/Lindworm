@@ -62,7 +62,7 @@ export function MiniMap() {
   }
 
   return (
-    <div className="pointer-events-auto absolute bottom-[157px] left-[31px] z-10 @max-[1339px]:hidden">
+    <div className="pointer-events-auto absolute bottom-[157px] left-[31px] z-10">
       <AnimatePresence mode="wait" initial={false}>
         {open ? (
           <motion.div

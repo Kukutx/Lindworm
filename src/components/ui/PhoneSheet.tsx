@@ -202,7 +202,8 @@ export function PhoneSheet() {
           if (from && e.currentTarget.scrollTop <= 0 && pulledClosed(to.clientY - from.y, to.clientX - from.x)) setSheet(false)
         }}
         className={cx(
-          'thin-scroll min-h-0 flex-1 overscroll-contain px-[14px] pb-[18px]',
+          // No bottom padding here, but a spacer at the end: a card's action row pinned at the foot then meets the edge.
+          'thin-scroll min-h-0 flex-1 overscroll-contain px-[14px] [--foot-gap:12px]',
           strip ? 'pt-[6px]' : 'pt-[4px]',
           open ? 'overflow-y-auto' : 'touch-none overflow-hidden',
           // Collapsed under the tabs there is nothing to read, so nothing half shows.
@@ -214,6 +215,7 @@ export function PhoneSheet() {
           {selected !== null || (onSite && showDetail) ? detail.body : showOps ? <OpsList tab={tab} ops={ops} /> : null}
         </div>
         {has('tracker') && <TrackerSection />}
+        <div className="h-[18px]" aria-hidden />
       </div>
     </section>
   )

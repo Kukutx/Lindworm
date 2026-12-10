@@ -14,13 +14,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
-- The phone layout is used by windows narrower than 760 px (was 600 px), and by touch screens narrower than
-  1024 px, so a landscape phone, a tablet held upright and a window on half a laptop screen get it too. The
-  desktop layout is never shrunk below its own size: from 1340 px down to 760 px the top bar first hides the
-  user's name, then below 1100 px moves the theme, the language and who is signed in into a "More" menu, and
-  below 930 px shows the logo without its name.
-- The detail card ends above the operations panel and scrolls inside itself, instead of running under the
-  panel on a short window.
+- The phone layout is used by windows narrower than 760 px (was 600 px), by touch screens narrower than
+  1024 px and by windows shorter than 500 px, so a landscape phone, a tablet held upright, a window on half a
+  laptop screen and a small embed get it too. On a screen that short, the KPI strip and the camera controls
+  make way for the map while the sheet is open. The desktop layout is never shrunk below its own size:
+  below 1440 px the top bar shows the user's name on pointing at the picture (screen readers still read it),
+  below 1240 px it moves the clock's speed, the theme, the language and who is signed in into a "More" menu,
+  and below 930 px it shows the logo without its name.
+- The detail card ends above the operations panel, or near the foot of the window without one, and scrolls
+  inside itself, instead of running under the panel on a short window. Its action row (Step inside, Depart
+  now, Close bay…) stays in view at its foot, here and in the phone's sheet, with a fade over the rows while
+  more of the card lies below.
 - The camera controls end above the operations panel too: on a short window, such as a 1920 × 1080 laptop
   screen at 150 % scaling, the tools that do not fit go into a "More tools" menu at the foot of the column,
   each named in full.
@@ -29,13 +33,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - On tablets, landscape phones and laptops narrower than 1440 px the whole desktop was scaled down, with
   text of 5–8 px; text now stays at its own size (9 px and up) at every width.
-- The dock timeline: a bar shows its truck's number instead of an id cut mid-letter (the full id is in its
-  tooltip and read out by screen readers), and a bar too short for a few letters shows none; a key says what
-  solid, hatched and faded bars mean; the clock stays in view while the rows scroll (a site with many bays,
+- The dock timeline: a bar shows its truck's number instead of an id cut mid-letter (the whole id where it
+  is not a prefix and a number, or where two trucks on a bay share one; the full id is in its tooltip and
+  read out by screen readers), and a bar too short for a few letters shows none; a key below the chart, in
+  grey, says what solid, hatched and faded bars mean; the clock stays in view while the rows scroll (a site with many bays,
   the network), and its "now" label no longer covers the half hour beside it; a truck that has left opens
   its own card while it is still about, its bay's once it is gone.
-- A search result chosen with the keyboard moves the focus to the card that opens, instead of dropping it on
-  the page; one chosen with the mouse leaves focus as before.
+- A search result chosen with the keyboard (arrows and Enter, or Tab and Enter) moves the focus to the card
+  that opens, instead of dropping it on the page, also when that card was already open; one chosen with the
+  mouse leaves focus as before.
 - The MCP server reports the version it was built from, also when started with `node` directly instead of
   through npm.
 

@@ -12,13 +12,18 @@ export interface Bar {
   to: number
   color: string
   label: string
+  /** What the bar shows: see `short`. */
+  tag: string
   title: string
   ref: EntityRef
   kind: 'past' | 'now' | 'booked'
 }
 
-/** A bar shows its truck's running number, which tells the bars apart; the full id is in its title. */
-export const short = (id: string) => /\d+$/.exec(id)?.[0] ?? id
+/**
+ * A truck's running number, where its id is a prefix and a number ("TRK-2051"
+ * gives "2051"): it tells the bars apart in less room. Any other id stays whole.
+ */
+export const short = (id: string) => /^[A-Za-z]+[-_ ]?(\d+)$/.exec(id)?.[1] ?? id
 
 /** The bars of one bay: the visits on record, the truck on it now and the trucks booked onto it. */
 export function barsFor(dock: Dock, now: number): Bar[] {
@@ -37,6 +42,7 @@ export function barsFor(dock: Dock, now: number): Bar[] {
       to,
       color: carrier.color,
       label: v.truckId,
+      tag: '',
       title: `${v.truckId} · ${carrier.name} · ${fmtClock(v.start)}–${live ? `~${fmtClock(to)}` : fmtClock(to)} · ${t('{a}/{b} pallets', { a: v.pallets, b: v.total })}`,
       ref: truck ? { kind: 'truck', id: v.truckId } : dockRef,
       kind: live ? 'now' : 'past',
@@ -50,10 +56,15 @@ export function barsFor(dock: Dock, now: number): Bar[] {
       to: b.end,
       color: carrier.color,
       label: b.truck.id,
+      tag: '',
       title: `${b.truck.id} · ${carrier.name} · ${t('ETA {time}', { time: fmtClock(b.start) })}`,
       ref: { kind: 'truck', id: b.truck.id },
       kind: 'booked',
     })
   }
+  // The number alone, unless two of this bay's trucks share it: those show their whole ids.
+  const ids = new Map<string, Set<string>>()
+  for (const bar of bars) ids.set(short(bar.label), (ids.get(short(bar.label)) ?? new Set()).add(bar.label))
+  for (const bar of bars) bar.tag = ids.get(short(bar.label))!.size > 1 ? bar.label : short(bar.label)
   return bars
 }

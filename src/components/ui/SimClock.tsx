@@ -82,7 +82,7 @@ export function SimClock({ menu = false }: { menu?: boolean }) {
     <div className="ml-[14px] flex items-center gap-[6px]">
       {pill}
       {!live && (
-        <div className="flex h-[28px] items-center rounded-full bg-seg p-[2px] @max-[1180px]:hidden" role="group" aria-label={t('Simulation speed')}>
+        <div className="flex h-[28px] items-center rounded-full bg-seg p-[2px] @max-[1240px]:hidden" role="group" aria-label={t('Simulation speed')}>
           <button
             title={paused ? t('Resume (Space)') : t('Pause (Space)')}
             aria-label={paused ? t('Resume') : t('Pause')}
