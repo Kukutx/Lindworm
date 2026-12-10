@@ -1,6 +1,6 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { fmtChange } from '../../sim/view'
 import { Change } from './KpiCards'
 
@@ -33,5 +33,21 @@ describe('KPI change', () => {
       expect(change).not.toContain('text-ok-ink')
       expect(change).not.toContain('text-bad-ink')
     }
+  })
+})
+
+describe('KPI labels', () => {
+  it('names the docked trucks so, and keeps a label to one line on a phone narrow card', async () => {
+    vi.resetModules()
+    const { primeWorld } = await import('../../sim/simulation')
+    const { KpiCards } = await import('./KpiCards')
+    primeWorld()
+    const html = renderToStaticMarkup(createElement(KpiCards))
+    expect(html).toContain('>Docked trucks<')
+    expect(html).toMatch(/\d+ inbound · WH-\d+/)
+    // "On-time delivery" is 88 px at 11 px (measured on a 312 px phone at 125 % text): a card narrower than
+    // that says "On time" instead of taking two lines, so the strip keeps its height.
+    expect(html).toContain('<span class="@max-[90px]:hidden">On-time delivery</span><span class="hidden @max-[90px]:inline">On time</span>')
+    expect(html).toMatch(/class="card pointer-events-auto @container /)
   })
 })

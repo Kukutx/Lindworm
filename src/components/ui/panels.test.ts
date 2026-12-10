@@ -26,23 +26,23 @@ describe('what the panels claim', () => {
     const truck = world.trucks.find((t) => t.siteId === useStore.getState().activeSite && (t.phase === 'enroute' || t.phase === 'gate'))!
     const count = (html: string) => {
       const text = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
-      return { onSite: Number(text.match(/Trucks on site (\d+)/)![1]), onTheWay: Number(text.match(/(\d+) on the way/)![1]) }
+      return { onSite: Number(text.match(/Docked trucks (\d+)/)![1]), onTheWay: Number(text.match(/(\d+) inbound/)![1]) }
     }
     const before = count(draw(KpiCards))
     truck.phase = 'docking'
     expect(count(draw(KpiCards))).toEqual({ onSite: before.onSite + 1, onTheWay: before.onTheWay - 1 })
 
-    // The overview's "inbound", its own and each site's, adds up to the network's "on the way".
+    // The overview's "inbound", its own and each site's, adds up to the network's KPI.
     const { NetworkDetail } = await import('../warehouse/details')
     Object.assign(useStore.getInitialState(), { overview: true })
-    const network = draw(NetworkDetail)
-    const perSite = [...network.matchAll(/\d+\/\d+ docked · (\d+) inbound/g)].map((m) => Number(m[1]))
+    const network = draw(NetworkDetail).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+    const perSite = [...network.matchAll(/\d+ docked · (\d+) inbound(?! ·)/g)].map((m) => Number(m[1]))
     const onTheWay = count(draw(KpiCards)).onTheWay
     expect(perSite).toHaveLength(5)
     expect(perSite.reduce((a, b) => a + b, 0)).toBe(onTheWay)
-    expect(Number(network.match(/\d+ docked · (\d+) inbound · \d+ forklifts out/)![1])).toBe(onTheWay)
-    // And its "docked", the truck reversing in included, is the network's "on site": no truck is left out.
-    expect(Number(network.match(/(\d+) docked · \d+ inbound · \d+ forklifts out/)![1])).toBe(count(draw(KpiCards)).onSite)
+    expect(Number(network.match(/\d+ docked · (\d+) inbound · \d+ forklifts? working/)![1])).toBe(onTheWay)
+    // And its "docked", the truck reversing in included, is the network's KPI: no truck is left out.
+    expect(Number(network.match(/(\d+) docked · \d+ inbound · \d+ forklifts? working/)![1])).toBe(count(draw(KpiCards)).onSite)
     // So is the top bar's.
     const { TopBar } = await import('./TopBar')
     expect(Number(draw(TopBar).match(/\d+ sites · (\d+) docked/)![1])).toBe(count(draw(KpiCards)).onSite)

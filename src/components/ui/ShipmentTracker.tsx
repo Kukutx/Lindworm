@@ -38,7 +38,7 @@ function stepsFor(tr: Truck): Step[] {
     if (tr.phase === 'working' && tr.done < tr.total) {
       return [
         ...base,
-        { icon: Package, label: t('Loading {a}/{b}', count), time: eta(now + left), state: 'current' },
+        { icon: Package, label: t('Loading {a}/{b} pallets', count), time: eta(now + left), state: 'current' },
         { icon: TruckIcon, label: t('In Transit'), time: eta(now + left + 8), state: 'pending' },
         { icon: Check, label: t('Delivered'), time: eta(now + left + 40), state: 'pending' },
       ]
@@ -62,7 +62,7 @@ function stepsFor(tr: Truck): Step[] {
     finished
       ? { icon: Check, label: t('Delivered'), time: at(now), state: 'done' }
       : arrived
-        ? { icon: Check, label: t('Unloading {a}/{b}', count), time: eta(now + left), state: 'current' }
+        ? { icon: Check, label: t('Unloading {a}/{b} pallets', count), time: eta(now + left), state: 'current' }
         : { icon: Check, label: t('Delivered'), time: eta(now + left + tr.total * 2.4), state: 'pending' },
   ]
 }

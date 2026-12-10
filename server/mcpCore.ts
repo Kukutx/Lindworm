@@ -45,7 +45,8 @@ const READ_TOOLS: ToolSpec[] = [
   },
   {
     name: 'list_trucks',
-    description: 'List trucks, optionally only those at one site or in one status (enroute, gate, docking, docked).',
+    description:
+      'List trucks, optionally only those at one site or in one status: enroute (on the road), gate (at the gate), docking (reversing into its bay) or docked (at its bay, or reversing into it: the trucks the overview counts in trucksDocked).',
     input_schema: { type: 'object', properties: { site: { type: 'string', enum: SITES }, status: { type: 'string', enum: ['enroute', 'gate', 'docking', 'docked'] } }, additionalProperties: false },
     effect: 'read',
   },
@@ -88,7 +89,8 @@ export function createMcpServer(backend: Backend, options: McpOptions = {}) {
         case 'get_yard_overview':
           return text(summary)
         case 'list_trucks':
-          return text(summary.trucks.filter((t) => !a.status || t.status === a.status))
+          // "docked" as the overview counts it: a truck reversing into its bay is docked too.
+          return text(summary.trucks.filter((t) => !a.status || t.status === a.status || (a.status === 'docked' && t.status === 'docking')))
         case 'find_free_docks': {
           const booked = new Set(snapshot.trucks.map((t) => t.dockId))
           return text(summary.docks.filter((d) => !d.closed && !booked.has(d.id)).map((d) => d.id))

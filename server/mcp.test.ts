@@ -102,11 +102,15 @@ describe('MCP server', () => {
     const parked = JSON.parse((await call('get_yard_overview', { site: 'WH-02' })).content[0].text)
     expect(parked.trucks.length).toBeGreaterThan(0)
     expect(parked.sites[0]).toMatchObject({ trucksDocked: parked.trucks.length, trucksInbound: 0 })
+    // Listed as docked as well, as many as the overview counts, though each still says it is reversing.
+    const listed = JSON.parse((await call('list_trucks', { site: 'WH-02', status: 'docked' })).content[0].text)
+    expect(listed).toHaveLength(parked.sites[0].trucksDocked)
+    expect(listed.every((t: { status: string }) => t.status === 'docking')).toBe(true)
     server = createMcpServer(ctx.backend)
 
     const docked = JSON.parse((await call('list_trucks', { status: 'docked' })).content[0].text)
     expect(docked.length).toBeGreaterThan(0)
-    expect(docked.every((t: { status: string }) => t.status === 'docked')).toBe(true)
+    expect(docked.every((t: { status: string }) => t.status === 'docked' || t.status === 'docking')).toBe(true)
   })
 
   it('finds bays that are open and unbooked, and stops listing one once it is closed', async () => {
