@@ -6,10 +6,10 @@ import { PRODUCTS } from '../../data/catalog'
 import { t } from '../../i18n'
 import { dockStatus, dockTruck, fmtInt, forkliftStatus, labelOf, productName, truckStatus, type Tone } from '../../sim/view'
 import { world } from '../../sim/world'
-import { useStore, useTick } from '../../store/useStore'
+import { framePlaced, useStore, useTick } from '../../store/useStore'
 import type { Dock, Forklift as ForkliftData, PalletLook, ProductKey, SiteId, Truck } from '../../types'
 import { INDOOR, cam } from '../camera'
-import { pickedSize, placePicked } from './picked'
+import { pickedSize, placePicked, showsThrough } from './picked'
 import { indoorSpots, spotKey, type Spot } from './spots'
 import { pointCursor } from '../interaction'
 import { Kit } from '../kit'
@@ -506,13 +506,14 @@ function IndoorForklift({ data, index, plan, setLabel }: { data: ForkliftData; i
 /* ---------------------------------------------------------------- */
 /*  Hover and pick                                                    */
 /* ---------------------------------------------------------------- */
-/** The pick, marked where it stands in the hall as it is in the yard: brackets and its pill. */
+/** The pick, marked where it stands in the hall as it is in the yard: brackets and its pill; a phone's pick that waited for its place is framed once it has one. */
 function Picked() {
   useTick()
+  useFrame(framePlaced)
   const selection = useStore((s) => s.selection)
   const size = selection && pickedSize(selection.kind)
   if (!selection || !size) return null
-  return <Marker key={spotKey(selection)} place={(out) => placePicked(selection, out)} size={size} text={labelOf(selection)} selected />
+  return <Marker key={spotKey(selection)} place={(out) => placePicked(selection, out)} size={size} text={labelOf(selection)} selected through={showsThrough(selection.kind)} />
 }
 
 /** What the pointer is on; nothing while that is the pick, whose own pill stands there. */

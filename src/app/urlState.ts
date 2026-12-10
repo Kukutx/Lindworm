@@ -75,6 +75,18 @@ export function parseView(search: string): ViewState {
 }
 
 /**
+ * One try at a linked selection, on a change of the store: held while a hall
+ * is entered behind its curtain (stepping in clears any pick), then made; one
+ * the world does not hold yet is tried again for the first `TRIES` ticks, as
+ * a live world arrives a moment after the page. Returns what is still waiting.
+ */
+export function trySelect(wanted: EntityRef, state: { veil: boolean; tick: number }, select: (ref: EntityRef) => boolean): EntityRef | null {
+  if (state.veil) return wanted
+  return !select(wanted) && state.tick < TRIES ? wanted : null
+}
+const TRIES = 40
+
+/**
  * Writes a view back into a query string, keeping every parameter this module
  * does not own (`source`, `ui`, `lang`…) exactly as it was. Language and theme
  * are deliberately not written: a shared link should open in the reader's own.

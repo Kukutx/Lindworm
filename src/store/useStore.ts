@@ -5,7 +5,7 @@ import { getLang, isLang, setLang as applyLang, type Lang } from '../i18n'
 import { SITES, SITE_ORDER, hasSite } from '../data/sites'
 import { HOME_AZIMUTH, INDOOR, cam, flyTo, liftAt, overviewFrame, panelShift, sheetLift, siteFrame } from '../scene/camera'
 import { HALLS } from '../scene/interior/plan'
-import { indoorSpots, spotKey } from '../scene/interior/spots'
+import { indoorSpots, spotKey, type Spot } from '../scene/interior/spots'
 import type { Quality } from '../scene/quality'
 import { isMoving, poseOf, siteOf, type Pose } from '../sim/view'
 import { world } from '../sim/world'
@@ -144,12 +144,37 @@ function flyFramed(x: number, z: number, zoom?: number, az?: number) {
   settleLift()
 }
 
+/** On a phone, brings a pick inside the hall into view above the sheet that opens on it. */
+function frameIndoors(spot: Spot) {
+  lift = sheetLift()
+  const [dx, dz] = liftAt(lift)
+  flyTo(INDOOR.x + spot.x + dx, INDOOR.z + spot.z + dz)
+}
+
+/**
+ * A pick made inside on a phone before the hall knew where it stands (a link opened
+ * there, or a reload): framed by `framePlaced()` once the hall puts it on the floor.
+ */
+let unplaced: string | null = null
+
+/** Run by the hall each frame: frames the pick that was waiting for its place, once it has one. */
+export function framePlaced() {
+  if (!unplaced) return
+  const spot = indoorSpots.get(unplaced)
+  if (!spot) return
+  const { selection, inside } = useStore.getState()
+  const still = inside && selection && spotKey(selection) === unplaced
+  unplaced = null
+  if (still) frameIndoors(spot)
+}
+
 /** Where the yard camera was when a building was entered, to return to on the way out. */
 let outdoors: { x: number; z: number; zoom: number; az: number; lift: number } | null = null
 
 /** Puts the camera back out in the yard; `bare` when nothing stays picked, so a phone's sheet collapses on the way out. */
 function leaveHall(bare = false) {
   cam.bounds = null
+  unplaced = null
   if (!outdoors) return
   cam.gx = outdoors.x
   cam.gz = outdoors.z
@@ -208,6 +233,7 @@ export const useStore = create<UIState>((set, get) => ({
   tick: 0,
 
   select: (ref, fly = true) => {
+    unplaced = null
     if (!ref) {
       cam.follow = null
       set({ selection: null, follow: false })
@@ -223,13 +249,12 @@ export const useStore = create<UIState>((set, get) => ({
       // Something in this building is looked at from where we stand; anything else means stepping out.
       if (site === inside) {
         set({ selection: ref, follow: false })
-        // On a phone the pick is brought into view above the sheet that opens on it, where the hall
-        // knows where it stands; otherwise the sheet's own lift keeps what is in view above it.
-        const spot = fly && onPhone() ? indoorSpots.get(spotKey(ref)) : undefined
-        if (spot) {
-          lift = sheetLift()
-          const [dx, dz] = liftAt(lift)
-          flyTo(INDOOR.x + spot.x + dx, INDOOR.z + spot.z + dz)
+        // On a phone the pick is brought into view above the sheet that opens on it, as soon as the
+        // hall knows where it stands. On a desktop it is looked at from where we stand.
+        if (fly && onPhone()) {
+          const spot = indoorSpots.get(spotKey(ref))
+          if (spot) frameIndoors(spot)
+          else unplaced = spotKey(ref)
         }
         return
       }
@@ -398,8 +423,10 @@ export const useStore = create<UIState>((set, get) => ({
         else flyFramed(INDOOR.x, INDOOR.z + 3)
         return
       }
+      // The pick where the hall knows it, else the hall, clear of the panels.
+      const spot = selection ? indoorSpots.get(spotKey(selection)) : undefined
       const [dx, dz] = panelShift(undefined, !!selection)
-      flyTo(INDOOR.x + dx, INDOOR.z + 3 + dz)
+      flyTo(INDOOR.x + (spot ? spot.x : 0) + dx, INDOOR.z + (spot ? spot.z : 3) + dz)
       lift = 0
       return
     }

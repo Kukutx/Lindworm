@@ -11,11 +11,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Keyboard: the site menu opens on the site in view, the arrows, Home and End move through it without panning
   the camera, and Esc or Tab past its end closes it and gives the focus back; the notifications now do the
-  same. The tab strips of the operations panel, the phone's sheet and the notifications are one Tab stop
+  same, opening on their first row. The tab strips of the operations panel, the phone's sheet and the notifications are one Tab stop
   each, moved through with the arrow keys, and screen readers hear each list as its tab's panel.
 - A bay, a truck at its door, a forklift or a charger picked inside a hall gets the yard's corner brackets and
-  name pill, which follow it as it moves; a truck picked inside on a phone is brought into view above the
-  sheet.
+  name pill, which follow it as it moves. A forklift out of sight among the racks shows through them as a
+  faint box, and "Centre on this" goes to the pick, not the middle of the hall. On a phone the pick is
+  brought into view above the sheet, also when a link opens on it.
 
 ### Changed
 
@@ -33,6 +34,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - At 360 px a site's five tabs in the sheet fit (the network's, longer, still scroll), and below 380 px a
   card's head gives its picture's room to the driver and plate.
 - A link to the timeline on a deployment that turns the timeline off showed it anyway; it shows the docks.
+- A link opening inside a hall on something picked sometimes lost the pick: it could be made before stepping
+  in, which clears it. It now waits until the hall is entered.
 - The phone's home view of WH-02 cut the forklifts on their chargers at the right edge.
 
 ## [0.1.3] - 2026-12-10

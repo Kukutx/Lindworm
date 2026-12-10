@@ -29,8 +29,18 @@ function edgeGeometry(w: number, h: number, d: number) {
   return edges
 }
 
+const GROW = 0.12
+
+/** A shell a little larger than the box, so it never meets the thing inside; its foot stays where the box's is. */
+function shellGeometry(w: number, h: number, d: number) {
+  return new THREE.BoxGeometry(w + GROW * 2, h + GROW, d + GROW * 2).translate(0, GROW / 2, 0)
+}
+
 const cornerMat = new THREE.LineBasicMaterial({ color: '#4d7dff', transparent: true, opacity: 0.95 })
 const edgeMat = new THREE.LineBasicMaterial({ color: '#7fa2ff', transparent: true, opacity: 0.28 })
+// Drawn only where something stands in front (the depth test reversed): what hides the pick shows it faintly.
+const hiddenFill = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.5, depthWrite: false, depthFunc: THREE.GreaterDepth })
+const hiddenEdge = new THREE.LineBasicMaterial({ color: '#4d7dff', transparent: true, opacity: 0.9, depthWrite: false, depthFunc: THREE.GreaterDepth })
 const at: Pose = { x: 0, y: 0, z: 0, heading: 0, w: 1, h: 1, d: 1 }
 
 export type Size = readonly [w: number, h: number, d: number]
@@ -39,14 +49,31 @@ export type Size = readonly [w: number, h: number, d: number]
  * Corner brackets round something in the scene and a pill naming it above:
  * how a hover or a pick is shown, in the yard and inside a hall. `place` puts
  * it where the thing stands, every frame, and says false while it is not there.
+ * With `through`, the part of it that something else hides shows through that
+ * as a faint shape: for what can go out of sight, such as a forklift among racks.
  */
-export function Marker({ place, size, text, selected }: { place: (out: Pose) => boolean; size: Size; text: readonly [string, string] | null; selected: boolean }) {
+export function Marker({
+  place,
+  size,
+  text,
+  selected,
+  through = false,
+}: {
+  place: (out: Pose) => boolean
+  size: Size
+  text: readonly [string, string] | null
+  selected: boolean
+  through?: boolean
+}) {
   const box = useRef<THREE.Group>(null)
   const anchor = useRef<THREE.Group>(null)
   const [w, h, d] = size
   const corners = useMemo(() => bracketGeometry(w, h, d), [w, h, d])
   const edges = useMemo(() => edgeGeometry(w, h, d), [w, h, d])
+  const shell = useMemo(() => (through ? shellGeometry(w, h, d) : null), [through, w, h, d])
+  const shellEdges = useMemo(() => (shell ? new THREE.EdgesGeometry(shell) : null), [shell])
   useEffect(() => () => (corners.dispose(), edges.dispose()), [corners, edges])
+  useEffect(() => () => (shell?.dispose(), shellEdges?.dispose()), [shell, shellEdges])
 
   useFrame(() => {
     if (!box.current || !anchor.current) return
@@ -63,6 +90,12 @@ export function Marker({ place, size, text, selected }: { place: (out: Pose) => 
       <group ref={box}>
         <lineSegments geometry={corners} material={cornerMat} />
         <lineSegments geometry={edges} material={edgeMat} />
+        {shell && shellEdges && (
+          <>
+            <mesh geometry={shell} material={hiddenFill} />
+            <lineSegments geometry={shellEdges} material={hiddenEdge} />
+          </>
+        )}
       </group>
       <group ref={anchor}>
         {text && (

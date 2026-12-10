@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import type { Pose } from '../../sim/view'
-import { pickedSize, placePicked } from './picked'
+import { pickedSize, placePicked, showsThrough } from './picked'
 import { indoorSpots } from './spots'
 
 const out = (): Pose => ({ x: NaN, y: NaN, z: NaN, heading: NaN, w: 0, h: 0, d: 0 })
@@ -49,5 +49,10 @@ describe('a pick marked inside the hall', () => {
     const at = out()
     expect(placePicked({ kind: 'charger', id: 'CH-1' }, at)).toBe(true)
     expect([at.x, at.z, at.heading]).toEqual([-20, 3, 0])
+  })
+
+  it('shows through the racks only for what works among them: forklifts, not docks, trucks or chargers by the walls', () => {
+    expect(showsThrough('forklift')).toBe(true)
+    for (const kind of ['dock', 'truck', 'charger', 'pallet'] as const) expect(showsThrough(kind)).toBe(false)
   })
 })

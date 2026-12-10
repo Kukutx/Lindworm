@@ -239,6 +239,57 @@ describe('the view and the phone sheet', () => {
     near(at(), { x: INDOOR.x + 10, z: INDOOR.z - 4 })
   })
 
+  it('inside a hall on a desktop, centring goes to the pick where the hall says it stands, else to the hall', async () => {
+    const { useStore, INDOOR, world, indoorSpots, panelShift, at, near } = await setUp(1440, 900)
+    useStore.getState().enterSite('WH-01')
+    await vi.advanceTimersByTimeAsync(300)
+    const hall = at()
+    const [forklift, other] = world.forklifts.filter((f) => f.siteId === 'WH-01')
+    indoorSpots.set(`forklift:${forklift.id}`, { x: 10, z: -4 })
+    // Picked, it is looked at from where we stand.
+    useStore.getState().select({ kind: 'forklift', id: forklift.id })
+    near(at(), hall)
+    const [dx, dz] = panelShift(undefined, true)
+    useStore.getState().focusSelection()
+    near(at(), { x: INDOOR.x + 10 + dx, z: INDOOR.z - 4 + dz })
+    // One the hall has not placed: the hall.
+    indoorSpots.delete(`forklift:${other.id}`)
+    useStore.getState().select({ kind: 'forklift', id: other.id })
+    useStore.getState().focusSelection()
+    near(at(), { x: INDOOR.x + dx, z: INDOOR.z + 3 + dz })
+  })
+
+  it('on a phone, a pick made inside before the hall placed it (a link opened there) is framed once it is placed', async () => {
+    const { useStore, INDOOR, cam, world, indoorSpots, panelShift, at, near } = await setUp(390, 844)
+    const { framePlaced } = await import('./useStore')
+    useStore.getState().enterSite('WH-01')
+    await vi.advanceTimersByTimeAsync(300)
+    const hall = at()
+    const [forklift, other] = world.forklifts.filter((f) => f.siteId === 'WH-01')
+    useStore.getState().select({ kind: 'forklift', id: forklift.id })
+    framePlaced()
+    near(at(), hall)
+    indoorSpots.set(`forklift:${forklift.id}`, { x: 10, z: -4 })
+    framePlaced()
+    const [dx, dz] = panelShift(undefined, true)
+    near(at(), { x: INDOOR.x + 10 + dx, z: INDOOR.z - 4 + dz })
+    // Only once: moved by the reader after that, the view is left alone.
+    cam.gx += 5
+    const moved = at()
+    framePlaced()
+    near(at(), moved)
+    // Gone into another hall before it was placed: nothing is framed when it is.
+    indoorSpots.clear()
+    useStore.getState().select({ kind: 'forklift', id: other.id })
+    useStore.getState().enterSite('WH-02')
+    await vi.advanceTimersByTimeAsync(300)
+    const there = at()
+    indoorSpots.set(`forklift:${other.id}`, { x: -20, z: 6 })
+    framePlaced()
+    near(at(), there)
+    indoorSpots.clear()
+  })
+
   it('a hall framed again for the desktop layout holds no lift, so its bounds are not shifted', async () => {
     const { useStore, world, indoorSpots } = await setUp(390, 844)
     const { heldLift } = await import('./useStore')

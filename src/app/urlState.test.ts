@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatView, parseView } from './urlState'
+import { formatView, parseView, trySelect } from './urlState'
 
 describe('view in the URL', () => {
   it('reads every parameter it knows', () => {
@@ -36,5 +36,23 @@ describe('view in the URL', () => {
   it('round-trips a view', () => {
     const views = [{ site: 'WH-05' as const, tab: 'trucks' as const }, { network: true }, { select: { kind: 'dock' as const, id: 'WH-04:Out 2' } }, { inside: 'WH-03' as const, lens: 'isometric' as const }]
     for (const view of views) expect(parseView(formatView(view))).toEqual(view)
+  })
+})
+
+describe('a linked selection', () => {
+  const truck = { kind: 'truck', id: 'TRK-2127' } as const
+
+  it('waits while a linked hall is entered, as stepping in clears any pick, then is made', () => {
+    const made: string[] = []
+    const select = (ref: { id: string }) => (made.push(ref.id), true)
+    expect(trySelect(truck, { veil: true, tick: 0 }, select)).toBe(truck)
+    expect(made).toEqual([])
+    expect(trySelect(truck, { veil: false, tick: 0 }, select)).toBeNull()
+    expect(made).toEqual(['TRK-2127'])
+  })
+
+  it('one the world does not hold yet is tried again for a while, then given up', () => {
+    expect(trySelect(truck, { veil: false, tick: 39 }, () => false)).toBe(truck)
+    expect(trySelect(truck, { veil: false, tick: 40 }, () => false)).toBeNull()
   })
 })

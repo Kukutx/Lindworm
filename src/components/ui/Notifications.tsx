@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { Bell, CircleCheck } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { usePopover } from '../../hooks/usePopover'
 import { t } from '../../i18n'
 import { computeAlerts, countUrgent, type Severity } from '../../sim/alerts'
@@ -9,7 +9,7 @@ import { worldSource } from '../../sim/source'
 import { world } from '../../sim/world'
 import { useStore, useTick } from '../../store/useStore'
 import { cx } from './cx'
-import { tabKeys } from './roving'
+import { moveFocus, tabKeys } from './roving'
 
 const DOT = { green: '#22a559', blue: '#2f5cea', amber: '#e08a1e' }
 /** `color` marks the dot; `ink` is the same tone dark enough to read as text in the theme. */
@@ -24,7 +24,8 @@ type Tab = 'alerts' | 'activity'
 /**
  * Bell with two lists: what needs attention now (alerts, which clear when
  * their cause does) and what has happened (the activity feed). On a `phone`
- * the list opens across the top bar, as wide as the screen allows.
+ * the list opens across the top bar, as wide as the screen allows. Opened,
+ * the focus is on its first row, and the arrows, Home and End move along them.
  */
 export function Notifications({ phone = false }: { phone?: boolean }) {
   useTick()
@@ -41,6 +42,11 @@ export function Notifications({ phone = false }: { phone?: boolean }) {
     setTab(next)
     if (next === 'activity') setSeen(newest)
   }
+
+  // Opened, the focus goes to the first row, as in the site menu; the panel keeps it when the list is empty.
+  useEffect(() => {
+    if (open) panel.current?.querySelector<HTMLElement>('#notifications-list button')?.focus()
+  }, [open, panel])
 
   return (
     <div ref={root} className={phone ? 'shrink-0' : 'relative ml-[14px]'} onBlur={onBlur}>
@@ -121,6 +127,7 @@ export function Notifications({ phone = false }: { phone?: boolean }) {
               id="notifications-list"
               role="tabpanel"
               aria-labelledby={`notifications-tab-${tab}`}
+              onKeyDown={(e) => moveFocus(e, 'button')}
               className={cx('thin-scroll overflow-y-auto', phone ? 'max-h-[min(440px,calc(100dvh_-_150px))]' : 'max-h-[292px]')}
             >
               {tab === 'alerts' &&

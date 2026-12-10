@@ -2,7 +2,7 @@ import { MotionConfig } from 'framer-motion'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { config, has } from './app/config'
 import { TOP_BAR, inPhoneLayout } from './app/layout'
-import { formatView, parseView } from './app/urlState'
+import { formatView, parseView, trySelect } from './app/urlState'
 import { CameraControls } from './components/ui/CameraControls'
 import { DetailPanel } from './components/ui/DetailPanel'
 import { KpiCards } from './components/ui/KpiCards'
@@ -142,15 +142,15 @@ function useViewInUrl() {
     if (view.inside) s.enterSite(view.inside)
     if (view.tour) s.setTour(true)
 
-    // A linked selection can only be honoured once the world holds it; a live
-    // world arrives a moment after the page. Until then the URL is left as it came.
+    // A linked selection waits until it can be made (see trySelect); until then the URL is left as it came.
     let pending = view.select ?? null
     let written = location.search
     return useStore.subscribe((state) => {
       if (pending) {
+        // Cleared first: making the pick changes the store, which calls back here at once.
         const wanted = pending
         pending = null
-        if (!window.WareTrack?.select(wanted) && state.tick < 40) pending = wanted
+        pending = trySelect(wanted, state, (ref) => !!window.WareTrack?.select(ref))
         return
       }
       const next = formatView({ site: state.activeSite, network: state.overview, select: state.selection ?? undefined, tab: state.tab, lens: state.projection, inside: state.inside ?? undefined }, location.search)
