@@ -88,7 +88,6 @@ function still() {
  * and the site menu goes to a site's home view.
  */
 function PhoneControls() {
-  const inside = useStore((s) => s.inside)
   const goHome = useStore((s) => s.goHome)
   const sheet = useStore((s) => s.sheet)
   const makeWay = useMakeWay('controls')
@@ -121,7 +120,7 @@ function PhoneControls() {
           <Minus size={19} strokeWidth={2.1} />
         </Btn>
         {row ? <span className="mx-[3px] my-[6px] w-px bg-line" /> : <Rule />}
-        <Btn big row={row} title={t('Reset view')} onClick={() => (inside ? useStore.getState().focusSelection() : goHome())}>
+        <Btn big row={row} title={t('Reset view')} onClick={goHome}>
           <House size={17} strokeWidth={2.1} />
         </Btn>
       </motion.div>
@@ -194,8 +193,8 @@ function DeskControls() {
     [
       { key: 'left', title: t('Rotate left'), keys: 'Q', icon: <RotateCcw size={14} strokeWidth={2.2} />, onClick: () => rotateBy(-Math.PI / 4) },
       { key: 'right', title: t('Rotate right'), keys: 'E', icon: <RotateCw size={14} strokeWidth={2.2} />, onClick: () => rotateBy(Math.PI / 4) },
-      // H is the site's home view, which inside a hall is the yard's: there the button does not leave the hall.
-      { key: 'home', title: t('Reset view'), keys: inside ? undefined : 'H', icon: <House size={14} strokeWidth={2.2} />, onClick: () => (inside ? useStore.getState().focusSelection() : goHome()) },
+      // H and this button are the home view: the site's yard, or inside a hall the hall as it was stepped into.
+      { key: 'home', title: t('Reset view'), keys: 'H', icon: <House size={14} strokeWidth={2.2} />, onClick: goHome },
     ],
     [
       {
