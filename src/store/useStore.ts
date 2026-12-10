@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { has, type Theme } from '../app/config'
-import { inPhoneLayout } from '../app/layout'
+import { inPhoneLayout, noRoom } from '../app/layout'
 import { getLang, isLang, setLang as applyLang, type Lang } from '../i18n'
 import { SITES, SITE_ORDER, hasSite } from '../data/sites'
 import { INDOOR, NO_HOLD, cam, deskHold, flyTo, hallFrame, holdAt, overviewFrame, pillAbove, sheetHold, siteFrame, type Hold } from '../scene/camera'
@@ -150,15 +150,26 @@ function shiftTo(want: Hold) {
   cam.hold = want
 }
 
+/** The view waits to be framed for a window that had no size when it was asked for (see `blank`). */
+let waiting = false
+
 /**
- * Whether the window has no size to frame for (an embed collapsed to nothing): what is worked out from its
- * size would not be a number, so the view is left as it is until it has one again.
+ * Whether the window has no size to frame for (an embed hidden, or collapsed to nothing): what is worked
+ * out from its size would not be a number. The view is then left as it is and waits: once the window has a
+ * size again, `reframe` frames it whole for what it shows.
  */
-const noRoom = () => !(window.innerWidth >= 1 && window.innerHeight >= 1)
+function blank() {
+  if (!noRoom()) return false
+  waiting = true
+  return true
+}
+
+/** Whether the view waits to be framed for a window that had no size: what it shows until then says nothing. */
+export const viewWaits = () => waiting
 
 /** Takes the hold the view asks for now; a followed pick is framed by the rig. */
 function settle() {
-  if (noRoom()) return
+  if (blank()) return
   if (cam.follow) cam.hold = wantHold()
   else shiftTo(wantHold())
 }
@@ -172,6 +183,7 @@ function flyFramed(x: number, z: number, zoom?: number, az?: number) {
 
 /** Flies so that the point (x, z) stands in the middle of the room the panels leave, by the hold `want` asks for once there. */
 function frameAt(x: number, z: number, zoom?: number, az?: number, want: () => Hold = wantHold) {
+  if (blank()) return
   flyTo(x, z, zoom, az)
   cam.hold = want()
   const [dx, dz] = holdAt(cam.hold)
@@ -181,13 +193,15 @@ function frameAt(x: number, z: number, zoom?: number, az?: number, want: () => H
 
 /** The whole network, framed for the room the panels leave: on a phone, above the sheet if it is open; clear of the sites' plates as drawn. */
 function frameNetwork() {
-  if (noRoom()) return
+  if (blank()) return
   const phone = inPhoneLayout()
-  const open = phone && useStore.getState().sheet
+  const { sheet, mapOpen } = useStore.getState()
+  const open = phone && sheet
   const f = overviewFrame(
     SITE_ORDER.map((id) => SITES[id]),
     open,
     plateSizes(SITE_ORDER, !phone),
+    mapOpen,
   )
   flyTo(f.x, f.z, f.zoom, f.az)
   cam.hold = !phone ? deskHold() : open ? sheetHold() : NO_HOLD
@@ -218,6 +232,12 @@ export function framePlaced() {
 /** What is followed inside a hall once the hall has placed it: let go when the hall no longer does. */
 let followPlaced: string | null = null
 
+/** What the camera follows from now, none placed by a hall yet. */
+function followOnly(ref: EntityRef | null) {
+  cam.follow = ref
+  followPlaced = null
+}
+
 /**
  * Run by the rig each frame: the goal moves with what is followed, in the yard where the world has it,
  * inside a hall where the hall has it, framed where picks are (clear of the panels, or above the open
@@ -234,8 +254,7 @@ export function trackFollow() {
   const spot = cam.bounds ? indoorSpots.get(key) : undefined
   if (cam.bounds && !spot) {
     if (followPlaced !== key) return
-    followPlaced = null
-    cam.follow = null
+    followOnly(null)
     useStore.setState({ follow: false })
     return
   }
@@ -270,15 +289,17 @@ function homeOf(id: SiteId): View {
 /** Puts the camera back out in the yard; `bare` when nothing stays picked, so a phone's sheet collapses on the way out. */
 function leaveHall(bare = false) {
   cam.bounds = null
-  cam.follow = null
+  followOnly(null)
   unplaced = null
-  if (!outdoors) return
-  cam.gx = outdoors.x
-  cam.gz = outdoors.z
-  cam.gzoom = outdoors.zoom
-  cam.gaz = outdoors.az
-  cam.hold = outdoors.hold
+  // Stepped in while the window had no size: the way out is the site's home, once there is a size for it.
+  const back = outdoors && [outdoors.x, outdoors.z, outdoors.zoom].every(Number.isFinite) ? outdoors : blank() ? null : homeOf(useStore.getState().activeSite)
   outdoors = null
+  if (!back) return
+  cam.gx = back.x
+  cam.gz = back.z
+  cam.gzoom = back.zoom
+  cam.gaz = back.az
+  cam.hold = back.hold
   // The yard comes back with the hold the sheet will have: none if it collapsed inside or collapses now.
   if (bare) shiftTo(inPhoneLayout() ? NO_HOLD : deskHold())
   else settle()
@@ -289,6 +310,7 @@ function leaveHall(bare = false) {
 }
 /** Heads for a site's home view, on this screen. */
 function flyHome(id: SiteId) {
+  if (blank()) return
   const f = homeOf(id)
   flyFramed(f.x, f.z, f.zoom, f.az)
 }
@@ -324,7 +346,7 @@ export const useStore = create<UIState>((set, get) => ({
   select: (ref, fly = true) => {
     unplaced = null
     if (!ref) {
-      cam.follow = null
+      followOnly(null)
       set({ selection: null, follow: false })
       return
     }
@@ -338,7 +360,7 @@ export const useStore = create<UIState>((set, get) => ({
       // Something the hall shows is picked without leaving it; anything else (another site's, or
       // a pallet or container out in this yard) means stepping out to it.
       if (site === inside && pickedSize(ref.kind)) {
-        cam.follow = null
+        followOnly(null)
         set({ selection: ref, follow: false })
         // The pick is brought into view as soon as the hall knows where it stands, as in the yard:
         // clear of the panels, or on a phone above the sheet that opens on it.
@@ -353,7 +375,7 @@ export const useStore = create<UIState>((set, get) => ({
       set({ inside: null })
     }
     const follow = ref.kind === 'truck' && isMoving(ref)
-    cam.follow = follow ? ref : null
+    followOnly(follow ? ref : null)
     set({ selection: ref, follow, overview: false, ...(site ? { activeSite: site } : {}) })
     if (fly && poseOf(ref, pose)) {
       // Glide over at the current zoom, clear of the panels or above the sheet the pick opens; only move in when the view is far out.
@@ -371,7 +393,7 @@ export const useStore = create<UIState>((set, get) => ({
       leaveHall()
       set({ inside: null })
     }
-    cam.follow = null
+    followOnly(null)
     // Nothing picked any more: a phone's open sheet then holds the view without room for a pill.
     set({ activeSite: id, overview: false, selection: null, follow: false })
     flyHome(id)
@@ -386,7 +408,7 @@ export const useStore = create<UIState>((set, get) => ({
       leaveHall()
       set({ inside: null })
     }
-    cam.follow = null
+    followOnly(null)
     set({ overview: true, selection: null, follow: false })
     frameNetwork()
   },
@@ -395,7 +417,7 @@ export const useStore = create<UIState>((set, get) => ({
     const { inside } = get()
     if (!inside) return get().goToSite(get().activeSite)
     // Inside, the hall as it was stepped into, the pick kept.
-    cam.follow = null
+    followOnly(null)
     set({ follow: false })
     const f = hallFrame(HALLS[SITES[inside].style])
     frameAt(f.x, f.z, f.zoom, f.az)
@@ -409,12 +431,14 @@ export const useStore = create<UIState>((set, get) => ({
     const mapOpen = !get().mapOpen
     writeFlag('waretrack.map', mapOpen)
     set({ mapOpen })
+    // The network's cards make room for the desktop's map, and take back what it leaves.
+    if (get().overview && !cam.follow && !inPhoneLayout()) frameNetwork()
   },
 
   toggleFollow: () => {
     const { follow, selection } = get()
     // The rig follows it where the world has it, or inside a hall where the hall has it.
-    cam.follow = !follow && selection ? selection : null
+    followOnly(!follow && selection ? selection : null)
     set({ follow: !follow })
   },
 
@@ -438,16 +462,17 @@ export const useStore = create<UIState>((set, get) => ({
     if (!has('interior') || !hasSite(id) || get().inside === id || get().veil) return
     const go = () => {
       const { inside, activeSite, overview } = get()
+      const none = blank()
       // The way back: the yard as it was if it was this site's, else this site's home, outside the door it is left
-      // by; from another site's hall, this site's home too.
-      outdoors = !inside && activeSite === id && !overview ? { x: cam.gx, z: cam.gz, zoom: cam.gzoom, az: cam.gaz, hold: cam.hold } : homeOf(id)
+      // by; from another site's hall, this site's home too, once the window has a size to frame it for.
+      outdoors = !inside && activeSite === id && !overview ? { x: cam.gx, z: cam.gz, zoom: cam.gzoom, az: cam.gaz, hold: cam.hold } : none ? null : homeOf(id)
       const spec = HALLS[SITES[id].style]
       const f = hallFrame(spec)
       const b = hallBounds(
         spec,
         world.docks.some((d) => d.siteId === id && d.heading !== 0),
       )
-      cam.follow = null
+      followOnly(null)
       cam.bounds = { x0: INDOOR.x + b.x0, x1: INDOOR.x + b.x1, z0: INDOOR.z + b.z0, z1: INDOOR.z + b.z1, zoomMin: f.zoom * 0.6 }
       cam.gaz = cam.az = f.az
       cam.gzoom = cam.zoom = f.zoom
@@ -501,16 +526,24 @@ export const useStore = create<UIState>((set, get) => ({
   settleSheet: () => settle(),
 
   reframe: () => {
-    if (noRoom()) return
-    const { selection, inside, overview } = get()
+    if (blank()) return
+    const { selection, inside, overview, activeSite } = get()
+    // A view that waited for the window to have a size is framed whole for what it shows, at once: none of
+    // it has been seen. Else what is picked, or what was in view, is framed again for the room left.
+    const whole = waiting
+    waiting = false
     // A hall framed smaller for a smaller window may be zoomed out as far again.
     if (inside && cam.bounds) cam.bounds.zoomMin = Math.min(cam.bounds.zoomMin, hallFrame(HALLS[SITES[inside].style]).zoom * 0.6)
-    if (cam.follow) return settle()
-    if (overview) return frameNetwork()
     const spot = !selection ? undefined : inside ? indoorSpots.get(spotKey(selection)) : poseOf(selection, pose) ? { x: pose.x, z: pose.z } : undefined
-    if (!spot) return settle()
-    if (inside) frameAt(INDOOR.x + spot.x, INDOOR.z + spot.z)
-    else frameAt(spot.x, spot.z)
+    if (cam.follow) settle()
+    else if (overview) frameNetwork()
+    else if (spot) frameAt((inside ? INDOOR.x : 0) + spot.x, (inside ? INDOOR.z : 0) + spot.z)
+    else if (!whole) settle()
+    else if (inside) {
+      const f = hallFrame(HALLS[SITES[inside].style])
+      frameAt(f.x, f.z, f.zoom, f.az)
+    } else flyHome(activeSite)
+    if (whole) Object.assign(cam, { x: cam.gx, z: cam.gz, zoom: cam.gzoom, az: cam.gaz })
   },
 
   toast: (text, tone = 'red', sticky = false) => {

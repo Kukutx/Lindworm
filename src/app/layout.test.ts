@@ -3,11 +3,12 @@ import app from '../App.tsx?raw'
 import camera from '../components/ui/CameraControls.tsx?raw'
 import banner from '../components/ui/InsideBanner.tsx?raw'
 import kpis from '../components/ui/KpiCards.tsx?raw'
+import minimap from '../components/ui/MiniMap.tsx?raw'
 import ops from '../components/ui/OpsPanel.tsx?raw'
 import tracker from '../components/ui/ShipmentTracker.tsx?raw'
 import topBar from '../components/ui/TopBar.tsx?raw'
 import { resolveConfig, type Feature } from './config'
-import { CONTROLS_BELOW, KPI_COLUMN_BELOW, OPS_ON_TRACKER_BELOW, PHONE_SHEET, PHONE_TOP, PHONE_TOP_SHORT, STRIP_BELOW, STRIP_QUERY, TOP_BAR, TRACKER_UNDER_BELOW, desktopRoom, inPhoneLayout, isPhoneLayout, measureStrip, mediaQuery, phoneLift, phoneQuery, phoneTop, resizeReframes, takesText, uiScale } from './layout'
+import { CONTROLS_BELOW, KPI_COLUMN_BELOW, OPS_ON_TRACKER_BELOW, PHONE_SHEET, PHONE_TOP, PHONE_TOP_SHORT, STRIP_BELOW, STRIP_QUERY, TOP_BAR, TRACKER_UNDER_BELOW, desktopRoom, inPhoneLayout, isPhoneLayout, measureStrip, mediaQuery, phoneLift, phoneQuery, phoneTop, resizeFollower, takesText, uiScale } from './layout'
 
 /** What a preset draws. */
 const drawn = (search: string) => {
@@ -107,6 +108,13 @@ describe('the two layouts', () => {
     expect(kpis).toContain('top-[77px] left-[31px]')
     expect(kpis).toContain(`@max-[${KPI_COLUMN_BELOW}px]:gap-[8px]`)
     expect(kpis).toMatch(/ h-\[69px\] w-\[212px\] /)
+    // The network map, which it keeps clear of too: 31 px in, its foot 157 px up; open, a 196 px map in 7 px of
+    // padding under its 22 px head (210 by 224 px), or a 36 px button; drawn only where the open map fits.
+    expect(minimap).toContain('absolute bottom-[157px] left-[31px]')
+    expect(minimap).toContain('const W = 196')
+    expect(minimap).toContain('const CARD = H + 22 + 14')
+    expect(minimap).toContain('className="card origin-bottom-left p-[7px]"')
+    expect(minimap).toContain(' h-[36px] w-[36px] ')
     expect(banner).toContain('bottom-[157px]')
     expect(banner).toContain(' h-[38px] ')
     expect(ops).toContain(`@max-[${OPS_ON_TRACKER_BELOW}px]:bottom-[157px]`)
@@ -202,17 +210,33 @@ describe('the two layouts', () => {
     expect(app.indexOf('dataset.layout =')).toBeLessThan(app.indexOf('measureStrip('))
   })
 
-  it('frame the view again after a resize, but not for a keyboard that resizes the page on a phone while text is typed', () => {
-    // A keyboard coming up, and going down, over a search field on a phone: the view the reader set stays.
-    expect(resizeReframes([390, 844], [390, 520], true, true)).toBe(false)
-    expect(resizeReframes([390, 520], [390, 844], true, true)).toBe(false)
-    // Nothing typed: a resize like any other (the page's height changed under the view).
-    expect(resizeReframes([390, 844], [390, 520], false, true)).toBe(true)
-    // A phone turned, or a desktop window, while a field has focus: framed again.
-    expect(resizeReframes([390, 844], [844, 390], true, true)).toBe(true)
-    expect(resizeReframes([1440, 900], [1440, 700], true, false)).toBe(true)
-    // No change at all.
-    expect(resizeReframes([390, 844], [390, 844], false, true)).toBe(false)
+  it('frame the view again after a resize, but not for a phone keyboard that resizes the page over a field being typed in', () => {
+    // A keyboard coming up over the search field, and going down with the field still focused: nothing, then a settle.
+    let follow = resizeFollower([390, 844])
+    expect(follow([390, 524], true, true)).toBe('none')
+    expect(follow([390, 844], true, true)).toBe('settle')
+    // Going down because the field lost focus (a tap on the map): a settle too, not a re-frame.
+    follow = resizeFollower([390, 844])
+    expect(follow([390, 524], true, true)).toBe('none')
+    expect(follow([390, 844], false, true)).toBe('settle')
+    // Going down in two steps: both settle; after that a change of height is a resize like any other.
+    follow = resizeFollower([390, 844])
+    follow([390, 524], true, true)
+    expect(follow([390, 700], false, true)).toBe('settle')
+    expect(follow([390, 844], false, true)).toBe('settle')
+    expect(follow([390, 600], false, true)).toBe('reframe')
+    expect(follow([390, 844], false, true)).toBe('reframe')
+    // A phone turned with the keyboard up: framed again, and what was up is forgotten.
+    follow = resizeFollower([390, 844])
+    follow([390, 524], true, true)
+    expect(follow([844, 390], true, true)).toBe('reframe')
+    expect(follow([844, 500], false, true)).toBe('reframe')
+    // Nothing typed: a resize like any other; a desktop window too; no change at all, nothing.
+    expect(resizeFollower([390, 844])([390, 524], false, true)).toBe('reframe')
+    expect(resizeFollower([1440, 900])([1440, 700], true, false)).toBe('reframe')
+    expect(resizeFollower([390, 844])([390, 844], false, true)).toBe('none')
+    // Shown again after having no size: framed again.
+    expect(resizeFollower([0, 0])([390, 844], false, true)).toBe('reframe')
     // What takes typing: fields and editable text, not buttons.
     const el = (tagName: string, isContentEditable = false) => ({ tagName, isContentEditable }) as unknown as Element
     expect([el('INPUT'), el('TEXTAREA'), el('DIV', true)].map(takesText)).toEqual([true, true, true])

@@ -528,6 +528,14 @@ describe('framing what is picked, or in view, for the room the panels leave', ()
     useStore.getState().toggleFollow()
     trackFollow()
     expect(useStore.getState().follow).toBe(true)
+    // Let go and followed again while the hall has it out of sight: waited for too, whatever it was before.
+    indoorSpots.set(key, { x: 6, z: 12 })
+    trackFollow()
+    useStore.getState().toggleFollow()
+    indoorSpots.delete(key)
+    useStore.getState().toggleFollow()
+    trackFollow()
+    expect(useStore.getState().follow).toBe(true)
     indoorSpots.clear()
   })
 
@@ -577,6 +585,65 @@ describe('framing what is picked, or in view, for the room the panels leave', ()
     )
     near(at(), f)
     expect(cam.gzoom).toBeCloseTo(f.zoom)
+  })
+
+  it('an embed opened with no size shows what its link asks for once it has one: a site, its hall and the way out', async () => {
+    const { useStore, cam, siteFrame, hallFrame, holdAt, deskHold, world, at, near } = await setUp(0, 0)
+    const { SITES } = await import('../data/sites')
+    const { HALLS } = await import('../scene/interior/plan')
+    const { viewWaits } = await import('./useStore')
+    const home = (id: 'WH-02' | 'WH-03') =>
+      siteFrame(
+        SITES[id],
+        world.docks.filter((d) => d.siteId === id),
+      )
+    // Hidden (display:none, or a 0 x 0 frame): a link to WH-03, or a host's goToSite, then into its hall and out.
+    const opening = at()
+    useStore.getState().goToSite('WH-03')
+    useStore.getState().enterSite('WH-03', true)
+    useStore.getState().exitSite()
+    await vi.advanceTimersByTimeAsync(300)
+    expect([cam.gx, cam.gz, cam.gzoom].every(Number.isFinite)).toBe(true)
+    near(at(), opening)
+    expect(viewWaits()).toBe(true)
+    // Shown: WH-03's home view, at once, nothing glided to from the view it waited with.
+    vi.stubGlobal('window', { innerWidth: 1280, innerHeight: 720 })
+    useStore.getState().reframe()
+    expect(viewWaits()).toBe(false)
+    expect(useStore.getState()).toMatchObject({ activeSite: 'WH-03', inside: null })
+    near(at(), home('WH-03'))
+    expect(cam.gzoom).toBeCloseTo(home('WH-03').zoom)
+    near({ x: cam.x, z: cam.z }, at())
+
+    // Hidden again, a link into WH-02's hall: shown, the hall framed for the desktop; Back to the yard, WH-02's home.
+    vi.stubGlobal('window', { innerWidth: 0, innerHeight: 0 })
+    useStore.getState().enterSite('WH-02', true)
+    vi.stubGlobal('window', { innerWidth: 1280, innerHeight: 720 })
+    useStore.getState().reframe()
+    const f = hallFrame(HALLS[SITES['WH-02'].style])
+    const [dx, dz] = holdAt(deskHold())
+    near(at(), { x: f.x + dx, z: f.z + dz })
+    expect(cam.gzoom).toBeCloseTo(f.zoom)
+    useStore.getState().exitSite()
+    await vi.advanceTimersByTimeAsync(300)
+    near(at(), home('WH-02'))
+  })
+
+  it('keeps the network clear of the desktop map, framing it again as the map opens or closes', async () => {
+    const { useStore, cam, overviewFrame, at, near } = await setUp(1000, 900)
+    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const sites = SITE_ORDER.map((id) => SITES[id])
+    useStore.setState({ mapOpen: false })
+    useStore.getState().goOverview()
+    near(at(), overviewFrame(sites, false, null, false))
+    useStore.getState().toggleMap()
+    const open = overviewFrame(sites, false, null, true)
+    const closed = overviewFrame(sites, false, null, false)
+    expect(Math.hypot(open.x - closed.x, open.z - closed.z)).toBeGreaterThan(1)
+    near(at(), open)
+    expect(cam.gzoom).toBeCloseTo(open.zoom)
+    useStore.getState().toggleMap()
+    near(at(), overviewFrame(sites, false, null, false))
   })
 
   it('home inside a hall is the hall as it was stepped into, keeping the pick', async () => {

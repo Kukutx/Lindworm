@@ -387,8 +387,9 @@ describe('the network view beside the panels', () => {
   // down, 69 tall, 212 wide, from 31 px in: in a row 10 apart, or a column 8 apart below 1120 px); the camera
   // controls and the card from 410 px from the right edge, 79 px down; the tracker (31 px in, 26 px up, 121
   // tall); the operations panel (26 px in from the right, 430 wide, up to 202 tall, its foot 26 px up, or
-  // 157 px on the tracker below 1360 px).
-  const panelsOf = (w: number, h: number, ui: number) => {
+  // 157 px on the tracker below 1360 px); the network map (31 px in, its foot 157 px up), open 210 by 224 px,
+  // or its 36 px button, drawn where the open map fits under the KPI cards.
+  const panelsOf = (w: number, h: number, ui: number, mapOpen = false) => {
     const L = w / ui
     const H = h / ui
     const kpi = L < 1120 ? [0, 1, 2].map((i) => [31, 243, 77 + i * 77, 146 + i * 77]) : [0, 1, 2].map((i) => [31 + i * 222, 243 + i * 222, 77, 146])
@@ -400,6 +401,7 @@ describe('the network view beside the panels', () => {
       ['tracker', [31, 31 + Math.min(860, L - 62), H - 147, H - 26]],
       ['operations panel', [L - 456, L - 26, H - opsFoot - 202, H - opsFoot]],
     ]
+    if (H - 157 - 224 >= (L < 1120 ? 300 : 146) + 8) named.push(mapOpen ? ['open map', [31, 241, H - 381, H - 157]] : ['map button', [31, 67, H - 193, H - 157]])
     return named.map(([name, [l, r, t, b]]) => ({ name, left: l * ui, right: r * ui, top: t * ui, bottom: b * ui }))
   }
 
@@ -407,7 +409,7 @@ describe('the network view beside the panels', () => {
     const { SITES, SITE_ORDER } = await import('../data/sites')
     const { OVERVIEW, overviewFrame } = await import('./camera')
     const sites = SITE_ORDER.map((id) => SITES[id])
-    for (const [w, h, names] of [
+    for (const [w, h, names, mapOpen = false] of [
       [1000, 900, 'own'],
       [1100, 700, 'own'],
       [1280, 600, 'own'],
@@ -417,10 +419,16 @@ describe('the network view beside the panels', () => {
       [1000, 900, 'long'],
       [1280, 720, 'long'],
       [1440, 900, 'long'],
+      // With the network map open (M).
+      [1000, 900, 'own', true],
+      [1100, 900, 'own', true],
+      [1280, 720, 'own', true],
+      [1440, 900, 'own', true],
+      [1440, 900, 'long', true],
     ] as const) {
       vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
       const plates = CARDS[names]
-      const f = overviewFrame(sites, false, plates)
+      const f = overviewFrame(sites, false, plates, mapOpen)
       const ui = uiScale(w, false, h)
       // Each card 8 px over its anchor as the perspective lens shows it, lifted clear of those below it as drawn.
       const cards = sites.map((s, i) => {
@@ -430,11 +438,11 @@ describe('the network view beside the panels', () => {
       })
       const lifts = declutter(cards)
       for (const [i, c] of cards.entries()) {
-        const where = `${c.id} (${names} names) at ${w}x${h}`
+        const where = `${c.id} (${names} names${mapOpen ? ', map open' : ''}) at ${w}x${h}`
         const card = { left: c.left, right: c.right, top: c.top - lifts[i], bottom: c.bottom + 8 * ui }
         expect(card.left, where).toBeGreaterThanOrEqual(0)
         expect(card.right, where).toBeLessThanOrEqual(w)
-        for (const p of panelsOf(w, h, ui)) {
+        for (const p of panelsOf(w, h, ui, mapOpen)) {
           const over = Math.min(card.right, p.right) - Math.max(card.left, p.left) > 0.05 && Math.min(card.bottom, p.bottom) - Math.max(card.top, p.top) > 0.05
           expect(over, `${where}: under the ${p.name}`).toBe(false)
         }

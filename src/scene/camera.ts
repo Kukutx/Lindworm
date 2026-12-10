@@ -103,14 +103,23 @@ function deskBox(w = window.innerWidth, h = window.innerHeight): Box {
 /**
  * On a desktop, the panels that stand in a corner of that box, as far as the deployment draws them, each
  * with 8 px to keep clear: the KPI cards where they stand in a column (KpiCards: 31 px in, 212 px wide,
- * their foot 300 px down), and the operations panel (OpsPanel: 430 px wide and 26 px in from the right; on
- * the tracker below `OPS_ON_TRACKER_BELOW`, else at the foot; up to 202 px tall).
+ * their foot 300 px down); the operations panel (OpsPanel: 430 px wide and 26 px in from the right; on
+ * the tracker below `OPS_ON_TRACKER_BELOW`, else at the foot; up to 202 px tall); and the network map
+ * (MiniMap: 31 px in, its foot 157 px up), 210 by 224 px when `mapOpen`, else its 36 px button, drawn
+ * where the open map would fit 8 px under the KPI cards or the top bar.
  */
-function deskPanels(w = window.innerWidth, h = window.innerHeight): Box[] {
+function deskPanels(w = window.innerWidth, h = window.innerHeight, mapOpen = false): Box[] {
   const ui = uiScale(w, undefined, h)
+  const up = has('topbar') ? 0 : TOP_BAR
+  const column = has('kpi') && w / ui < KPI_COLUMN_BELOW
   const panels: Box[] = []
-  if (has('kpi') && w / ui < KPI_COLUMN_BELOW) panels.push({ left: 0, right: (31 + 212 + 8) * ui, top: 0, bottom: (300 - (has('topbar') ? 0 : TOP_BAR) + 8) * ui })
+  if (column) panels.push({ left: 0, right: (31 + 212 + 8) * ui, top: 0, bottom: (300 - up + 8) * ui })
   if (has('operations')) panels.push({ left: w - (26 + 430 + 8) * ui, right: w, top: h - ((w / ui < OPS_ON_TRACKER_BELOW ? 157 : 26) + 202 + 8) * ui, bottom: h })
+  const foot = h / ui - 157
+  if (has('minimap') && foot - 224 >= (has('kpi') ? (column ? 300 : 146) : 64) - up + 8) {
+    const [mw, mh] = mapOpen ? [210, 224] : [36, 36]
+    panels.push({ left: 0, right: (31 + mw + 8) * ui, top: (foot - mh - 8) * ui, bottom: (foot + 8) * ui })
+  }
   return panels
 }
 
@@ -158,9 +167,10 @@ const PLATE = { card: { w: 175, h: 55 }, pill: { w: 185, h: 30 } }
  * their pills, are measured), however many sites there are and wherever they
  * stand, above the sheet when it is `open`. A desktop keeps the view as set,
  * zoomed out and moved only as far as brings the sites' cards (`plates`, as
- * measured) clear of its panels, as on a short window.
+ * measured) clear of its panels, as on a short window, and of the network
+ * map where it is open (`mapOpen`).
  */
-export function overviewFrame(sites: readonly { origin: readonly number[]; labelAt: readonly number[] }[], open = false, plates?: readonly PlateSize[] | null) {
+export function overviewFrame(sites: readonly { origin: readonly number[]; labelAt: readonly number[] }[], open = false, plates?: readonly PlateSize[] | null, mapOpen = false) {
   const names = sites.map((s) => [s.origin[0] + s.labelAt[0], s.origin[1] + s.labelAt[2], s.labelAt[1]])
   const w = window.innerWidth
   const h = window.innerHeight
@@ -178,7 +188,7 @@ export function overviewFrame(sites: readonly { origin: readonly number[]; label
   }
   const ui = uiScale(w, undefined, h)
   const box = deskBox()
-  const panels = deskPanels()
+  const panels = deskPanels(w, h, mapOpen)
   const { across, down } = alongScreen(names, HOME_AZIMUTH)
   const set = alongScreen([[OVERVIEW.x, OVERVIEW.z, 0]], HOME_AZIMUTH)
   // How near the viewer each anchor is, along the line of sight: the perspective lens shows a nearer one larger.

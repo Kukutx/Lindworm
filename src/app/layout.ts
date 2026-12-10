@@ -86,14 +86,38 @@ export const inPhoneLayout = () => mediaQuery(phoneQuery())?.matches ?? (typeof 
 /** Whether keys pressed go into what has focus: a text field or editable text, which on a phone brings up its keyboard. */
 export const takesText = (el: Element | null) => !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || (el as HTMLElement).isContentEditable)
 
+/** Whether the window has no size (an embed hidden, or collapsed to nothing): nothing can be framed for it. */
+export const noRoom = () => !(window.innerWidth >= 1 && window.innerHeight >= 1)
+
 /**
- * Whether a window that changed from `from` to `to` (width and height, in px) is framed again. Not when only
- * its height changed in the phone layout while text is `typing`: a keyboard that resizes the page (an
- * Android app's web view, `interactive-widget=resizes-content`) coming up over a view the reader has set.
+ * Follows a window's size from `start` (width and height, in px), saying what each settled change asks of
+ * the view: to be framed again, as any resize is; nothing, for a phone's keyboard that resizes the page (an
+ * Android app's web view, `interactive-widget=resizes-content`) coming up over a field being typed in, so
+ * the view the reader set stays; and to settle (keep what is in view, with the hold the panels now ask
+ * for) as it goes down again, typed in still or not (a tap on the map closes it).
  */
-export function resizeReframes(from: readonly [number, number], to: readonly [number, number], typing: boolean, phone = inPhoneLayout()) {
-  if (from[0] === to[0] && from[1] === to[1]) return false
-  return !(phone && typing && from[0] === to[0])
+export function resizeFollower(start: readonly [number, number]) {
+  let last = start
+  // The page's height before a keyboard came up over it, while it is up.
+  let raised: number | null = null
+  return (now: readonly [number, number], typing: boolean, phone = inPhoneLayout()): 'reframe' | 'settle' | 'none' => {
+    const [from, to] = [last, now]
+    last = now
+    if (from[0] === to[0] && from[1] === to[1]) return 'none'
+    if (from[0] !== to[0] || !phone) {
+      raised = null
+      return 'reframe'
+    }
+    if (to[1] < from[1] && typing) {
+      raised ??= from[1]
+      return 'none'
+    }
+    if (to[1] > from[1] && (raised !== null || typing)) {
+      if (raised === null || to[1] >= raised) raised = null
+      return 'settle'
+    }
+    return 'reframe'
+  }
 }
 
 /**

@@ -2,7 +2,8 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { reducedMotion } from '../app/motion'
-import { trackFollow, useStore } from '../store/useStore'
+import { noRoom } from '../app/layout'
+import { trackFollow, useStore, viewWaits } from '../store/useStore'
 import { ELEVATION, FOV, OVERVIEW_LEAVE, ZOOM_MAX, ZOOM_MIN, cam, frameScale, holdInHall, keepFinite, panBy, siteInView, zoomBy } from './camera'
 import { registerCanvas, syncCursor } from './interaction'
 import { TIERS } from './quality'
@@ -153,8 +154,9 @@ export function CameraRig() {
   }, [gl])
 
   useFrame(({ camera, size, scene }, dtRaw) => {
-    // A canvas with no size (an embed collapsed to nothing) shows nothing: the view waits as it is.
-    if (size.width < 1 || size.height < 1) return
+    // A window with no size (an embed hidden, or collapsed to nothing) shows nothing: the view waits as it is.
+    // (The canvas keeps the last size it had, so it is the window's that says so.)
+    if (noRoom()) return
     const dt = Math.min(dtRaw, 0.1)
     cam.scale = frameScale(size.width, size.height)
 
@@ -260,8 +262,8 @@ export function CameraRig() {
     if (siteClock.current > 0.25) {
       siteClock.current = 0
       const st = useStore.getState()
-      // Indoors there is only the one site to be at.
-      if (cam.bounds) return
+      // Indoors there is only the one site to be at; a view waiting to be framed says nothing yet.
+      if (cam.bounds || viewWaits()) return
       if (!cam.dragging && Math.abs(cam.gx - cam.x) + Math.abs(cam.gz - cam.z) > 6) return
       if (st.overview) {
         if (cam.zoom > OVERVIEW_LEAVE) useStore.setState({ overview: false })

@@ -1,7 +1,7 @@
 import { MotionConfig } from 'framer-motion'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { config, has } from './app/config'
-import { TOP_BAR, inPhoneLayout, measureStrip, resizeReframes, takesText } from './app/layout'
+import { TOP_BAR, inPhoneLayout, measureStrip, resizeFollower, takesText } from './app/layout'
 import { formatView, linkedPick, parseView } from './app/urlState'
 import { CameraControls } from './components/ui/CameraControls'
 import { DetailPanel } from './components/ui/DetailPanel'
@@ -24,7 +24,7 @@ import { useUiScale } from './hooks/useUiScale'
 import { NO_HOLD, cam, deskHold, panBy, rotateBy, zoomBy } from './scene/camera'
 import { WarehouseScene } from './scene/WarehouseScene'
 import { worldSource } from './sim/source'
-import { useStore } from './store/useStore'
+import { useStore, viewWaits } from './store/useStore'
 
 /** Keyboard: 1–5 sites, 0 network, arrows pan, +/− zoom, Q/E turn, H home, F follow, M map, P lens, I inside, T tour, Space pause, Esc clear, ? this list. */
 function useShortcuts() {
@@ -168,7 +168,8 @@ export default function App() {
   useViewInUrl()
 
   // The panels move with the window: once a resize has settled (a phone turned, a window dragged), and at
-  // once across the phone width, what is picked, or what was in view, is framed again for the room they leave.
+  // once across the phone width, what is picked, or what was in view, is framed again for the room they leave;
+  // at once too when the window has a size again after a view waited for one (an embed hidden, then shown).
   const wasPhone = useRef(phone)
   useEffect(() => {
     if (wasPhone.current === phone) return
@@ -177,15 +178,16 @@ export default function App() {
   }, [phone])
   useEffect(() => {
     let timer = 0
-    let last: [number, number] = [window.innerWidth, window.innerHeight]
+    const follow = resizeFollower([window.innerWidth, window.innerHeight])
+    const settled = () => {
+      const asks = follow([window.innerWidth, window.innerHeight], takesText(document.activeElement))
+      if (asks === 'reframe') useStore.getState().reframe()
+      else if (asks === 'settle') useStore.getState().settleSheet()
+    }
     const resized = () => {
       clearTimeout(timer)
-      timer = window.setTimeout(() => {
-        const now: [number, number] = [window.innerWidth, window.innerHeight]
-        const again = resizeReframes(last, now, takesText(document.activeElement))
-        last = now
-        if (again) useStore.getState().reframe()
-      }, 200)
+      if (viewWaits()) settled()
+      else timer = window.setTimeout(settled, 200)
     }
     window.addEventListener('resize', resized)
     return () => {

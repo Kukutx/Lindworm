@@ -1,9 +1,28 @@
-import { describe, expect, it } from 'vitest'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it, vi } from 'vitest'
+
+// The canvas's state as SceneHtml reads it, and drei's Html drawn as a plain element.
+const canvas = vi.hoisted(() => ({ events: { connected: undefined as unknown } }))
+vi.mock('@react-three/fiber', () => ({ useThree: (pick: (s: typeof canvas) => unknown) => pick(canvas) }))
+vi.mock('@react-three/drei', async () => {
+  const { createElement } = await import('react')
+  return { Html: ({ children }: { children?: unknown }) => createElement('div', { 'data-html': '' }, children as never) }
+})
 
 // Every component of the app, as written.
 const sources = import.meta.glob(['../**/*.tsx'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>
 
 describe('HTML drawn in the scene', () => {
+  it('is drawn only once the canvas has connected its events, and then as Html draws it', async () => {
+    const { SceneHtml } = await import('./SceneHtml')
+    const draw = () => renderToStaticMarkup(createElement(SceneHtml, null, createElement('b', null, 'FL-05')))
+    canvas.events.connected = undefined
+    expect(draw()).toBe('')
+    canvas.events.connected = { tagName: 'DIV' }
+    expect(draw()).toBe('<div data-html=""><b>FL-05</b></div>')
+  })
+
   it('waits for the canvas to connect its events, so a pill drawn in its first frame is not lost (SceneHtml)', () => {
     const direct = Object.entries(sources)
       .filter(([file, text]) => !file.endsWith('/SceneHtml.tsx') && /<Html[\s>]/.test(text))
