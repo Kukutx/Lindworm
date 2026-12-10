@@ -152,7 +152,8 @@ deployment config's schema and example in `public/` (`src/app/config.test.ts`).
 ### Add a translation string
 
 1. Use the English text as the key in code: `t('Trucks on site')`. Placeholders are `{name}` and are filled
-   from the second argument: `t('{n} min', { n: 5 })`.
+   from the second argument: `t('{n} min', { n: 5 })`. A number is written in the language's locale
+   (`7,200` in English, `7.200` in German); pass a string to keep one as it is (an id, a year).
 2. Add the same key to `src/i18n/zh.ts` with its Chinese text, keeping every placeholder.
 3. Pass the string to `t()` as a single-quoted literal, or as the two arms of a conditional
    (`t(done ? 'Loaded' : 'Loading')`). That is how the test finds it.

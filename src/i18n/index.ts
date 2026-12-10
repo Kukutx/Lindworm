@@ -19,7 +19,7 @@ export interface LanguageInfo {
   code: Lang
   /** What the language switch shows: short, in the language itself ("EN", "中", "日本語"). */
   label: string
-  /** BCP 47 tag for the document, so screen readers and fonts pick the right voice and glyphs. */
+  /** BCP 47 tag: for the document, so screen readers and fonts pick the right voice and glyphs, and for how numbers and times are written. */
   locale: string
 }
 

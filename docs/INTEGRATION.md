@@ -334,6 +334,11 @@ or something ready again, `amber` for what asks someone to act (a hold, low stoc
 | `dock.closed`, `dock.reopened` | `dock`, `site` |
 | `forklift.rest`, `forklift.recall` | `forklift`, `site` |
 
+Parameters that name something (`truck`, `dock`, `site`, `forklift`, `carrier`, `product`, `flow`) are strings,
+as ids are everywhere in the contract; counts (`done`, `total`, `units`) are numbers, which the view writes in
+the reader's language (`1,200` in English, `1.200` in German). An id sent as a number is written as one: a
+truck `2104` would read `2,104`.
+
 The wording for each code is in `eventText` in `src/sim/wording.ts`. Alerts are not sent by the backend at
 all: the client derives them from state (see [ARCHITECTURE.md](ARCHITECTURE.md#derived-state)).
 

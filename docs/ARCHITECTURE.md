@@ -379,7 +379,8 @@ outside React: UI code nudges the goal values (`flyTo`, `zoomBy`, `rotateBy`, `p
 `src/i18n/index.ts` exports `t(text, params?)`. The English string is the key, gettext style:
 `t('Stock on hand')` returns the string itself in English and its entry from the current language's
 dictionary otherwise, falling back to English when an entry is missing. `{name}` placeholders are filled
-from the second argument.
+from the second argument: a number is written in the language's locale (`formatNumber`: `7,200` in English,
+`7.200` in German), anything else as it is, so pass a string to keep a number raw (an id, a year).
 
 English and Chinese are built in (`src/i18n/zh.ts`). Languages are held in a registry: `registerLanguage`
 adds one, or lays more entries over one that exists, and the language switch lists whatever is registered.
