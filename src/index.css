@@ -284,6 +284,11 @@ body {
   [data-more] .card-end::before {
     opacity: 1;
   }
+  /* A list in a see-through panel: its rows themselves fade out at the foot while more lies below, as a
+     band of the card's colour would show on the glass. */
+  .fade-more[data-more] {
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
+  }
   [data-more]:has(.card-foot) .card-end {
     display: none;
   }

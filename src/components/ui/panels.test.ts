@@ -76,6 +76,8 @@ describe('what the panels claim', () => {
     expect(html.match(/role="tab"[^>]*tabindex="0"/g)).toEqual([expect.stringContaining('aria-selected="true"')])
     expect(html).toMatch(/id="ops-tab-trucks" role="tab" aria-selected="true"/)
     expect(html).toContain('id="ops-panel" role="tabpanel" aria-labelledby="ops-tab-trucks"')
+    // Its rows sit in a box of their own, which marks the list while more lies below to fade it out.
+    expect(html).toMatch(/id="ops-panel"[^>]*class="[^"]*fade-more[^"]*relative[^"]*"><div class="flex flex-col">/)
   })
 
   it('lists every site in the network overview, not the last one opened', async () => {

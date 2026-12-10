@@ -7,6 +7,7 @@ import { dockLabel, dockStatus, dockSummary, dockTruck, forkliftActivity, forkli
 import { useStore, type OpsTab } from '../../store/useStore'
 import type { EntityRef, Truck } from '../../types'
 import { useOps, type Ops } from '../../hooks/useOps'
+import { markRunsOn } from '../../hooks/markRunsOn'
 import { useRoomAbove } from '../../hooks/useRoomAbove'
 import { DockTimeline, TimelineKey } from './DockTimeline'
 import { DockGlyph } from './icons'
@@ -164,8 +165,11 @@ export function OpsPanel() {
         <span className="ml-auto truncate pr-[6px] text-[11px] text-ink-2">{ops.s.place}</span>
       </div>
 
-      <div id="ops-panel" role="tabpanel" aria-labelledby={`ops-tab-${tab}`} className="thin-scroll flex max-h-[128px] flex-col overflow-y-auto">
-        <OpsList tab={tab} ops={ops} legend={false} />
+      {/* A site with more bays than show fades the last one out, so the list reads as one that scrolls. */}
+      <div id="ops-panel" role="tabpanel" aria-labelledby={`ops-tab-${tab}`} className="thin-scroll fade-more relative flex max-h-[128px] flex-col overflow-y-auto">
+        <div ref={markRunsOn} className="flex flex-col">
+          <OpsList tab={tab} ops={ops} legend={false} />
+        </div>
       </div>
       {/* Under the rows, not after them: the list scrolls, the key stays in view. */}
       {tab === 'timeline' && <TimelineKey className="mt-[5px] pl-[2px] text-[10.5px]" />}
