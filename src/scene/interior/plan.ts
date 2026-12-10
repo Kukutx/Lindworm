@@ -50,6 +50,25 @@ export const CROSS_AISLE = 3.6
 /** Strip along the left wall for chargers and parked forklifts. */
 export const SERVICE = 8
 export const DOOR = { width: 3.2, height: 4.2 }
+/** How far a truck still is from its door as it starts reversing the last metres onto it, beyond where it stands docked (InteriorScene). */
+export const REVERSE = 16
+/**
+ * Ground before a wall with doors over which the view may be held, in metres: as far out as a
+ * truck stands at the start of its reversing (4.7 m docked, and `REVERSE` more), so it is framed
+ * there as anywhere else.
+ */
+export const APRON = 21
+
+/**
+ * Where the view may be held over a hall, in its own metres: the floor, and the apron before the
+ * front wall and, in a hall with doors on its side wall, before that one too.
+ */
+export const hallBounds = (spec: HallSpec, sideDoors: boolean) => ({
+  x0: -spec.width / 2,
+  x1: spec.width / 2 + (sideDoors ? APRON : 0),
+  z0: -spec.depth / 2,
+  z1: spec.depth / 2 + APRON,
+})
 
 export interface Door {
   dockId: string

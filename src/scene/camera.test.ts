@@ -1,37 +1,37 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { PHONE_PEEK, PHONE_TOP, phoneLift } from '../app/layout'
-import { ELEVATION, cam, frameScale, holdInHall, liftAt, panBy, panelShift, sheetLift, siteInView } from './camera'
+import { PHONE_CONTROLS_WIDE, PHONE_PEEK, PHONE_TOP, phoneLift, uiScale } from '../app/layout'
+import { ELEVATION, NO_HOLD, cam, deskHold, frameScale, holdAt, holdInHall, panBy, sheetHold, siteInView } from './camera'
 
 describe('centring a selection where the panels leave room', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('on a desktop puts it left of the right-hand card, selected or not, as before', () => {
+  it('on a desktop puts it left of the right-hand card', () => {
     vi.stubGlobal('window', { innerWidth: 1440, innerHeight: 900 })
     cam.gaz = 0
     cam.scale = 1
-    const [dx, dz] = panelShift(20)
+    const [dx, dz] = holdAt(deskHold(), 20)
     // At this heading the screen's right is +x on the ground.
     expect(dx).toBeCloseTo(170 / 20)
     expect(dz).toBeCloseTo(0)
-    expect(panelShift(20, false)).toEqual([dx, dz])
   })
 
-  it('on a phone lifts it into the strip above the open sheet, and leaves it centred with nothing selected', () => {
+  it('on a phone lifts it into the strip above the open sheet, left of the camera controls beside it', () => {
     vi.stubGlobal('window', { innerWidth: 390, innerHeight: 844 })
     cam.az = cam.gaz = 0.7
     // Before the first frame: a link's selection must not be framed for the default scale.
     cam.scale = 1
-    const [dx, dz] = panelShift(20)
+    const hold = sheetHold()
     expect(frameScale(390, 844)).toBeCloseTo(0.39)
-    expect(Math.hypot(dx, dz)).toBeCloseTo(phoneLift(844) / (20 * 0.39 * Math.sin(ELEVATION)))
-    expect(panelShift(20, false)).toEqual([0, 0])
+    expect(hold.up).toBeCloseTo(phoneLift(844) / (0.39 * Math.sin(ELEVATION)))
+    expect(hold.side).toBeCloseTo(PHONE_CONTROLS_WIDE / 2 / 0.39)
 
-    // The same move as dragging the view up by the lift: the point goes up the screen.
+    // The same move as dragging the view up by the lift and left by half the controls: the point goes up the screen, and left.
     cam.x = cam.gx = 0
     cam.z = cam.gz = 0
     cam.zoom = 20
     cam.scale = 0.39
-    panBy(0, -phoneLift(844))
+    panBy(-PHONE_CONTROLS_WIDE / 2, -phoneLift(844))
+    const [dx, dz] = holdAt(hold, 20)
     expect(cam.gx).toBeCloseTo(dx)
     expect(cam.gz).toBeCloseTo(dz)
   })
@@ -50,23 +50,24 @@ describe('the view inside a hall', () => {
     cam.gzoom = 20
     cam.bounds = { ...hall }
     // A bay on the front wall, lifted above the sheet: the lift reaches past the hall's edge and is kept.
-    const [dx, dz] = panelShift(20, true)
+    const [dx, dz] = holdAt(sheetHold(), 20)
     expect(-5975 + dz).toBeGreaterThan(hall.z1)
     cam.gx = 4 + dx
     cam.gz = -5975 + dz
-    holdInHall(sheetLift())
+    holdInHall(sheetHold())
     expect(cam.gx).toBeCloseTo(4 + dx)
     expect(cam.gz).toBeCloseTo(-5975 + dz)
     // What is seen above the sheet is still held over the hall.
     cam.gz = -5900 + dz
-    holdInHall(sheetLift())
+    holdInHall(sheetHold())
     expect(cam.gz).toBeCloseTo(hall.z1 + dz)
     // With no lift held, the view is held as before.
+    cam.gx = 4
     cam.gz = -5975 + dz
-    holdInHall(0)
+    holdInHall(NO_HOLD)
     expect(cam.gz).toBeCloseTo(hall.z1)
     cam.gzoom = 2
-    holdInHall(0)
+    holdInHall(NO_HOLD)
     expect(cam.gzoom).toBe(hall.zoomMin)
   })
 
@@ -78,23 +79,23 @@ describe('the view inside a hall', () => {
     cam.zoom = 5
     cam.scale = 1
     cam.bounds = { ...hall }
-    expect(sheetLift()).toBe(0)
-    const [dx, dz] = panelShift()
+    const hold = deskHold()
+    const [dx, dz] = holdAt(hold)
     // A bay on the side wall, centred left of the panel: the shift reaches past the wall and is kept.
     cam.gx = hall.x1 + dx
     cam.gz = -5990 + dz
-    holdInHall(sheetLift())
+    holdInHall(hold)
     expect(cam.gx).toBeCloseTo(hall.x1 + dx)
     expect(cam.gz).toBeCloseTo(-5990 + dz)
     // Beyond the hall, the point left of the panel stops at its edge.
     cam.gx = 30
     cam.gz = -5900
-    holdInHall(sheetLift())
+    holdInHall(hold)
     expect(cam.gx).toBeCloseTo(hall.x1 + dx)
     expect(cam.gz).toBeCloseTo(hall.z1 + dz)
     cam.gx = -30
     cam.gz = -6100
-    holdInHall(sheetLift())
+    holdInHall(hold)
     expect(cam.gx).toBeCloseTo(hall.x0 + dx)
     expect(cam.gz).toBeCloseTo(hall.z0 + dz)
   })
@@ -118,10 +119,26 @@ describe('which site is in view', () => {
       for (const zoom of [home.zoom, 19]) {
         cam.az = cam.gaz = home.az
         cam.zoom = cam.gzoom = zoom
-        const [dx, dz] = liftAt(sheetLift(), zoom)
+        const [dx, dz] = holdAt(sheetHold(), zoom)
         cam.x = home.x + dx
         cam.z = home.z + dz
-        expect(siteInView(sheetLift()), `${id} at ${zoom.toFixed(1)}`).toBe(id)
+        expect(siteInView(sheetHold()), `${id} at ${zoom.toFixed(1)}`).toBe(id)
+      }
+    }
+  })
+
+  it("on a desktop, over a site's home view, is that site, measured left of the card", async () => {
+    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const { siteFrame } = await import('./camera')
+    for (const [w, h] of [
+      [1440, 900],
+      [760, 900],
+    ]) {
+      vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
+      for (const id of SITE_ORDER) {
+        const home = siteFrame(SITES[id], [])
+        Object.assign(cam, { x: home.x, z: home.z, zoom: home.zoom, az: home.az })
+        expect(siteInView(deskHold()), `${id} at ${w}`).toBe(id)
       }
     }
   })
@@ -134,17 +151,17 @@ describe('which site is in view', () => {
     // A key turned the goal a quarter; the camera has not followed yet.
     cam.az = 0.9
     cam.gaz = 0.9 + Math.PI / 2
-    const [dx, dz] = liftAt(sheetLift(), 12, cam.az)
+    const [dx, dz] = holdAt(sheetHold(), 12, cam.az)
     cam.x = ox + dx
     cam.z = oz + dz
-    expect(siteInView(sheetLift())).toBe('WH-02')
+    expect(siteInView(sheetHold())).toBe('WH-02')
   })
 
   it('is none far from every site', () => {
     vi.stubGlobal('window', { innerWidth: 1440, innerHeight: 900 })
     cam.x = 5000
     cam.z = 5000
-    expect(siteInView(0)).toBeNull()
+    expect(siteInView(NO_HOLD)).toBeNull()
   })
 })
 
@@ -243,5 +260,138 @@ describe('home and network views on a phone', () => {
     const s = SITES['WH-01']
     expect(siteFrame(s, [])).toEqual({ x: s.origin[0] + s.focus[0], z: s.origin[1] + s.focus[1], zoom: s.zoom, az: HOME_AZIMUTH + (s.turn ?? 0) })
     expect(overviewFrame(SITE_ORDER.map((id) => SITES[id]))).toMatchObject({ x: OVERVIEW.x, z: OVERVIEW.z, az: HOME_AZIMUTH })
+  })
+})
+
+describe('turning the view', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    cam.hold = NO_HOLD
+  })
+
+  it('turns about the middle of the room the panels leave, where a pick is framed, not the screen', async () => {
+    const { rotateBy } = await import('./camera')
+    vi.stubGlobal('window', { innerWidth: 760, innerHeight: 900 })
+    cam.gzoom = 20
+    cam.gaz = 0.4
+    cam.gx = 10
+    cam.gz = 5
+    cam.hold = deskHold()
+    const middle = () => {
+      const [dx, dz] = holdAt(cam.hold)
+      return [cam.gx - dx, cam.gz - dz]
+    }
+    const [x, z] = middle()
+    rotateBy(Math.PI / 4)
+    expect(cam.gaz).toBeCloseTo(0.4 + Math.PI / 4)
+    expect(middle()[0]).toBeCloseTo(x)
+    expect(middle()[1]).toBeCloseTo(z)
+    // With nothing held (a phone, its sheet collapsed), about the screen's middle.
+    cam.hold = NO_HOLD
+    rotateBy(-Math.PI / 4)
+    expect(cam.gx).toBeCloseTo(x + holdAt(deskHold(), 20, 0.4 + Math.PI / 4)[0])
+  })
+})
+
+describe('the view on stepping into a hall', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  /** How far the floor reaches right of where the view is held, in px, and the room there is to the card. */
+  const reach = async (w: number, h: number, style: 'depot' | 'dc' | 'cold' | 'sawtooth' | 'highbay') => {
+    const { HALLS } = await import('./interior/plan')
+    const { hallFrame, INDOOR } = await import('./camera')
+    vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
+    const spec = HALLS[style]
+    const f = hallFrame(spec)
+    const px = f.zoom * frameScale(w, h)
+    const across = [-1, 1].flatMap((sx) => [-1, 1].map((sz) => (INDOOR.x + (sx * spec.width) / 2 - f.x) * Math.cos(f.az) - (INDOOR.z + (sz * spec.depth) / 2 - f.z) * Math.sin(f.az)))
+    const middle = w / 2 - deskHold().side * frameScale(w, h)
+    return { zoom: f.zoom, floor: Math.max(...across) * px, room: w - 410 - middle }
+  }
+
+  it('shows the floor in the same share of the room beside the card on any desktop, as designed at 1440 x 900', async () => {
+    for (const style of ['depot', 'dc', 'cold', 'sawtooth', 'highbay'] as const) {
+      const design = await reach(1440, 900, style)
+      expect(design.zoom).toBeCloseTo(Math.min(864 / { depot: 50, dc: 86, cold: 68, sawtooth: 82, highbay: 74 }[style], 666 / { depot: 36, dc: 50, cold: 44, sawtooth: 44, highbay: 48 }[style]))
+      // Wider windows keep the design; a narrow one shows the hall smaller, no further under the card.
+      expect((await reach(1920, 1080, style)).zoom).toBeCloseTo(design.zoom)
+      const narrow = await reach(760, 900, style)
+      expect(narrow.zoom, style).toBeLessThan(design.zoom * 0.6)
+      expect(narrow.floor / narrow.room, style).toBeLessThanOrEqual(design.floor / design.room + 1e-9)
+    }
+  })
+
+  it('keeps the design on a phone', async () => {
+    const { HALLS } = await import('./interior/plan')
+    const { hallFrame } = await import('./camera')
+    vi.stubGlobal('window', { innerWidth: 390, innerHeight: 844 })
+    expect(hallFrame(HALLS.dc).zoom).toBeCloseTo(864 / 86)
+  })
+})
+
+describe('the network view beside the panels', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  // Where a ground point (x, z, height) lands on screen for a view, by the rig's axes.
+  const onScreen = (f: { x: number; z: number; zoom: number; az: number }, [x, z, y]: number[], w: number, h: number) => {
+    const px = f.zoom * frameScale(w, h)
+    const [sin, cos] = [Math.sin(f.az), Math.cos(f.az)]
+    const across = (x - f.x) * cos - (z - f.z) * sin
+    const down = ((x - f.x) * sin + (z - f.z) * cos) * Math.sin(ELEVATION) - y * Math.cos(ELEVATION)
+    return [w / 2 + across * px, h / 2 + down * px]
+  }
+
+  it('on a desktop keeps the view as set where the cards fit, and on a short window brings them clear of the KPI cards and the right-hand column', async () => {
+    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const { OVERVIEW, overviewFrame } = await import('./camera')
+    const sites = SITE_ORDER.map((id) => SITES[id])
+    vi.stubGlobal('window', { innerWidth: 1440, innerHeight: 900 })
+    expect(overviewFrame(sites)).toMatchObject({ x: OVERVIEW.x, z: OVERVIEW.z, zoom: 900 * 0.74 / 250 })
+    for (const [w, h] of [
+      [1280, 600],
+      [1280, 720],
+      [1440, 900],
+      [1920, 1080],
+    ]) {
+      vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
+      const f = overviewFrame(sites)
+      const ui = uiScale(w, false, h)
+      for (const s of sites) {
+        const [sx, sy] = onScreen(f, [s.origin[0] + s.labelAt[0], s.origin[1] + s.labelAt[2], s.labelAt[1]], w, h)
+        const where = `${s.id} at ${w}x${h}`
+        // Its card, some 160 px wide and 63 px tall over the anchor: below the KPI cards (146 px), above the
+        // tracker (147 px up) and left of the column of the camera controls and the card (410 px in).
+        expect(sy - 63 * ui, where).toBeGreaterThanOrEqual(154 * ui - 1e-6)
+        expect(sy, where).toBeLessThanOrEqual(h - 155 * ui + 1e-6)
+        expect(sx + 80 * ui, where).toBeLessThanOrEqual(w - 410 * ui + 1e-6)
+      }
+    }
+  })
+
+  it('on a phone with the sheet open, frames every name above it and left of the camera controls', async () => {
+    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const { overviewFrame } = await import('./camera')
+    const { phoneTop } = await import('../app/layout')
+    for (const [w, h] of [
+      [360, 740],
+      [390, 844],
+      [312, 675],
+    ]) {
+      vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
+      const f = overviewFrame(
+        SITE_ORDER.map((id) => SITES[id]),
+        true,
+      )
+      for (const id of SITE_ORDER) {
+        const s = SITES[id]
+        const [sx, sy] = onScreen(f, [s.origin[0] + s.labelAt[0], s.origin[1] + s.labelAt[2], s.labelAt[1]], w, h)
+        const where = `${id} at ${w}x${h}`
+        // A name's pill, up to some 170 px wide and 39 px tall over its anchor with its tail.
+        expect(sx, where).toBeGreaterThanOrEqual(85 - 1e-6)
+        expect(sx, where).toBeLessThanOrEqual(w - PHONE_CONTROLS_WIDE - 85 + 1e-6)
+        expect(sy, where).toBeGreaterThanOrEqual(phoneTop(h) + 39)
+        expect(sy, where).toBeLessThanOrEqual(h * 0.44)
+      }
+    }
   })
 })
