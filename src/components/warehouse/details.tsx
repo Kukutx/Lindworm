@@ -31,7 +31,7 @@ import {
   truckSummary,
   type Status,
 } from '../../sim/view'
-import { findCharger, findForklift, world } from '../../sim/world'
+import { findCharger, findForklift, isCharged, world } from '../../sim/world'
 import { useStore } from '../../store/useStore'
 import type { Charger, Container, Dock, EntityRef, Forklift, Pallet, SiteId, Truck } from '../../types'
 import { cx } from '../ui/cx'
@@ -379,11 +379,14 @@ export function ForkliftDetail({ forklift: f }: { forklift: Forklift }) {
       <Row label={t('Speed')}>{forkliftSpeedKmh(f)} km/h</Row>
       <Row label={t('Charger')}>{charger ? <Link to={{ kind: 'charger', id: charger.id }}>{charger.label}</Link> : '—'}</Row>
       <Row label={t('Site')}>{SITES[f.siteId].name}</Row>
-      <Actions hint={f.resting ? t('Returns to duty by itself at 100%') : undefined}>
-        <Action primary={f.resting} onClick={() => toggleRest(f.id)}>
-          {f.resting ? t('Put back on call') : t('Send to charger')}
-        </Action>
-      </Actions>
+      {/* Idle and full on its charger, a rest would end at once: nothing to offer. */}
+      {(f.resting || f.state !== 'charging' || !isCharged(f)) && (
+        <Actions hint={f.resting ? t('Returns to duty by itself at 100%') : undefined}>
+          <Action primary={f.resting} onClick={() => toggleRest(f.id)}>
+            {f.resting ? t('Put back on call') : f.state === 'charging' ? t('Charge to full') : t('Send to charger')}
+          </Action>
+        </Actions>
+      )}
     </>
   )
 }
@@ -464,7 +467,7 @@ export function ChargerDetail({ charger: c }: { charger: Charger }) {
       </Row>
       <Row label={t('Sessions today')}>{c.sessionsToday}</Row>
       <Row label={t('Energy today')}>{c.energyToday.toFixed(1)} kWh</Row>
-      <Row label={t('Charge rate')}>{home && f && f.battery < 99.5 ? t('5% a minute') : '—'}</Row>
+      <Row label={t('Charge rate')}>{home && f && !isCharged(f) ? t('5% a minute') : '—'}</Row>
       <Row label={t('Site')}>{SITES[c.siteId].name}</Row>
     </>
   )

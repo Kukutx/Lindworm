@@ -87,6 +87,8 @@ export const findDock = (id: string) => world.docks.find((d) => d.id === id)
 export const siteById = (id: unknown) => (typeof id === 'string' && Object.hasOwn(world.sites, id) ? world.sites[id as SiteId] : undefined)
 export const findTruck = (id: string) => world.trucks.find((t) => t.id === id && t.phase !== 'scheduled')
 export const findForklift = (id: string) => world.forklifts.find((f) => f.id === id)
+/** Full enough to count as charged: on its charger, the forklift is then idle and a rest ends. */
+export const isCharged = (f: { battery: number }) => f.battery >= 99.5
 export const findPallet = (id: string) => world.pallets.find((p) => p.id === id)
 export const findCharger = (id: string) => world.chargers.find((c) => c.id === id)
 export const findContainer = (id: string) => world.containers.find((c) => c.id === id)

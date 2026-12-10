@@ -48,6 +48,23 @@ describe('what the panels claim', () => {
     expect(Number(draw(TopBar).match(/\d+ sites · (\d+) docked/)![1])).toBe(count(draw(KpiCards)).onSite)
   })
 
+  it("names a forklift's rest by what it will do, and offers none that would end at once", async () => {
+    const { ForkliftDetail } = await import('../warehouse/details')
+    const f = ctx.world.forklifts[0]
+    const offer = () => {
+      const text = renderToStaticMarkup(createElement(ForkliftDetail, { forklift: f })).replace(/<[^>]+>/g, ' ')
+      return ['Send to charger', 'Charge to full', 'Put back on call'].filter((label) => text.includes(label))
+    }
+    Object.assign(f, { state: 'toWork', resting: false, battery: 60 })
+    expect(offer()).toEqual(['Send to charger'])
+    Object.assign(f, { state: 'charging', resting: false, battery: 60 })
+    expect(offer()).toEqual(['Charge to full'])
+    Object.assign(f, { state: 'charging', resting: true, battery: 60 })
+    expect(offer()).toEqual(['Put back on call'])
+    Object.assign(f, { state: 'charging', resting: false, battery: 100 })
+    expect(offer()).toEqual([])
+  })
+
   it('lists every site in the network overview, not the last one opened', async () => {
     const { OpsPanel } = await import('./OpsPanel')
     const { ShipmentTracker } = await import('./ShipmentTracker')

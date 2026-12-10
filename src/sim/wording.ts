@@ -5,7 +5,7 @@ import type { RejectReason } from '../protocol/contract'
 import type { Alert } from './alerts'
 import type { Charger, Dock, EntityRef, Forklift, OpsEvent, ProductKey, SiteId, Truck } from '../types'
 import { dockLabel, dockTruck, fmtClock, truckMinutesLeft } from './view'
-import { findCharger, findContainer, findDock, findForklift, findPallet, findTruck, world } from './world'
+import { findCharger, findContainer, findDock, findForklift, findPallet, findTruck, isCharged, world } from './world'
 
 /**
  * Everything the interface says about the live world, in the current
@@ -110,7 +110,7 @@ export function dockSummary(d: Dock) {
 
 /** `long` gives the fuller wording used on the forklift's own card and label. */
 export function forkliftStatus(f: Forklift, long = false): Status {
-  if (f.state === 'charging') return f.battery >= 99.5 ? { label: t('Idle'), tone: 'grey' } : { label: t('Charging'), tone: 'blue' }
+  if (f.state === 'charging') return isCharged(f) ? { label: t('Idle'), tone: 'grey' } : { label: t('Charging'), tone: 'blue' }
   if (f.state === 'toCharger') return { label: t('Returning'), tone: 'blue' }
   const tr = f.truckId ? findTruck(f.truckId) : undefined
   const unloading = tr?.flow === 'inbound'
@@ -118,7 +118,7 @@ export function forkliftStatus(f: Forklift, long = false): Status {
 }
 
 export function forkliftActivity(f: Forklift) {
-  if (f.state === 'charging') return f.resting ? t('Stood down · charging') : f.battery >= 99.5 ? t('Idle at bay') : t('Charging at bay')
+  if (f.state === 'charging') return f.resting ? t('Stood down · charging') : isCharged(f) ? t('Idle at bay') : t('Charging at bay')
   if (f.state === 'toCharger') return t('Returning to {charger}', { charger: findCharger(f.chargerId)?.label ?? '' })
   const tr = f.truckId ? findTruck(f.truckId) : undefined
   if (!tr) return t('Awaiting task')
@@ -128,7 +128,7 @@ export function forkliftActivity(f: Forklift) {
 export function chargerStatus(c: Charger): Status {
   const f = findForklift(c.forkliftId)
   if (!f || f.state !== 'charging') return { label: t('Free'), tone: 'grey' }
-  return f.battery >= 99.5 ? { label: t('Docked'), tone: 'green' } : { label: t('Charging'), tone: 'blue' }
+  return isCharged(f) ? { label: t('Docked'), tone: 'green' } : { label: t('Charging'), tone: 'blue' }
 }
 
 /**

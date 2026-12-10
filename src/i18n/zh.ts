@@ -222,6 +222,8 @@ export const zh: Record<string, string> = {
   'Moves today': '今日搬运',
   Charger: '充电桩',
   'Send to charger': '回去充电',
+  // Already on its charger: it stays there, taking no jobs, until full.
+  'Charge to full': '充满电',
   'Put back on call': '恢复待命',
   'Returns to duty by itself at 100%': '充满后自动恢复待命',
   Idle: '待命',
