@@ -87,7 +87,10 @@ interface UIState {
    * network is framed whole again.
    */
   reframe: () => void
-  /** The network's plates or the room around them changed (the language, the phone's KPI strip): the network, if shown, is framed whole again. */
+  /**
+   * The network's plates or the room around them changed (the language, the fonts, the phone's KPI strip): the
+   * network, if shown as it was last framed, is framed whole again; a view the reader has moved is left as it is.
+   */
   refitNetwork: () => void
   toast: (text: string, tone?: Toast['tone'], sticky?: boolean) => void
   dismissToast: (id: number) => void
@@ -215,11 +218,13 @@ function frameNetwork(turned = false) {
   const phone = inPhoneLayout()
   const { sheet, mapOpen } = useStore.getState()
   const open = phone && sheet
+  const plates = plateSizes(SITE_ORDER, !phone)
+  // Asked after measuring: the copies measured may be what starts a font coming (a subset for a language's letters).
   const early = fontsLoading()
   const f = overviewFrame(
     SITE_ORDER.map((id) => SITES[id]),
     open,
-    plateSizes(SITE_ORDER, !phone),
+    plates,
     mapOpen,
     turned ? cam.gaz : HOME_AZIMUTH,
   )
@@ -228,7 +233,7 @@ function frameNetwork(turned = false) {
   fitted = { x: cam.gx, z: cam.gz, zoom: cam.gzoom, az: cam.gaz, early }
   // Measured with the fonts still on their way: once they are in, measured and framed again, unless the view has been moved by then.
   if (early) void document.fonts.ready.then(() => {
-    if (fitted?.early && asFitted()) useStore.getState().refitNetwork()
+    if (fitted?.early) useStore.getState().refitNetwork()
   })
 }
 
@@ -555,7 +560,7 @@ export const useStore = create<UIState>((set, get) => ({
   refitNetwork: () => {
     // A window with no size is framed again, as it is drawn then, once it has one (`reframe`).
     if (noRoom()) return
-    if (get().overview && !get().inside && !cam.follow) frameNetwork(true)
+    if (get().overview && !get().inside && !cam.follow && asFitted()) frameNetwork(true)
   },
 
   reframe: () => {
