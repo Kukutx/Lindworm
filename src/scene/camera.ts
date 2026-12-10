@@ -159,14 +159,16 @@ export function liftAt(lift: number, zoom = cam.gzoom, az = cam.gaz): [number, n
 }
 
 /**
- * Indoors the view stays over the hall. With the goal lifted above a phone's sheet,
- * what is held over the hall is the point seen above the sheet, not the lifted centre.
+ * Indoors the view stays over the hall. What is held over it is the middle of the part of
+ * the view the panels leave free, not the screen's: on a phone the point seen above the
+ * sheet (`lift`, the lift the goal holds), on a desktop the point left of the right-hand
+ * panel. So a pick by a wall is framed there as anywhere else.
  */
 export function holdInHall(lift: number) {
   const b = cam.bounds
   if (!b) return
   cam.gzoom = Math.max(b.zoomMin, cam.gzoom)
-  const [lx, lz] = liftAt(lift)
+  const [lx, lz] = inPhoneLayout() ? liftAt(lift) : panelShift()
   cam.gx = lx + Math.max(b.x0, Math.min(b.x1, cam.gx - lx))
   cam.gz = lz + Math.max(b.z0, Math.min(b.z1, cam.gz - lz))
 }

@@ -373,7 +373,8 @@ warehouse is far larger than the vehicles in it, and the interior shows that: ha
   in front of it (depth test reversed), which marks the stencil, and its outline drawn only there, so a
   forklift in plain view shows neither. A pick is brought into view at its spot, as in the yard (clear of
   the panels, on a phone above the sheet); one made before the hall has placed it (a link, a reload) is
-  framed by `framePlaced()` once it has a spot, or let go after 30 frames.
+  framed by `framePlaced()` once it has a spot, or let go after 30 frames. `holdInHall()` keeps the middle
+  of the room the panels leave over the hall, not the screen's, so a pick by a wall is framed the same way.
 - **What is illustrative.** The yard simulation does not model the hall. Which truck a forklift serves, and
   whether it is charging, come from `world`; the trips it makes between that truck's door and a rack aisle
   are generated in `IndoorForklift` and do not correspond to reported pallet movements.
@@ -514,7 +515,7 @@ module registry and import them afresh. There are 41 test files with 313 tests:
 | `src/components/ui/toolbar.test.ts` | Camera controls on a short window: tools folded into a menu once they do not fit, zoom always kept, never fewer tools in more room |
 | `src/components/ui/roving.test.ts` | Arrow keys, Home and End among items in a column or a row, kept from the camera; a tab strip shows the tab moved to |
 | `src/hooks/markRunsOn.test.ts` | A card marked while rows run on below its pinned actions, and let go when it goes |
-| `src/scene/camera.test.ts` | Centring where the panels leave room, the view held inside a hall, which site is in view, and the phone's home and network views |
+| `src/scene/camera.test.ts` | Centring where the panels leave room, the view held inside a hall (the room left of the panel on a desktop, above the sheet on a phone), which site is in view, and the phone's home and network views |
 | `src/scene/declutter.test.ts` | Labels that would cover each other lifted clear, the lowest kept on its anchor |
 | `src/scene/interior/picked.test.ts` | A pick marked inside the hall: placed only once the hall knows where, framed round a forklift and its load, turned with the wall, shown through the racks only for forklifts |
 

@@ -202,11 +202,11 @@ body {
     animation: spin 0.7s linear infinite;
   }
 
-  /* Floating glass card used by every panel. */
+  /* Floating glass card used by every panel. The build adds Safari's prefix: written out here as well, the
+     minifier kept only the prefixed copy, and Chrome draws no blur from that. */
   .card {
     background: var(--glass);
     backdrop-filter: blur(16px) saturate(1.5);
-    -webkit-backdrop-filter: blur(16px) saturate(1.5);
     border-radius: 16px;
     box-shadow: var(--shadow-card);
     outline: 1px solid var(--glass-edge);

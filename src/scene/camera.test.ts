@@ -70,17 +70,31 @@ describe('the view inside a hall', () => {
     expect(cam.gzoom).toBe(hall.zoomMin)
   })
 
-  it('on a desktop holds the view in the hall as before: nothing is lifted there', () => {
+  it('on a desktop holds the point left of the right-hand panel in the hall, so a pick by a wall is framed there', () => {
     vi.stubGlobal('window', { innerWidth: 1440, innerHeight: 900 })
     cam.gaz = 0.7
     cam.gzoom = 20
+    cam.scale = 1
     cam.bounds = { ...hall }
+    expect(sheetLift()).toBe(0)
+    const [dx, dz] = panelShift()
+    // A bay on the side wall, centred left of the panel: the shift reaches past the wall and is kept.
+    cam.gx = hall.x1 + dx
+    cam.gz = -5990 + dz
+    holdInHall(sheetLift())
+    expect(cam.gx).toBeCloseTo(hall.x1 + dx)
+    expect(cam.gz).toBeCloseTo(-5990 + dz)
+    // Beyond the hall, the point left of the panel stops at its edge.
     cam.gx = 30
     cam.gz = -5900
-    expect(sheetLift()).toBe(0)
     holdInHall(sheetLift())
-    expect(cam.gx).toBe(hall.x1)
-    expect(cam.gz).toBe(hall.z1)
+    expect(cam.gx).toBeCloseTo(hall.x1 + dx)
+    expect(cam.gz).toBeCloseTo(hall.z1 + dz)
+    cam.gx = -30
+    cam.gz = -6100
+    holdInHall(sheetLift())
+    expect(cam.gx).toBeCloseTo(hall.x0 + dx)
+    expect(cam.gz).toBeCloseTo(hall.z0 + dz)
   })
 })
 
