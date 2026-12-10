@@ -18,8 +18,10 @@ const SPAN = BACK + AHEAD
 const LABEL_W = 46
 const ROW_H = 27
 const HEAD_H = 15
-/** A bay's row; on a phone a finger's height, and so are its bars' and its name's targets. */
-const ROW = 'relative flex items-center border-b phone:!h-[44px]'
+/** A bay's row, the first line of its grid; on a phone a finger's height, and so are its bars' and its name's targets. */
+const ROW = 'border-b border-line [grid-area:1/1/2/2] phone:!h-[44px]'
+/** Drawn on the row: centred above its line, or the line's whole height on a phone. */
+const ON_ROW = 'absolute top-0 my-auto [grid-area:1/1/2/2] phone:h-auto'
 
 /**
  * The bays of a site against the clock: who was on each, who is there now and
@@ -99,10 +101,13 @@ export function DockTimeline({ docks, legend = true }: { docks: Dock[]; legend?:
           const head = several && docks[i - 1]?.siteId !== dock.siteId
           const shown = rows[i]
           const details = shown.find((b) => b.key === open && b.kind === 'past')
+          // The last row has no line under it, unless its details are open there.
+          const line = i < docks.length - 1 || !!details
+          const above = line ? 'bottom-[1px]' : 'bottom-0'
           const bay = (
             <button
               data-bay={dock.id}
-              className={cx('tnum absolute truncate text-left text-[10.5px] font-bold phone:h-full phone:text-[11.5px]', on ? 'text-brand-ink' : dock.closed ? 'text-mute line-through' : 'text-ink')}
+              className={cx('tnum h-fit truncate text-left text-[10.5px] font-bold phone:text-[11.5px]', ON_ROW, above, on ? 'text-brand-ink' : dock.closed ? 'text-mute line-through' : 'text-ink')}
               style={{ left: -LABEL_W, width: LABEL_W - 4 }}
               onClick={() => select({ kind: 'dock', id: dock.id })}
               title={dock.closed ? t('Closed to new trucks') : dock.label}
@@ -135,7 +140,7 @@ export function DockTimeline({ docks, legend = true }: { docks: Dock[]; legend?:
                 onKeyDown={escape}
                 onPointerEnter={() => setHover(b.ref)}
                 onPointerLeave={() => setHover(null)}
-                className="@container absolute z-[1] flex h-[18px] items-center rounded-[4px] phone:h-full phone:rounded-[5px]"
+                className={cx('@container z-[1] flex h-[18px] items-center rounded-[4px] phone:rounded-[5px]', ON_ROW, above)}
                 style={{ left: pct(b.from), width: width(b.from, b.to), minWidth: 3 }}
               >
                 <span
@@ -174,36 +179,32 @@ export function DockTimeline({ docks, legend = true }: { docks: Dock[]; legend?:
                   </span>
                 </div>
               )}
-              {details ? (
-                // The details follow their bar for the keyboard, before the row's later bars, and lie under the row
-                // on screen: those bars are drawn in the row's place, over it.
-                <div className="grid">
-                  <div className={cx(ROW, 'border-line last:border-b-0 [grid-area:1/1]')} style={{ height: ROW_H }}>
-                    {bay}
-                    {shown.slice(0, shown.indexOf(details) + 1).map(bar)}
-                  </div>
-                  <VisitDetails
-                    key={details.key}
-                    id={detailsId}
-                    className="[grid-area:2/1]"
-                    dock={dock}
-                    bar={details}
-                    onKeyDown={escape}
-                    onClose={() => {
-                      bars.current.get(details.key)?.focus()
-                      setOpen(null)
-                    }}
-                  />
-                  <div className={cx(ROW, 'pointer-events-none border-transparent [grid-area:1/1] *:pointer-events-auto')} style={{ height: ROW_H }}>
-                    {shown.slice(shown.indexOf(details) + 1).map(bar)}
-                  </div>
-                </div>
-              ) : (
-                <div className={cx(ROW, 'border-line last:border-b-0')} style={{ height: ROW_H }}>
-                  {bay}
-                  {shown.map(bar)}
-                </div>
-              )}
+              {/* One parent, open or not, so a bar keeps its element, and the keyboard focus on it, as the details come and
+                  go. The details follow their bar for the keyboard, before the row's later bars, and lie under the row on
+                  screen: the bars are drawn on the row's line of the grid. */}
+              <div className="relative grid">
+                <div className={cx(ROW, !line && 'border-b-0')} style={{ height: ROW_H }} aria-hidden />
+                {bay}
+                {shown.flatMap((b) =>
+                  b === details
+                    ? [
+                        bar(b),
+                        <VisitDetails
+                          key={`${b.key} details`}
+                          id={detailsId}
+                          className="[grid-area:2/1]"
+                          dock={dock}
+                          bar={b}
+                          onKeyDown={escape}
+                          onClose={() => {
+                            bars.current.get(b.key)?.focus()
+                            setOpen(null)
+                          }}
+                        />,
+                      ]
+                    : [bar(b)],
+                )}
+              </div>
             </Fragment>
           )
         })}
