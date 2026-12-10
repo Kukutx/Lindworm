@@ -39,9 +39,11 @@ export function useReturnFocus(card: () => HTMLElement | null | undefined) {
       const closed = prev.selection
       opener = null
       if (step === 'drop' || !back || !closed || !focused?.matches(':focus-visible')) return
-      // Once the card has gone and what it covered is drawn.
+      // Once what the card covered is drawn. The card's own button may still hold the focus while the card
+      // animates out; anything else that took it meanwhile keeps it.
       requestAnimationFrame(() => {
-        if (document.activeElement && document.activeElement !== document.body) return
+        const now = document.activeElement
+        if (now && now !== document.body && now !== focused) return
         const target = back.isConnected ? back : card()?.querySelector<HTMLElement>(`[data-pick="${CSS.escape(pickKey(closed))}"]`)
         target?.focus()
       })
