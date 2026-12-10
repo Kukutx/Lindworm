@@ -186,8 +186,8 @@ export default function App() {
     document.documentElement.dataset.layout = phone ? 'phone' : 'desktop'
   }, [phone])
 
-  // World-space pills live inside the canvas layer; hand them the same scale.
-  useEffect(() => {
+  // World-space pills live inside the canvas layer; hand them the same scale, in the same frame.
+  useLayoutEffect(() => {
     document.documentElement.style.setProperty('--ui', String(scale))
   }, [scale])
 
@@ -230,7 +230,7 @@ export default function App() {
       {anything && (
         <div
           className="@container pointer-events-none absolute left-0 origin-top-left"
-          style={phone ? { top: -lift, width: '100%', height: `calc(100% + ${lift}px)` } : { top: -lift * scale, width: `${100 / scale}vw`, height: `calc(${100 / scale}vh + ${lift}px)`, zoom: scale }}
+          style={phone ? { top: -lift, width: '100%', height: `calc(100% + ${lift}px)` } : { top: -lift, width: `${100 / scale}vw`, height: `calc(${100 / scale}vh + ${lift}px)`, zoom: scale }}
         >
           {has('topbar') && <TopBar />}
           {has('kpi') && <KpiCards />}

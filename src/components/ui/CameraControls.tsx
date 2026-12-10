@@ -255,13 +255,22 @@ function MoreTools({ tools }: { tools: Tool[] }) {
   const { open, setOpen, close, root, trigger, panel, onBlur } = usePopover()
   const column = useRef<HTMLDivElement>(null)
   const [room, setRoom] = useState<number>()
-  const toggle = () => {
+  const measure = () => {
     const top = column.current?.getBoundingClientRect().top
     // In the layout's own px: the desktop is zoomed by --ui (App.tsx).
     const zoom = Number(getComputedStyle(document.documentElement).getPropertyValue('--ui')) || 1
     if (top !== undefined) setRoom((window.innerHeight - top) / zoom - 12)
+  }
+  const toggle = () => {
+    measure()
     setOpen((o) => !o)
   }
+  // The window's height may change while it is open (the popover stays open for that).
+  useEffect(() => {
+    if (!open) return
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [open])
   return (
     <div ref={root} onBlur={onBlur}>
       <button
