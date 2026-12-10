@@ -1,6 +1,6 @@
 import { PHONE_PEEK, PHONE_TOP, isPhoneWidth, phoneLift, uiScale } from '../app/layout'
-import { TRUCK } from '../data/sites'
-import type { EntityRef } from '../types'
+import { SITES, SITE_ORDER, TRUCK } from '../data/sites'
+import type { EntityRef, SiteId } from '../types'
 
 /** Isometric rig constants. Elevation is fixed so the scene can never flip. */
 export const ELEVATION = (33 * Math.PI) / 180
@@ -160,6 +160,28 @@ export function holdInHall(lift: number) {
   const [lx, lz] = liftAt(lift)
   cam.gx = lx + Math.max(b.x0, Math.min(b.x1, cam.gx - lx))
   cam.gz = lz + Math.max(b.z0, Math.min(b.z1, cam.gz - lz))
+}
+
+/**
+ * The site whose yard is in view, if one is near enough. It is measured from the point
+ * seen in the middle, which with the goal lifted above a phone's sheet stands short of
+ * the camera's centre by the lift.
+ */
+export function siteInView(lift: number): SiteId | null {
+  const [lx, lz] = liftAt(lift, cam.zoom)
+  const x = cam.x - lx
+  const z = cam.z - lz
+  let best: SiteId | null = null
+  let bestD = 58
+  for (const id of SITE_ORDER) {
+    const s = SITES[id]
+    const d = Math.hypot(s.origin[0] - x, (s.origin[1] - z) * 1.1)
+    if (d < bestD) {
+      bestD = d
+      best = id
+    }
+  }
+  return best
 }
 
 export function flyTo(x: number, z: number, zoom?: number, az?: number) {

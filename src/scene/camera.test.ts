@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PHONE_PEEK, PHONE_TOP, phoneLift } from '../app/layout'
-import { ELEVATION, cam, frameScale, holdInHall, panBy, panelShift, sheetLift } from './camera'
+import { ELEVATION, cam, frameScale, holdInHall, liftAt, panBy, panelShift, sheetLift, siteInView } from './camera'
 
 describe('centring a selection where the panels leave room', () => {
   afterEach(() => vi.unstubAllGlobals())
@@ -81,6 +81,36 @@ describe('the view inside a hall', () => {
     holdInHall(sheetLift())
     expect(cam.gx).toBe(hall.x1)
     expect(cam.gz).toBe(hall.z1)
+  })
+})
+
+describe('which site is in view', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it("on a phone with the sheet open over a site's home view, is that site", async () => {
+    vi.stubGlobal('window', { innerWidth: 390, innerHeight: 844 })
+    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const { siteFrame } = await import('./camera')
+    const { world } = await import('../sim/world')
+    for (const id of SITE_ORDER) {
+      const home = siteFrame(SITES[id], world.docks.filter((d) => d.siteId === id))
+      // Its home view, and a pick there at the zoom a pick moves in to.
+      for (const zoom of [home.zoom, 19]) {
+        cam.az = cam.gaz = home.az
+        cam.zoom = cam.gzoom = zoom
+        const [dx, dz] = liftAt(sheetLift(), zoom)
+        cam.x = home.x + dx
+        cam.z = home.z + dz
+        expect(siteInView(sheetLift()), `${id} at ${zoom.toFixed(1)}`).toBe(id)
+      }
+    }
+  })
+
+  it('is none far from every site', () => {
+    vi.stubGlobal('window', { innerWidth: 1440, innerHeight: 900 })
+    cam.x = 5000
+    cam.z = 5000
+    expect(siteInView(0)).toBeNull()
   })
 })
 

@@ -1,11 +1,10 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { SITES, SITE_ORDER } from '../data/sites'
 import { poseOf, type Pose } from '../sim/view'
 import { reducedMotion } from '../app/motion'
 import { heldLift, useStore } from '../store/useStore'
-import { ELEVATION, FOV, OVERVIEW_LEAVE, ZOOM_MAX, ZOOM_MIN, cam, frameScale, holdInHall, panBy, panelShift, zoomBy } from './camera'
+import { ELEVATION, FOV, OVERVIEW_LEAVE, ZOOM_MAX, ZOOM_MIN, cam, frameScale, holdInHall, panBy, panelShift, siteInView, zoomBy } from './camera'
 import { registerCanvas, syncCursor } from './interaction'
 import { TIERS } from './quality'
 import { LOOKS } from './theme'
@@ -258,17 +257,8 @@ export function CameraRig() {
         if (cam.zoom > OVERVIEW_LEAVE) useStore.setState({ overview: false })
         return
       }
-      let best = st.activeSite
-      let bestD = Infinity
-      for (const id of SITE_ORDER) {
-        const s = SITES[id]
-        const d = Math.hypot(s.origin[0] - cam.x, (s.origin[1] - cam.z) * 1.1)
-        if (d < bestD) {
-          bestD = d
-          best = id
-        }
-      }
-      if (bestD < 58) st.setActiveSite(best)
+      const site = siteInView(heldLift())
+      if (site) st.setActiveSite(site)
     }
   })
 

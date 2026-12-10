@@ -8,12 +8,14 @@ export interface SheetState {
 /**
  * A selection opens the sheet on its details; clearing it puts the sheet back
  * the way it was, so a truck picked from the open list returns to the list,
- * and one tapped in the scene leaves the scene clear again.
+ * and one tapped in the scene leaves the scene clear again. Collapsed by hand
+ * meanwhile, it stays collapsed.
  */
 export function followSelection(state: SheetState, selected: boolean): SheetState {
   if (selected) return { open: true, back: state.back ?? state.open }
   if (state.back === null) return state
-  return { open: state.back, back: null }
+  // Back to the list it came from, unless the reader collapsed the sheet to look at the scene.
+  return { open: state.open && state.back, back: null }
 }
 
 /** Shorter than this (px) a drag on the sheet's head is a tap, not a swipe. */

@@ -162,6 +162,31 @@ describe('the view and the phone sheet', () => {
     near(at(), frame)
   })
 
+  it('keeps the site of a pick in the top bar while it is shown above the sheet', async () => {
+    const { useStore, cam, world } = await setUp(390, 844)
+    const { siteInView } = await import('../scene/camera')
+    const { heldLift } = await import('./useStore')
+    const { SITE_ORDER } = await import('../data/sites')
+    for (const site of SITE_ORDER) {
+      useStore.getState().goToSite(site)
+      const refs = [
+        ...world.docks.filter((d) => d.siteId === site).map((d) => ({ kind: 'dock' as const, id: d.id })),
+        ...world.forklifts.filter((f) => f.siteId === site).map((f) => ({ kind: 'forklift' as const, id: f.id })),
+      ]
+      for (const ref of refs) {
+        useStore.getState().select(ref)
+        useStore.getState().setSheet(true)
+        // Arrived where it was going.
+        cam.x = cam.gx
+        cam.z = cam.gz
+        cam.zoom = cam.gzoom
+        cam.az = cam.gaz
+        expect(siteInView(heldLift()), `${ref.kind} ${ref.id}`).toBe(site)
+        useStore.getState().select(null)
+      }
+    }
+  })
+
   it('on a desktop, leaves the view where it is', async () => {
     const { useStore, at } = await setUp(1440, 900)
     const before = at()
