@@ -1,9 +1,10 @@
 /**
  * A callback ref for the element that holds a card's rows and its action row
- * (`.card-foot`, pinned at the foot of the scroller). It marks the scroller,
- * its parent, `data-more` while the rows run on below what it shows, so that the
- * action row shows a fade over the rows it covers (index.css); a card without one
- * shows the fade at its own foot (`.card-end`). Checked as it scrolls and as
+ * (`.card-foot`, pinned at the foot of the scroller), or a list's rows. It marks
+ * the scroller, its parent, `data-more` while the rows run on below what it shows,
+ * so that the action row shows a fade over the rows it covers (index.css); a card
+ * without one shows the fade at its own foot (`.card-end`), and a list in a
+ * see-through panel fades its last rows out (`.fade-more`). Checked as it scrolls and as
  * either changes size. The scroller must be positioned; the mark is its own, so
  * cards that take turns never share it.
  */

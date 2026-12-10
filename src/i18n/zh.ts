@@ -163,7 +163,9 @@ export const zh: Record<string, string> = {
   'Forklift fleet': '叉车车队',
   '{a}/{b} working': '作业中 {a}/{b}',
   'Network · {n} sites': '网络 · {n} 个站点',
-  'Northern New Jersey · click a site to open it': '新泽西北部 · 点击站点进入',
+  'Northern New Jersey': '新泽西北部',
+  '{region} · click a site to open it': '{region} · 点击站点进入',
+  '{region} · tap a site to open it': '{region} · 轻点站点进入',
   Sites: '站点',
   'fill · docks': '库容 · 车位',
 
@@ -222,6 +224,8 @@ export const zh: Record<string, string> = {
   'Moves today': '今日搬运',
   Charger: '充电桩',
   'Send to charger': '回去充电',
+  // Already on its charger: it stays there, taking no jobs, until full.
+  'Charge to full': '充满电',
   'Put back on call': '恢复待命',
   'Returns to duty by itself at 100%': '充满后自动恢复待命',
   Idle: '待命',

@@ -70,17 +70,33 @@ describe('the view inside a hall', () => {
     expect(cam.gzoom).toBe(hall.zoomMin)
   })
 
-  it('on a desktop holds the view in the hall as before: nothing is lifted there', () => {
+  it('on a desktop holds the point left of the right-hand panel in the hall, so a pick by a wall is framed there', () => {
     vi.stubGlobal('window', { innerWidth: 1440, innerHeight: 900 })
     cam.gaz = 0.7
     cam.gzoom = 20
+    // Still easing towards that zoom: the hold follows the goal, so the goal does not creep meanwhile.
+    cam.zoom = 5
+    cam.scale = 1
     cam.bounds = { ...hall }
+    expect(sheetLift()).toBe(0)
+    const [dx, dz] = panelShift()
+    // A bay on the side wall, centred left of the panel: the shift reaches past the wall and is kept.
+    cam.gx = hall.x1 + dx
+    cam.gz = -5990 + dz
+    holdInHall(sheetLift())
+    expect(cam.gx).toBeCloseTo(hall.x1 + dx)
+    expect(cam.gz).toBeCloseTo(-5990 + dz)
+    // Beyond the hall, the point left of the panel stops at its edge.
     cam.gx = 30
     cam.gz = -5900
-    expect(sheetLift()).toBe(0)
     holdInHall(sheetLift())
-    expect(cam.gx).toBe(hall.x1)
-    expect(cam.gz).toBe(hall.z1)
+    expect(cam.gx).toBeCloseTo(hall.x1 + dx)
+    expect(cam.gz).toBeCloseTo(hall.z1 + dz)
+    cam.gx = -30
+    cam.gz = -6100
+    holdInHall(sheetLift())
+    expect(cam.gx).toBeCloseTo(hall.x0 + dx)
+    expect(cam.gz).toBeCloseTo(hall.z0 + dz)
   })
 })
 
@@ -93,7 +109,11 @@ describe('which site is in view', () => {
     const { siteFrame } = await import('./camera')
     const { world } = await import('../sim/world')
     for (const id of SITE_ORDER) {
-      const home = siteFrame(SITES[id], world.docks.filter((d) => d.siteId === id))
+      const home = siteFrame(
+        SITES[id],
+        world.docks.filter((d) => d.siteId === id),
+        world.chargers.filter((c) => c.siteId === id),
+      )
       // Its home view, and a pick there at the zoom a pick moves in to.
       for (const zoom of [home.zoom, 19]) {
         cam.az = cam.gaz = home.az
@@ -140,28 +160,44 @@ describe('home and network views on a phone', () => {
     return [w / 2 + across * px, h / 2 + down * px]
   }
 
-  it('keeps every building and the trucks at its bays between the top panels and the sheet', async () => {
+  it('keeps every building, the trucks at its bays and the forklifts on their chargers between the top panels and the sheet', async () => {
     const { SITES, SITE_ORDER } = await import('../data/sites')
     const { world } = await import('../sim/world')
     const { primeWorld } = await import('../sim/simulation')
     primeWorld()
     const { siteFrame } = await import('./camera')
-    const [w, h] = [390, 844]
-    vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
-    for (const id of SITE_ORDER) {
-      const s = SITES[id]
-      const bays = world.docks.filter((d) => d.siteId === id)
-      const f = siteFrame(s, bays)
-      // Never closer than the desktop's own view of it.
-      expect(f.zoom).toBeLessThanOrEqual(s.zoom + 1e-9)
-      const { c, s: size } = s.bounds
-      const corners = [-1, 1].flatMap((dx) => [-1, 1].map((dz) => [s.origin[0] + c[0] + (dx * size[0]) / 2, s.origin[1] + c[2] + (dz * size[2]) / 2, 0]))
-      for (const p of [...corners, ...bays.map((b) => [b.x, b.z, 0])]) {
-        const [sx, sy] = onScreen(f, p, w, h)
-        expect(sx).toBeGreaterThanOrEqual(0)
-        expect(sx).toBeLessThanOrEqual(w)
-        expect(sy).toBeGreaterThanOrEqual(PHONE_TOP)
-        expect(sy).toBeLessThanOrEqual(h - PHONE_PEEK)
+    const { chargerGeo, forkliftBodyGeo, forkliftForksGeo } = await import('./models')
+    const bounds = (g: { computeBoundingBox(): void; boundingBox: import('three').Box3 | null }) => (g.computeBoundingBox(), g.boundingBox!)
+    const lift = bounds(forkliftBodyGeo()).clone().union(bounds(forkliftForksGeo()))
+    const post = bounds(chargerGeo())
+    for (const [w, h] of [
+      [360, 740],
+      [390, 844],
+    ]) {
+      vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
+      for (const id of SITE_ORDER) {
+        const s = SITES[id]
+        const bays = world.docks.filter((d) => d.siteId === id)
+        const chargers = world.chargers.filter((c) => c.siteId === id)
+        const f = siteFrame(s, bays, chargers)
+        // Never closer than the desktop's own view of it.
+        expect(f.zoom).toBeLessThanOrEqual(s.zoom + 1e-9)
+        const { c, s: size } = s.bounds
+        const corners = [-1, 1].flatMap((dx) => [-1, 1].map((dz) => [s.origin[0] + c[0] + (dx * size[0]) / 2, s.origin[1] + c[2] + (dz * size[2]) / 2, 0]))
+        // Each forklift as drawn, at the place it rests (heading 0), and each charger.
+        const forklifts = world.forklifts
+          .filter((f) => f.siteId === id)
+          .flatMap((f) => [lift.min.x, lift.max.x].flatMap((dx) => [lift.min.z, lift.max.z].map((dz) => [f.homeX + dx, f.homeZ + dz, lift.max.y])))
+          .concat(chargers.flatMap((ch) => [post.min.x, post.max.x].flatMap((dx) => [post.min.z, post.max.z].map((dz) => [ch.x + dx, ch.z + dz, post.max.y]))))
+        for (const p of [...corners, ...bays.map((b) => [b.x, b.z, 0]), ...forklifts]) {
+          const [sx, sy] = onScreen(f, p, w, h)
+          const where = `${id} at ${w}: ${p.map((v) => v.toFixed(1))}`
+          // Within the frame's own margin (16 px a side), so what it models is what is drawn.
+          expect(sx, where).toBeGreaterThanOrEqual(15)
+          expect(sx, where).toBeLessThanOrEqual(w - 15)
+          expect(sy, where).toBeGreaterThanOrEqual(PHONE_TOP + 15)
+          expect(sy, where).toBeLessThanOrEqual(h - PHONE_PEEK - 15)
+        }
       }
     }
   })

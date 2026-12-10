@@ -13,7 +13,7 @@ const BACK = 70
 const AHEAD = 30
 const SPAN = BACK + AHEAD
 const LABEL_W = 46
-const ROW_H = 25
+const ROW_H = 27
 const HEAD_H = 15
 
 /**
@@ -45,12 +45,12 @@ export function DockTimeline({ docks, legend = true }: { docks: Dock[]; legend?:
         </div>
         {/* The clock stays in view while the rows, their names too, scroll under it. */}
         <div className="timeline-head sticky top-0 z-[3]" style={{ marginLeft: -LABEL_W, paddingLeft: LABEL_W }}>
-          <div className="relative h-[15px] phone:h-[18px]">
+          <div className="relative h-[16px] phone:h-[18px]">
             {ticks.map((m) => (
               // A half hour the "now" label would cover is left out.
               <span
                 key={m}
-                className={cx('tnum absolute top-0 ml-[3px] text-[9px] leading-none text-mute phone:text-[10.5px]', Math.abs(m - now) < 14 && 'invisible', Math.abs(m - now) < 16 && 'phone:invisible')}
+                className={cx('tnum absolute top-0 ml-[3px] text-[10px] leading-none text-mute phone:text-[10.5px]', Math.abs(m - now) < 14 && 'invisible', Math.abs(m - now) < 16 && 'phone:invisible')}
                 style={{ left: pct(m) }}
               >
                 {fmtClock(m)}
@@ -97,7 +97,7 @@ export function DockTimeline({ docks, legend = true }: { docks: Dock[]; legend?:
                         onPointerEnter={() => setHover(b.ref)}
                         onPointerLeave={() => setHover(null)}
                         className={cx(
-                          'timeline-bar @container absolute z-[1] h-[15px] overflow-hidden rounded-[4px] px-[4px] text-left text-[9px] leading-[15px] font-semibold whitespace-nowrap phone:h-[24px] phone:rounded-[5px] phone:text-[10.5px] phone:leading-[24px]',
+                          'timeline-bar @container absolute z-[1] h-[18px] overflow-hidden rounded-[4px] px-[4px] text-left text-[10.5px] leading-[18px] font-semibold whitespace-nowrap phone:h-[24px] phone:rounded-[5px] phone:text-[10.5px] phone:leading-[24px]',
                           b.kind === 'past' && 'timeline-bar--past',
                           b.kind === 'booked' && 'timeline-bar--booked',
                           chosen && 'ring-2 ring-brand ring-offset-1 ring-offset-card',

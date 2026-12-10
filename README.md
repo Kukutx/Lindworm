@@ -56,7 +56,8 @@ Each of these is covered below in brief and in [docs/INTEGRATION.md](docs/INTEGR
   chargers when the work is done.
 - **Step inside a building.** The yard draws buildings as miniatures so that five sites fit on one screen.
   Inside, a hall is drawn at true scale: racking filled according to the site's stock, a door for every dock,
-  trucks backed up to the doors and forklifts working between them.
+  trucks backed up to the doors and forklifts working between them. A pick there is marked as in the yard,
+  and a forklift out of sight among the racks shows through them as a faint box.
 - **Act as the operator.** Close or reopen a bay, hold a truck at the gate and release it, send a part-worked
   truck away, stand a forklift down to recharge. A button stays busy until the owner of the state has
   answered; a refusal is shown as a message that says why, and an accepted action appears in the scene and in
@@ -370,7 +371,7 @@ docs/             architecture, integration, extending, performance, OpenAPI des
 
 ## Status
 
-Version 0.1.3; see [CHANGELOG.md](CHANGELOG.md). The view works end to end in demo mode and against the
+Version 0.1.4; see [CHANGELOG.md](CHANGELOG.md). The view works end to end in demo mode and against the
 reference backend. What it is not, yet:
 
 - The reference backend is a simulation. It has no authentication, no persistence and no real data.

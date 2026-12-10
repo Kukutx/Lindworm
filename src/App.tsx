@@ -2,7 +2,7 @@ import { MotionConfig } from 'framer-motion'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { config, has } from './app/config'
 import { TOP_BAR, inPhoneLayout } from './app/layout'
-import { formatView, parseView } from './app/urlState'
+import { formatView, linkedPick, parseView } from './app/urlState'
 import { CameraControls } from './components/ui/CameraControls'
 import { DetailPanel } from './components/ui/DetailPanel'
 import { KpiCards } from './components/ui/KpiCards'
@@ -142,17 +142,11 @@ function useViewInUrl() {
     if (view.inside) s.enterSite(view.inside)
     if (view.tour) s.setTour(true)
 
-    // A linked selection can only be honoured once the world holds it; a live
-    // world arrives a moment after the page. Until then the URL is left as it came.
-    let pending = view.select ?? null
+    // A linked selection waits until it can be made; until then the URL is left as it came.
+    const pick = linkedPick(view.select ?? null, (ref) => !!window.WareTrack?.select(ref))
     let written = location.search
     return useStore.subscribe((state) => {
-      if (pending) {
-        const wanted = pending
-        pending = null
-        if (!window.WareTrack?.select(wanted) && state.tick < 40) pending = wanted
-        return
-      }
+      if (pick(state)) return
       const next = formatView({ site: state.activeSite, network: state.overview, select: state.selection ?? undefined, tab: state.tab, lens: state.projection, inside: state.inside ?? undefined }, location.search)
       if (next === written) return
       written = next
@@ -200,6 +194,12 @@ export default function App() {
     if (app) for (const meta of document.querySelectorAll('meta[name="theme-color"]')) meta.setAttribute('content', app)
   }, [theme])
 
+  // The rendering tier, for the styles that cost a slow device frames (index.css).
+  const tier = useStore((s) => s.tier)
+  useEffect(() => {
+    document.documentElement.dataset.tier = tier
+  }, [tier])
+
   useEffect(() => {
     const id = requestAnimationFrame(() => setReady(true))
     return () => cancelAnimationFrame(id)
@@ -216,7 +216,8 @@ export default function App() {
     <MotionConfig reducedMotion="user">
     {/* Clipped, not hidden: focus on something out of view, such as the collapsed sheet's rows, cannot scroll the whole app. */}
     <div className="relative h-full w-full overflow-clip bg-app">
-      <div className="absolute inset-0 transition-opacity duration-700" style={{ opacity: ready ? 1 : 0 }}>
+      {/* Its own layer: the scene's labels and pills stay under the panels and menus, whatever their z-index. */}
+      <div className="isolate absolute inset-0 transition-opacity duration-700" style={{ opacity: ready ? 1 : 0 }}>
         <SceneGuard>
           <WarehouseScene />
         </SceneGuard>

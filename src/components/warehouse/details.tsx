@@ -1,8 +1,9 @@
 import { ArrowUpRight, DoorOpen, LogOut, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { CARRIERS, PRODUCTS } from '../../data/catalog'
-import { SITES, SITE_ORDER } from '../../data/sites'
+import { REGION, SITES, SITE_ORDER } from '../../data/sites'
 import { has } from '../../app/config'
+import { touchScreen } from '../../app/layout'
 import { usePhone } from '../../hooks/usePhone'
 import { t } from '../../i18n'
 import type { CommandResult } from '../../protocol/contract'
@@ -31,7 +32,7 @@ import {
   truckSummary,
   type Status,
 } from '../../sim/view'
-import { findCharger, findForklift, world } from '../../sim/world'
+import { findCharger, findForklift, isCharged, world } from '../../sim/world'
 import { useStore } from '../../store/useStore'
 import type { Charger, Container, Dock, EntityRef, Forklift, Pallet, SiteId, Truck } from '../../types'
 import { cx } from '../ui/cx'
@@ -49,8 +50,8 @@ function Header({ thumb, eyebrow, title, sub, follow, closable = true }: { thumb
   const select = useStore((s) => s.select)
   return (
     <div className="flex items-start gap-[10px] border-b border-line pb-[11px]">
-      {/* The narrowest phones give its room to the words beside the buttons. */}
-      <Thumb k={thumb} size={42} className="@max-[360px]:hidden" />
+      {/* Narrow phones (360 and 375 px are common) give its room to the words beside the buttons: a driver and plate. */}
+      <Thumb k={thumb} size={42} className="@max-[380px]:hidden" />
       <div className="min-w-0 flex-1 pt-[1px] leading-none">
         <div className="truncate text-[9.5px] font-bold tracking-[0.07em] text-brand-ink uppercase phone:text-[10.5px]">{eyebrow}</div>
         <div className="mt-[4px] truncate text-[15px] font-bold tracking-[-0.01em] text-ink">{title}</div>
@@ -270,7 +271,9 @@ export function NetworkDetail() {
         <div className="min-w-0 flex-1 pt-[1px] leading-none">
           <div className="truncate text-[9.5px] font-bold tracking-[0.07em] text-brand-ink uppercase phone:text-[10.5px]">{t('Network · {n} sites', { n: all.length })}</div>
           <div className="mt-[4px] truncate text-[15px] font-bold tracking-[-0.01em] text-ink">{t('Network overview')}</div>
-          <div className="mt-[4px] truncate text-[11px] text-mute">{t('Northern New Jersey · click a site to open it')}</div>
+          <div className="mt-[4px] truncate text-[11px] text-mute">
+            {t(touchScreen() ? '{region} · tap a site to open it' : '{region} · click a site to open it', { region: t(REGION) })}
+          </div>
         </div>
       </div>
       <StatusLine status={siteStatus(computeAlerts())}>
@@ -367,6 +370,8 @@ export function TruckDetail({ truck: tr }: { truck: Truck }) {
 /* ---------------------------------------------------------------- */
 export function ForkliftDetail({ forklift: f }: { forklift: Forklift }) {
   const charger = findCharger(f.chargerId)
+  // On its charger, or on its way back to it.
+  const homeward = f.state === 'charging' || f.state === 'toCharger'
   return (
     <>
       <Header thumb="forklift" eyebrow={t('Forklift · {site}', { site: f.siteId })} title={f.id} sub={`${f.operator} · ${f.model}`} follow />
@@ -379,11 +384,14 @@ export function ForkliftDetail({ forklift: f }: { forklift: Forklift }) {
       <Row label={t('Speed')}>{forkliftSpeedKmh(f)} km/h</Row>
       <Row label={t('Charger')}>{charger ? <Link to={{ kind: 'charger', id: charger.id }}>{charger.label}</Link> : '—'}</Row>
       <Row label={t('Site')}>{SITES[f.siteId].name}</Row>
-      <Actions hint={f.resting ? t('Returns to duty by itself at 100%') : undefined}>
-        <Action primary={f.resting} onClick={() => toggleRest(f.id)}>
-          {f.resting ? t('Put back on call') : t('Send to charger')}
-        </Action>
-      </Actions>
+      {/* Full, on its charger or on its way back to it, a rest would end at once: nothing to offer. */}
+      {(f.resting || !homeward || !isCharged(f)) && (
+        <Actions hint={f.resting ? t('Returns to duty by itself at 100%') : undefined}>
+          <Action primary={f.resting} onClick={() => toggleRest(f.id)}>
+            {f.resting ? t('Put back on call') : homeward ? t('Charge to full') : t('Send to charger')}
+          </Action>
+        </Actions>
+      )}
     </>
   )
 }
@@ -464,7 +472,7 @@ export function ChargerDetail({ charger: c }: { charger: Charger }) {
       </Row>
       <Row label={t('Sessions today')}>{c.sessionsToday}</Row>
       <Row label={t('Energy today')}>{c.energyToday.toFixed(1)} kWh</Row>
-      <Row label={t('Charge rate')}>{home && f && f.battery < 99.5 ? t('5% a minute') : '—'}</Row>
+      <Row label={t('Charge rate')}>{home && f && !isCharged(f) ? t('5% a minute') : '—'}</Row>
       <Row label={t('Site')}>{SITES[c.siteId].name}</Row>
     </>
   )

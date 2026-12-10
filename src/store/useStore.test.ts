@@ -201,7 +201,11 @@ describe('the view and the phone sheet', () => {
     const { siteFrame } = await import('../scene/camera')
     const { SITES } = await import('../data/sites')
     const { world } = await import('../sim/world')
-    const home = siteFrame(SITES['WH-02'], world.docks.filter((d) => d.siteId === 'WH-02'))
+    const home = siteFrame(
+      SITES['WH-02'],
+      world.docks.filter((d) => d.siteId === 'WH-02'),
+      world.chargers.filter((c) => c.siteId === 'WH-02'),
+    )
     expect(cam.gzoom).toBeCloseTo(home.zoom)
     const [dx, dz] = panelShift(undefined, true)
     near(at(), { x: home.x + dx, z: home.z + dz })
@@ -233,6 +237,94 @@ describe('the view and the phone sheet', () => {
     useStore.getState().select(null)
     useStore.getState().setSheet(false)
     near(at(), { x: INDOOR.x + 10, z: INDOOR.z - 4 })
+  })
+
+  it('inside a hall on a desktop, a pick and centring go to the pick where the hall says it stands, else to the hall', async () => {
+    const { useStore, INDOOR, cam, world, indoorSpots, panelShift, at, near } = await setUp(1440, 900)
+    const { framePlaced } = await import('./useStore')
+    useStore.getState().enterSite('WH-01')
+    await vi.advanceTimersByTimeAsync(300)
+    const [forklift, other] = world.forklifts.filter((f) => f.siteId === 'WH-01')
+    indoorSpots.set(`forklift:${forklift.id}`, { x: 10, z: -4 })
+    // Picked, it is brought into view clear of the panel, as in the yard.
+    useStore.getState().select({ kind: 'forklift', id: forklift.id })
+    const [dx, dz] = panelShift(undefined, true)
+    near(at(), { x: INDOOR.x + 10 + dx, z: INDOOR.z - 4 + dz })
+    // Moved away by the reader, centring brings it back.
+    cam.gx += 5
+    useStore.getState().focusSelection()
+    near(at(), { x: INDOOR.x + 10 + dx, z: INDOOR.z - 4 + dz })
+    // One the hall has not placed: centring goes to the hall; picking it leaves the view until it is placed.
+    indoorSpots.delete(`forklift:${other.id}`)
+    useStore.getState().select({ kind: 'forklift', id: other.id })
+    near(at(), { x: INDOOR.x + 10 + dx, z: INDOOR.z - 4 + dz })
+    useStore.getState().focusSelection()
+    near(at(), { x: INDOOR.x + dx, z: INDOOR.z + 3 + dz })
+    // A link's pick, made before the hall placed it, is framed once it is.
+    useStore.getState().select({ kind: 'forklift', id: other.id })
+    indoorSpots.set(`forklift:${other.id}`, { x: -20, z: 6 })
+    framePlaced()
+    near(at(), { x: INDOOR.x - 20 + dx, z: INDOOR.z + 6 + dz })
+    indoorSpots.clear()
+  })
+
+  it('on a phone, a pick made inside before the hall placed it (a link opened there) is framed once it is placed', async () => {
+    const { useStore, INDOOR, cam, world, indoorSpots, liftAt, sheetLift, at, near } = await setUp(390, 844)
+    const { framePlaced } = await import('./useStore')
+    useStore.getState().enterSite('WH-01')
+    await vi.advanceTimersByTimeAsync(300)
+    const hall = at()
+    const [forklift, other] = world.forklifts.filter((f) => f.siteId === 'WH-01')
+    useStore.getState().select({ kind: 'forklift', id: forklift.id })
+    framePlaced()
+    near(at(), hall)
+    indoorSpots.set(`forklift:${forklift.id}`, { x: 10, z: -4 })
+    framePlaced()
+    // As centring would, for the sheet as it is: collapsed, then lifted once as it opens.
+    near(at(), { x: INDOOR.x + 10, z: INDOOR.z - 4 })
+    useStore.getState().setSheet(true)
+    const [dx, dz] = liftAt(sheetLift())
+    near(at(), { x: INDOOR.x + 10 + dx, z: INDOOR.z - 4 + dz })
+    // Only once: moved by the reader after that, the view is left alone.
+    cam.gx += 5
+    const moved = at()
+    framePlaced()
+    near(at(), moved)
+    // Gone into another hall before it was placed: nothing is framed when it is.
+    indoorSpots.clear()
+    useStore.getState().select({ kind: 'forklift', id: other.id })
+    useStore.getState().enterSite('WH-02')
+    await vi.advanceTimersByTimeAsync(300)
+    const there = at()
+    indoorSpots.set(`forklift:${other.id}`, { x: -20, z: 6 })
+    framePlaced()
+    near(at(), there)
+    indoorSpots.clear()
+  })
+
+  it('on a phone, a pick the hall does not place in its first frames (a truck on the road) is let go', async () => {
+    const { useStore, INDOOR, world, indoorSpots, at, near } = await setUp(390, 844)
+    const { framePlaced } = await import('./useStore')
+    useStore.getState().enterSite('WH-01')
+    await vi.advanceTimersByTimeAsync(300)
+    const [forklift] = world.forklifts.filter((f) => f.siteId === 'WH-01')
+    const key = `forklift:${forklift.id}`
+    // Placed in the 30th frame: framed.
+    useStore.getState().select({ kind: 'forklift', id: forklift.id })
+    for (let i = 0; i < 29; i++) framePlaced()
+    indoorSpots.set(key, { x: 10, z: -4 })
+    framePlaced()
+    near(at(), { x: INDOOR.x + 10, z: INDOOR.z - 4 })
+    // Not by then: when it turns up, the view stays where the reader has it.
+    indoorSpots.clear()
+    useStore.getState().select(null)
+    useStore.getState().select({ kind: 'forklift', id: forklift.id })
+    for (let i = 0; i < 30; i++) framePlaced()
+    const before = at()
+    indoorSpots.set(key, { x: -20, z: 6 })
+    framePlaced()
+    near(at(), before)
+    indoorSpots.clear()
   })
 
   it('a hall framed again for the desktop layout holds no lift, so its bounds are not shifted', async () => {

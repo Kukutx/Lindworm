@@ -202,21 +202,31 @@ body {
     animation: spin 0.7s linear infinite;
   }
 
-  /* Floating glass card used by every panel. */
+  /* Floating glass card used by every panel. The build adds Safari's prefix: written out here as well, the
+     minifier kept only the prefixed copy, and Chrome draws no blur from that. */
   .card {
     background: var(--glass);
     backdrop-filter: blur(16px) saturate(1.5);
-    -webkit-backdrop-filter: blur(16px) saturate(1.5);
     border-radius: 16px;
     box-shadow: var(--shadow-card);
     outline: 1px solid var(--glass-edge);
     outline-offset: -1px;
+  }
+  /* On the low rendering tier the cards are solid: blurring a canvas redrawn every frame costs frames. */
+  :root[data-tier='low'] .card {
+    background: var(--color-card);
+    backdrop-filter: none;
   }
   /* The card's hairline is an outline too; keyboard focus still gets the ring every control has. */
   .card:focus-visible,
   .pop:focus-visible {
     outline: 2px solid var(--color-brand);
     outline-offset: 2px;
+  }
+
+  /* Rows of a scrolling list: the list cuts off what is outside it, so their ring is drawn inside. */
+  .inset-focus :focus-visible {
+    outline-offset: -2px;
   }
 
   /* Dropdowns and menus: opaque. A blur inside the top bar's own blur does not work, so nothing behind may show. */
@@ -283,6 +293,15 @@ body {
   [data-more] .card-foot::before,
   [data-more] .card-end::before {
     opacity: 1;
+  }
+  /* A list in a see-through panel: its rows themselves fade out at the foot while more lies below, as a
+     band of the card's colour would show on the glass. */
+  .fade-more[data-more] {
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
+  }
+  /* A row the keyboard reaches is scrolled clear of the fade. */
+  .fade-more {
+    scroll-padding-bottom: 24px;
   }
   [data-more]:has(.card-foot) .card-end {
     display: none;

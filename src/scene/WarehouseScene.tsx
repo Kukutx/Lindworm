@@ -203,7 +203,8 @@ export function WarehouseScene() {
       flat
       dpr={dprRange(tier)}
       camera={{ fov: FOV, near: 5, far: 4000, position: [300, 230, 300] }}
-      gl={{ antialias: true, powerPreference: 'high-performance' }}
+      // A stencil for a pick seen through what hides it (Marker.tsx).
+      gl={{ antialias: true, powerPreference: 'high-performance', stencil: true }}
       onPointerMissed={() => {
         // a click on open ground clears the selection — unless it ended a pan
         if (performance.now() - cam.dragEndedAt > 250) useStore.getState().select(null)

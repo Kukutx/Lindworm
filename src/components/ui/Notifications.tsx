@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { Bell, CircleCheck } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
+import { usePopover } from '../../hooks/usePopover'
 import { t } from '../../i18n'
 import { computeAlerts, countUrgent, type Severity } from '../../sim/alerts'
 import { alertText, eventText, fmtClock } from '../../sim/view'
@@ -8,6 +9,7 @@ import { worldSource } from '../../sim/source'
 import { world } from '../../sim/world'
 import { useStore, useTick } from '../../store/useStore'
 import { cx } from './cx'
+import { moveFocus, tabKeys } from './roving'
 
 const DOT = { green: '#22a559', blue: '#2f5cea', amber: '#e08a1e' }
 /** `color` marks the dot; `ink` is the same tone dark enough to read as text in the theme. */
@@ -22,40 +24,38 @@ type Tab = 'alerts' | 'activity'
 /**
  * Bell with two lists: what needs attention now (alerts, which clear when
  * their cause does) and what has happened (the activity feed). On a `phone`
- * the list opens across the top bar, as wide as the screen allows.
+ * the list opens across the top bar, as wide as the screen allows. Opened,
+ * the focus is on its first row, and the arrows, Home and End move along them.
  */
 export function Notifications({ phone = false }: { phone?: boolean }) {
   useTick()
-  const [open, setOpen] = useState(false)
+  const { open, setOpen, close, root, trigger, panel, onBlur } = usePopover()
   const [tab, setTab] = useState<Tab>('alerts')
   const [seen, setSeen] = useState(0)
-  const ref = useRef<HTMLDivElement>(null)
   const select = useStore((s) => s.select)
   const alerts = computeAlerts()
   const urgent = countUrgent(alerts)
   const newest = world.events[0]?.id ?? 0
   const unread = world.events.filter((e) => e.id > seen).length
 
-  useEffect(() => {
-    if (!open) return
-    const close = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false)
-    }
-    window.addEventListener('pointerdown', close)
-    return () => window.removeEventListener('pointerdown', close)
-  }, [open])
-
   const show = (next: Tab) => {
     setTab(next)
     if (next === 'activity') setSeen(newest)
   }
 
+  // Opened, the focus goes to the first row, as in the site menu; the panel keeps it when the list is empty.
+  useEffect(() => {
+    if (open) panel.current?.querySelector<HTMLElement>('#notifications-list button')?.focus()
+  }, [open, panel])
+
   return (
-    <div ref={ref} className={phone ? 'shrink-0' : 'relative ml-[14px]'}>
+    <div ref={root} className={phone ? 'shrink-0' : 'relative ml-[14px]'} onBlur={onBlur}>
       <button
+        ref={trigger}
         className={cx('relative grid place-items-center text-ink-2 hover:bg-tile', phone ? 'h-[44px] w-[44px] rounded-[12px]' : 'h-8 w-8 rounded-lg', open && 'bg-tile')}
         aria-label={`${t('Notifications')} · ${urgent}`}
         aria-expanded={open}
+        aria-controls="notifications"
         onClick={() => {
           setOpen((o) => !o)
           // Open on whichever list has something to say.
@@ -79,14 +79,19 @@ export function Notifications({ phone = false }: { phone?: boolean }) {
       <AnimatePresence>
         {open && (
           <motion.div
+            ref={panel}
+            id="notifications"
+            role="dialog"
+            tabIndex={-1}
+            aria-label={t('Notifications')}
             initial={{ opacity: 0, y: -6, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -4, scale: 0.98 }}
             transition={{ duration: 0.16, ease: 'easeOut' }}
-            className={cx('pop absolute rounded-[16px] p-[6px] shadow-pop', phone ? 'inset-x-[8px] top-[calc(100%+6px)] origin-top' : 'top-[44px] right-[-6px] w-[330px] origin-top-right')}
+            className={cx('pop absolute rounded-[16px] p-[6px] shadow-pop outline-none', phone ? 'inset-x-[8px] top-[calc(100%+6px)] origin-top' : 'top-[44px] right-[-6px] w-[330px] origin-top-right')}
           >
             <div className="flex items-center justify-between px-[5px] pt-[3px] pb-[6px]">
-              <div className={phone ? 'flex h-[44px] rounded-[12px] bg-seg' : 'flex rounded-[9px] bg-seg p-[2px]'} role="tablist">
+              <div className={phone ? 'flex h-[44px] rounded-[12px] bg-seg' : 'flex rounded-[9px] bg-seg p-[2px]'} role="tablist" onKeyDown={tabKeys}>
                 {(['alerts', 'activity'] as const).map((key) => {
                   const label = (
                     <>
@@ -97,8 +102,11 @@ export function Notifications({ phone = false }: { phone?: boolean }) {
                   return (
                     <button
                       key={key}
+                      id={`notifications-tab-${key}`}
                       role="tab"
                       aria-selected={tab === key}
+                      aria-controls="notifications-list"
+                      tabIndex={tab === key ? 0 : -1}
                       onClick={() => show(key)}
                       className={phone ? 'flex h-full p-[3px]' : cx('flex h-[24px] items-center gap-[5px] rounded-[7px] px-[9px] text-[11.5px] font-semibold transition-all', tab === key ? 'bg-raised text-ink shadow-seg' : 'text-ink-2 hover:text-ink')}
                     >
@@ -115,7 +123,13 @@ export function Notifications({ phone = false }: { phone?: boolean }) {
               <span className="pr-[4px] text-[10.5px] text-mute">{worldSource().live ? t('live · all sites') : t('demo · all sites')}</span>
             </div>
 
-            <div className={cx('thin-scroll overflow-y-auto', phone ? 'max-h-[min(440px,calc(100dvh_-_150px))]' : 'max-h-[292px]')}>
+            <div
+              id="notifications-list"
+              role="tabpanel"
+              aria-labelledby={`notifications-tab-${tab}`}
+              onKeyDown={(e) => moveFocus(e, 'button')}
+              className={cx('thin-scroll inset-focus overflow-y-auto', phone ? 'max-h-[min(440px,calc(100dvh_-_150px))]' : 'max-h-[292px]')}
+            >
               {tab === 'alerts' &&
                 (alerts.length ? (
                   alerts.map((a) => (
@@ -124,7 +138,7 @@ export function Notifications({ phone = false }: { phone?: boolean }) {
                       className="flex w-full items-start gap-[9px] rounded-[10px] px-[9px] py-[7px] text-left hover:bg-tile phone:min-h-[44px] phone:py-[9px]"
                       onClick={() => {
                         if (a.ref) select(a.ref)
-                        setOpen(false)
+                        close()
                       }}
                     >
                       <span className="mt-[4px] h-[7px] w-[7px] shrink-0 rounded-full" style={{ background: SEVERITY[a.severity].color }} />
@@ -154,7 +168,7 @@ export function Notifications({ phone = false }: { phone?: boolean }) {
                     className="flex w-full items-start gap-[9px] rounded-[10px] px-[9px] py-[7px] text-left hover:bg-tile phone:min-h-[44px] phone:py-[9px]"
                     onClick={() => {
                       select(e.ref)
-                      setOpen(false)
+                      close()
                     }}
                   >
                     <span className="mt-[5px] h-[6px] w-[6px] shrink-0 rounded-full" style={{ background: DOT[e.tone] }} />

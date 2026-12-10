@@ -136,9 +136,6 @@ export function MiniMap() {
                   <g key={id}>
                     {on && <rect x={s.origin[0] - BLOCK_HX} y={s.origin[1] - BLOCK_HZ} width={BLOCK_HX * 2} height={BLOCK_HZ * 2} rx={5} fill="none" stroke={s.accent} strokeWidth={3} />}
                     <rect x={s.origin[0] + L.x0} y={s.origin[1] + L.zf - L.depth} width={L.x1 - L.x0} height={L.depth} rx={2} fill={s.accent} />
-                    <text x={s.origin[0] - BLOCK_HX + 5} y={s.origin[1] + BLOCK_HZ - 6} fontSize={13} fontWeight={700} fill="var(--color-ink-2)">
-                      {id}
-                    </text>
                   </g>
                 )
               })}
@@ -149,10 +146,30 @@ export function MiniMap() {
                     dots.current[i] = el
                   }}
                   r={4.2}
-                  stroke="var(--color-card)"
+                  // White in both themes: a dark carrier's dot stays clear of a dark tile.
+                  stroke="#fff"
                   strokeWidth={1.4}
                   visibility="hidden"
                 />
+              ))}
+              {/* Each site's name in its block's back corner, behind the building, where no truck stands;
+                  over the dots all the same, with a halo of the tile's colour. */}
+              {SITE_ORDER.map((id) => (
+                <text
+                  key={id}
+                  x={SITES[id].origin[0] - BLOCK_HX + 5}
+                  y={SITES[id].origin[1] - BLOCK_HZ + 15}
+                  fontSize={13}
+                  fontWeight={700}
+                  fill="var(--color-ink-2)"
+                  stroke="var(--color-card)"
+                  strokeWidth={3}
+                  strokeLinejoin="round"
+                  paintOrder="stroke"
+                  pointerEvents="none"
+                >
+                  {id}
+                </text>
               ))}
               <polygon ref={frame} fill="rgb(47 92 234 / 0.12)" stroke="#2f5cea" strokeWidth={2.2} strokeLinejoin="round" />
             </svg>

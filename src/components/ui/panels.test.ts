@@ -48,6 +48,55 @@ describe('what the panels claim', () => {
     expect(Number(draw(TopBar).match(/\d+ sites · (\d+) docked/)![1])).toBe(count(draw(KpiCards)).onSite)
   })
 
+  it("names a forklift's rest by what it will do, and offers none that would end at once", async () => {
+    const { ForkliftDetail } = await import('../warehouse/details')
+    const f = ctx.world.forklifts[0]
+    const offer = () => {
+      const text = renderToStaticMarkup(createElement(ForkliftDetail, { forklift: f })).replace(/<[^>]+>/g, ' ')
+      return ['Send to charger', 'Charge to full', 'Put back on call'].filter((label) => text.includes(label))
+    }
+    Object.assign(f, { state: 'toWork', resting: false, battery: 60 })
+    expect(offer()).toEqual(['Send to charger'])
+    Object.assign(f, { state: 'charging', resting: false, battery: 60 })
+    expect(offer()).toEqual(['Charge to full'])
+    Object.assign(f, { state: 'charging', resting: true, battery: 60 })
+    expect(offer()).toEqual(['Put back on call'])
+    Object.assign(f, { state: 'charging', resting: false, battery: 100 })
+    expect(offer()).toEqual([])
+    // On its way back to the charger it will charge there anyway: the rest keeps it there until full.
+    Object.assign(f, { state: 'toCharger', resting: false, battery: 60 })
+    expect(offer()).toEqual(['Charge to full'])
+    Object.assign(f, { state: 'toCharger', resting: false, battery: 100 })
+    expect(offer()).toEqual([])
+  })
+
+  it('a tab the deployment does not offer shows the first, which keeps the Tab stop', async () => {
+    const { config } = await import('../../app/config')
+    const { OpsPanel } = await import('./OpsPanel')
+    const { useStore, draw } = ctx
+    config.features.timeline = false
+    Object.assign(useStore.getInitialState(), { tab: 'timeline' })
+    const html = draw(OpsPanel)
+    expect(html).not.toContain('ops-tab-timeline')
+    expect(html).toMatch(/id="ops-tab-docks" role="tab" aria-selected="true"[^>]*tabindex="0"/)
+    expect(html).toContain('aria-labelledby="ops-tab-docks"')
+  })
+
+  it('the operations tabs are one Tab stop, and the list says which tab it is', async () => {
+    const { OpsPanel } = await import('./OpsPanel')
+    const { useStore, draw } = ctx
+    Object.assign(useStore.getInitialState(), { tab: 'trucks' })
+    const html = draw(OpsPanel)
+    expect(html).toContain('role="tablist"')
+    expect(html.match(/role="tab"/g)!.length).toBeGreaterThan(2)
+    // The shown tab alone is in the Tab order; the arrow keys reach the others.
+    expect(html.match(/role="tab"[^>]*tabindex="0"/g)).toEqual([expect.stringContaining('aria-selected="true"')])
+    expect(html).toMatch(/id="ops-tab-trucks" role="tab" aria-selected="true"/)
+    expect(html).toContain('id="ops-panel" role="tabpanel" aria-labelledby="ops-tab-trucks"')
+    // Its rows sit in a box of their own, which marks the list while more lies below to fade it out.
+    expect(html).toMatch(/id="ops-panel"[^>]*class="[^"]*fade-more[^"]*relative[^"]*"><div class="flex flex-col">/)
+  })
+
   it('lists every site in the network overview, not the last one opened', async () => {
     const { OpsPanel } = await import('./OpsPanel')
     const { ShipmentTracker } = await import('./ShipmentTracker')

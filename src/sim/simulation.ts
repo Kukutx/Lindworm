@@ -10,6 +10,7 @@ import {
   findCharger,
   findDock,
   forkliftForTruck,
+  isCharged,
   logEvent,
   pick,
   rand,
@@ -239,7 +240,7 @@ function stepForklift(f: Forklift, dtRaw: number) {
     f.lift = approach(f.lift, 0, dtRaw)
     if (follow) return
     f.battery = Math.min(100, f.battery + 0.42 * dtRaw)
-    if (f.resting && f.battery >= 99.5) f.resting = false
+    if (f.resting && isCharged(f)) f.resting = false
     const charger = findCharger(f.chargerId)
     if (charger && f.battery < 100) charger.energyToday += 0.012 * dtRaw
     return

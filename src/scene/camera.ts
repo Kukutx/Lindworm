@@ -73,11 +73,18 @@ interface Framed {
 
 
 /**
- * A site's home view. The desktop's is set by hand, leaving room for its side
- * panels; a phone frames the building and the trucks at its bays, wherever
- * they are, and comes no closer than the desktop does.
+ * A charger and the forklift resting on it, from the charger's point: world.ts parks the forklift 2.5 m out
+ * along +z, forks first, its body 1.12 m behind that point and its forks' tips 2.26 m ahead (models.ts). So
+ * 0.6 m to each side, from the charger's back (0.3 m) to 4.76 m out, and 2.45 m tall.
  */
-export function siteFrame(site: Framed, bays: readonly { x: number; z: number; heading: number }[]) {
+const ON_CHARGER = { side: 0.6, back: -0.3, front: 2.5 + 2.26, height: 2.45 }
+
+/**
+ * A site's home view. The desktop's is set by hand, leaving room for its side
+ * panels; a phone frames the building, the trucks at its bays and the forklifts
+ * on their chargers, wherever they are, and comes no closer than the desktop does.
+ */
+export function siteFrame(site: Framed, bays: readonly { x: number; z: number; heading: number }[], chargers: readonly { x: number; z: number }[] = []) {
   const az = HOME_AZIMUTH + (site.turn ?? 0)
   const w = window.innerWidth
   const h = window.innerHeight
@@ -87,6 +94,8 @@ export function siteFrame(site: Framed, bays: readonly { x: number; z: number; h
   for (const dx of [-1, 1]) for (const dz of [-1, 1]) for (const y of [0, c[1] + s[1] / 2]) points.push([site.origin[0] + c[0] + (dx * s[0]) / 2, site.origin[1] + c[2] + (dz * s[2]) / 2, y])
   const half = TRUCK.length / 2
   for (const b of bays) for (const end of [-1, 1]) points.push([b.x + end * half * Math.sin(b.heading), b.z + end * half * Math.cos(b.heading), TRUCK.height])
+  const { side, back, front, height } = ON_CHARGER
+  for (const c of chargers) for (const dx of [-side, side]) for (const dz of [back, front]) points.push([c.x + dx, c.z + dz, height])
   return fitPhone(points, az, { across: 32, up: 32 }, 0, site.zoom * frameScale(w, h))
 }
 
@@ -150,14 +159,16 @@ export function liftAt(lift: number, zoom = cam.gzoom, az = cam.gaz): [number, n
 }
 
 /**
- * Indoors the view stays over the hall. With the goal lifted above a phone's sheet,
- * what is held over the hall is the point seen above the sheet, not the lifted centre.
+ * Indoors the view stays over the hall. What is held over it is the middle of the part of
+ * the view the panels leave free, not the screen's: on a phone the point seen above the
+ * sheet (`lift`, the lift the goal holds), on a desktop the point left of the right-hand
+ * panel. So a pick by a wall is framed there as anywhere else.
  */
 export function holdInHall(lift: number) {
   const b = cam.bounds
   if (!b) return
   cam.gzoom = Math.max(b.zoomMin, cam.gzoom)
-  const [lx, lz] = liftAt(lift)
+  const [lx, lz] = inPhoneLayout() ? liftAt(lift) : panelShift()
   cam.gx = lx + Math.max(b.x0, Math.min(b.x1, cam.gx - lx))
   cam.gz = lz + Math.max(b.z0, Math.min(b.z1, cam.gz - lz))
 }

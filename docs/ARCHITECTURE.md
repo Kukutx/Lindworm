@@ -182,7 +182,8 @@ Three more things sit beside `SimDriver` in the same file:
 
 - `QualityRig` applies the rendering tier (a cap on the pixel ratio; `CameraRig` sizes the shadow map from
   the same tier) and, when `quality` is `auto`, feeds every frame's duration to the `Governor` in
-  `src/scene/quality.ts`, which steps the tier down when frames are slow and cautiously back up.
+  `src/scene/quality.ts`, which steps the tier down when frames are slow and cautiously back up. `App.tsx`
+  writes the tier to `data-tier` on the root: on the low tier the panels are solid, without the blur.
 - `useOnScreen` watches the canvas with an `IntersectionObserver`. While no part of it is on screen the
   canvas runs with `frameloop='never'`, so nothing is rendered or stepped. When it comes back after more
   than five seconds, a live source is asked to `resync()`.
@@ -270,6 +271,8 @@ outside React: UI code nudges the goal values (`flyTo`, `zoomBy`, `rotateBy`, `p
   theme is a second set of values under `:root[data-theme='dark']`; `App.tsx` sets the attribute from the
   store. The scene follows through `src/scene/theme.ts`: the models keep their colours and only the lighting
   changes.
+- **Layers.** The scene's element in `App.tsx` is `isolate`d, so the labels drei's `Html` draws in it
+  (site cards, name pills, whatever their z-index) stay under every panel and menu of the interface.
 - **Scaling.** The interface is laid out for a 1440 px wide window. A wider window scales it up, to 1.5 at
   most and only as far as its height leaves the panels room (`desktopRoom()`); a narrower one never scales it down (`src/hooks/useUiScale.ts`): below about 1360 px the panels restack
   through container queries instead. The operations panel and the shipment tracker publish the room they
@@ -309,11 +312,15 @@ outside React: UI code nudges the goal values (`flyTo`, `zoomBy`, `rotateBy`, `p
   camera rig cuts to its goal instead of easing, the tour does not drift, framer-motion animations are
   skipped (`MotionConfig` in `App.tsx`), and a block at the end of `src/index.css` cuts CSS animations and
   transitions to nothing. Vehicles still move, because that is the data. A `:focus-visible` rule keeps
-  keyboard focus visible everywhere. `?` opens `ShortcutsHelp`, which lists the shortcuts this deployment
-  actually offers.
+  keyboard focus visible everywhere; inside a scrolling list marked `inset-focus` the ring is drawn inside
+  its row, where the list would cut it off. The tab strips are one Tab stop each, moved through with the
+  arrows, Home and End, which also move between the rows of the site menu and the notifications
+  (`src/components/ui/roving.ts`) and then do not pan the camera. `?` opens `ShortcutsHelp`, which lists the
+  shortcuts this deployment actually offers.
 - **The view in the URL.** `src/app/urlState.ts` parses and formats the deep-link parameters. `App.tsx`
   applies them on load and then keeps the address bar describing the current view with
-  `history.replaceState`.
+  `history.replaceState`. A link that opens inside a hall on a pick makes the pick once the hall is entered
+  (`linkedPick`), since stepping in clears what was selected.
 - **Persistence.** Language, theme, lens and minimap visibility are remembered in `localStorage` under
   `waretrack.*` keys. Nothing else is stored.
 
@@ -359,6 +366,16 @@ warehouse is far larger than the vehicles in it, and the interior shows that: ha
   dock's state: a light for closed, working or arriving, a shutter that lifts while the truck is being
   worked, and the truck itself once it is reversing in or docked. Clicking a door or a truck selects the same
   dock or truck as in the yard.
+- **Picks indoors.** The hall records where each dock, truck, forklift and charger stands in `indoorSpots`
+  (`src/scene/interior/spots.ts`), the trucks and forklifts every frame. A pick gets the yard's corner
+  brackets and name pill (`src/scene/Marker.tsx`), sized by `picked.ts`, and "Centre on this" goes to its
+  spot. A forklift, which
+  works among the racks, also shows through them as a faint box: a shell drawn only where something stands
+  in front of it (depth test reversed), which marks the stencil, and its outline drawn only there, so a
+  forklift in plain view shows neither. A pick is brought into view at its spot, as in the yard (clear of
+  the panels, on a phone above the sheet); one made before the hall has placed it (a link, a reload) is
+  framed by `framePlaced()` once it has a spot, or let go after 30 frames. `holdInHall()` keeps the middle
+  of the room the panels leave over the hall, not the screen's, so a pick by a wall is framed the same way.
 - **What is illustrative.** The yard simulation does not model the hall. Which truck a forklift serves, and
   whether it is charging, come from `world`; the trips it makes between that truck's door and a rack aisle
   are generated in `IndoorForklift` and do not correspond to reported pallet movements.
@@ -457,7 +474,7 @@ operation tools are the same `OPERATION_TOOLS` the view offers. `npm run build:m
 Tests are Vitest suites in a Node environment (`vitest.config.ts`, which includes `src/**/*.test.ts`,
 `server/**/*.test.ts` and `sdk/**/*.test.ts`); the logic under test has no DOM in it, and the few tests that
 need a `window` stub one. The simulation modules are singletons, so tests that need a clean world reset the
-module registry and import them afresh. There are 30 test files with 196 tests:
+module registry and import them afresh. There are 41 test files with 313 tests:
 
 | File | Covers |
 | --- | --- |
@@ -468,7 +485,7 @@ module registry and import them afresh. There are 30 test files with 196 tests:
 | `src/sim/trend.test.ts` | KPI changes: none before a real reading, signed differences since the first reading, the network added up, a one-hour window, a clock that goes back |
 | `src/sim/derived.test.ts` | Alert rules, escalation and clearing; bay history, seeding and booking estimates |
 | `src/scene/interior/plan.test.ts` | Every dock is a door, everything stands inside the hall, doors do not overlap, aisles are clear, the layout is deterministic, a hall with no known stock |
-| `src/app/urlState.test.ts` | Parsing, formatting and round-tripping the view in the URL |
+| `src/app/urlState.test.ts` | Parsing, formatting and round-tripping the view in the URL; a linked pick inside a hall made once the hall is entered, retried a bounded number of times |
 | `src/app/config.test.ts` | Configuration: defaults, the precedence of the four layers, presets, that a URL can switch features off but not on and cannot name a trusted origin, customer names (own keys only), and that the schema and the example file in `public/` agree with the code |
 | `src/embed/bridge.test.ts` | The host API: the `getState()` summary survives JSON, `select` and navigation refuse what does not exist, unknown settings are ignored, commands report their result, event subscription, the origin-trust rule |
 | `src/embed/tools.test.ts` | Tools: well-formed definitions with unique names, conversion to the Anthropic and OpenAI shapes, reading, finding and pointing, a bad call answered instead of thrown, operation tools mapped one to one onto commands, and no command sent from a read-only view |
@@ -479,7 +496,7 @@ module registry and import them afresh. There are 30 test files with 196 tests:
 | `server/static.test.ts` | Static-file resolution: real files, the app-shell fallback, and that no path escapes the served folder. Response headers: `nosniff`, the referrer policy, and `frame-ancestors`, including a bad list failing closed |
 | `src/scene/quality.test.ts` | The rendering tiers and the governor: the pixel-ratio cap per tier, the latest visibility change; it leaves a smooth view alone, steps down within seconds when frames are slow, ignores pauses and its own hitches, climbs back one tier at a time, respects its ceiling, and backs off after a step up that does not hold |
 | `src/scene/capability.test.ts` | Detecting WebGL2 without throwing |
-| `src/store/useStore.test.ts` | "Try again" leaves the building the scene failed in |
+| `src/store/useStore.test.ts` | "Try again" leaves the building the scene failed in; the view and the phone sheet: lifting what is in view above the open sheet and back, across layout flips, in and out of a hall; picks and centring inside, on a phone and a desktop; a pick placed late framed once, or let go; notices that pass and that stay |
 | `src/app/startup.test.ts` | A start-up that fails still shows the view |
 | `src/app/motion.test.ts` | Lights and pins hold still when the system asks for less motion |
 | `server/http.test.ts` | The reference server over HTTP: commands from programs and its own pages, cross-site refusals, the byte cap, an unreadable file answered without a crash, the SDK's cross-origin header on the resolved path, the bind address and `CORS_ORIGIN` |
@@ -491,5 +508,16 @@ module registry and import them afresh. There are 30 test files with 196 tests:
 | `src/app/extensions.test.ts` | What a deployment adds: carriers and products with defaults and checks, an added carrier driving in the demo, languages and rewording, alert thresholds, a custom alert rule, a rule that throws, a custom tool, and one broken extension not stopping the others |
 | `src/sim/sites.test.ts` | A deployment with some of the sites: the world is built for those only, ids keep their meaning, alerts and search stay within them, an unknown selection keeps every site, and the opening scene is rebuilt identically |
 | `src/i18n/i18n.test.ts` | Translation coverage, unused entries, placeholders, fallback |
+| `src/app/firstPaint.test.ts` | The first paint: one inline script sets the theme before the stylesheet paints, as the app picks it; the phone bar's colour; the loading bar |
+| `src/app/layout.test.ts` | The two layouts: desktop scaling up only as far as the window leaves room, the phone layout for narrow windows and touch screens, counting only the panels drawn, the lift into the strip above the sheet, the KPI strip giving way |
+| `src/components/ui/phone.test.ts` | The phone layout drawn to markup: top bar, More menu, the sheet's tabs and a selection's details, the compact view, the way out of a hall, the network card's wording |
+| `src/components/ui/sheet.test.ts` | The phone sheet: opening on a selection and going back after, drags and pulls that open or collapse it, tabs |
+| `src/components/ui/timeline.test.ts` | The dock timeline: trucks and whole bay ids, the key, a half-hour mark left out where the "now" label would cover it, opening a truck that has left |
+| `src/components/ui/toolbar.test.ts` | Camera controls on a short window: tools folded into a menu once they do not fit, zoom always kept, never fewer tools in more room |
+| `src/components/ui/roving.test.ts` | Arrow keys, Home and End among items in a column or a row, kept from the camera; a tab strip shows the tab moved to |
+| `src/hooks/markRunsOn.test.ts` | A card marked while rows run on below its pinned actions, and let go when it goes |
+| `src/scene/camera.test.ts` | Centring where the panels leave room, the view held inside a hall (the room left of the panel on a desktop, above the sheet on a phone), which site is in view, and the phone's home and network views |
+| `src/scene/declutter.test.ts` | Labels that would cover each other lifted clear, the lowest kept on its anchor |
+| `src/scene/interior/picked.test.ts` | A pick marked inside the hall: placed only once the hall knows where, framed round a forklift and its load, turned with the wall, shown through the racks only for forklifts |
 
 A few tests draw components to markup in Node (`react-dom/server`); there are no browser tests.

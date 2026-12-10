@@ -249,6 +249,9 @@ export const LAYOUTS: Record<SiteId, SiteLayout> = {
 /** Every site this build knows how to draw. */
 export const ALL_SITES: readonly SiteId[] = ['WH-01', 'WH-02', 'WH-03', 'WH-04', 'WH-05']
 
+/** Where these sites are, as the network's card names it; it changes with the sites. */
+export const REGION = 'Northern New Jersey'
+
 /**
  * The sites of this deployment, in order: all of them unless `enableSites`
  * says otherwise. Everything that lists, counts or draws sites goes through

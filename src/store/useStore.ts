@@ -144,12 +144,35 @@ function flyFramed(x: number, z: number, zoom?: number, az?: number) {
   settleLift()
 }
 
+/**
+ * A pick made inside before the hall knew where it stands (a link opened
+ * there, or a reload): framed by `framePlaced()` once the hall puts it on the floor,
+ * which it does in its first frames. One still unplaced after that (a truck still on
+ * the road) is let go, so the view does not jump to it when it turns up much later.
+ */
+let unplaced: { key: string; frames: number } | null = null
+const PLACED_WITHIN = 30
+
+/** Run by the hall each frame: frames the pick that was waiting for its place, once it has one, as centring would. */
+export function framePlaced() {
+  if (!unplaced) return
+  if (!indoorSpots.has(unplaced.key)) {
+    if (++unplaced.frames >= PLACED_WITHIN) unplaced = null
+    return
+  }
+  const { selection, inside, focusSelection } = useStore.getState()
+  const still = inside && selection && spotKey(selection) === unplaced.key
+  unplaced = null
+  if (still) focusSelection()
+}
+
 /** Where the yard camera was when a building was entered, to return to on the way out. */
 let outdoors: { x: number; z: number; zoom: number; az: number; lift: number } | null = null
 
 /** Puts the camera back out in the yard; `bare` when nothing stays picked, so a phone's sheet collapses on the way out. */
 function leaveHall(bare = false) {
   cam.bounds = null
+  unplaced = null
   if (!outdoors) return
   cam.gx = outdoors.x
   cam.gz = outdoors.z
@@ -171,7 +194,11 @@ function leaveHall(bare = false) {
 }
 /** Heads for a site's home view, on this screen. */
 function flyHome(id: SiteId) {
-  const f = siteFrame(SITES[id], world.docks.filter((d) => d.siteId === id))
+  const f = siteFrame(
+    SITES[id],
+    world.docks.filter((d) => d.siteId === id),
+    world.chargers.filter((c) => c.siteId === id),
+  )
   flyFramed(f.x, f.z, f.zoom, f.az)
 }
 
@@ -204,6 +231,7 @@ export const useStore = create<UIState>((set, get) => ({
   tick: 0,
 
   select: (ref, fly = true) => {
+    unplaced = null
     if (!ref) {
       cam.follow = null
       set({ selection: null, follow: false })
@@ -216,16 +244,23 @@ export const useStore = create<UIState>((set, get) => ({
     const site = siteOf(ref)
     const inside = get().inside
     if (inside) {
-      // Something in this building is looked at from where we stand; anything else means stepping out.
+      // Something in this building is picked without leaving it; anything else means stepping out.
       if (site === inside) {
         set({ selection: ref, follow: false })
-        // On a phone the pick is brought into view above the sheet that opens on it, where the hall
-        // knows where it stands; otherwise the sheet's own lift keeps what is in view above it.
-        const spot = fly && onPhone() ? indoorSpots.get(spotKey(ref)) : undefined
-        if (spot) {
-          lift = sheetLift()
-          const [dx, dz] = liftAt(lift)
-          flyTo(INDOOR.x + spot.x + dx, INDOOR.z + spot.z + dz)
+        // The pick is brought into view as soon as the hall knows where it stands, as in the yard:
+        // clear of the panels, or on a phone above the sheet that opens on it.
+        if (fly) {
+          const spot = indoorSpots.get(spotKey(ref))
+          if (!spot) unplaced = { key: spotKey(ref), frames: 0 }
+          else if (onPhone()) {
+            lift = sheetLift()
+            const [dx, dz] = liftAt(lift)
+            flyTo(INDOOR.x + spot.x + dx, INDOOR.z + spot.z + dz)
+          } else {
+            const [dx, dz] = panelShift(undefined, true)
+            flyTo(INDOOR.x + spot.x + dx, INDOOR.z + spot.z + dz)
+            lift = 0
+          }
         }
         return
       }
@@ -394,8 +429,10 @@ export const useStore = create<UIState>((set, get) => ({
         else flyFramed(INDOOR.x, INDOOR.z + 3)
         return
       }
+      // The pick where the hall knows it, else the hall, clear of the panels.
+      const spot = selection ? indoorSpots.get(spotKey(selection)) : undefined
       const [dx, dz] = panelShift(undefined, !!selection)
-      flyTo(INDOOR.x + dx, INDOOR.z + 3 + dz)
+      flyTo(INDOOR.x + (spot ? spot.x : 0) + dx, INDOOR.z + (spot ? spot.z : 3) + dz)
       lift = 0
       return
     }

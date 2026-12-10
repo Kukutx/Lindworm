@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { PRODUCTS } from '../data/catalog'
-import { SITES } from '../data/sites'
+import { REGION, SITES } from '../data/sites'
 import { setLang, t } from './index'
 import { zh } from './zh'
 
@@ -31,6 +31,7 @@ function usedKeys() {
 const dataKeys = [
   ...Object.values(PRODUCTS).flatMap((p) => [p.name, p.category]),
   ...Object.values(SITES).map((s) => s.kind),
+  REGION,
   'In Stock',
   'Low Stock',
   'Staged',

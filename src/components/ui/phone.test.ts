@@ -55,6 +55,9 @@ describe('on a phone', () => {
     expect(html).toContain('role="tablist"')
     for (const tab of ['>Site<', '>Docks<', '>Forklifts<', '>Trucks<', '>Timeline<']) expect(html).toContain(tab)
     expect(html).toMatch(/aria-selected="true"[^>]*>Docks</)
+    // One stop for Tab, the shown tab; the arrow keys reach the others. The list says which tab it is.
+    expect(html.match(/id="sheet-tab-\w+" role="tab"[^>]*tabindex="0"/g)).toEqual([expect.stringContaining('id="sheet-tab-docks"')])
+    expect(html).toContain('id="sheet-panel" tabindex="-1" class="outline-none" role="tabpanel" aria-labelledby="sheet-tab-docks"')
     expect(html).toContain('>Bay 1<')
     expect(html).toContain('Shipment Tracking')
     // The tracker's truck is one tap away.
@@ -72,6 +75,7 @@ describe('on a phone', () => {
     show({ selection: { kind: 'truck', id: truck.id } })
     const html = draw(PhoneSheet)
     expect(html).not.toContain('role="tablist"')
+    expect(html).not.toContain('role="tabpanel"')
     expect(html).toContain(`>${truck.id}<`)
     expect(html).toContain('aria-label="Close"')
     expect(html).toContain(`#${truck.shipmentId}`)
@@ -107,5 +111,13 @@ describe('on a phone', () => {
     expect(card).not.toContain('Back to the yard')
     show({ inside: null })
     expect(draw(SiteDetail, { id: 'WH-01' as const })).toContain('Step inside')
+  })
+
+  it('the network card asks for a tap on a touch screen and a click with a mouse', async () => {
+    const { draw } = await phone()
+    const { NetworkDetail } = await import('../warehouse/details')
+    expect(draw(NetworkDetail)).toContain('Northern New Jersey · click a site to open it')
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === '(pointer: coarse)', addEventListener() {}, removeEventListener() {} }))
+    expect(draw(NetworkDetail)).toContain('Northern New Jersey · tap a site to open it')
   })
 })
