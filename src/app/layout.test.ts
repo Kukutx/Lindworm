@@ -8,7 +8,8 @@ import ops from '../components/ui/OpsPanel.tsx?raw'
 import tracker from '../components/ui/ShipmentTracker.tsx?raw'
 import topBar from '../components/ui/TopBar.tsx?raw'
 import { resolveConfig, type Feature } from './config'
-import { CONTROLS_BELOW, KPI_COLUMN_BELOW, OPS_ON_TRACKER_BELOW, PHONE_SHEET, PHONE_TOP, PHONE_TOP_SHORT, STRIP_BELOW, STRIP_QUERY, TOP_BAR, TRACKER_UNDER_BELOW, desktopRoom, inPhoneLayout, isPhoneLayout, measureStrip, mediaQuery, phoneLift, phoneQuery, phoneTop, noRoom, resizeFollower, takesText, uiScale } from './layout'
+import { PHONE_TOOLS as TOOLBAR_PHONE, TOOL, TOUCH_BUTTON } from '../components/ui/toolbar'
+import { CONTROLS_BELOW, DESK_SIZES, KPI_COLUMN_BELOW, OPS_ON_TRACKER_BELOW, PHONE_PEEK, PHONE_SHEET, PHONE_CONTROLS_CARD, PHONE_TOP, PHONE_TOP_SHORT, STRIP_BELOW, STRIP_QUERY, TOP_BAR, TRACKER_UNDER_BELOW, desktopRoom, inPhoneLayout, isPhoneLayout, measureStrip, mediaQuery, phoneControls, phoneLift, phoneQuery, phoneTop, noRoom, resizeFollower, takesText, uiScale } from './layout'
 
 /** What a preset draws. */
 const drawn = (search: string) => {
@@ -71,7 +72,66 @@ describe('the two layouts', () => {
     // A 1366 x 768 or 1920 x 1080 at 150 % laptop, its browser's bars taken off, keeps the desktop.
     expect(isPhoneLayout(1366, false, 625)).toBe(false)
     expect(isPhoneLayout(1280, false, 600)).toBe(false)
-    expect(phoneQuery()).toBe('(max-width: 759.98px), (pointer: coarse) and (max-width: 1023.98px), (max-width: 1359.98px) and (max-height: 558.98px), (max-height: 427.98px)')
+    expect(phoneQuery()).toBe(
+      '(max-width: 759.98px), (pointer: coarse) and (max-width: 1023.98px), (max-width: 1359.98px) and (max-height: 558.98px), (max-height: 427.98px), ' +
+        '(pointer: coarse) and (max-width: 1359.98px) and (max-height: 661.98px), (pointer: coarse) and (max-height: 530.98px)',
+    )
+  })
+
+  it("on a touch screen, count the desktop's controls at a finger's size", () => {
+    // The camera controls folded to zoom and More tools, at 31 or 44 px a button (toolbar.ts).
+    expect(DESK_SIZES.mouse.column).toBe(TOOL.pad + 3 * TOOL.button + TOOL.rule + 3 * TOOL.gap)
+    expect(DESK_SIZES.touch.column).toBe(TOOL.pad + 3 * TOUCH_BUTTON + TOOL.rule + 3 * TOOL.gap)
+    // A tablet on its side or a touch laptop: the column of 44 px buttons over an operations panel of 40 px tabs and
+    // 44 px rows needs 662 px below 1360 px wide, where the panel stands on the tracker, and 531 px wider.
+    for (const w of [1024, 1280, OPS_ON_TRACKER_BELOW - 0.1]) {
+      expect(isPhoneLayout(w, true, 661)).toBe(true)
+      expect(isPhoneLayout(w, true, 662)).toBe(false)
+      // At 1280 x 575 the column ran 25 px into the panel (round 5's code review): now the phone layout.
+      expect(isPhoneLayout(w, true, 575)).toBe(true)
+      expect(isPhoneLayout(w, false, 575)).toBe(false)
+    }
+    for (const w of [OPS_ON_TRACKER_BELOW, 1440, 1920]) {
+      expect(isPhoneLayout(w, true, 530)).toBe(true)
+      expect(isPhoneLayout(w, true, 531)).toBe(false)
+    }
+    // A 1180 x 820 tablet on its side, a 1366 x 768 2-in-1 with its browser's bars: the desktop.
+    expect(isPhoneLayout(1180, true, 820)).toBe(false)
+    expect(isPhoneLayout(1366, true, 610)).toBe(false)
+    // Where the column stands: its foot 79 px down plus its least, 12 px over the panel at its tallest.
+    expect(desktopRoom(1280, undefined, true)).toBe(79 + DESK_SIZES.touch.column + 12 + 157 + DESK_SIZES.touch.ops)
+    // A wide, short touch screen is scaled up only as far as the larger panels leave room.
+    for (const [w, h] of [[1920, 700], [2560, 800]]) {
+      const scale = uiScale(w, true, h)
+      expect(h / scale).toBeGreaterThanOrEqual(desktopRoom(w / scale, undefined, true) - 1e-9)
+    }
+    expect(uiScale(1920, true, 700)).toBeLessThan(uiScale(1920, false, 700))
+    // The phone layout's query says the same: a finger's part for each, a mouse's untouched.
+    const compactQuery = phoneQuery(compact)
+    expect(compactQuery).toBe('(max-width: 759.98px), (pointer: coarse) and (max-width: 1023.98px), (max-height: 208.98px), (pointer: coarse) and (max-height: 222.98px)')
+  })
+
+  it('take the touch sizes from the panels that draw them', () => {
+    expect(camera).toContain("touch ? TOUCH_BUTTON : TOOL.button")
+    expect(camera).toContain('touch:w-[50px]')
+    expect(ops).toContain('touch:h-[40px]')
+    expect(ops).toContain('touch:max-h-[176px]')
+    expect(banner).toContain('touch:h-[52px]')
+    // The phone's controls: the same card as toolbar.ts sizes, long as a column and across as a row.
+    expect(PHONE_CONTROLS_CARD.long).toBe(TOOLBAR_PHONE.column)
+    expect(PHONE_CONTROLS_CARD.across).toBe(TOOLBAR_PHONE.row)
+  })
+
+  it("place the phone's camera controls as PhoneControls does: a column, a row, or none", () => {
+    // 312 x 675 (the owner's phone at 125 %): a column beside the open sheet and above the collapsed one.
+    const foot = 675 * (1 - PHONE_SHEET) - 10
+    expect(phoneControls(312, 675, true)).toEqual({ left: 312 - 8 - 48, right: 312 - 8, top: foot - 146, bottom: foot })
+    expect(phoneControls(312, 675, false)).toEqual({ left: 256, right: 304, top: 675 - PHONE_PEEK - 10 - 146, bottom: 675 - PHONE_PEEK - 10 })
+    // 360 x 640: 144 px under the strip, short of a column: a row, 146 across, at the foot of the strip.
+    expect(phoneControls(360, 640, true)).toEqual({ left: 360 - 8 - 146, right: 352, top: 640 * (1 - PHONE_SHEET) - 10 - 48, bottom: 640 * (1 - PHONE_SHEET) - 10 })
+    // Below CONTROLS_BELOW they make way beside the open sheet; not drawn, nowhere.
+    expect(phoneControls(390, CONTROLS_BELOW - 1, true)).toBeNull()
+    expect(phoneControls(390, 844, false, drawn('?features=-controls'))).toBeNull()
   })
 
   it('count only the panels a deployment draws', () => {
@@ -82,19 +142,19 @@ describe('the two layouts', () => {
     const noOps = drawn('?features=-operations')
     expect(desktopRoom(KPI_COLUMN_BELOW - 1, noOps)).toBe(300 + 8 + 38 + 157)
     expect(desktopRoom(KPI_COLUMN_BELOW, noOps)).toBe(146 + 8 + 38 + 157)
-    expect(phoneQuery(noOps)).toBe('(max-width: 759.98px), (pointer: coarse) and (max-width: 1023.98px), (max-width: 1119.98px) and (max-height: 502.98px), (max-height: 348.98px)')
+    expect(phoneQuery(noOps)).toMatch(/^\(max-width: 759\.98px\), \(pointer: coarse\) and \(max-width: 1023\.98px\), \(max-width: 1119\.98px\) and \(max-height: 502\.98px\), \(max-height: 348\.98px\), \(pointer: coarse\)/)
     // Without either, the tracker: under the camera controls where it reaches under them, and below the
     // top bar with the hall's banner on it anywhere.
     const tracking = drawn('?features=-operations,-kpi')
     expect(desktopRoom(TRACKER_UNDER_BELOW - 1, tracking)).toBe(79 + 109 + 12 + 121 + 26)
     expect(desktopRoom(TRACKER_UNDER_BELOW, tracking)).toBe(64 + 8 + 38 + 157)
-    expect(phoneQuery(tracking)).toBe('(max-width: 759.98px), (pointer: coarse) and (max-width: 1023.98px), (max-width: 1312.98px) and (max-height: 346.98px), (max-height: 266.98px)')
+    expect(phoneQuery(tracking)).toMatch(/^\(max-width: 759\.98px\), \(pointer: coarse\) and \(max-width: 1023\.98px\), \(max-width: 1312\.98px\) and \(max-height: 346\.98px\), \(max-height: 266\.98px\), \(pointer: coarse\)/)
     // The compact preset (a panel inside another product) has none of them, nor the top bar: a small
     // embed keeps the desktop's card at the side of the scene, and inside a hall its banner below the top.
     expect(desktopRoom(1200, compact)).toBe(64 + 8 + 38 + 157 - TOP_BAR)
     expect(isPhoneLayout(1200, false, 480, compact)).toBe(false)
     expect(isPhoneLayout(1200, false, 480)).toBe(true)
-    expect(phoneQuery(compact)).toBe('(max-width: 759.98px), (pointer: coarse) and (max-width: 1023.98px), (max-height: 208.98px)')
+    expect(phoneQuery(compact)).toMatch(/^\(max-width: 759\.98px\), \(pointer: coarse\) and \(max-width: 1023\.98px\), \(max-height: 208\.98px\)/)
     // Without the hall either, only the camera controls and the card's head.
     expect(desktopRoom(1200, drawn('?ui=compact&features=-interior'))).toBe(79 + 109 + 16 - TOP_BAR)
     // Narrow is narrow whatever is drawn.
@@ -208,6 +268,12 @@ describe('the two layouts', () => {
     // Layout effects run in the order they are declared (App.tsx).
     expect(app.indexOf('dataset.layout =')).toBeGreaterThan(0)
     expect(app.indexOf('dataset.layout =')).toBeLessThan(app.indexOf('measureStrip('))
+    // A strip that ends elsewhere changes the room the network's pills are framed in: framed again there.
+    expect(app).toMatch(/measureStrip\([^]*if \(s\.overview\) s\.refitNetwork\(\)\s+else s\.settleSheet\(\)/)
+  })
+
+  it('open a desktop without the right-hand card on its first site framed for the room it has, as a phone is', () => {
+    expect(app).toContain("else if (inPhoneLayout() || !has('detail')) s.goToSite(s.activeSite)")
   })
 
   it('frame the view again after a resize, but not for a phone keyboard that resizes the page over a field being typed in', () => {

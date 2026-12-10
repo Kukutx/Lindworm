@@ -3,11 +3,11 @@ import { has, type Theme } from '../app/config'
 import { inPhoneLayout, noRoom } from '../app/layout'
 import { getLang, isLang, setLang as applyLang, type Lang } from '../i18n'
 import { SITES, SITE_ORDER, hasSite } from '../data/sites'
-import { INDOOR, NO_HOLD, cam, deskHold, flyTo, hallFrame, holdAt, overviewFrame, pillAbove, sheetHold, siteFrame, type Hold } from '../scene/camera'
-import { pickedSize } from '../scene/interior/picked'
+import { HOME_AZIMUTH, INDOOR, NO_HOLD, cam, deskHold, flyTo, hallFrame, holdAt, overviewFrame, pillAbove, sheetHold, siteFrame, type Hold } from '../scene/camera'
+import { pickedSize, shownInHall } from '../scene/interior/picked'
 import { HALLS, hallBounds } from '../scene/interior/plan'
 import { indoorSpots, spotKey } from '../scene/interior/spots'
-import { plateSizes } from '../scene/plates'
+import { fontsLoading, plateSizes } from '../scene/plates'
 import type { Quality } from '../scene/quality'
 import { isMoving, poseOf, siteOf, type Pose } from '../sim/view'
 import { world } from '../sim/world'
@@ -87,6 +87,8 @@ interface UIState {
    * network is framed whole again.
    */
   reframe: () => void
+  /** The network's plates or the room around them changed (the language, the phone's KPI strip): the network, if shown, is framed whole again. */
+  refitNetwork: () => void
   toast: (text: string, tone?: Toast['tone'], sticky?: boolean) => void
   dismissToast: (id: number) => void
   toggleFollow: () => void
@@ -197,20 +199,37 @@ function frameAt(x: number, z: number, zoom?: number, az?: number, want: () => H
   cam.gz += dz
 }
 
-/** The whole network, framed for the room the panels leave: on a phone, above the sheet if it is open; clear of the sites' plates as drawn. */
-function frameNetwork() {
+/** The network's view as last framed, and whether the page's fonts were still coming in when its plates were measured. */
+let fitted: { x: number; z: number; zoom: number; az: number; early: boolean } | null = null
+
+/** Whether the view is still the network's as last framed: nobody has moved, zoomed or turned it since. */
+const asFitted = () => !!fitted && [cam.gx - fitted.x, cam.gz - fitted.z, cam.gzoom - fitted.zoom, cam.gaz - fitted.az].every((d) => Math.abs(d) < 1e-6)
+
+/**
+ * The whole network, framed for the room the panels leave: on a phone, above the sheet if it is open; clear of
+ * the sites' plates as drawn now (their language, their fonts). At the home heading, or at the one the view has
+ * (`turned`) when it is framed again for a change of room or of plates.
+ */
+function frameNetwork(turned = false) {
   if (blank()) return
   const phone = inPhoneLayout()
   const { sheet, mapOpen } = useStore.getState()
   const open = phone && sheet
+  const early = fontsLoading()
   const f = overviewFrame(
     SITE_ORDER.map((id) => SITES[id]),
     open,
     plateSizes(SITE_ORDER, !phone),
     mapOpen,
+    turned ? cam.gaz : HOME_AZIMUTH,
   )
   flyTo(f.x, f.z, f.zoom, f.az)
   cam.hold = !phone ? deskHold() : open ? sheetHold() : NO_HOLD
+  fitted = { x: cam.gx, z: cam.gz, zoom: cam.gzoom, az: cam.gaz, early }
+  // Measured with the fonts still on their way: once they are in, measured and framed again, unless the view has been moved by then.
+  if (early) void document.fonts.ready.then(() => {
+    if (fitted?.early && asFitted()) useStore.getState().refitNetwork()
+  })
 }
 
 /**
@@ -363,9 +382,9 @@ export const useStore = create<UIState>((set, get) => ({
     const site = siteOf(ref)
     const inside = get().inside
     if (inside) {
-      // Something the hall shows is picked without leaving it; anything else (another site's, or
-      // a pallet or container out in this yard) means stepping out to it.
-      if (site === inside && pickedSize(ref.kind)) {
+      // Something the hall shows is picked without leaving it; anything else (another site's, a pallet
+      // or container out in this yard, or a truck of this site on the road or at the gate) means stepping out to it.
+      if (site === inside && shownInHall(ref)) {
         followOnly(null)
         set({ selection: ref, follow: false })
         // The pick is brought into view as soon as the hall knows where it stands, as in the yard:
@@ -438,7 +457,7 @@ export const useStore = create<UIState>((set, get) => ({
     writeFlag('waretrack.map', mapOpen)
     set({ mapOpen })
     // The network's cards make room for the desktop's map, and take back what it leaves.
-    if (get().overview && !cam.follow && !inPhoneLayout()) frameNetwork()
+    if (get().overview && !cam.follow && !inPhoneLayout()) frameNetwork(true)
   },
 
   toggleFollow: () => {
@@ -527,11 +546,17 @@ export const useStore = create<UIState>((set, get) => ({
     set({ sheet })
     // On a phone what is in view moves up above the opened sheet, and back down after; the
     // network is framed again whole for the room it leaves.
-    if (get().overview && !cam.follow) frameNetwork()
+    if (get().overview && !cam.follow) frameNetwork(true)
     else settle()
   },
 
   settleSheet: () => settle(),
+
+  refitNetwork: () => {
+    // A window with no size is framed again, as it is drawn then, once it has one (`reframe`).
+    if (noRoom()) return
+    if (get().overview && !get().inside && !cam.follow) frameNetwork(true)
+  },
 
   reframe: () => {
     if (noRoom()) return
@@ -551,7 +576,7 @@ export const useStore = create<UIState>((set, get) => ({
       if (zoom !== undefined) cam.gzoom = zoom
       // Where the rig would take it: what is followed, at once.
       if (whole) trackFollow()
-    } else if (overview) frameNetwork()
+    } else if (overview) frameNetwork(!whole)
     else if (spot) frameAt((inside ? INDOOR.x : 0) + spot.x, (inside ? INDOOR.z : 0) + spot.z, zoom)
     else if (!whole) settle()
     else if (inside) {
@@ -576,9 +601,12 @@ export const useStore = create<UIState>((set, get) => ({
 
   setLang: (lang) => {
     if (!isLang(lang)) return
+    const changed = lang !== get().lang
     applyLang(lang)
     // Bumping the heartbeat re-words every panel that follows the world.
     set((s) => ({ lang, tick: s.tick + 1 }))
+    // The sites' cards are as wide as their words in the language now.
+    if (changed) get().refitNetwork()
   },
 
   focusSelection: () => {

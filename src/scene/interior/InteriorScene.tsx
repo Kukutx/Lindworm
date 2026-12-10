@@ -8,7 +8,7 @@ import { world } from '../../sim/world'
 import { framePlaced, useStore, useTick } from '../../store/useStore'
 import type { Dock, Forklift as ForkliftData, PalletLook, ProductKey, SiteId, Truck } from '../../types'
 import { INDOOR, cam } from '../camera'
-import { pickedSize, placePicked, showsThrough } from './picked'
+import { atDoor, pickedSize, placePicked, showsThrough } from './picked'
 import { indoorSpots, spotKey, type Spot } from './spots'
 import { pointCursor } from '../interaction'
 import { Kit } from '../kit'
@@ -260,7 +260,7 @@ function DoorUnit({ door, dock, setLabel }: { door: Door; dock: Dock; setLabel: 
 
     const g = truck.current
     if (!g) return
-    g.visible = working || reversing
+    g.visible = !!tr && atDoor(tr)
     const key = g.visible ? spotKey({ kind: 'truck', id: tr!.id }) : null
     if (truckKey.current && truckKey.current !== key) indoorSpots.delete(truckKey.current)
     truckKey.current = key

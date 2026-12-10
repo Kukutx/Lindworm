@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { reducedMotion } from '../app/motion'
 import { noRoom } from '../app/layout'
 import { trackFollow, useStore, viewWaits } from '../store/useStore'
-import { ELEVATION, FOV, OVERVIEW_LEAVE, ZOOM_MAX, ZOOM_MIN, cam, frameScale, holdInHall, keepFinite, panBy, siteInView, zoomBy } from './camera'
+import { ELEVATION, FOV, OVERVIEW_LEAVE, ZOOM_MAX, ZOOM_MIN, cam, frameScale, holdInHall, keepFinite, panBy, siteInView, turnBy, zoomBy } from './camera'
 import { registerCanvas, syncCursor } from './interaction'
 import { TIERS } from './quality'
 import { LOOKS } from './theme'
@@ -26,7 +26,8 @@ const ray = new THREE.Vector3()
 
 /**
  * Strategy-game camera: drag pans, wheel zooms, right-drag (or shift-drag)
- * turns the scene about the vertical axis. Elevation never changes, so the
+ * turns the scene about the vertical axis, through the point in the middle of
+ * the room the panels leave (`cam.hold`). Elevation never changes, so the
  * view cannot flip. Two lenses share the same framing: a narrow perspective
  * (buildings recede slightly, as in a miniature) and a true isometric.
  */
@@ -99,7 +100,8 @@ export function CameraRig() {
           let turn = now.angle - pinch.angle
           if (turn > Math.PI) turn -= Math.PI * 2
           if (turn < -Math.PI) turn += Math.PI * 2
-          cam.az = cam.gaz = cam.az - turn
+          // About the middle of the room the panels leave, as the buttons turn it.
+          turnBy(-turn)
           pinch = now
           return
         }
@@ -112,7 +114,7 @@ export function CameraRig() {
       drag.moved += Math.abs(dx) + Math.abs(dy)
       if (drag.moved < 5) return
       grab()
-      if (drag.rotate) cam.az = cam.gaz = cam.az - dx * 0.006
+      if (drag.rotate) turnBy(-dx * 0.006)
       else panBy(dx, dy)
     }
     const up = (e: PointerEvent) => {
