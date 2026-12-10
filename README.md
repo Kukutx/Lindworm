@@ -370,7 +370,7 @@ docs/             architecture, integration, extending, performance, OpenAPI des
 
 ## Status
 
-Version 0.1.2; see [CHANGELOG.md](CHANGELOG.md). The view works end to end in demo mode and against the
+Version 0.1.3; see [CHANGELOG.md](CHANGELOG.md). The view works end to end in demo mode and against the
 reference backend. What it is not, yet:
 
 - The reference backend is a simulation. It has no authentication, no persistence and no real data.

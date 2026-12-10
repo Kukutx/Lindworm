@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-10
+
 ### Added
 
 - A "Keyboard shortcuts" button at the foot of the camera controls opens the list that `?` opens; it shows
@@ -27,7 +29,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   it, or near the foot of the window, and scrolls inside itself, instead of running under them on a short
   window. Its action row (Step inside, Depart
   now, Close bay…) stays in view at its foot, here and in the phone's sheet, with a fade over the rows while
-  more of the card lies below.
+  more of the card lies below. Inside a building on a phone, the banner above the sheet is the way out, and
+  the site's card does not repeat it.
 - The camera controls end above the operations panel and the tracker too: on a short window, such as a 1920 × 1080 laptop
   screen at 150 % scaling, the tools that do not fit go into a "More tools" menu at the foot of the column,
   each named in full.
