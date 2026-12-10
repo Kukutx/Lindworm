@@ -112,4 +112,12 @@ describe('on a phone', () => {
     show({ inside: null })
     expect(draw(SiteDetail, { id: 'WH-01' as const })).toContain('Step inside')
   })
+
+  it('the network card asks for a tap on a touch screen and a click with a mouse', async () => {
+    const { draw } = await phone()
+    const { NetworkDetail } = await import('../warehouse/details')
+    expect(draw(NetworkDetail)).toContain('Northern New Jersey · click a site to open it')
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === '(pointer: coarse)', addEventListener() {}, removeEventListener() {} }))
+    expect(draw(NetworkDetail)).toContain('Northern New Jersey · tap a site to open it')
+  })
 })

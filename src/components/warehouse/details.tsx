@@ -1,8 +1,9 @@
 import { ArrowUpRight, DoorOpen, LogOut, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { CARRIERS, PRODUCTS } from '../../data/catalog'
-import { SITES, SITE_ORDER } from '../../data/sites'
+import { REGION, SITES, SITE_ORDER } from '../../data/sites'
 import { has } from '../../app/config'
+import { touchScreen } from '../../app/layout'
 import { usePhone } from '../../hooks/usePhone'
 import { t } from '../../i18n'
 import type { CommandResult } from '../../protocol/contract'
@@ -270,7 +271,9 @@ export function NetworkDetail() {
         <div className="min-w-0 flex-1 pt-[1px] leading-none">
           <div className="truncate text-[9.5px] font-bold tracking-[0.07em] text-brand-ink uppercase phone:text-[10.5px]">{t('Network · {n} sites', { n: all.length })}</div>
           <div className="mt-[4px] truncate text-[15px] font-bold tracking-[-0.01em] text-ink">{t('Network overview')}</div>
-          <div className="mt-[4px] truncate text-[11px] text-mute">{t('Northern New Jersey · click a site to open it')}</div>
+          <div className="mt-[4px] truncate text-[11px] text-mute">
+            {t(touchScreen() ? '{region} · tap a site to open it' : '{region} · click a site to open it', { region: t(REGION) })}
+          </div>
         </div>
       </div>
       <StatusLine status={siteStatus(computeAlerts())}>
