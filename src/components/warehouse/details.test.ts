@@ -50,7 +50,8 @@ describe('the detail cards', () => {
   it('keeps a card head, with its name and buttons, at the top while the card scrolls', () => {
     const { world, draw, TruckDetail, NetworkDetail } = ctx
     const truck = draw(TruckDetail, { truck: world.trucks.find((t) => t.phase === 'working')! })
-    const head = (html: string) => /<div class="([^"]*)">/.exec(html)![1].split(' ')
+    // The head comes first, marked as such: the shadow at the foot measures the room for rows under it.
+    const head = (html: string) => /^<div data-card-head="true" class="([^"]*)">/.exec(html)![1].split(' ')
     for (const html of [truck, renderToStaticMarkup(createElement(NetworkDetail))]) {
       expect(head(html)).toEqual(expect.arrayContaining(['sticky', 'top-0', 'bg-(--pop)']))
     }
