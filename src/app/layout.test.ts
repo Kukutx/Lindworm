@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import camera from '../components/ui/CameraControls.tsx?raw'
 import banner from '../components/ui/InsideBanner.tsx?raw'
 import kpis from '../components/ui/KpiCards.tsx?raw'
+import ops from '../components/ui/OpsPanel.tsx?raw'
 import { KPI_COLUMN_BELOW, PHONE_QUERY, PHONE_SHEET, PHONE_TOP, PHONE_TOP_SHORT, SHORT_BELOW, STRIP_BELOW, inPhoneLayout, isPhoneLayout, mediaQuery, phoneLift, uiScale } from './layout'
 
 describe('the two layouts', () => {
@@ -28,23 +30,27 @@ describe('the two layouts', () => {
     // A tablet on its side and a touch laptop are wide enough for the desktop.
     expect(isPhoneLayout(1024, true)).toBe(false)
     expect(isPhoneLayout(1180, true)).toBe(false)
-    // A window too short and narrow for the desktop's panels: a phone on its side, a small embed, a window
-    // whose KPI cards stand in a column that would meet the bottom panels.
-    expect(isPhoneLayout(800, false, 450)).toBe(true)
-    expect(isPhoneLayout(1024, false, 480)).toBe(true)
-    expect(isPhoneLayout(1119.9, false, SHORT_BELOW - 1)).toBe(true)
-    expect(isPhoneLayout(800, false, SHORT_BELOW)).toBe(false)
+    // A window too short for the desktop's panels, at any width: a phone on its side, a small embed, a
+    // window over docked developer tools. From SHORT_BELOW (about 540 px) the desktop fits.
+    expect(SHORT_BELOW).toBe(538)
+    for (const w of [800, 1024, 1119.9, 1120, 1280, 1920]) {
+      expect(isPhoneLayout(w, false, SHORT_BELOW - 1)).toBe(true)
+      expect(isPhoneLayout(w, false, SHORT_BELOW)).toBe(false)
+    }
+    expect(isPhoneLayout(1280, false, 450)).toBe(true)
     expect(isPhoneLayout(844, true, 390)).toBe(true)
-    // A wide, short strip (an embed 480 px tall) keeps the desktop's side card rather than a sheet across it.
-    expect(isPhoneLayout(KPI_COLUMN_BELOW, false, 480)).toBe(false)
-    expect(isPhoneLayout(1280, false, 450)).toBe(false)
-    expect(PHONE_QUERY).toBe('(max-width: 759.98px), (pointer: coarse) and (max-width: 1023.98px), (max-height: 502.98px) and (max-width: 1119.98px)')
+    // A 1366 x 768 or 1920 x 1080 at 150 % laptop, its browser's bars taken off, keeps the desktop.
+    expect(isPhoneLayout(1366, false, 625)).toBe(false)
+    expect(isPhoneLayout(1280, false, 600)).toBe(false)
+    expect(PHONE_QUERY).toBe('(max-width: 759.98px), (pointer: coarse) and (max-width: 1023.98px), (max-height: 537.98px)')
   })
 
-  it('count on the KPI column and the hall banner where the panels draw them', () => {
+  it('count on the panels where they draw them', () => {
     expect(kpis).toContain(`@max-[${KPI_COLUMN_BELOW}px]:flex-col`)
     expect(banner).toContain('bottom-[157px]')
     expect(banner).toContain(' h-[38px] ')
+    expect(ops).toContain('@max-[1360px]:bottom-[157px]')
+    expect(camera).toContain('top-[79px]')
   })
 
   it('follow the media query the styles follow, and the width rule without one', () => {
