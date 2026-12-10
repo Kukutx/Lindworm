@@ -51,6 +51,10 @@ describe('tools for an assistant', () => {
     const { api, world, useStore, callTool } = await fresh()
     const state = await callTool(api, 'get_state', {})
     expect(state).toMatchObject({ ok: true, result: { sites: expect.any(Array), trucks: expect.any(Array) } })
+    // A site's bays in use, as the interface counts them.
+    const { siteStats } = await import('../sim/view')
+    const sites = (state as { ok: true; result: { sites: { id: never; docksInUse: number }[] } }).result.sites
+    for (const site of sites) expect(site.docksInUse).toBe(siteStats(site.id).docked)
 
     const truck = world.trucks.find((t) => t.phase === 'working')!
     const found = (await callTool(api, 'find', { query: truck.id })) as { ok: true; result: { ref: { kind: string; id: string } }[] }

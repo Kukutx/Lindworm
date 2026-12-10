@@ -57,6 +57,8 @@ export function summarise(): StateSummary {
         stock: st.site.stock,
         capacity: st.site.capacity,
         docksBusy: st.busy,
+        // What the interface shows as "Truck bays … in use": a bay with a truck docked or reversing in.
+        docksInUse: st.docked,
         docksTotal: st.docks.length,
         trucksOnSite: st.docked,
         trucksInbound: st.onTheWay,

@@ -133,6 +133,8 @@ export function summariseSnapshot(s: Snapshot, site?: string) {
       // `trucksInbound`. Every truck not yet gone is in one of the two.
       trucksDocked: s.trucks.filter((t) => t.siteId === x.id && (t.status === 'docked' || t.status === 'docking')).length,
       trucksInbound: s.trucks.filter((t) => t.siteId === x.id && (t.status === 'enroute' || t.status === 'gate')).length,
+      // Bays with a truck docked or reversing in: the host summary's `docksInUse`, what the interface shows as in use.
+      docksInUse: s.docks.filter((d) => dockSite(d.id) === x.id && s.trucks.some((t) => t.dockId === d.id && (t.status === 'docked' || t.status === 'docking'))).length,
       docksClosed: s.docks.filter((d) => dockSite(d.id) === x.id && d.closed).length,
     })),
     trucks: trucks.map((t) => ({ id: t.id, site: t.siteId, dock: t.dockId, carrier: t.carrier, flow: t.flow, status: t.status, held: t.held, pallets: `${t.palletsDone}/${t.palletsTotal}`, ...(t.etaMinutes === undefined ? {} : { etaMinutes: t.etaMinutes }), destination: t.shipment.destination })),

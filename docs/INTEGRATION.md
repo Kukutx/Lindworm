@@ -897,10 +897,11 @@ interface StateSummary {
   language: string       // 'en', 'zh', or a language the deployment has added
   theme: 'light' | 'dark'
   view: { site: SiteId; network: boolean; inside: SiteId | null; selection: EntityRef | null; graphics: 'ok' | 'lost' | 'failed' }
-  sites: { id; name; kind; fillPercent; stock; capacity; docksBusy; docksTotal; trucksOnSite; trucksInbound; alerts }[]
+  sites: { id; name; kind; fillPercent; stock; capacity; docksBusy; docksInUse; docksTotal; trucksOnSite; trucksInbound; alerts }[]
                          // trucksOnSite: reversing into or at a bay; trucksInbound: on the road or at the gate; never both
-                         // docksBusy: bays a truck is booked on or at (also counting trucks still inbound); the
-                         // interface's "Truck bays … in use" counts the bays with a truck docked, that is trucksOnSite
+                         // docksInUse: bays with a truck docked or reversing in, what the interface shows as
+                         // "Truck bays … in use"; docksBusy: bays a truck is booked on or at, also counting trucks
+                         // still inbound (kept for hosts that read it)
   docks: { id; site; label; closed; truck }[]
   trucks: { id; site; dock; carrier; flow; status; held; palletsDone; palletsTotal; minutesLeft }[]
   forklifts: { id; site; status; battery; truck; resting }[]
@@ -945,7 +946,7 @@ An abbreviated example:
   "theme": "light",
   "view": { "site": "WH-03", "network": false, "inside": null, "selection": { "kind": "truck", "id": "TRK-2148" }, "graphics": "ok" },
   "sites": [
-    { "id": "WH-01", "name": "Riverside Hub", "kind": "Depot", "fillPercent": 78, "stock": 1410, "capacity": 1800, "docksBusy": 2, "docksTotal": 2, "trucksOnSite": 2, "trucksInbound": 0, "alerts": 1 }
+    { "id": "WH-01", "name": "Riverside Hub", "kind": "Depot", "fillPercent": 78, "stock": 1410, "capacity": 1800, "docksBusy": 2, "docksInUse": 2, "docksTotal": 2, "trucksOnSite": 2, "trucksInbound": 0, "alerts": 1 }
   ],
   "docks": [{ "id": "WH-03:Bay 2", "site": "WH-03", "label": "Bay 2", "closed": false, "truck": "TRK-2148" }],
   "trucks": [
@@ -1326,7 +1327,7 @@ printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | node dist-mcp/m
 
 | Tool | Arguments | Effect | What it does |
 | --- | --- | --- | --- |
-| `get_yard_overview` | optional `site` | read | A summary of the backend's snapshot: the clock; each site's fill, stock, on-time figure, low-stock products, trucks docked (at a bay or reversing into one) and inbound (on the road or at the gate), closed bays; every truck, dock and forklift (with `site`, that site's only); the eight latest events |
+| `get_yard_overview` | optional `site` | read | A summary of the backend's snapshot: the clock; each site's fill, stock, on-time figure, low-stock products, trucks docked (at a bay or reversing into one) and inbound (on the road or at the gate), bays in use (`docksInUse`, with a truck docked or reversing in, as the interface counts them) and closed; every truck, dock and forklift (with `site`, that site's only); the eight latest events |
 | `list_trucks` | optional `site`, optional `status` (`enroute`, `gate`, `docking`, `docked`) | read | The trucks, filtered; `docked` also lists trucks reversing into their bay (status `docking`), as `trucksDocked` counts them |
 | `find_free_docks` | optional `site` | read | The ids of bays that are open and have no truck on them or booked for them |
 | `set_dock_closed` | `dock_id`, `closed` | operation | Closes a bay to new trucks, or reopens it |

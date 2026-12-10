@@ -76,6 +76,12 @@ describe('MCP server', () => {
     const overview = JSON.parse((await call('get_yard_overview')).content[0].text)
     expect(overview.clock).toMatch(/^\d\d:\d\d$/)
     expect(overview.sites).toHaveLength(5)
+    // A bay in use has a truck docked or reversing in, as the interface counts it: none booked for a truck still inbound.
+    for (const site of overview.sites) {
+      const docked = overview.trucks.filter((t: { site: string; status: string }) => t.site === site.id && (t.status === 'docked' || t.status === 'docking'))
+      expect(site.docksInUse).toBe(new Set(docked.map((t: { dock: string }) => t.dock)).size)
+    }
+    expect(overview.sites.some((s: { docksInUse: number }) => s.docksInUse > 0)).toBe(true)
     expect(overview.trucks.length).toBeGreaterThan(0)
     expect(overview.trucks[0]).toHaveProperty('pallets')
 
@@ -102,6 +108,8 @@ describe('MCP server', () => {
     const parked = JSON.parse((await call('get_yard_overview', { site: 'WH-02' })).content[0].text)
     expect(parked.trucks.length).toBeGreaterThan(0)
     expect(parked.sites[0]).toMatchObject({ trucksDocked: parked.trucks.length, trucksInbound: 0 })
+    // Bays in use: each bay with a truck docked or reversing in, once.
+    expect(parked.sites[0].docksInUse).toBe(new Set(parked.trucks.map((t: { dock: string }) => t.dock)).size)
     // Listed as docked as well, as many as the overview counts, though each still says it is reversing.
     const listed = JSON.parse((await call('list_trucks', { site: 'WH-02', status: 'docked' })).content[0].text)
     expect(listed).toHaveLength(parked.sites[0].trucksDocked)

@@ -38,11 +38,19 @@ describe('host API', () => {
       const somewhere = world.trucks.filter((t) => t.siteId === site.id && t.phase !== 'scheduled' && t.phase !== 'departing').length
       expect(site.trucksOnSite + site.trucksInbound).toBeLessThanOrEqual(somewhere)
     }
+    // Bays in use are those the interface shows as in use ("Truck bays 2 / 4 in use"): a truck docked or reversing in.
+    const { siteStats } = await import('../sim/view')
+    for (const site of state.sites) {
+      expect(site.docksInUse).toBe(siteStats(site.id).docked)
+      expect(site.docksInUse).toBeLessThanOrEqual(site.docksBusy)
+    }
     const coming = world.trucks.find((t) => t.phase === 'enroute' || t.phase === 'gate')!
     const at = () => summarise().sites.find((s) => s.id === coming.siteId)!
     const was = at()
+    // A truck still on its way has its bay booked: busy, not yet in use.
+    expect(world.docks.find((d) => d.id === coming.dockId)?.truckId).toBe(coming.id)
     coming.phase = 'docking'
-    expect(at()).toMatchObject({ trucksOnSite: was.trucksOnSite + 1, trucksInbound: was.trucksInbound - 1 })
+    expect(at()).toMatchObject({ trucksOnSite: was.trucksOnSite + 1, trucksInbound: was.trucksInbound - 1, docksInUse: was.docksInUse + 1, docksBusy: was.docksBusy })
     // How start-up went, for a host that draws no notices of its own.
     expect(state.startup).toEqual({ finished: false, config: 'none', skipped: [] })
     // A copy: a host that changes what it was handed changes nothing in the view.
