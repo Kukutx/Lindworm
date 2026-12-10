@@ -127,6 +127,22 @@ describe('translations', () => {
     expect(formatTime(9 * 60 + 5)).toBe('09:05')
   })
 
+  it('shows a dash for a figure a backend left out or sent as no number, rather than failing', () => {
+    // A visit without its pallet count, a clock that is not a number, an event without its time: a throw while
+    // drawing would blank the whole interface.
+    const missing = [NaN, Infinity, -Infinity, undefined as unknown as number, 'soon' as unknown as number]
+    for (const n of missing) {
+      expect(formatTime(n)).toBe('—')
+      expect(formatNumber(n)).toBe('—')
+      expect(formatNumber(n, 1)).toBe('—')
+      expect(formatPercent(n)).toBe('—')
+    }
+    expect(t('{n} kg', { n: NaN })).toBe('— kg')
+    setLang('zh')
+    expect(formatTime(NaN)).toBe('—')
+    expect(formatTime(0)).toBe('00:00')
+  })
+
   it('falls back to English for an unknown string and fills placeholders', () => {
     expect(t('{n} sites', { n: 5 })).toBe('5 sites')
     setLang('zh')

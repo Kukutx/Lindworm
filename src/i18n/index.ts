@@ -109,6 +109,9 @@ export function t(text: string, params?: Record<string, string | number>): strin
 /** The BCP 47 locale of the language shown, which numbers and times are written in. */
 export const locale = () => registry.get(lang)?.locale ?? lang
 
+/** A figure a backend left out or sent as no number at all: shown as an empty field is, not as "NaN" or an error. */
+const NONE = '—'
+
 // Formatters are costly to make and are asked for on every tick: one per locale and style.
 const numberFormats = new Map<string, Intl.NumberFormat>()
 const timeFormats = new Map<string, Intl.DateTimeFormat>()
@@ -133,12 +136,14 @@ function cached<T>(cache: Map<string, T>, key: string, make: (tag: string) => T)
  * English, "7.200" and "1,5" in German). `digits` fixes the decimals; without it, up to three show as needed.
  */
 export function formatNumber(n: number, digits?: number): string {
+  if (!Number.isFinite(n)) return NONE
   const options: Intl.NumberFormatOptions = digits === undefined ? {} : { minimumFractionDigits: digits, maximumFractionDigits: digits }
   return cached(numberFormats, `${locale()}|n${digits ?? ''}`, (tag) => new Intl.NumberFormat(tag, options)).format(n)
 }
 
 /** A percentage given out of 100, as the reader's language writes it: "78%", "96.4%"; "78 %", "96,4 %" in German. */
 export function formatPercent(n: number, digits = 0): string {
+  if (!Number.isFinite(n)) return NONE
   return cached(numberFormats, `${locale()}|p${digits}`, (tag) => new Intl.NumberFormat(tag, { style: 'percent', minimumFractionDigits: digits, maximumFractionDigits: digits })).format(n / 100)
 }
 
@@ -147,6 +152,8 @@ export function formatPercent(n: number, digits = 0): string {
  * dispatch and logistics work by it, with the locale's separator ("09:05"; "09.05" in Finnish).
  */
 export function formatTime(minutes: number): string {
+  // An invalid date would throw, and take the whole interface down with it.
+  if (!Number.isFinite(minutes)) return NONE
   // A day's minutes past the end roll over to the next day, as on a clock.
   const at = new Date(Date.UTC(2000, 0, 1, 0, Math.floor(minutes)))
   return cached(timeFormats, locale(), (tag) => new Intl.DateTimeFormat(tag, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'UTC' })).format(at)
