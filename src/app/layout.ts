@@ -83,6 +83,19 @@ export const isPhoneLayout = (width: number, touch = touchScreen(), height = Inf
  */
 export const inPhoneLayout = () => mediaQuery(phoneQuery())?.matches ?? (typeof window !== 'undefined' && isPhoneLayout(window.innerWidth, touchScreen(), window.innerHeight))
 
+/** Whether keys pressed go into what has focus: a text field or editable text, which on a phone brings up its keyboard. */
+export const takesText = (el: Element | null) => !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || (el as HTMLElement).isContentEditable)
+
+/**
+ * Whether a window that changed from `from` to `to` (width and height, in px) is framed again. Not when only
+ * its height changed in the phone layout while text is `typing`: a keyboard that resizes the page (an
+ * Android app's web view, `interactive-widget=resizes-content`) coming up over a view the reader has set.
+ */
+export function resizeReframes(from: readonly [number, number], to: readonly [number, number], typing: boolean, phone = inPhoneLayout()) {
+  if (from[0] === to[0] && from[1] === to[1]) return false
+  return !(phone && typing && from[0] === to[0])
+}
+
 /**
  * Interface zoom for a window: the desktop layout is never scaled below its design size, nor so far up that
  * its panels lose the height they need (a wide, short window), and the phone layout not at all.

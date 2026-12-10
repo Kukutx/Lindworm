@@ -1,7 +1,7 @@
 import { MotionConfig } from 'framer-motion'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { config, has } from './app/config'
-import { TOP_BAR, inPhoneLayout, measureStrip } from './app/layout'
+import { TOP_BAR, inPhoneLayout, measureStrip, resizeReframes, takesText } from './app/layout'
 import { formatView, linkedPick, parseView } from './app/urlState'
 import { CameraControls } from './components/ui/CameraControls'
 import { DetailPanel } from './components/ui/DetailPanel'
@@ -30,8 +30,7 @@ import { useStore } from './store/useStore'
 function useShortcuts() {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      const el = e.target as HTMLElement | null
-      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return
+      if (takesText(e.target as Element | null)) return
       if (e.metaKey || e.ctrlKey || e.altKey) return
       const s = useStore.getState()
       const pan = 90
@@ -178,9 +177,15 @@ export default function App() {
   }, [phone])
   useEffect(() => {
     let timer = 0
+    let last: [number, number] = [window.innerWidth, window.innerHeight]
     const resized = () => {
       clearTimeout(timer)
-      timer = window.setTimeout(() => useStore.getState().reframe(), 200)
+      timer = window.setTimeout(() => {
+        const now: [number, number] = [window.innerWidth, window.innerHeight]
+        const again = resizeReframes(last, now, takesText(document.activeElement))
+        last = now
+        if (again) useStore.getState().reframe()
+      }, 200)
     }
     window.addEventListener('resize', resized)
     return () => {
@@ -189,8 +194,14 @@ export default function App() {
     }
   }, [])
 
+  // The layout chosen, for the `phone:` styles (index.css), before the panels are painted.
+  useLayoutEffect(() => {
+    document.documentElement.dataset.layout = phone ? 'phone' : 'desktop'
+  }, [phone])
+
   // On a phone the KPI strip's labels may wrap (a narrow screen, a longer language): what makes way for the
-  // open sheet, and what is lifted above it, go by where its foot really is.
+  // open sheet, and what is lifted above it, go by where its foot really is. Measured with the phone's
+  // styles, so after the effect above that sets them (effects run in the order they are declared).
   useLayoutEffect(() => {
     const strip = phone ? document.querySelector<HTMLElement>('[data-kpi]') : null
     if (!strip || typeof ResizeObserver === 'undefined') return
@@ -204,11 +215,6 @@ export default function App() {
     watch.observe(strip)
     measure()
     return () => watch.disconnect()
-  }, [phone])
-
-  // The layout chosen, for the `phone:` styles (index.css), before the panels are painted.
-  useLayoutEffect(() => {
-    document.documentElement.dataset.layout = phone ? 'phone' : 'desktop'
   }, [phone])
 
   // World-space pills live inside the canvas layer; hand them the same scale, in the same frame.

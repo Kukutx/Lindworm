@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import app from '../App.tsx?raw'
 import camera from '../components/ui/CameraControls.tsx?raw'
 import banner from '../components/ui/InsideBanner.tsx?raw'
 import kpis from '../components/ui/KpiCards.tsx?raw'
@@ -6,7 +7,7 @@ import ops from '../components/ui/OpsPanel.tsx?raw'
 import tracker from '../components/ui/ShipmentTracker.tsx?raw'
 import topBar from '../components/ui/TopBar.tsx?raw'
 import { resolveConfig, type Feature } from './config'
-import { CONTROLS_BELOW, KPI_COLUMN_BELOW, OPS_ON_TRACKER_BELOW, PHONE_SHEET, PHONE_TOP, PHONE_TOP_SHORT, STRIP_BELOW, STRIP_QUERY, TOP_BAR, TRACKER_UNDER_BELOW, desktopRoom, inPhoneLayout, isPhoneLayout, measureStrip, mediaQuery, phoneLift, phoneQuery, phoneTop, uiScale } from './layout'
+import { CONTROLS_BELOW, KPI_COLUMN_BELOW, OPS_ON_TRACKER_BELOW, PHONE_SHEET, PHONE_TOP, PHONE_TOP_SHORT, STRIP_BELOW, STRIP_QUERY, TOP_BAR, TRACKER_UNDER_BELOW, desktopRoom, inPhoneLayout, isPhoneLayout, measureStrip, mediaQuery, phoneLift, phoneQuery, phoneTop, resizeReframes, takesText, uiScale } from './layout'
 
 /** What a preset draws. */
 const drawn = (search: string) => {
@@ -101,6 +102,11 @@ describe('the two layouts', () => {
 
   it('count on the panels where they draw them', () => {
     expect(kpis).toContain(`@max-[${KPI_COLUMN_BELOW}px]:flex-col`)
+    // The KPI cards' column, which the network view keeps its site cards clear of (camera.ts): 31 px in, 77 px
+    // down, three cards 212 by 69 px, 8 apart.
+    expect(kpis).toContain('top-[77px] left-[31px]')
+    expect(kpis).toContain(`@max-[${KPI_COLUMN_BELOW}px]:gap-[8px]`)
+    expect(kpis).toMatch(/ h-\[69px\] w-\[212px\] /)
     expect(banner).toContain('bottom-[157px]')
     expect(banner).toContain(' h-[38px] ')
     expect(ops).toContain(`@max-[${OPS_ON_TRACKER_BELOW}px]:bottom-[157px]`)
@@ -188,6 +194,29 @@ describe('the two layouts', () => {
       measureStrip(118)
     }
     expect(STRIP_BELOW).toBeLessThanOrEqual(640)
+  })
+
+  it('measure the KPI strip with the phone\'s styles: the layout is marked before the strip is measured', () => {
+    // Layout effects run in the order they are declared (App.tsx).
+    expect(app.indexOf('dataset.layout =')).toBeGreaterThan(0)
+    expect(app.indexOf('dataset.layout =')).toBeLessThan(app.indexOf('measureStrip('))
+  })
+
+  it('frame the view again after a resize, but not for a keyboard that resizes the page on a phone while text is typed', () => {
+    // A keyboard coming up, and going down, over a search field on a phone: the view the reader set stays.
+    expect(resizeReframes([390, 844], [390, 520], true, true)).toBe(false)
+    expect(resizeReframes([390, 520], [390, 844], true, true)).toBe(false)
+    // Nothing typed: a resize like any other (the page's height changed under the view).
+    expect(resizeReframes([390, 844], [390, 520], false, true)).toBe(true)
+    // A phone turned, or a desktop window, while a field has focus: framed again.
+    expect(resizeReframes([390, 844], [844, 390], true, true)).toBe(true)
+    expect(resizeReframes([1440, 900], [1440, 700], true, false)).toBe(true)
+    // No change at all.
+    expect(resizeReframes([390, 844], [390, 844], false, true)).toBe(false)
+    // What takes typing: fields and editable text, not buttons.
+    const el = (tagName: string, isContentEditable = false) => ({ tagName, isContentEditable }) as unknown as Element
+    expect([el('INPUT'), el('TEXTAREA'), el('DIV', true)].map(takesText)).toEqual([true, true, true])
+    expect([el('BUTTON'), el('DIV'), null].map(takesText)).toEqual([false, false, false])
   })
 
   it('lower a pick on a short strip so that its name pill clears the top bar, but never onto the sheet', () => {

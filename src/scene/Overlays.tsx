@@ -4,8 +4,7 @@ import * as THREE from 'three'
 import { reducedMotion, swing } from '../app/motion'
 import { usePhone } from '../hooks/usePhone'
 import { SITES, SITE_ORDER } from '../data/sites'
-import { t } from '../i18n'
-import { dockedCount, labelOf, poseOf, siteStats, type Pose } from '../sim/view'
+import { labelOf, poseOf, type Pose } from '../sim/view'
 import { findDock, findTruck } from '../sim/world'
 import { useStore, useTick } from '../store/useStore'
 import type { EntityRef, PathLeg, SiteId } from '../types'
@@ -14,6 +13,7 @@ import { declutter, type Box } from './declutter'
 import { glowTexture } from './materials'
 import { Marker, type Size } from './Marker'
 import { pinGeo } from './models'
+import { cardLine } from './plates'
 import { SceneHtml } from './SceneHtml'
 
 const pose: Pose = { x: 0, y: 0, z: 0, heading: 0, w: 1, h: 1, d: 1 }
@@ -294,7 +294,8 @@ function SiteLabels() {
 export function SitePlate({ id, card, on, plate, onOpen }: { id: SiteId; card: boolean; on: boolean; plate?: Ref<HTMLButtonElement>; onOpen: () => void }) {
   const s = SITES[id]
   if (card) {
-    const stats = siteStats(id)
+    // The same words, and markup, as plates.ts measures the cards by.
+    const line = cardLine(id)
     return (
       <button ref={plate} tabIndex={-1} className="site-card" onClick={onOpen}>
         <span className="site-card__head">
@@ -302,12 +303,12 @@ export function SitePlate({ id, card, on, plate, onOpen }: { id: SiteId; card: b
           <b>{s.name}</b>
         </span>
         <span className="site-card__bar">
-          <span style={{ width: `${stats.pct}%` }} />
+          <span style={{ width: `${line.pct}%` }} />
         </span>
         <span className="site-card__meta">
-          <span>{t('{pct}% full', { pct: stats.pct })}</span>
-          <span>{dockedCount(stats.docked)}</span>
-          {stats.onTheWay > 0 && <em>{t('{n} inbound', { n: stats.onTheWay })}</em>}
+          <span>{line.full}</span>
+          <span>{line.docked}</span>
+          {line.inbound && <em>{line.inbound}</em>}
         </span>
       </button>
     )

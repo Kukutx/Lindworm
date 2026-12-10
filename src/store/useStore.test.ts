@@ -502,6 +502,83 @@ describe('framing what is picked, or in view, for the room the panels leave', ()
     expect(useStore.getState().follow).toBe(false)
   })
 
+  it('lets go of a truck followed inside a hall once the hall stops showing it, gone out of its door', async () => {
+    const { useStore, cam, world, indoorSpots, INDOOR, holdAt, deskHold, at, near } = await setUp(1440, 900)
+    const { trackFollow } = await import('./useStore')
+    useStore.getState().enterSite('WH-01', true)
+    const truck = world.trucks.find((t) => t.siteId === 'WH-01')!
+    const key = `truck:${truck.id}`
+    indoorSpots.set(key, { x: 6, z: 9 })
+    useStore.getState().select({ kind: 'truck', id: truck.id })
+    useStore.getState().toggleFollow()
+    const [dx, dz] = holdAt(deskHold())
+    // Followed where the hall has it, clear of the panels, as it moves.
+    trackFollow()
+    near(at(), { x: INDOOR.x + 6 + dx, z: INDOOR.z + 9 + dz })
+    indoorSpots.set(key, { x: 6, z: 12 })
+    trackFollow()
+    near(at(), { x: INDOOR.x + 6 + dx, z: INDOOR.z + 12 + dz })
+    // Out of its door: the view stays where it was, no longer saying it follows.
+    indoorSpots.delete(key)
+    trackFollow()
+    expect(useStore.getState()).toMatchObject({ follow: false, selection: { kind: 'truck', id: truck.id } })
+    expect(cam.follow).toBeNull()
+    near(at(), { x: INDOOR.x + 6 + dx, z: INDOOR.z + 12 + dz })
+    // One the hall has not placed yet is waited for, not let go.
+    useStore.getState().toggleFollow()
+    trackFollow()
+    expect(useStore.getState().follow).toBe(true)
+    indoorSpots.clear()
+  })
+
+  it('stepping from one hall straight into another, the way out is the second site', async () => {
+    const { useStore, siteFrame, world, at, near } = await setUp(1440, 900)
+    const { SITES } = await import('../data/sites')
+    // As the host page's API or a tool can: from WH-01's yard into its hall, then into WH-04's.
+    useStore.getState().enterSite('WH-01', true)
+    useStore.getState().enterSite('WH-04', true)
+    useStore.getState().exitSite()
+    await vi.advanceTimersByTimeAsync(300)
+    const home = siteFrame(
+      SITES['WH-04'],
+      world.docks.filter((d) => d.siteId === 'WH-04'),
+    )
+    expect(useStore.getState()).toMatchObject({ inside: null, activeSite: 'WH-04' })
+    near(at(), home)
+  })
+
+  it('leaves the view as it is while the window has no size, and frames it again once it has', async () => {
+    const { useStore, cam, world, overviewFrame, at, near } = await setUp(420, 800)
+    const { SITES, SITE_ORDER } = await import('../data/sites')
+    // A phone-sized embed, a pick shown above the open sheet; then its frame collapsed to nothing.
+    useStore.getState().select({ kind: 'forklift', id: world.forklifts[0].id })
+    useStore.getState().setSheet(true)
+    const goal = () => ({ x: cam.gx, z: cam.gz, zoom: cam.gzoom, az: cam.gaz, hold: cam.hold })
+    const before = goal()
+    vi.stubGlobal('window', { innerWidth: 0, innerHeight: 0 })
+    useStore.getState().reframe()
+    useStore.getState().settleSheet()
+    useStore.getState().setSheet(false)
+    useStore.getState().setSheet(true)
+    expect(goal()).toEqual(before)
+    // The network view too.
+    vi.stubGlobal('window', { innerWidth: 420, innerHeight: 800 })
+    useStore.getState().goOverview()
+    const network = goal()
+    vi.stubGlobal('window', { innerWidth: 0, innerHeight: 0 })
+    useStore.getState().reframe()
+    expect(goal()).toEqual(network)
+    // Shown again at another size: framed for it.
+    vi.stubGlobal('window', { innerWidth: 390, innerHeight: 844 })
+    useStore.getState().reframe()
+    const f = overviewFrame(
+      SITE_ORDER.map((id) => SITES[id]),
+      true,
+    )
+    near(at(), f)
+    expect(cam.gzoom).toBeCloseTo(f.zoom)
+  })
+
   it('home inside a hall is the hall as it was stepped into, keeping the pick', async () => {
     const { useStore, cam, world, HOME_AZIMUTH, hallFrame, holdAt, deskHold, at, near } = await setUp(1440, 900)
     const { HALLS } = await import('../scene/interior/plan')
