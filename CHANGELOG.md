@@ -7,6 +7,61 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-10
+
+### Added
+
+- A "Keyboard shortcuts" button at the foot of the camera controls opens the list that `?` opens; it shows
+  where there is a mouse or trackpad.
+
+### Changed
+
+- The phone layout is used by windows narrower than 760 px (was 600 px), by touch screens narrower than
+  1024 px and by windows too short for the desktop's panels (under about 560 px below 1360 px wide, where the
+  operations panel stands on the tracker, and under about 430 px wider; counted only for the panels a
+  deployment draws, so the compact preset keeps its side card in a small embed), so a landscape phone, a
+  tablet held upright, a window on half a laptop screen and a short embed get it too. While the sheet is open
+  on a short phone, the KPI strip makes way for the map (below about 640 px of height), and below about 500 px
+  the camera controls too. The desktop layout is never shrunk
+  below its own size: below 1440 px the top bar shows the user's name on pointing at the picture (screen
+  readers still read it), below 1300 px it moves the clock's speed, the theme, the language and who is signed
+  in into a "More" menu, and below 930 px it shows the logo without its name. Below 1120 px the KPI cards
+  stand in a column, and on a window too short for the network map beside them it is not offered.
+- The detail card ends above the operations panel, and above the shipment tracker where that reaches under
+  it, or near the foot of the window, and scrolls inside itself, instead of running under them on a short
+  window. Its action row (Step inside, Depart
+  now, Close bay…) stays in view at its foot, here and in the phone's sheet, with a fade over the rows while
+  more of the card lies below. Inside a building on a phone, the banner above the sheet is the way out, and
+  the site's card does not repeat it.
+- The camera controls end above the operations panel and the tracker too: on a short window, such as a 1920 × 1080 laptop
+  screen at 150 % scaling, the tools that do not fit go into a "More tools" menu at the foot of the column,
+  each named in full, which ends above the window's foot and scrolls what is left.
+
+### Fixed
+
+- On tablets, landscape phones and laptops narrower than 1440 px the whole desktop was scaled down, with
+  text of 5–8 px; text now stays at its own size (9 px and up) at every width.
+- A window wider than 1440 px and up to about 640 px tall scaled the desktop up by its width alone, so far
+  that the camera controls covered the operations panel; it now scales up only as far as its height leaves
+  the panels room.
+- Without the top bar (the compact preset, or `features=-topbar`), on a window wider than 1440 px the panels
+  moved up by more than the bar's height: they sat too high, and above about 1960 px wide their tops were cut
+  off at the window's edge.
+- Inside a building on a desktop window narrower than about 800 px, the banner with the way back to the yard
+  was hidden. It shows, ending beside the operations panel (or the camera controls without one), and reads
+  "Northgate DC · Inside", so where it is cut short the site's name is the last to go.
+- The dock timeline: a bar shows its truck's number instead of an id cut mid-letter (the whole id where it
+  is not a prefix and a number, or where two trucks on a bay share one; the full id is in its tooltip and
+  read out by screen readers), and a bar too short for a few letters shows none; a key below the chart, in
+  grey, says what solid, hatched and faded bars mean; the clock stays in view while the rows scroll (a site with many bays,
+  the network), and its "now" label no longer covers the half hour beside it; a truck that has left opens
+  its own card while it is still about, its bay's once it is gone.
+- A search result chosen with the keyboard (arrows and Enter, or Tab and Enter) moves the focus to the card
+  that opens, instead of dropping it on the page, also when that card was already open; one chosen with the
+  mouse leaves focus as before.
+- The MCP server reports the version it was built from, also when started with `node` directly instead of
+  through npm.
+
 ## [0.1.2] - 2026-12-10
 
 ### Added

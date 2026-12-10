@@ -1,5 +1,8 @@
 @import 'tailwindcss';
 
+/* The phone layout, chosen in app/layout.ts and marked on the root element: `phone:` styles it. */
+@custom-variant phone (&:where([data-layout="phone"] *));
+
 @theme {
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
 
@@ -246,6 +249,48 @@ body {
   }
   .timeline-bar--booked {
     background: repeating-linear-gradient(-45deg, var(--bar) 0 4px, color-mix(in srgb, var(--bar) 62%, transparent) 4px 8px);
+  }
+  /* A card's action row stays in view at its foot while the card scrolls, opaque so rows pass under it unseen.
+     While more of the card lies below (`data-more` on the scrolling card), a fade over the rows says so;
+     a card without an action row shows the fade at its own foot (`card-end`). Where nothing follows the
+     row in its scroller, it also covers the scroller's bottom padding (`--foot-pad`), so no row shows
+     beneath it; `--foot-gap` is the room under its buttons. */
+  .card-foot {
+    position: sticky;
+    bottom: calc(-1 * var(--foot-pad, 0px));
+    z-index: 1;
+    margin-bottom: calc(-1 * var(--foot-pad, 0px));
+    padding-bottom: calc(var(--foot-gap, 2px) + var(--foot-pad, 0px));
+    background: var(--pop);
+  }
+  .card-foot::before,
+  .card-end::before {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    bottom: 100%;
+    height: 22px;
+    background: linear-gradient(to top, var(--pop), transparent);
+    opacity: 0;
+    transition: opacity 0.2s;
+    pointer-events: none;
+  }
+  .card-end {
+    position: sticky;
+    bottom: calc(-1 * var(--foot-pad, 0px));
+    height: 0;
+  }
+  [data-more] .card-foot::before,
+  [data-more] .card-end::before {
+    opacity: 1;
+  }
+  [data-more]:has(.card-foot) .card-end {
+    display: none;
+  }
+
+  /* The time axis over a panel's rows: opaque, in the panel's colour, so the rows pass under it unseen. */
+  .timeline-head {
+    background: var(--pop);
   }
   .timeline-bar__tag {
     margin-left: -2px;

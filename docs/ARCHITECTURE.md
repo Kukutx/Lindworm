@@ -270,16 +270,28 @@ outside React: UI code nudges the goal values (`flyTo`, `zoomBy`, `rotateBy`, `p
   theme is a second set of values under `:root[data-theme='dark']`; `App.tsx` sets the attribute from the
   store. The scene follows through `src/scene/theme.ts`: the models keep their colours and only the lighting
   changes.
-- **Scaling.** The interface is laid out for a 1440 px wide window and scaled to the actual width, between
-  0.6 and 1.5 (`src/hooks/useUiScale.ts`). Below 1340 px of layout width the panels restack through container
-  queries.
-- **Phones.** Below 600 px (`src/app/layout.ts`) the interface is not scaled and has a layout of its own,
-  written as `@max-[600px]:` container-query classes on the same panels plus a few phone-only components:
+- **Scaling.** The interface is laid out for a 1440 px wide window. A wider window scales it up, to 1.5 at
+  most and only as far as its height leaves the panels room (`desktopRoom()`); a narrower one never scales it down (`src/hooks/useUiScale.ts`): below about 1360 px the panels restack
+  through container queries instead. The operations panel and the shipment tracker publish the room they
+  take at the foot (`--ops-room`, `--tracker-room`, `src/hooks/useRoomAbove.ts`), so the detail card and the
+  camera controls above them stop there and scroll or fold.
+- **Phones and tablets.** Windows narrower than 760 px, touch screens narrower than 1024 px (a tablet
+  held upright, a phone on its side) and windows too short for the desktop's panels (a short embed, a window
+  over docked developer tools) get a layout of their own, unscaled (`src/app/layout.ts`). How short is
+  `desktopRoom()`, worked out from the panels the deployment draws and where they stand: about 560 px below
+  1360 px wide, where the operations panel stands on the tracker under the camera controls, about 430 px
+  wider, and far less for the compact preset, which has no KPI cards, operations panel or top bar. One media
+  query decides it (`phoneQuery()`), read by
+  the styles and by the code alike (`inPhoneLayout()`), so the two never disagree. The root element carries
+  `data-layout="phone"`, and the panels style it with the `phone:` variant (`src/index.css`), plus a few
+  phone-only components:
   `usePhone()` (`src/hooks/usePhone.ts`) picks the compact top bar with its More menu (`MoreMenu.tsx`) and
   the bottom sheet (`PhoneSheet.tsx`), which holds the detail card, the operations lists and the shipment
   tracker in place of their desktop panels. Whether the sheet is open is the store's `sheet` flag; the
   camera lifts a selection into the strip between the KPI row and the open sheet (`panelShift` in
-  `src/scene/camera.ts`).
+  `src/scene/camera.ts`). While the sheet is open on a short screen, the KPI row makes way where the camera
+  controls would run into it (`STRIP_BELOW`, about 640 px of height), and the controls too below about 500 px
+  (`CONTROLS_BELOW`, `useMakeWay()`); the strip then runs from the top bar.
 - **Configuration and features.** `src/app/config.ts` settles the settings once at start-up from four
   layers: defaults, build-time variables, the deployment's `waretrack.config.json` (or
   `window.WARETRACK_CONFIG`), and the URL. `resolveConfig` is pure, so the precedence rules are tested

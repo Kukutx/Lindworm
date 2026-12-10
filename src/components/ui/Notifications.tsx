@@ -121,7 +121,7 @@ export function Notifications({ phone = false }: { phone?: boolean }) {
                   alerts.map((a) => (
                     <button
                       key={a.id}
-                      className="flex w-full items-start gap-[9px] rounded-[10px] px-[9px] py-[7px] text-left hover:bg-tile @max-[600px]:min-h-[44px] @max-[600px]:py-[9px]"
+                      className="flex w-full items-start gap-[9px] rounded-[10px] px-[9px] py-[7px] text-left hover:bg-tile phone:min-h-[44px] phone:py-[9px]"
                       onClick={() => {
                         if (a.ref) select(a.ref)
                         setOpen(false)
@@ -129,8 +129,8 @@ export function Notifications({ phone = false }: { phone?: boolean }) {
                     >
                       <span className="mt-[4px] h-[7px] w-[7px] shrink-0 rounded-full" style={{ background: SEVERITY[a.severity].color }} />
                       <span className="min-w-0 flex-1">
-                        <span className="block text-[11.5px] leading-[15px] text-ink @max-[600px]:text-[12.5px] @max-[600px]:leading-[17px]">{alertText(a)}</span>
-                        <span className="tnum mt-[1px] block text-[10px] leading-[13px] text-mute @max-[600px]:mt-[2px] @max-[600px]:text-[11px] @max-[600px]:leading-[14px]">
+                        <span className="block text-[11.5px] leading-[15px] text-ink phone:text-[12.5px] phone:leading-[17px]">{alertText(a)}</span>
+                        <span className="tnum mt-[1px] block text-[10px] leading-[13px] text-mute phone:mt-[2px] phone:text-[11px] phone:leading-[14px]">
                           <span style={{ color: SEVERITY[a.severity].ink }} className="font-semibold">
                             {SEVERITY[a.severity].label()}
                           </span>
@@ -151,15 +151,15 @@ export function Notifications({ phone = false }: { phone?: boolean }) {
                 world.events.slice(0, 14).map((e) => (
                   <button
                     key={e.id}
-                    className="flex w-full items-start gap-[9px] rounded-[10px] px-[9px] py-[7px] text-left hover:bg-tile @max-[600px]:min-h-[44px] @max-[600px]:py-[9px]"
+                    className="flex w-full items-start gap-[9px] rounded-[10px] px-[9px] py-[7px] text-left hover:bg-tile phone:min-h-[44px] phone:py-[9px]"
                     onClick={() => {
                       select(e.ref)
                       setOpen(false)
                     }}
                   >
                     <span className="mt-[5px] h-[6px] w-[6px] shrink-0 rounded-full" style={{ background: DOT[e.tone] }} />
-                    <span className="min-w-0 flex-1 text-[11.5px] leading-[15px] text-ink-2 @max-[600px]:text-[12.5px] @max-[600px]:leading-[17px]">{eventText(e)}</span>
-                    <span className="tnum shrink-0 text-[10.5px] leading-[15px] text-mute @max-[600px]:text-[11px] @max-[600px]:leading-[17px]">{fmtClock(e.at)}</span>
+                    <span className="min-w-0 flex-1 text-[11.5px] leading-[15px] text-ink-2 phone:text-[12.5px] phone:leading-[17px]">{eventText(e)}</span>
+                    <span className="tnum shrink-0 text-[10.5px] leading-[15px] text-mute phone:text-[11px] phone:leading-[17px]">{fmtClock(e.at)}</span>
                   </button>
                 ))}
             </div>

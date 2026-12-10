@@ -5,8 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 // Drawn as on a phone: the layout's media query matches, and nothing else does.
 async function phone() {
   vi.resetModules()
-  const { PHONE_QUERY } = await import('../../app/layout')
-  vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === PHONE_QUERY, addEventListener() {}, removeEventListener() {} }))
+  const { phoneQuery } = await import('../../app/layout')
+  vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === phoneQuery(), addEventListener() {}, removeEventListener() {} }))
   const { world } = await import('../../sim/world')
   const { primeWorld } = await import('../../sim/simulation')
   const { useStore } = await import('../../store/useStore')
@@ -100,5 +100,12 @@ describe('on a phone', () => {
     expect(html).toContain('>Inside<')
     expect(html).toContain(`>${world.sites['WH-01'].name}<`)
     expect(html).toContain('bottom:98px')
+    // The site's card in the sheet does not offer it a second time; outside, it offers the way in.
+    const { SiteDetail } = await import('../warehouse/details')
+    const card = draw(SiteDetail, { id: 'WH-01' as const })
+    expect(card).toContain(`>${world.sites['WH-01'].name}<`)
+    expect(card).not.toContain('Back to the yard')
+    show({ inside: null })
+    expect(draw(SiteDetail, { id: 'WH-01' as const })).toContain('Step inside')
   })
 })

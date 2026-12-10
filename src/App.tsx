@@ -1,7 +1,7 @@
 import { MotionConfig } from 'framer-motion'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { config, has } from './app/config'
-import { isPhoneWidth } from './app/layout'
+import { TOP_BAR, inPhoneLayout } from './app/layout'
 import { formatView, parseView } from './app/urlState'
 import { CameraControls } from './components/ui/CameraControls'
 import { DetailPanel } from './components/ui/DetailPanel'
@@ -25,9 +25,6 @@ import { panBy, rotateBy, zoomBy } from './scene/camera'
 import { WarehouseScene } from './scene/WarehouseScene'
 import { worldSource } from './sim/source'
 import { useStore } from './store/useStore'
-
-/** Height of the top bar, which the other panels sit below. */
-const TOP_BAR = 58
 
 /** Keyboard: 1–5 sites, 0 network, arrows pan, +/− zoom, Q/E turn, H home, F follow, M map, P lens, I inside, T tour, Space pause, Esc clear, ? this list. */
 function useShortcuts() {
@@ -141,7 +138,7 @@ function useViewInUrl() {
     if (view.network) s.goOverview()
     else if (view.site) s.goToSite(view.site)
     // The opening view is set for the desktop; a phone frames the first site its own way.
-    else if (isPhoneWidth(window.innerWidth)) s.goToSite(s.activeSite)
+    else if (inPhoneLayout()) s.goToSite(s.activeSite)
     if (view.inside) s.enterSite(view.inside)
     if (view.tour) s.setTour(true)
 
@@ -184,8 +181,13 @@ export default function App() {
     else settleSheet()
   }, [phone])
 
-  // World-space pills live inside the canvas layer; hand them the same scale.
-  useEffect(() => {
+  // The layout chosen, for the `phone:` styles (index.css), before the panels are painted.
+  useLayoutEffect(() => {
+    document.documentElement.dataset.layout = phone ? 'phone' : 'desktop'
+  }, [phone])
+
+  // World-space pills live inside the canvas layer; hand them the same scale, in the same frame.
+  useLayoutEffect(() => {
     document.documentElement.style.setProperty('--ui', String(scale))
   }, [scale])
 
@@ -228,13 +230,13 @@ export default function App() {
       {anything && (
         <div
           className="@container pointer-events-none absolute left-0 origin-top-left"
-          style={phone ? { top: -lift, width: '100%', height: `calc(100% + ${lift}px)` } : { top: -lift * scale, width: `${100 / scale}vw`, height: `calc(${100 / scale}vh + ${lift}px)`, zoom: scale }}
+          style={phone ? { top: -lift, width: '100%', height: `calc(100% + ${lift}px)` } : { top: -lift, width: `${100 / scale}vw`, height: `calc(${100 / scale}vh + ${lift}px)`, zoom: scale }}
         >
           {has('topbar') && <TopBar />}
           {has('kpi') && <KpiCards />}
           {has('controls') && <CameraControls />}
           {!phone && has('detail') && <DetailPanel />}
-          {has('minimap') && !inside && <MiniMap />}
+          {!phone && has('minimap') && !inside && <MiniMap />}
           {inside && <InsideBanner />}
           {!phone && has('tracker') && <ShipmentTracker />}
           {!phone && has('operations') && <OpsPanel />}

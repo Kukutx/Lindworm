@@ -1,13 +1,14 @@
 import { motion } from 'framer-motion'
 import { ChevronRight } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
 import { CARRIERS } from '../../data/catalog'
 import { t } from '../../i18n'
 import { dockLabel, dockStatus, dockSummary, dockTruck, forkliftActivity, forkliftStatus, truckMinutesLeft, truckStatus, type Status } from '../../sim/view'
 import { useStore, type OpsTab } from '../../store/useStore'
 import type { EntityRef, Truck } from '../../types'
 import { useOps, type Ops } from '../../hooks/useOps'
-import { DockTimeline } from './DockTimeline'
+import { useRoomAbove } from '../../hooks/useRoomAbove'
+import { DockTimeline, TimelineKey } from './DockTimeline'
 import { DockGlyph } from './icons'
 import { cx } from './cx'
 import { Bar, Chip } from './primitives'
@@ -19,22 +20,22 @@ function Line({ to, head, sub, children, status, tail }: { to: EntityRef; head: 
   const on = selection?.kind === to.kind && selection.id === to.id
   return (
     <button
-      className={cx('flex h-[32px] w-full shrink-0 items-center gap-[8px] border-b border-line pr-[2px] pl-[6px] text-left transition-colors last:border-b-0 @max-[600px]:h-[50px] @max-[600px]:pl-[4px]', on ? 'bg-brand-50' : 'hover:bg-hover')}
+      className={cx('flex h-[32px] w-full shrink-0 items-center gap-[8px] border-b border-line pr-[2px] pl-[6px] text-left transition-colors last:border-b-0 phone:h-[50px] phone:pl-[4px]', on ? 'bg-brand-50' : 'hover:bg-hover')}
       onClick={() => select(to)}
       onPointerEnter={() => setHover(to)}
       onPointerLeave={() => setHover(null)}
     >
-      <span className="w-[70px] shrink-0 leading-none @max-[600px]:w-[66px]">
-        <span className="tnum block truncate text-[11.5px] font-bold text-ink @max-[600px]:text-[12.5px]">{head}</span>
-        <span className="mt-[2px] block truncate text-[9.5px] text-mute @max-[600px]:mt-[4px] @max-[600px]:text-[10.5px]">{sub}</span>
+      <span className="w-[70px] shrink-0 leading-none phone:w-[66px]">
+        <span className="tnum block truncate text-[11.5px] font-bold text-ink phone:text-[12.5px]">{head}</span>
+        <span className="mt-[2px] block truncate text-[9.5px] text-mute phone:mt-[4px] phone:text-[10.5px]">{sub}</span>
       </span>
-      <span className="tnum flex min-w-0 flex-1 items-center gap-[7px] truncate text-[11.5px] text-ink-2 @max-[600px]:text-[12px]">{children}</span>
+      <span className="tnum flex min-w-0 flex-1 items-center gap-[7px] truncate text-[11.5px] text-ink-2 phone:text-[12px]">{children}</span>
       <Chip tone={status.tone} className="w-[70px] shrink-0 !px-0">
         {status.label}
       </Chip>
-      <span className="tnum w-[56px] shrink-0 pl-[8px] text-[10.5px] text-ink-2 @max-[600px]:w-[50px] @max-[600px]:pl-[6px] @max-[600px]:text-[11px]">{tail}</span>
+      <span className="tnum w-[56px] shrink-0 pl-[8px] text-[10.5px] text-ink-2 phone:w-[50px] phone:pl-[6px] phone:text-[11px]">{tail}</span>
       {/* A phone's rows are plainly tappable; the room goes to the text. */}
-      <ChevronRight size={14} strokeWidth={2.3} className="shrink-0 text-ink @max-[600px]:hidden" />
+      <ChevronRight size={14} strokeWidth={2.3} className="shrink-0 text-ink phone:hidden" />
     </button>
   )
 }
@@ -54,7 +55,7 @@ function Progress({ value, text }: { value: number; text: string }) {
 const minutes = (tr: Truck) => t('{n} min', { n: truckMinutesLeft(tr) })
 
 /** The rows of one tab. */
-export function OpsList({ tab, ops: { s, trucks } }: { tab: OpsTab; ops: Ops }) {
+export function OpsList({ tab, ops: { s, trucks }, legend = true }: { tab: OpsTab; ops: Ops; legend?: boolean }) {
   return (
     <>
       {tab === 'docks' && (
@@ -88,7 +89,7 @@ export function OpsList({ tab, ops: { s, trucks } }: { tab: OpsTab; ops: Ops }) 
         </>
       )}
 
-      {tab === 'timeline' && <DockTimeline docks={s.docks} />}
+      {tab === 'timeline' && <DockTimeline docks={s.docks} legend={legend} />}
 
       {tab === 'forklifts' &&
         s.forklifts.map((f) => (
@@ -118,7 +119,7 @@ export function OpsList({ tab, ops: { s, trucks } }: { tab: OpsTab; ops: Ops }) 
             </Line>
           ))
         ) : (
-          <div className="grid h-[64px] place-items-center text-[11.5px] text-mute @max-[600px]:text-[12.5px]">{t('No trucks on site right now')}</div>
+          <div className="grid h-[64px] place-items-center text-[11.5px] text-mute phone:text-[12.5px]">{t('No trucks on site right now')}</div>
         ))}
     </>
   )
@@ -129,13 +130,16 @@ export function OpsPanel() {
   const ops = useOps()
   const tab = useStore((s) => s.tab)
   const setTab = useStore((s) => s.setTab)
+  const panel = useRef<HTMLDivElement>(null)
+  useRoomAbove(panel, '--ops-room')
 
   return (
     <motion.div
+      ref={panel}
       initial={{ opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.55, delay: 0.45, ease: [0.22, 1, 0.36, 1] }}
-      className="card pointer-events-auto absolute right-[26px] bottom-[26px] z-10 w-[430px] px-[12px] pt-[10px] pb-[8px] @max-[1339px]:bottom-[157px]"
+      className="card pointer-events-auto absolute right-[26px] bottom-[26px] z-10 w-[430px] px-[12px] pt-[10px] pb-[8px] @max-[1360px]:bottom-[157px]"
     >
       <div className="flex items-center gap-[9px] pb-[7px]">
         <DockGlyph />
@@ -155,8 +159,10 @@ export function OpsPanel() {
       </div>
 
       <div className="thin-scroll flex max-h-[128px] flex-col overflow-y-auto">
-        <OpsList tab={tab} ops={ops} />
+        <OpsList tab={tab} ops={ops} legend={false} />
       </div>
+      {/* Under the rows, not after them: the list scrolls, the key stays in view. */}
+      {tab === 'timeline' && <TimelineKey className="mt-[5px] pl-[2px] text-[10.5px]" />}
     </motion.div>
   )
 }

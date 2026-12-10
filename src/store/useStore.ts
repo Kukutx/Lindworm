@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { has, type Theme } from '../app/config'
-import { isPhoneWidth } from '../app/layout'
+import { inPhoneLayout } from '../app/layout'
 import { getLang, isLang, setLang as applyLang, type Lang } from '../i18n'
 import { SITES, SITE_ORDER, hasSite } from '../data/sites'
 import { HOME_AZIMUTH, INDOOR, cam, flyTo, liftAt, overviewFrame, panelShift, sheetLift, siteFrame } from '../scene/camera'
@@ -48,6 +48,8 @@ interface UIState {
   graphics: 'ok' | 'lost' | 'failed'
   /** The keyboard-shortcut card is open. */
   help: boolean
+  /** Counts what a search has opened: each time, keyboard focus moves to the card that shows it. */
+  cardFocus: number
   /** Unattended tour: the camera visits each site in turn until someone touches the view. */
   tour: boolean
   /** On a phone: the bottom sheet is open rather than collapsed. */
@@ -111,7 +113,7 @@ function initialTheme(): Theme {
 
 let toastId = 0
 
-const onPhone = () => isPhoneWidth(window.innerWidth)
+const onPhone = () => inPhoneLayout()
 
 /**
  * On a phone, the lift above the open sheet that the camera's goal holds (`sheetLift()`
@@ -195,6 +197,7 @@ export const useStore = create<UIState>((set, get) => ({
   tier: 'high',
   graphics: 'ok',
   help: false,
+  cardFocus: 0,
   tour: false,
   sheet: false,
   toasts: [],

@@ -1,22 +1,145 @@
-import { describe, expect, it } from 'vitest'
-import { PHONE_QUERY, PHONE_SHEET, PHONE_TOP, isPhoneWidth, phoneLift, uiScale } from './layout'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import camera from '../components/ui/CameraControls.tsx?raw'
+import banner from '../components/ui/InsideBanner.tsx?raw'
+import kpis from '../components/ui/KpiCards.tsx?raw'
+import ops from '../components/ui/OpsPanel.tsx?raw'
+import tracker from '../components/ui/ShipmentTracker.tsx?raw'
+import topBar from '../components/ui/TopBar.tsx?raw'
+import { resolveConfig, type Feature } from './config'
+import { CONTROLS_BELOW, KPI_COLUMN_BELOW, OPS_ON_TRACKER_BELOW, PHONE_SHEET, PHONE_TOP, PHONE_TOP_SHORT, STRIP_BELOW, TOP_BAR, TRACKER_UNDER_BELOW, desktopRoom, inPhoneLayout, isPhoneLayout, mediaQuery, phoneLift, phoneQuery, uiScale } from './layout'
+
+/** What a preset draws. */
+const drawn = (search: string) => {
+  const { features } = resolveConfig({}, {}, search)
+  return (feature: Feature) => features[feature]
+}
+const compact = drawn('?ui=compact')
 
 describe('the two layouts', () => {
-  it('scale the desktop layout as before, never below its floor, and leave a phone unscaled', () => {
-    expect(uiScale(1440)).toBe(1)
-    expect(uiScale(1280)).toBeCloseTo(1280 / 1440)
-    expect(uiScale(2880)).toBe(1.5)
-    expect(uiScale(864)).toBe(0.6)
-    expect(uiScale(600)).toBe(0.6)
-    expect(uiScale(599)).toBe(1)
-    expect(uiScale(390)).toBe(1)
-    expect(uiScale(312)).toBe(1)
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('scale the desktop layout up on a wide window, never down, and leave the phone layout unscaled', () => {
+    expect(uiScale(1440, false)).toBe(1)
+    expect(uiScale(2880, false)).toBe(1.5)
+    expect(uiScale(2160, false)).toBeCloseTo(1.5)
+    expect(uiScale(1920, false)).toBeCloseTo(1920 / 1440)
+    // Narrower than its design, the desktop keeps its size and restacks instead of shrinking text.
+    for (const w of [1366, 1280, 1024, 800, 760]) expect(uiScale(w, false)).toBe(1)
+    for (const w of [759, 390, 312]) expect(uiScale(w, false)).toBe(1)
+    expect(uiScale(820, true)).toBe(1)
   })
 
-  it('call a window a phone below 600 px, where the panels’ `@max-[600px]` query starts', () => {
-    expect(isPhoneWidth(599.9)).toBe(true)
-    expect(isPhoneWidth(600)).toBe(false)
-    expect(PHONE_QUERY).toBe('(max-width: 599.98px)')
+  it('scale a wide, short window up only as far as its height leaves the panels room', () => {
+    // A monitor keeps the scale its width gives.
+    expect(uiScale(1920, false, 940)).toBeCloseTo(1920 / 1440)
+    expect(uiScale(2560, false, 1300)).toBe(1.5)
+    // A strip as wide as a monitor and barely tall enough is scaled less, never below the design size.
+    for (const [w, h] of [[2160, 545], [2560, 570], [1920, 560], [2560, desktopRoom(2560)]]) {
+      const scale = uiScale(w, false, h)
+      expect(scale).toBeGreaterThanOrEqual(1)
+      expect(h / scale).toBeGreaterThanOrEqual(desktopRoom(w / scale) - 1e-9)
+    }
+    expect(uiScale(2160, false, 545)).toBeCloseTo(545 / 428)
+  })
+
+  it('give the phone layout to a narrow window, and to a touch screen up to a tablet held upright', () => {
+    // Phones, and half of a 1366 or 1440 px laptop screen, where the desktop's panels would cover the map.
+    for (const w of [390, 683, 720, 759.9]) expect(isPhoneLayout(w, false)).toBe(true)
+    // From 760 px a window with a mouse keeps the desktop layout, restacked.
+    expect(isPhoneLayout(760, false)).toBe(false)
+    expect(isPhoneLayout(800, false)).toBe(false)
+    // Tablets upright (744, 820, 834) and phones on their side (844, 932) are touch screens.
+    for (const w of [744, 820, 834, 844, 932, 1023.9]) expect(isPhoneLayout(w, true)).toBe(true)
+    // A tablet on its side and a touch laptop are wide enough for the desktop.
+    expect(isPhoneLayout(1024, true)).toBe(false)
+    expect(isPhoneLayout(1180, true)).toBe(false)
+    // A window too short for the desktop's panels: a phone on its side, a small embed, a window over
+    // docked developer tools. Below 1360 px the operations panel stands on the tracker, so the desktop
+    // needs about 560 px; wider, it stands at the foot and about 430 px will do.
+    for (const w of [800, 1024, 1119.9, 1120, 1280, OPS_ON_TRACKER_BELOW - 0.1]) {
+      expect(isPhoneLayout(w, false, 558)).toBe(true)
+      expect(isPhoneLayout(w, false, 559)).toBe(false)
+    }
+    for (const w of [OPS_ON_TRACKER_BELOW, 1440, 1920, 2560]) {
+      expect(isPhoneLayout(w, false, 427)).toBe(true)
+      expect(isPhoneLayout(w, false, 428)).toBe(false)
+    }
+    expect(isPhoneLayout(1280, false, 450)).toBe(true)
+    expect(isPhoneLayout(844, true, 390)).toBe(true)
+    // A 1366 x 768 or 1920 x 1080 at 150 % laptop, its browser's bars taken off, keeps the desktop.
+    expect(isPhoneLayout(1366, false, 625)).toBe(false)
+    expect(isPhoneLayout(1280, false, 600)).toBe(false)
+    expect(phoneQuery()).toBe('(max-width: 759.98px), (pointer: coarse) and (max-width: 1023.98px), (max-width: 1359.98px) and (max-height: 558.98px), (max-height: 427.98px)')
+  })
+
+  it('count only the panels a deployment draws', () => {
+    // The whole interface: the operations panel under the camera controls, the KPI column over the banner.
+    expect(desktopRoom(800)).toBe(79 + 109 + 12 + 202 + 157)
+    expect(desktopRoom(OPS_ON_TRACKER_BELOW)).toBe(79 + 109 + 12 + 202 + 26)
+    // Without the operations panel the KPI column decides, and without the KPI cards the operations panel.
+    const noOps = drawn('?features=-operations')
+    expect(desktopRoom(KPI_COLUMN_BELOW - 1, noOps)).toBe(300 + 8 + 38 + 157)
+    expect(desktopRoom(KPI_COLUMN_BELOW, noOps)).toBe(146 + 8 + 38 + 157)
+    expect(phoneQuery(noOps)).toBe('(max-width: 759.98px), (pointer: coarse) and (max-width: 1023.98px), (max-width: 1119.98px) and (max-height: 502.98px), (max-height: 348.98px)')
+    // Without either, the tracker: under the camera controls where it reaches under them, and below the
+    // top bar with the hall's banner on it anywhere.
+    const tracking = drawn('?features=-operations,-kpi')
+    expect(desktopRoom(TRACKER_UNDER_BELOW - 1, tracking)).toBe(79 + 109 + 12 + 121 + 26)
+    expect(desktopRoom(TRACKER_UNDER_BELOW, tracking)).toBe(64 + 8 + 38 + 157)
+    expect(phoneQuery(tracking)).toBe('(max-width: 759.98px), (pointer: coarse) and (max-width: 1023.98px), (max-width: 1312.98px) and (max-height: 346.98px), (max-height: 266.98px)')
+    // The compact preset (a panel inside another product) has none of them, nor the top bar: a small
+    // embed keeps the desktop's card at the side of the scene, and inside a hall its banner below the top.
+    expect(desktopRoom(1200, compact)).toBe(64 + 8 + 38 + 157 - TOP_BAR)
+    expect(isPhoneLayout(1200, false, 480, compact)).toBe(false)
+    expect(isPhoneLayout(1200, false, 480)).toBe(true)
+    expect(phoneQuery(compact)).toBe('(max-width: 759.98px), (pointer: coarse) and (max-width: 1023.98px), (max-height: 208.98px)')
+    // Without the hall either, only the camera controls and the card's head.
+    expect(desktopRoom(1200, drawn('?ui=compact&features=-interior'))).toBe(79 + 109 + 16 - TOP_BAR)
+    // Narrow is narrow whatever is drawn.
+    expect(isPhoneLayout(700, false, 900, compact)).toBe(true)
+  })
+
+  it('count on the panels where they draw them', () => {
+    expect(kpis).toContain(`@max-[${KPI_COLUMN_BELOW}px]:flex-col`)
+    expect(banner).toContain('bottom-[157px]')
+    expect(banner).toContain(' h-[38px] ')
+    expect(ops).toContain(`@max-[${OPS_ON_TRACKER_BELOW}px]:bottom-[157px]`)
+    expect(ops).toContain(' bottom-[26px] ')
+    expect(ops).toContain('max-h-[128px]')
+    expect(tracker).toContain('const RIGHT_COLUMN = 410')
+    expect(tracker).toMatch(/bottom-\[26px\] left-\[31px\] .*h-\[121px\] w-\[860px\]/)
+    expect(topBar).toMatch(/<header className="[^"]* h-16 /)
+    // The banner keeps clear of the right-hand column at its height: 31 px in, and 8 px short of the
+    // operations panel where it is drawn (430 px wide, 26 px from the edge), else of the camera controls.
+    expect(ops).toContain(' right-[26px] bottom-[26px] z-10 w-[430px] ')
+    expect(banner).toContain(`has('operations') ? 'max-w-[calc(100%-${31 + 430 + 26 + 8}px)]' : 'max-w-[calc(100%-${31 + 410 + 8}px)]'`)
+    expect(camera).toContain('top-[79px]')
+  })
+
+  it('follow the media query the styles follow, and the width rule without one', () => {
+    // No matchMedia (a test, a server): the width, and the desktop with no window at all.
+    vi.stubGlobal('window', undefined)
+    expect(inPhoneLayout()).toBe(false)
+    vi.stubGlobal('window', { innerWidth: 390 })
+    expect(inPhoneLayout()).toBe(true)
+    vi.stubGlobal('window', { innerWidth: 1440 })
+    expect(inPhoneLayout()).toBe(false)
+
+    // With one, its answer wins over a width that says otherwise (rounded, or following a pinch).
+    let phone = true
+    let made = 0
+    const matchMedia = (text: string) => {
+      made++
+      return { get matches() { return text === phoneQuery() ? phone : false } }
+    }
+    vi.stubGlobal('window', { innerWidth: 1440 })
+    vi.stubGlobal('matchMedia', matchMedia)
+    expect(inPhoneLayout()).toBe(true)
+    phone = false
+    expect(inPhoneLayout()).toBe(false)
+    // One list per query and window, kept: not a new one each frame.
+    expect(mediaQuery(phoneQuery())).toBe(mediaQuery(phoneQuery()))
+    expect(made).toBe(1)
   })
 
   it('lift a selection into the middle of the strip between the top panels and the open sheet', () => {
@@ -26,7 +149,24 @@ describe('the two layouts', () => {
       expect(middle).toBeGreaterThan(PHONE_TOP)
       expect(middle).toBeLessThan(height * (1 - PHONE_SHEET))
     }
+    // On a short screen the KPI strip makes way while the sheet is open: the strip runs from the top bar.
+    for (const height of [360, 390, 430, 548, 600, STRIP_BELOW - 1]) {
+      const middle = height / 2 - phoneLift(height)
+      expect(middle).toBeCloseTo((PHONE_TOP_SHORT + height * (1 - PHONE_SHEET)) / 2)
+    }
     // A screen too short for a strip is not pushed the other way.
-    expect(phoneLift(200)).toBe(0)
+    expect(phoneLift(100)).toBe(0)
+  })
+
+  it('make the KPI strip give way only where the camera controls would run into it', () => {
+    // The controls (146 px) stand 10 px above the open sheet; the strip's foot is at 118 px.
+    const controlsTop = (height: number) => height * (1 - PHONE_SHEET) - 10 - 146
+    expect(controlsTop(STRIP_BELOW)).toBeGreaterThanOrEqual(118 + 6)
+    expect(controlsTop(STRIP_BELOW - 1)).toBeLessThan(118 + 6)
+    // A 360 x 640 phone keeps its strip; with the strip gone the controls clear the top bar (56 px)
+    // down to CONTROLS_BELOW, and below it they make way too.
+    expect(STRIP_BELOW).toBeLessThanOrEqual(640)
+    expect(controlsTop(CONTROLS_BELOW)).toBeGreaterThanOrEqual(56 + 6)
+    expect(controlsTop(CONTROLS_BELOW - 1)).toBeLessThan(56 + 6)
   })
 })
