@@ -4,14 +4,16 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { PRODUCTS } from '../../data/catalog'
 import { t } from '../../i18n'
-import { dockStatus, dockTruck, fmtInt, forkliftStatus, productName, truckStatus, type Tone } from '../../sim/view'
+import { dockStatus, dockTruck, fmtInt, forkliftStatus, labelOf, productName, truckStatus, type Tone } from '../../sim/view'
 import { world } from '../../sim/world'
 import { useStore, useTick } from '../../store/useStore'
 import type { Dock, Forklift as ForkliftData, PalletLook, ProductKey, SiteId, Truck } from '../../types'
 import { INDOOR, cam } from '../camera'
-import { indoorSpots, spotKey } from './spots'
+import { pickedSize, placePicked } from './picked'
+import { indoorSpots, spotKey, type Spot } from './spots'
 import { pointCursor } from '../interaction'
 import { Kit } from '../kit'
+import { Marker } from '../Marker'
 import { C, decalMat, mats, tagDecal, trailerDecal } from '../materials'
 import { BOX, FORK_REACH, FORK_TRAVEL, forkliftBodyGeo, forkliftForksGeo, palletGeo, trailerDecalGeo, truckGeo } from '../models'
 import { DOOR, RACK, SERVICE, STAGING, planInterior, stockZones, zoneAt, zoneFill, type Door, type InteriorPlan } from './plan'
@@ -31,6 +33,8 @@ interface Label {
   z: number
   title: string
   sub: string
+  /** What it names, when that can be picked: its pill gives way to the pick's own. */
+  key?: string
 }
 type SetLabel = (label: Label | null) => void
 
@@ -214,12 +218,23 @@ const holdMat = new THREE.MeshStandardMaterial({ color: '#39415a', roughness: 1 
 const short = (label: string) => label.replace(/^(\w)\w*\s*/, '$1')
 
 function DoorUnit({ door, dock, setLabel }: { door: Door; dock: Dock; setLabel: SetLabel }) {
-  // A bay picked indoors is framed at its door.
+  const front = door.wall === 'front'
+  const turn = front ? 0 : Math.PI / 2
+  // A bay picked indoors is framed and marked at its door, the truck at it where it stands.
   useEffect(() => {
     const key = spotKey({ kind: 'dock', id: dock.id })
-    indoorSpots.set(key, { x: door.x, z: door.z })
+    indoorSpots.set(key, { x: door.x, z: door.z, heading: turn })
     return () => void indoorSpots.delete(key)
-  }, [door, dock.id])
+  }, [door, dock.id, turn])
+  const truckSpot = useRef<Spot>({ x: 0, z: 0 })
+  const truckKey = useRef<string | null>(null)
+  useEffect(
+    () => () => {
+      if (truckKey.current) indoorSpots.delete(truckKey.current)
+      truckKey.current = null
+    },
+    [],
+  )
   const shutter = useRef<THREE.Mesh>(null)
   const light = useRef<THREE.MeshBasicMaterial>(null)
   const truck = useRef<THREE.Group>(null)
@@ -227,8 +242,6 @@ function DoorUnit({ door, dock, setLabel }: { door: Door; dock: Dock; setLabel: 
   const [carrier, setCarrier] = useState<Truck['carrier'] | null>(null)
   const select = useStore((s) => s.select)
   const M = mats()
-  const front = door.wall === 'front'
-  const turn = front ? 0 : Math.PI / 2
   // Outward direction of the door, in the plane.
   const [ox, oz] = front ? [0, 1] : [1, 0]
 
@@ -248,22 +261,27 @@ function DoorUnit({ door, dock, setLabel }: { door: Door; dock: Dock; setLabel: 
     const g = truck.current
     if (!g) return
     g.visible = working || reversing
-    if (!g.visible) return
+    const key = g.visible ? spotKey({ kind: 'truck', id: tr!.id }) : null
+    if (truckKey.current && truckKey.current !== key) indoorSpots.delete(truckKey.current)
+    truckKey.current = key
+    if (!key) return
     if (tr!.carrier !== carrier) setCarrier(tr!.carrier)
     // A reversing truck closes the last metres onto the door.
     const leg = tr!.legs[tr!.leg]
     const away = reversing && leg ? (1 - Math.min(1, tr!.s / leg.length)) * 16 : 0
     const reach = 0.3 - REAR + away
     g.position.set(door.x + ox * reach, 0, door.z + oz * reach)
+    Object.assign(truckSpot.current, { x: g.position.x, z: g.position.z, heading: turn })
+    indoorSpots.set(key, truckSpot.current)
   })
 
-  const label = (): Label => ({ x: door.x, y: DOOR.height + 1.6, z: door.z, title: dock.label, sub: dockStatus(dock).label })
+  const label = (): Label => ({ x: door.x, y: DOOR.height + 1.6, z: door.z, title: dock.label, sub: dockStatus(dock).label, key: spotKey({ kind: 'dock', id: dock.id }) })
   const pickDock = pointable(setLabel, label, () => select({ kind: 'dock', id: dock.id }))
   const pickTruck = pointable(
     setLabel,
     () => {
       const tr = dockTruck(dock)
-      return tr ? { x: door.x + ox * 5, y: 4.6, z: door.z + oz * 5, title: tr.id, sub: truckStatus(tr).label } : null
+      return tr ? { x: door.x + ox * 5, y: 4.6, z: door.z + oz * 5, title: tr.id, sub: truckStatus(tr).label, key: spotKey({ kind: 'truck', id: tr.id }) } : null
     },
     () => {
       const tr = dockTruck(dock)
@@ -469,7 +487,7 @@ function IndoorForklift({ data, index, plan, setLabel }: { data: ForkliftData; i
     setLabel,
     () => {
       const at = whereabouts.get(data.id)
-      return at ? { x: at.x, y: 3.1, z: at.z, title: data.id, sub: forkliftStatus(data, true).label } : null
+      return at ? { x: at.x, y: 3.1, z: at.z, title: data.id, sub: forkliftStatus(data, true).label, key: spot } : null
     },
     () => select({ kind: 'forklift', id: data.id }),
   )
@@ -481,6 +499,34 @@ function IndoorForklift({ data, index, plan, setLabel }: { data: ForkliftData; i
         <mesh geometry={forkliftForksGeo()} material={M.vc} castShadow />
         <mesh ref={load} geometry={palletGeo('cardboard:0')} material={M.vc} position={[0, 0.11, FORK_REACH]} visible={false} castShadow />
       </group>
+    </group>
+  )
+}
+
+/* ---------------------------------------------------------------- */
+/*  Hover and pick                                                    */
+/* ---------------------------------------------------------------- */
+/** The pick, marked where it stands in the hall as it is in the yard: brackets and its pill. */
+function Picked() {
+  useTick()
+  const selection = useStore((s) => s.selection)
+  const size = selection && pickedSize(selection.kind)
+  if (!selection || !size) return null
+  return <Marker key={spotKey(selection)} place={(out) => placePicked(selection, out)} size={size} text={labelOf(selection)} selected />
+}
+
+/** What the pointer is on; nothing while that is the pick, whose own pill stands there. */
+function HoverPill({ label }: { label: Label }) {
+  const picked = useStore((s) => (s.selection ? spotKey(s.selection) : null))
+  if (label.key && label.key === picked) return null
+  return (
+    <group position={[label.x, label.y, label.z]}>
+      <Html zIndexRange={[40, 0]} style={{ pointerEvents: 'none' }}>
+        <div className="world-pill">
+          <b>{label.title}</b>
+          <span>{label.sub}</span>
+        </div>
+      </Html>
     </group>
   )
 }
@@ -510,6 +556,15 @@ export function InteriorScene({ id }: { id: SiteId }) {
   )
   const shell = useMemo(() => buildShell(plan), [plan])
   useEffect(() => () => shell.dispose(), [shell])
+  // Chargers are part of the shell; a pick of one (from a forklift's card) is marked at its post.
+  useEffect(() => {
+    const keys = plan.chargers.map((c) => {
+      const key = spotKey({ kind: 'charger', id: c.id })
+      indoorSpots.set(key, { x: c.x + 0.03, z: c.z })
+      return key
+    })
+    return () => keys.forEach((key) => indoorSpots.delete(key))
+  }, [plan])
   const [label, setLabel] = useState<Label | null>(null)
   const M = mats()
   const { width: W, depth: D } = plan.spec
@@ -543,16 +598,8 @@ export function InteriorScene({ id }: { id: SiteId }) {
         <IndoorForklift key={f.id} data={f} index={i} plan={plan} setLabel={setLabel} />
       ))}
 
-      {label && (
-        <group position={[label.x, label.y, label.z]}>
-          <Html zIndexRange={[40, 0]} style={{ pointerEvents: 'none' }}>
-            <div className="world-pill">
-              <b>{label.title}</b>
-              <span>{label.sub}</span>
-            </div>
-          </Html>
-        </group>
-      )}
+      <Picked />
+      {label && <HoverPill label={label} />}
     </group>
   )
 }
