@@ -2,7 +2,7 @@ import { createElement, type FunctionComponent } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { CARRIERS } from '../../data/catalog'
-import { DARK_TEXT, LIGHT_TEXT, contrast, textOn } from './contrast'
+import { DARK_TEXT, LIGHT_TEXT, contrast, mix, textOn } from './contrast'
 
 // The colour tokens of both themes, read from the stylesheet itself. From disk: an import would hand the file to the CSS pipeline, which tests leave out.
 type Fs = { readFileSync(path: URL, encoding: 'utf8'): string }
@@ -12,13 +12,6 @@ const tokens = (block: string) => Object.fromEntries([...block.matchAll(/--color
 const light = tokens(css.slice(css.indexOf('@theme'), css.indexOf(':root {')))
 const dark = { ...light, ...tokens(css.slice(css.indexOf(":root[data-theme='dark']"))) }
 const themes = { light, dark }
-
-/** Share `t` of `a` over `b`, as CSS color-mix(in srgb) does. */
-const mix = (a: string, b: string, t: number) => {
-  const [x, y] = [a, b].map((h) => Number.parseInt(h.slice(1), 16))
-  const c = (shift: number) => Math.round(((x >> shift) & 255) * t + ((y >> shift) & 255) * (1 - t))
-  return `#${[16, 8, 0].map((s) => c(s).toString(16).padStart(2, '0')).join('')}`
-}
 
 const AA = 4.5
 
@@ -104,5 +97,30 @@ describe("a site's code on the site's own colour", () => {
     // The demo's sites include a light teal, on which white reads at only 3.4:1.
     expect(new Set(seen.map((c) => c.fill)).size).toBeGreaterThan(1)
     for (const c of seen) expect(contrast(c.text, c.fill), `${c.code} on ${c.fill}`).toBeGreaterThanOrEqual(AA)
+  })
+
+  it('reads on the whole of the top bar\'s and the site menu\'s chips, whose colour fades along them, in either theme', async () => {
+    vi.resetModules()
+    const { SITE_ORDER } = await import('../../data/sites')
+    const { SiteChip } = await import('./TopBar')
+    const accents = new Set<string>()
+    for (const id of [...SITE_ORDER, 'ALL' as const]) {
+      const html = renderToStaticMarkup(createElement(SiteChip, { id }))
+      // The gradient runs from the colour to the colour at an alpha, laid over the surface the chip sits on.
+      const [, from, to, alpha] = /background:linear-gradient\(160deg, (#[0-9a-f]{6}), (#[0-9a-f]{6})([0-9a-f]{2})\)/i.exec(html)!
+      expect(to).toBe(from)
+      // Without a colour of its own, the white of the chip's class.
+      const text = /[";]color:(#[0-9a-f]{6})/i.exec(html)?.[1] ?? (html.includes('text-white') ? LIGHT_TEXT : '')
+      accents.add(from)
+      // The bar and the menu are cards; the site in view is marked in the menu with the selected rows' blue.
+      for (const [theme, c] of Object.entries(themes))
+        for (const surface of ['card', 'brand-50']) {
+          const end = mix(to, c[surface], Number.parseInt(alpha, 16) / 255)
+          expect(contrast(text, from), `${id} on ${from}`).toBeGreaterThanOrEqual(AA)
+          expect(contrast(text, end), `${id} on ${end}, its end over the ${theme} theme's ${surface}`).toBeGreaterThanOrEqual(AA)
+        }
+    }
+    // The demo's teal site, on which white reads at 3.4:1 or less, among the blue ones.
+    expect(accents.size).toBeGreaterThan(2)
   })
 })

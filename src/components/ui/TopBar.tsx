@@ -14,6 +14,7 @@ import type { EntityKind, SiteId } from '../../types'
 import { Avatar, Logo } from './icons'
 import { MoreMenu } from './MoreMenu'
 import { Notifications } from './Notifications'
+import { LIGHT_TEXT, mix, textOn } from './contrast'
 import { cx } from './cx'
 import { Bar } from './primitives'
 import { escapeStep, moveFocus } from './roving'
@@ -176,13 +177,22 @@ function ThemeToggle() {
 /* ---------------------------------------------------------------- */
 /*  Site selector                                                     */
 /* ---------------------------------------------------------------- */
-function SiteChip({ id, big, className }: { id: SiteId | 'ALL'; big?: boolean; className?: string }) {
+/** The alpha of a site chip's colour at the far end of its gradient: a light fade, so that its code reads on the whole chip. */
+const CHIP_FADE = 0xf0
+
+/** A site's code on the site's colour, or the network's. */
+export function SiteChip({ id, big, className }: { id: SiteId | 'ALL'; big?: boolean; className?: string }) {
   const color = id === 'ALL' ? '#303a55' : SITES[id].accent
   return (
     <span
       // At least the width of "WH-01"; a longer id widens it rather than wrapping.
-      className={cx('grid min-w-[38px] shrink-0 place-items-center rounded-[8px] px-[4px] font-bold tracking-[0.01em] whitespace-nowrap text-white', big ? 'h-[32px] text-[10.5px]' : 'h-[26px] text-[10.5px]', className)}
-      style={{ background: `linear-gradient(160deg, ${color}, ${color}dd)`, boxShadow: `0 2px 6px -2px ${color}99` }}
+      className={cx('grid min-w-[38px] shrink-0 place-items-center rounded-[8px] px-[4px] font-bold tracking-[0.01em] whitespace-nowrap', big ? 'h-[32px] text-[10.5px]' : 'h-[26px] text-[10.5px]', className)}
+      style={{
+        background: `linear-gradient(160deg, ${color}, ${color}${CHIP_FADE.toString(16)})`,
+        // White or dark, whichever reads on the chip's lighter end, where it fades into a white surface.
+        color: textOn(mix(color, LIGHT_TEXT, CHIP_FADE / 255)),
+        boxShadow: `0 2px 6px -2px ${color}99`,
+      }}
     >
       {id}
     </span>

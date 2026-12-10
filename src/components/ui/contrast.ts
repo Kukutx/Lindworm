@@ -21,3 +21,10 @@ export function contrast(a: string, b: string) {
 
 /** White or dark text, whichever reads better on a fill such as a carrier's colour. */
 export const textOn = (fill: string) => (contrast(LIGHT_TEXT, fill) >= contrast(DARK_TEXT, fill) ? LIGHT_TEXT : DARK_TEXT)
+
+/** `#rrggbb` colour `a` laid over `b` at `share` (0 to 1), as an alpha colour or CSS color-mix(in srgb) draws it. */
+export function mix(a: string, b: string, share: number) {
+  const [x, y] = [a, b].map((h) => Number.parseInt(h.slice(1, 7), 16))
+  const c = (shift: number) => Math.round(((x >> shift) & 255) * share + ((y >> shift) & 255) * (1 - share))
+  return `#${[16, 8, 0].map((s) => c(s).toString(16).padStart(2, '0')).join('')}`
+}
