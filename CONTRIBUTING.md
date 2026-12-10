@@ -19,9 +19,37 @@ Before you open a pull request:
 npm run check      # type-check, lint, test, build (the app, the demo host page and the SDK)
 npm run build:api  # if you touched server/ or src/backend/
 npm run build:mcp  # if you touched server/mcp*.ts or src/protocol/tools.ts
+npm run check:browsers  # if you changed what the interface shows or how it is used (see below)
 ```
 
 The CI workflow runs `typecheck`, `lint`, `test`, `build`, `build:api` and `build:mcp`.
+
+### The check in real browsers
+
+The unit tests run in Node, without a page. What only a browser shows is checked by `npm run check:browsers`:
+the 3D view drawing, the panels and the phone sheet, picking through the interface, the language and theme
+switches, keyboard focus where it has broken before, and accessibility. Install its browsers once:
+
+```bash
+npx playwright install firefox webkit   # and chromium without Google Chrome; on Linux add --with-deps
+npm run check:browsers
+```
+
+It builds the app into `dist-browsers/`, serves it on port 4179 (set `CHECK_PORT` for another) and stops the
+server when the run ends, failed or not. The tests in `e2e/` run in Chromium (your Google Chrome, if it is
+installed), Firefox and WebKit, each at 1440 x 900 and as a 390 x 844 touch phone, one browser at a time and
+below normal priority, so the computer stays usable. It takes about five minutes, more while the computer is
+busy, and ends with a line per browser and screen. It uses the default settings: your own
+`public/waretrack.config.json` is left out.
+
+- A test fails on an uncaught error, a console error or warning, or a failed request. Messages that are known
+  and harmless are listed, each with its reason, in `ALLOWED_MESSAGES` in `e2e/fixtures.ts`.
+- The accessibility test runs axe-core with the WCAG 2.0 to 2.2 A and AA rules on the main states and fails on
+  any finding. `ALLOWED` in `e2e/a11y.spec.ts` lists the findings that are not defects, each with its reason;
+  never add a real defect there to make the check pass.
+- A failure leaves a screenshot, and axe's full findings, under `test-results/`.
+- One browser or screen: `npm run check:browsers -- --project=firefox-*` (or `chromium-phone`, …); one test:
+  `npm run check:browsers -- -g "picks"`.
 
 Things that help while developing:
 
@@ -142,6 +170,10 @@ environment, so keep logic that deserves a test free of the DOM and of three.js 
 `src/scene/interior/plan.ts`, `resolveConfig` in `src/app/config.ts` and `server/mcpCore.ts` are the models.
 The simulation modules are singletons: a test that needs a clean world calls `vi.resetModules()` and imports
 them again (see `fresh()` in `src/sim/commands.test.ts`).
+
+What needs a real page (where the focus goes, what an engine draws, what a screen reader is told) is tested in
+`e2e/` with Playwright, as described in [The check in real browsers](#the-check-in-real-browsers). Check the
+focus there on the element itself (`document.activeElement`) after each key, as `e2e/focus.spec.ts` does.
 
 Three tests check files that are not code against the code, and fail when the two drift apart: the Chinese
 dictionary (`src/i18n/i18n.test.ts`), `docs/openapi.yaml` (`src/protocol/openapi.test.ts`), and the

@@ -6,6 +6,7 @@ import { SITES } from '../../data/sites'
 import { usePhone } from '../../hooks/usePhone'
 import { t } from '../../i18n'
 import { useLang, useStore } from '../../store/useStore'
+import { textOn } from './contrast'
 import { cx } from './cx'
 
 /**
@@ -45,7 +46,7 @@ export function InsideBanner() {
         </span>
       ) : (
         <>
-          <span className="grid h-[20px] shrink-0 place-items-center rounded-[6px] px-[6px] text-[9.5px] font-bold text-white" style={{ background: site.accent }}>
+          <span className="grid h-[20px] shrink-0 place-items-center rounded-[6px] px-[6px] text-[9.5px] font-bold" style={{ background: site.accent, color: textOn(site.accent) }}>
             {site.id}
           </span>
           <span className="truncate text-[12px] font-semibold text-ink">{t('{site} · Inside', { site: site.name })}</span>

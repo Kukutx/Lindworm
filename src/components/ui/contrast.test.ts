@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { createElement, type FunctionComponent } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it, vi } from 'vitest'
 import { CARRIERS } from '../../data/catalog'
 import { DARK_TEXT, LIGHT_TEXT, contrast, textOn } from './contrast'
 
@@ -62,5 +64,31 @@ describe('text contrast (WCAG AA, 4.5:1)', () => {
     expect(textOn('#f07a26')).toBe(DARK_TEXT)
     expect(contrast('#ffffff', '#000000')).toBeCloseTo(21)
     expect(contrast('#777777', '#777777')).toBe(1)
+  })
+})
+
+describe("a site's code on the site's own colour", () => {
+  it('is white or dark, whichever reads, in the network card, on the map and in the banner inside', async () => {
+    vi.resetModules()
+    const { primeWorld } = await import('../../sim/simulation')
+    const { useStore } = await import('../../store/useStore')
+    const { SITE_ORDER } = await import('../../data/sites')
+    const { NetworkDetail } = await import('../warehouse/details')
+    const { SitePlate } = await import('../../scene/Overlays')
+    const { InsideBanner } = await import('./InsideBanner')
+    primeWorld()
+    const draw = <P extends object>(component: FunctionComponent<P>, props?: P) => renderToStaticMarkup(createElement(component as FunctionComponent<object>, props ?? {}))
+    // Each chip's fill and, where the markup gives one, its text colour; without one it is the white of its class.
+    const chips = (html: string) => [...html.matchAll(/style="background:(#[0-9a-f]{6})(?:;color:(#[0-9a-f]{6}))?"[^>]*>([^<]+)</gi)].map((m) => ({ fill: m[1], text: m[2] ?? LIGHT_TEXT, code: m[3] }))
+    const seen = [...chips(draw(NetworkDetail))]
+    for (const id of SITE_ORDER) {
+      seen.push(...chips(draw(SitePlate, { id, card: true, on: false, onOpen: () => {} })))
+      Object.assign(useStore.getInitialState(), { inside: id })
+      seen.push(...chips(draw(InsideBanner)))
+    }
+    expect(seen).toHaveLength(SITE_ORDER.length * 3)
+    // The demo's sites include a light teal, on which white reads at only 3.4:1.
+    expect(new Set(seen.map((c) => c.fill)).size).toBeGreaterThan(1)
+    for (const c of seen) expect(contrast(c.text, c.fill), `${c.code} on ${c.fill}`).toBeGreaterThanOrEqual(AA)
   })
 })
