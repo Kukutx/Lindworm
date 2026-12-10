@@ -244,7 +244,7 @@ export const useStore = create<UIState>((set, get) => ({
     const site = siteOf(ref)
     const inside = get().inside
     if (inside) {
-      // Something in this building is looked at from where we stand; anything else means stepping out.
+      // Something in this building is picked without leaving it; anything else means stepping out.
       if (site === inside) {
         set({ selection: ref, follow: false })
         // The pick is brought into view as soon as the hall knows where it stands, as in the yard:

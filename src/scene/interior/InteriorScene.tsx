@@ -506,7 +506,7 @@ function IndoorForklift({ data, index, plan, setLabel }: { data: ForkliftData; i
 /* ---------------------------------------------------------------- */
 /*  Hover and pick                                                    */
 /* ---------------------------------------------------------------- */
-/** The pick, marked where it stands in the hall as it is in the yard: brackets and its pill; a phone's pick that waited for its place is framed once it has one. */
+/** The pick, marked where it stands in the hall as it is in the yard: brackets and its pill; a pick that waited for its place is framed once it has one. */
 function Picked() {
   useTick()
   useFrame(framePlaced)
