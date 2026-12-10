@@ -12,8 +12,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A "Keyboard shortcuts" button at the foot of the camera controls opens the list that `?` opens; it shows
   where there is a mouse or trackpad.
 
+### Changed
+
+- The phone layout is used by windows narrower than 760 px (was 600 px), and by touch screens narrower than
+  1024 px, so a landscape phone, a tablet held upright and a window on half a laptop screen get it too. The
+  desktop layout is never shrunk below its own size: from 1340 px down to 760 px the top bar first hides the
+  user's name, then below 1100 px moves the theme, the language and who is signed in into a "More" menu, and
+  below 930 px shows the logo without its name.
+- The detail card ends above the operations panel and scrolls inside itself, instead of running under the
+  panel on a short window.
+
 ### Fixed
 
+- On tablets, landscape phones and laptops narrower than 1440 px the whole desktop was scaled down, with
+  text of 5–8 px; text now stays at its own size (9 px and up) at every width.
 - The dock timeline: a bar shows its truck's number, not a cut-off id (the full id is in its tooltip and
   read out by screen readers); a key says what solid, hatched and faded bars mean; a truck that has left opens
   itself while it is still about, not the bay's current truck; and the clock's label no longer covers the

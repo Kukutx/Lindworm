@@ -1,22 +1,30 @@
 import { describe, expect, it } from 'vitest'
-import { PHONE_QUERY, PHONE_SHEET, PHONE_TOP, isPhoneWidth, phoneLift, uiScale } from './layout'
+import { PHONE_QUERY, PHONE_SHEET, PHONE_TOP, isPhoneLayout, phoneLift, uiScale } from './layout'
 
 describe('the two layouts', () => {
-  it('scale the desktop layout as before, never below its floor, and leave a phone unscaled', () => {
-    expect(uiScale(1440)).toBe(1)
-    expect(uiScale(1280)).toBeCloseTo(1280 / 1440)
-    expect(uiScale(2880)).toBe(1.5)
-    expect(uiScale(864)).toBe(0.6)
-    expect(uiScale(600)).toBe(0.6)
-    expect(uiScale(599)).toBe(1)
-    expect(uiScale(390)).toBe(1)
-    expect(uiScale(312)).toBe(1)
+  it('scale the desktop layout up on a wide window, never down, and leave the phone layout unscaled', () => {
+    expect(uiScale(1440, false)).toBe(1)
+    expect(uiScale(2880, false)).toBe(1.5)
+    expect(uiScale(2160, false)).toBeCloseTo(1.5)
+    expect(uiScale(1920, false)).toBeCloseTo(1920 / 1440)
+    // Narrower than its design, the desktop keeps its size and restacks instead of shrinking text.
+    for (const w of [1366, 1280, 1024, 800, 760]) expect(uiScale(w, false)).toBe(1)
+    for (const w of [759, 390, 312]) expect(uiScale(w, false)).toBe(1)
+    expect(uiScale(820, true)).toBe(1)
   })
 
-  it('call a window a phone below 600 px, where the panels’ `@max-[600px]` query starts', () => {
-    expect(isPhoneWidth(599.9)).toBe(true)
-    expect(isPhoneWidth(600)).toBe(false)
-    expect(PHONE_QUERY).toBe('(max-width: 599.98px)')
+  it('give the phone layout to a narrow window, and to a touch screen up to a tablet held upright', () => {
+    // Phones, and half of a 1366 or 1440 px laptop screen, where the desktop's panels would cover the map.
+    for (const w of [390, 683, 720, 759.9]) expect(isPhoneLayout(w, false)).toBe(true)
+    // From 760 px a window with a mouse keeps the desktop layout, restacked.
+    expect(isPhoneLayout(760, false)).toBe(false)
+    expect(isPhoneLayout(800, false)).toBe(false)
+    // Tablets upright (744, 820, 834) and phones on their side (844, 932) are touch screens.
+    for (const w of [744, 820, 834, 844, 932, 1023.9]) expect(isPhoneLayout(w, true)).toBe(true)
+    // A tablet on its side and a touch laptop are wide enough for the desktop.
+    expect(isPhoneLayout(1024, true)).toBe(false)
+    expect(isPhoneLayout(1180, true)).toBe(false)
+    expect(PHONE_QUERY).toBe('(max-width: 759.98px), (pointer: coarse) and (max-width: 1023.98px)')
   })
 
   it('lift a selection into the middle of the strip between the top panels and the open sheet', () => {

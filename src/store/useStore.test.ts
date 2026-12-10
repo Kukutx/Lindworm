@@ -88,12 +88,12 @@ describe('the view and the phone sheet', () => {
     near(at(), { x: before.x - dx, z: before.z - dz })
   })
 
-  it('a phone turned to the desktop layout drops the lift; turned back with the sheet open, it is lifted again', async () => {
+  it('a window widened to the desktop layout drops the lift; narrowed again with the sheet open, it is lifted again', async () => {
     const { useStore, liftAt, sheetLift, at, near } = await setUp(390, 844)
     const before = at()
     useStore.getState().setSheet(true)
     const [dx, dz] = liftAt(sheetLift())
-    vi.stubGlobal('window', { innerWidth: 844, innerHeight: 390 })
+    vi.stubGlobal('window', { innerWidth: 1180, innerHeight: 820 })
     useStore.getState().settleSheet()
     near(at(), before)
     vi.stubGlobal('window', { innerWidth: 390, innerHeight: 844 })
@@ -106,7 +106,7 @@ describe('the view and the phone sheet', () => {
     useStore.getState().setSheet(true)
     const forklift = world.forklifts.find((f) => f.siteId === 'WH-01')!
     useStore.getState().select({ kind: 'forklift', id: forklift.id })
-    vi.stubGlobal('window', { innerWidth: 844, innerHeight: 390 })
+    vi.stubGlobal('window', { innerWidth: 1180, innerHeight: 820 })
     useStore.getState().focusSelection()
     const desk = at()
     vi.stubGlobal('window', { innerWidth: 390, innerHeight: 844 })
@@ -244,7 +244,7 @@ describe('the view and the phone sheet', () => {
     indoorSpots.set(`forklift:${forklift.id}`, { x: 10, z: -4 })
     useStore.getState().select({ kind: 'forklift', id: forklift.id })
     expect(heldLift()).toBeGreaterThan(0)
-    vi.stubGlobal('window', { innerWidth: 844, innerHeight: 390 })
+    vi.stubGlobal('window', { innerWidth: 1180, innerHeight: 820 })
     useStore.getState().focusSelection()
     expect(heldLift()).toBe(0)
   })

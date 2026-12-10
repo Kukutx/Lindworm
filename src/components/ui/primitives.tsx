@@ -49,8 +49,8 @@ export function IconButton({ active, title, onClick, children }: { active?: bool
       onClick={onClick}
       // On a phone: a finger's size, filled rather than outlined so three in a row stay light.
       className={cx(
-        'grid h-[26px] w-[26px] place-items-center rounded-lg border transition-colors @max-[600px]:h-[44px] @max-[600px]:w-[44px] @max-[600px]:rounded-full',
-        active ? 'border-brand bg-brand text-white' : 'border-line-2 bg-card text-ink-2 hover:bg-hover @max-[600px]:border-transparent @max-[600px]:bg-tile',
+        'grid h-[26px] w-[26px] place-items-center rounded-lg border transition-colors phone:h-[44px] phone:w-[44px] phone:rounded-full',
+        active ? 'border-brand bg-brand text-white' : 'border-line-2 bg-card text-ink-2 hover:bg-hover phone:border-transparent phone:bg-tile',
       )}
     >
       {children}
@@ -61,7 +61,7 @@ export function IconButton({ active, title, onClick, children }: { active?: bool
 /** Label / value line used throughout the detail cards. */
 export function Row({ label, children, link }: { label: string; children: ReactNode; link?: boolean }) {
   return (
-    <div className="flex h-[28.5px] items-center justify-between border-b border-line text-[11.5px] last:border-b-0 @max-[600px]:h-[40px] @max-[600px]:gap-[12px] @max-[600px]:text-[12.5px]">
+    <div className="flex h-[28.5px] items-center justify-between border-b border-line text-[11.5px] last:border-b-0 phone:h-[40px] phone:gap-[12px] phone:text-[12.5px]">
       <span className="text-mute">{label}</span>
       <span className={cx('tnum font-semibold', link ? 'text-brand-ink' : 'text-ink')}>{children}</span>
     </div>

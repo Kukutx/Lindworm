@@ -22,10 +22,11 @@ export function TopBar() {
   const phone = usePhone()
   if (phone) return <PhoneBar />
   return (
-    <header className="pointer-events-auto absolute inset-x-0 top-0 z-30 flex h-16 items-center border-b border-edge bg-bar pr-[30px] pl-[48px] shadow-[0_1px_0_rgb(26_40_92/0.04),0_6px_22px_-12px_rgb(31_50_120/0.28)] backdrop-blur-xl">
-      <div className="flex w-[222px] shrink-0 items-center gap-[11px] @max-[1240px]:w-auto @max-[1240px]:pr-[22px]">
+    <header className="pointer-events-auto absolute inset-x-0 top-0 z-30 flex h-16 items-center border-b border-edge bg-bar pr-[30px] pl-[48px] @max-[930px]:pr-[16px] @max-[930px]:pl-[20px] shadow-[0_1px_0_rgb(26_40_92/0.04),0_6px_22px_-12px_rgb(31_50_120/0.28)] backdrop-blur-xl">
+      <div className="flex w-[222px] shrink-0 items-center gap-[11px] @max-[1240px]:w-auto @max-[1240px]:pr-[22px] @max-[930px]:pr-[14px]">
         <Logo size={27} />
-        <span className="truncate text-[19px] font-semibold tracking-[-0.02em] text-ink">{config.brand.name}</span>
+        {/* A narrow window keeps the logo; the name gives its room to search. */}
+        <span className="truncate text-[19px] font-semibold tracking-[-0.02em] text-ink @max-[930px]:hidden">{config.brand.name}</span>
       </div>
       {has('search') ? <GlobalSearch /> : <span className="flex-1" />}
       <div className="ml-auto flex shrink-0 items-center pl-[14px]">
@@ -34,13 +35,17 @@ export function TopBar() {
         <LangToggle />
         <ThemeToggle />
         {has('notifications') && <Notifications />}
+        {/* Narrower than 1100 px, the language, the theme and who is signed in move into a menu, as on a phone. */}
+        <div className="ml-[6px] hidden @max-[1100px]:block">
+          <MoreMenu desk />
+        </div>
         {has('account') && config.user && (
           <>
-            <span className="mx-[14px] h-7 w-px bg-line" />
+            <span className="mx-[14px] h-7 w-px bg-line @max-[1100px]:hidden" />
             {/* Who is signed in, shown, not a menu: there is nothing behind it to open. */}
-            <div className="flex items-center gap-[10px] py-1 pr-1 pl-1">
+            <div className="flex items-center gap-[10px] py-1 pr-1 pl-1 @max-[1100px]:hidden">
               <Avatar size={36} />
-              <span className="w-[118px] leading-tight @max-[1240px]:hidden">
+              <span className="w-[118px] leading-tight @max-[1339px]:hidden">
                 <span className="block truncate text-[13px] font-semibold text-ink">{config.user.name}</span>
                 {/* The built-in role is ours to translate; a deployment's own is shown as given. */}
                 {config.user.role && <span className="block truncate text-[11px] text-mute">{config.user.role === 'Operations Manager' ? t('Operations Manager') : config.user.role}</span>}
@@ -130,7 +135,7 @@ function LangToggle() {
   // Every language the deployment has, built in or added.
   const options = languages().map((l): [Lang, string] => [l.code, l.label])
   return (
-    <div className="ml-[10px] flex h-[28px] items-center rounded-full bg-seg p-[2px]" role="group" aria-label={t('Language')}>
+    <div className="ml-[10px] flex h-[28px] items-center rounded-full bg-seg p-[2px] @max-[1100px]:hidden" role="group" aria-label={t('Language')}>
       {options.map(([code, label]) => (
         <button
           key={code}
@@ -419,7 +424,7 @@ function GlobalSearch({ phone = false, onClose }: { phone?: boolean; onClose?: (
 export function SearchResults({ q, hits, cursor, onChoose, onCursor }: { q: string; hits: Hit[]; cursor: number; onChoose: (hit: Hit) => void; onCursor: (i: number) => void }) {
   if (!hits.length) {
     return (
-      <li role="status" className="flex h-[34px] items-center px-[9px] text-[11.5px] text-mute @max-[600px]:h-[44px] @max-[600px]:text-[12.5px]">
+      <li role="status" className="flex h-[34px] items-center px-[9px] text-[11.5px] text-mute phone:h-[44px] phone:text-[12.5px]">
         {t('No results for “{q}”', { q: q.trim() })}
       </li>
     )
@@ -427,7 +432,7 @@ export function SearchResults({ q, hits, cursor, onChoose, onCursor }: { q: stri
   return hits.map((h, i) => (
     <li key={`${h.ref.kind}:${h.ref.id}`}>
       <button
-        className={cx('flex h-[34px] w-full items-center gap-[10px] rounded-[9px] px-[9px] text-left @max-[600px]:h-[44px]', i === cursor ? 'bg-brand-50' : 'hover:bg-hover')}
+        className={cx('flex h-[34px] w-full items-center gap-[10px] rounded-[9px] px-[9px] text-left phone:h-[44px]', i === cursor ? 'bg-brand-50' : 'hover:bg-hover')}
         onPointerDown={(e) => {
           e.preventDefault()
           onChoose(h)
@@ -438,9 +443,9 @@ export function SearchResults({ q, hits, cursor, onChoose, onCursor }: { q: stri
         }}
         onPointerEnter={() => onCursor(i)}
       >
-        <span className="w-[58px] text-[9.5px] font-bold tracking-[0.07em] text-brand-ink uppercase @max-[600px]:w-[64px] @max-[600px]:shrink-0 @max-[600px]:text-[10.5px]">{kindLabel(h.ref.kind)}</span>
-        <span className="text-[12px] font-semibold text-ink @max-[600px]:shrink-0 @max-[600px]:text-[13px]">{h.code}</span>
-        <span className="truncate text-[11.5px] text-mute @max-[600px]:text-[12px]">{h.text}</span>
+        <span className="w-[58px] text-[9.5px] font-bold tracking-[0.07em] text-brand-ink uppercase phone:w-[64px] phone:shrink-0 phone:text-[10.5px]">{kindLabel(h.ref.kind)}</span>
+        <span className="text-[12px] font-semibold text-ink phone:shrink-0 phone:text-[13px]">{h.code}</span>
+        <span className="truncate text-[11.5px] text-mute phone:text-[12px]">{h.text}</span>
       </button>
     </li>
   ))

@@ -270,11 +270,13 @@ outside React: UI code nudges the goal values (`flyTo`, `zoomBy`, `rotateBy`, `p
   theme is a second set of values under `:root[data-theme='dark']`; `App.tsx` sets the attribute from the
   store. The scene follows through `src/scene/theme.ts`: the models keep their colours and only the lighting
   changes.
-- **Scaling.** The interface is laid out for a 1440 px wide window and scaled to the actual width, between
-  0.6 and 1.5 (`src/hooks/useUiScale.ts`). Below 1340 px of layout width the panels restack through container
-  queries.
-- **Phones.** Below 600 px (`src/app/layout.ts`) the interface is not scaled and has a layout of its own,
-  written as `@max-[600px]:` container-query classes on the same panels plus a few phone-only components:
+- **Scaling.** The interface is laid out for a 1440 px wide window. A wider window scales it up, to 1.5 at
+  most; a narrower one never scales it down (`src/hooks/useUiScale.ts`): below 1340 px the panels restack
+  through container queries instead.
+- **Phones and tablets.** Windows narrower than 760 px, and touch screens narrower than 1024 px (a tablet
+  held upright, a phone on its side), get a layout of their own, unscaled (`src/app/layout.ts`). The root
+  element carries `data-layout="phone"`, and the panels style it with the `phone:` variant (`src/index.css`),
+  plus a few phone-only components:
   `usePhone()` (`src/hooks/usePhone.ts`) picks the compact top bar with its More menu (`MoreMenu.tsx`) and
   the bottom sheet (`PhoneSheet.tsx`), which holds the detail card, the operations lists and the shipment
   tracker in place of their desktop panels. Whether the sheet is open is the store's `sheet` flag; the

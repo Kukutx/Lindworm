@@ -1,7 +1,7 @@
 import { MotionConfig } from 'framer-motion'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { config, has } from './app/config'
-import { isPhoneWidth } from './app/layout'
+import { isPhoneLayout } from './app/layout'
 import { formatView, parseView } from './app/urlState'
 import { CameraControls } from './components/ui/CameraControls'
 import { DetailPanel } from './components/ui/DetailPanel'
@@ -141,7 +141,7 @@ function useViewInUrl() {
     if (view.network) s.goOverview()
     else if (view.site) s.goToSite(view.site)
     // The opening view is set for the desktop; a phone frames the first site its own way.
-    else if (isPhoneWidth(window.innerWidth)) s.goToSite(s.activeSite)
+    else if (isPhoneLayout(window.innerWidth)) s.goToSite(s.activeSite)
     if (view.inside) s.enterSite(view.inside)
     if (view.tour) s.setTour(true)
 
@@ -182,6 +182,11 @@ export default function App() {
     const { selection, inside, focusSelection, settleSheet } = useStore.getState()
     if (selection || inside) focusSelection()
     else settleSheet()
+  }, [phone])
+
+  // The layout chosen, for the `phone:` styles (index.css), before the panels are painted.
+  useLayoutEffect(() => {
+    document.documentElement.dataset.layout = phone ? 'phone' : 'desktop'
   }, [phone])
 
   // World-space pills live inside the canvas layer; hand them the same scale.

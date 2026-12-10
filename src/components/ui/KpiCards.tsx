@@ -48,16 +48,16 @@ function Kpi({ icon, label, value, change, sub, index }: { icon: ReactNode; labe
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5, delay: 0.15 + index * 0.08, ease: [0.22, 1, 0.36, 1] }}
       // On a phone: one of three in a strip, the label over the value, no icon, change or second line.
-      className="card pointer-events-auto flex h-[69px] w-[212px] items-center gap-[11px] px-[12px] @max-[600px]:h-auto @max-[600px]:w-auto @max-[600px]:min-w-0 @max-[600px]:flex-1 @max-[600px]:items-stretch @max-[600px]:!rounded-[14px] @max-[600px]:px-[9px] @max-[600px]:py-[8px]"
+      className="card pointer-events-auto flex h-[69px] w-[212px] items-center gap-[11px] px-[12px] phone:h-auto phone:w-auto phone:min-w-0 phone:flex-1 phone:items-stretch phone:!rounded-[14px] phone:px-[9px] phone:py-[8px]"
     >
-      <span className="grid h-[40px] w-[40px] shrink-0 place-items-center rounded-[11px] bg-brand-50 @max-[600px]:hidden">{icon}</span>
-      <span className="min-w-0 leading-none @max-[600px]:flex @max-[600px]:w-full @max-[600px]:flex-col @max-[600px]:justify-between @max-[600px]:gap-[5px]">
-        <span className="block text-[11.5px] font-medium text-ink-2 @max-[600px]:text-[11px] @max-[600px]:leading-[1.2]">{label}</span>
-        <span className="mt-[5px] flex items-center gap-[8px] @max-[600px]:mt-0">
-          <span className="tnum text-[21px] font-bold tracking-[-0.02em] text-ink @max-[600px]:text-[18px] @max-[600px]:leading-[1.1]">{value}</span>
-          <span className="contents @max-[600px]:hidden">{change}</span>
+      <span className="grid h-[40px] w-[40px] shrink-0 place-items-center rounded-[11px] bg-brand-50 phone:hidden">{icon}</span>
+      <span className="min-w-0 leading-none phone:flex phone:w-full phone:flex-col phone:justify-between phone:gap-[5px]">
+        <span className="block text-[11.5px] font-medium text-ink-2 phone:text-[11px] phone:leading-[1.2]">{label}</span>
+        <span className="mt-[5px] flex items-center gap-[8px] phone:mt-0">
+          <span className="tnum text-[21px] font-bold tracking-[-0.02em] text-ink phone:text-[18px] phone:leading-[1.1]">{value}</span>
+          <span className="contents phone:hidden">{change}</span>
         </span>
-        <span className="tnum mt-[5px] block truncate text-[10.5px] text-mute @max-[600px]:hidden">{sub}</span>
+        <span className="tnum mt-[5px] block truncate text-[10.5px] text-mute phone:hidden">{sub}</span>
       </span>
     </motion.div>
   )
@@ -79,7 +79,7 @@ export function KpiCards() {
   const onTheWay = ids.reduce((a, id) => a + siteStats(id).onTheWay, 0)
 
   return (
-    <div className="absolute top-[77px] left-[31px] z-10 flex gap-[10px] @max-[1339px]:flex-col @max-[1339px]:gap-[8px] @max-[600px]:inset-x-[8px] @max-[600px]:top-[64px] @max-[600px]:flex-row @max-[600px]:gap-[6px]">
+    <div className="absolute top-[77px] left-[31px] z-10 flex gap-[10px] @max-[1339px]:flex-col @max-[1339px]:gap-[8px] phone:inset-x-[8px] phone:top-[64px] phone:flex-row phone:gap-[6px]">
       <Kpi
         index={0}
         icon={<CubeGlyph />}

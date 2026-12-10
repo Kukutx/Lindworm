@@ -96,18 +96,18 @@ export function DockTimeline({ docks, legend = true }: { docks: Dock[]; legend?:
       </div>
       {/* The clock stays in view while the rows, their names too, scroll under it. */}
       <div className="timeline-head sticky top-0 z-[3]" style={{ marginLeft: -LABEL_W, paddingLeft: LABEL_W }}>
-        <div className="relative h-[15px] @max-[600px]:h-[18px]">
+        <div className="relative h-[15px] phone:h-[18px]">
           {ticks.map((m) => (
             // A half hour the "now" label would cover is left out.
             <span
               key={m}
-              className={cx('tnum absolute top-0 ml-[3px] text-[9px] leading-none text-mute @max-[600px]:text-[10.5px]', Math.abs(m - now) < 14 && 'invisible', Math.abs(m - now) < 16 && '@max-[600px]:invisible')}
+              className={cx('tnum absolute top-0 ml-[3px] text-[9px] leading-none text-mute phone:text-[10.5px]', Math.abs(m - now) < 14 && 'invisible', Math.abs(m - now) < 16 && 'phone:invisible')}
               style={{ left: pct(m) }}
             >
               {fmtClock(m)}
             </span>
           ))}
-          <span className="tnum absolute top-0 ml-[-14px] rounded-[4px] bg-brand px-[3px] py-[1.5px] text-[8.5px] leading-none font-bold text-white @max-[600px]:ml-[-17px] @max-[600px]:text-[10.5px]" style={{ left: pct(now) }}>
+          <span className="tnum absolute top-0 ml-[-14px] rounded-[4px] bg-brand px-[3px] py-[1.5px] text-[8.5px] leading-none font-bold text-white phone:ml-[-17px] phone:text-[10.5px]" style={{ left: pct(now) }}>
             {fmtClock(now)}
           </span>
         </div>
@@ -121,14 +121,14 @@ export function DockTimeline({ docks, legend = true }: { docks: Dock[]; legend?:
           <Fragment key={dock.id}>
             {head && (
               <div className="relative" style={{ height: HEAD_H }}>
-                <span className="tnum absolute bottom-0 text-[10px] font-semibold text-mute @max-[600px]:text-[11px]" style={{ left: -LABEL_W }}>
+                <span className="tnum absolute bottom-0 text-[10px] font-semibold text-mute phone:text-[11px]" style={{ left: -LABEL_W }}>
                   {dock.siteId}
                 </span>
               </div>
             )}
-            <div className="relative flex items-center border-b border-line last:border-b-0 @max-[600px]:!h-[36px]" style={{ height: ROW_H }}>
+            <div className="relative flex items-center border-b border-line last:border-b-0 phone:!h-[36px]" style={{ height: ROW_H }}>
               <button
-                className={cx('tnum absolute truncate text-left text-[10.5px] font-bold @max-[600px]:py-[8px] @max-[600px]:text-[11.5px]', on ? 'text-brand-ink' : dock.closed ? 'text-mute line-through' : 'text-ink')}
+                className={cx('tnum absolute truncate text-left text-[10.5px] font-bold phone:py-[8px] phone:text-[11.5px]', on ? 'text-brand-ink' : dock.closed ? 'text-mute line-through' : 'text-ink')}
                 style={{ left: -LABEL_W, width: LABEL_W - 4 }}
                 onClick={() => select({ kind: 'dock', id: dock.id })}
                 title={dock.closed ? t('Closed to new trucks') : dock.label}
@@ -148,7 +148,7 @@ export function DockTimeline({ docks, legend = true }: { docks: Dock[]; legend?:
                       onPointerEnter={() => setHover(b.ref)}
                       onPointerLeave={() => setHover(null)}
                       className={cx(
-                        'timeline-bar @container absolute z-[1] h-[15px] overflow-hidden rounded-[4px] px-[4px] text-left text-[9px] leading-[15px] font-semibold whitespace-nowrap @max-[600px]:h-[24px] @max-[600px]:rounded-[5px] @max-[600px]:text-[10.5px] @max-[600px]:leading-[24px]',
+                        'timeline-bar @container absolute z-[1] h-[15px] overflow-hidden rounded-[4px] px-[4px] text-left text-[9px] leading-[15px] font-semibold whitespace-nowrap phone:h-[24px] phone:rounded-[5px] phone:text-[10.5px] phone:leading-[24px]',
                         b.kind === 'past' && 'timeline-bar--past',
                         b.kind === 'booked' && 'timeline-bar--booked',
                         chosen && 'ring-2 ring-brand ring-offset-1 ring-offset-card',

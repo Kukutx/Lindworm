@@ -15,7 +15,7 @@ export function Toasts() {
   const toasts = useStore((s) => s.toasts)
   const dismiss = useStore((s) => s.dismissToast)
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-[76px] z-40 flex flex-col items-center gap-[7px] @max-[600px]:top-[64px] @max-[600px]:px-[8px]" role="status" aria-live="polite">
+    <div className="pointer-events-none absolute inset-x-0 top-[76px] z-40 flex flex-col items-center gap-[7px] phone:top-[64px] phone:px-[8px]" role="status" aria-live="polite">
       <AnimatePresence initial={false}>
         {toasts.map((toast) => {
           const { color, Icon } = TONE[toast.tone]
@@ -27,11 +27,11 @@ export function Toasts() {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -6, scale: 0.97 }}
               transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-              className="card pointer-events-auto flex h-[36px] max-w-[440px] items-center gap-[9px] !rounded-[12px] pr-[6px] pl-[11px] shadow-pop @max-[600px]:h-[44px] @max-[600px]:max-w-full @max-[600px]:pr-[2px]"
+              className="card pointer-events-auto flex h-[36px] max-w-[440px] items-center gap-[9px] !rounded-[12px] pr-[6px] pl-[11px] shadow-pop phone:h-[44px] phone:max-w-full phone:pr-[2px]"
             >
               <Icon size={15} strokeWidth={2.3} style={{ color }} className="shrink-0" />
-              <span className="truncate text-[12px] font-medium text-ink @max-[600px]:text-[12.5px]">{toast.text}</span>
-              <button className="grid h-[22px] w-[22px] shrink-0 place-items-center rounded-md text-mute hover:bg-tile hover:text-ink @max-[600px]:h-[40px] @max-[600px]:w-[40px] @max-[600px]:rounded-[10px]" onClick={() => dismiss(toast.id)} aria-label={t('Dismiss')}>
+              <span className="truncate text-[12px] font-medium text-ink phone:text-[12.5px]">{toast.text}</span>
+              <button className="grid h-[22px] w-[22px] shrink-0 place-items-center rounded-md text-mute hover:bg-tile hover:text-ink phone:h-[40px] phone:w-[40px] phone:rounded-[10px]" onClick={() => dismiss(toast.id)} aria-label={t('Dismiss')}>
                 <X size={12} strokeWidth={2.4} />
               </button>
             </motion.div>

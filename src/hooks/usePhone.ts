@@ -11,5 +11,5 @@ const subscribe = (changed: () => void) => {
 
 const snapshot = () => query()?.matches ?? false
 
-/** Whether the window is phone-sized (see app/layout.ts); follows rotation and resizing. */
+/** Whether the window gets the phone layout (see app/layout.ts); follows rotation and resizing. */
 export const usePhone = () => useSyncExternalStore(subscribe, snapshot, snapshot)

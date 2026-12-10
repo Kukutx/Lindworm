@@ -386,8 +386,9 @@ reference backend. What it is not, yet:
   (`SECONDS_PER_SIM_MINUTE` in `src/sim/world.ts`).
 - There is no history replay and no authentication or roles. The user shown in the top bar is a label from
   the configuration, and read-only mode is a setting of the view, not a permission.
-- The phone layout has been checked in a desktop browser's phone emulation (390 and 312 px wide), not yet
-  on a real phone; the browser's own bars and the on-screen keyboard are untested there.
+- The phone layout has been checked in a desktop browser's phone and tablet emulation (312 to 1023 px
+  wide, upright and on its side), not yet on a real phone or tablet; the browser's own bars and the
+  on-screen keyboard are untested there.
 - There is exactly one world per page, so one view per iframe. Two views on one host page are two iframes.
 - The MCP server is covered by unit tests and has been driven over stdio against the reference backend. It
   has not yet been tried inside Claude Desktop, Claude Code or Codex.

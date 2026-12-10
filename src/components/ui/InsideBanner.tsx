@@ -23,10 +23,10 @@ export function InsideBanner() {
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-      className="card pointer-events-auto absolute bottom-[157px] left-[31px] z-10 flex h-[38px] items-center gap-[9px] !rounded-[12px] pr-[13px] pl-[5px] @max-[1339px]:hidden @max-[600px]:flex @max-[600px]:h-[52px] @max-[600px]:max-w-[calc(100%-72px)] @max-[600px]:!rounded-[14px] @max-[600px]:pl-[4px] @max-[600px]:transition-[bottom] @max-[600px]:duration-300"
+      className="card pointer-events-auto absolute bottom-[157px] left-[31px] z-10 flex h-[38px] items-center gap-[9px] !rounded-[12px] pr-[13px] pl-[5px] @max-[1339px]:hidden phone:flex phone:h-[52px] phone:max-w-[calc(100%-72px)] phone:!rounded-[14px] phone:pl-[4px] phone:transition-[bottom] phone:duration-300"
       style={phone ? { left: 8, bottom: sheet ? `calc(${PHONE_SHEET * 100}% + 10px)` : PHONE_PEEK + 10 } : undefined}
     >
-      <button className="flex h-[28px] shrink-0 items-center gap-[6px] rounded-[8px] bg-brand px-[10px] text-[11.5px] font-semibold text-white transition-colors hover:bg-brand-600 @max-[600px]:h-[44px] @max-[600px]:rounded-[11px] @max-[600px]:px-[12px] @max-[600px]:text-[12.5px]" onClick={exit}>
+      <button className="flex h-[28px] shrink-0 items-center gap-[6px] rounded-[8px] bg-brand px-[10px] text-[11.5px] font-semibold text-white transition-colors hover:bg-brand-600 phone:h-[44px] phone:rounded-[11px] phone:px-[12px] phone:text-[12.5px]" onClick={exit}>
         <ArrowLeft size={13} strokeWidth={2.5} />
         {t('Back to the yard')}
       </button>

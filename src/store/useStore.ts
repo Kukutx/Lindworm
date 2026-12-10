@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { has, type Theme } from '../app/config'
-import { isPhoneWidth } from '../app/layout'
+import { isPhoneLayout } from '../app/layout'
 import { getLang, isLang, setLang as applyLang, type Lang } from '../i18n'
 import { SITES, SITE_ORDER, hasSite } from '../data/sites'
 import { HOME_AZIMUTH, INDOOR, cam, flyTo, liftAt, overviewFrame, panelShift, sheetLift, siteFrame } from '../scene/camera'
@@ -113,7 +113,7 @@ function initialTheme(): Theme {
 
 let toastId = 0
 
-const onPhone = () => isPhoneWidth(window.innerWidth)
+const onPhone = () => isPhoneLayout(window.innerWidth)
 
 /**
  * On a phone, the lift above the open sheet that the camera's goal holds (`sheetLift()`

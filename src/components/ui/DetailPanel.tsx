@@ -9,7 +9,8 @@ export function DetailPanel() {
   const card = useRef<HTMLDivElement>(null)
   useCardFocus(card)
   return (
-    <div className="absolute top-[79px] right-[26px] z-10">
+    // Above the operations panel on a short window (`--ops-room`, set by it), scrolling within.
+    <div className="absolute top-[79px] right-[26px] bottom-(--ops-room,auto) z-10 flex flex-col">
       <AnimatePresence mode="popLayout" initial>
         <motion.div
           ref={card}
@@ -19,7 +20,7 @@ export function DetailPanel() {
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, scale: 0.985, transition: { duration: 0.12 } }}
           transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
-          className="card pointer-events-auto w-[337px] px-[14px] pt-[13px] pb-[10px]"
+          className="card thin-scroll pointer-events-auto max-h-full w-[337px] overflow-y-auto overscroll-contain px-[14px] pt-[13px] pb-[10px]"
         >
           {body}
         </motion.div>

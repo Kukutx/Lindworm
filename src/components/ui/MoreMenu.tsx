@@ -24,7 +24,8 @@ function Line({ label, children }: { label: string; children: ReactNode }) {
  * room for. Who is signed in, the clock and its speed, theme, language, and the
  * tour, which the phone's camera controls leave out.
  */
-export function MoreMenu() {
+/** `desk`: in a narrow desktop window's top bar, sized as its other buttons. */
+export function MoreMenu({ desk = false }: { desk?: boolean }) {
   useLang()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
@@ -71,14 +72,14 @@ export function MoreMenu() {
     >
       <button
         ref={trigger}
-        className={cx('grid h-[44px] w-[44px] place-items-center rounded-[12px] text-ink-2 hover:bg-tile', open && 'bg-tile')}
+        className={cx('grid place-items-center text-ink-2 hover:bg-tile', desk ? 'h-8 w-8 rounded-lg' : 'h-[44px] w-[44px] rounded-[12px]', open && 'bg-tile')}
         aria-label={t('More')}
         title={t('More')}
         aria-expanded={open}
         aria-controls="more-menu"
         onClick={() => setOpen((o) => !o)}
       >
-        <Ellipsis size={20} strokeWidth={2} />
+        <Ellipsis size={desk ? 18 : 20} strokeWidth={2} />
       </button>
       <AnimatePresence>
         {open && (
