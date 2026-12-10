@@ -192,8 +192,8 @@ export function overviewFrame(sites: readonly { origin: readonly number[]; label
   const sizes = names.map((_, i) => plates?.[i] ?? (phone ? PLATE.pill : PLATE.card))
   // Each plate centred over its anchor and lifted clear of those below it (declutter, as Overlays does): where
   // each stands at a zoom and with the middle of the view at `mid` (across and down the screen, in metres), from
-  // its top as lifted down to its anchor on a desktop, and on a phone the pill alone (its tail and anchor may
-  // run under the sheet).
+  // its top as lifted down to its anchor on a desktop; on a phone down to the pill's foot unlifted, so a lifted
+  // pill's line to its site is kept clear too, but not its tail and anchor (they may run under the sheet).
   const place = (px: number, mid: { across: number; down: number }, wide = (i: number) => sizes[i].w) => {
     // The lens's distance from the middle, as the rig sets it, and the middle's own nearness.
     const distance = h / (2 * px * Math.tan((FOV * Math.PI) / 360))
