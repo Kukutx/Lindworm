@@ -533,7 +533,7 @@ operation tools are the same `OPERATION_TOOLS` the view offers. `npm run build:m
 Tests are Vitest suites in a Node environment (`vitest.config.ts`, which includes `src/**/*.test.ts`,
 `server/**/*.test.ts` and `sdk/**/*.test.ts`); the logic under test has no DOM in it, and the few tests that
 need a `window` stub one. The simulation modules are singletons, so tests that need a clean world reset the
-module registry and import them afresh. There are 50 test files with 427 tests:
+module registry and import them afresh. There are 50 test files with 428 tests:
 
 | File | Covers |
 | --- | --- |
