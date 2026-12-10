@@ -31,31 +31,44 @@ export function MoreMenu() {
   const trigger = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLDivElement>(null)
 
+  // Closed from inside, the focus goes back to its button rather than to the page.
+  const close = () => {
+    const back = !!ref.current?.contains(document.activeElement)
+    setOpen(false)
+    if (back) trigger.current?.focus()
+  }
+
   useEffect(() => {
     if (!open) return
     // Open, Tab goes through the menu first; Esc puts the focus back on its button.
     panel.current?.focus()
-    const close = (e: PointerEvent) => {
+    const outside = (e: PointerEvent) => {
       if (!ref.current?.contains(e.target as Node)) setOpen(false)
     }
     // Esc closes the menu first, rather than also clearing the selection behind it.
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
       e.stopPropagation()
-      setOpen(false)
-      trigger.current?.focus()
+      close()
     }
-    window.addEventListener('pointerdown', close)
+    window.addEventListener('pointerdown', outside)
     window.addEventListener('keydown', key, true)
     return () => {
-      window.removeEventListener('pointerdown', close)
+      window.removeEventListener('pointerdown', outside)
       window.removeEventListener('keydown', key, true)
     }
   }, [open])
 
   return (
     // The menu is placed against the top bar, not this button.
-    <div ref={ref} className="shrink-0">
+    <div
+      ref={ref}
+      className="shrink-0"
+      // Tabbing on past its last item closes it, as Esc would; it is not left open behind the focus.
+      onBlur={(e) => {
+        if (open && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false)
+      }}
+    >
       <button
         ref={trigger}
         className={cx('grid h-[44px] w-[44px] place-items-center rounded-[12px] text-ink-2 hover:bg-tile', open && 'bg-tile')}
@@ -81,7 +94,7 @@ export function MoreMenu() {
             transition={{ duration: 0.16, ease: 'easeOut' }}
             className="pop absolute top-[calc(100%+6px)] right-[8px] outline-none w-[min(320px,calc(100%_-_16px))] origin-top-right rounded-[16px] p-[4px] shadow-pop"
           >
-            <MenuItems onDone={() => setOpen(false)} />
+            <MenuItems onDone={close} />
           </motion.div>
         )}
       </AnimatePresence>

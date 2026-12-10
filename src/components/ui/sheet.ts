@@ -8,12 +8,15 @@ export interface SheetState {
 /**
  * A selection opens the sheet on its details; clearing it puts the sheet back
  * the way it was, so a truck picked from the open list returns to the list,
- * and one tapped in the scene leaves the scene clear again.
+ * and one tapped in the scene leaves the scene clear again. Collapsed by hand
+ * meanwhile, it stays collapsed.
  */
 export function followSelection(state: SheetState, selected: boolean): SheetState {
-  if (selected) return { open: true, back: state.back ?? state.open }
+  // A pick that finds the sheet collapsed by hand goes back to it collapsed.
+  if (selected) return { open: true, back: state.open ? (state.back ?? true) : false }
   if (state.back === null) return state
-  return { open: state.back, back: null }
+  // Back to the list it came from, unless the reader collapsed the sheet to look at the scene.
+  return { open: state.open && state.back, back: null }
 }
 
 /** Shorter than this (px) a drag on the sheet's head is a tap, not a swipe. */
@@ -27,11 +30,12 @@ export function swipeTo(dy: number): boolean | null {
 
 /**
  * Further than this (px), a drag down on the open sheet's content that began
- * with it scrolled to the top collapses the sheet: there is nothing above to scroll to.
+ * with it scrolled to the top collapses the sheet: there is nothing above to
+ * scroll to. Mostly sideways (`dx`), it was a swipe along something else.
  */
 export const PULL = 48
 
-export const pulledClosed = (dy: number) => dy > PULL
+export const pulledClosed = (dy: number, dx = 0) => dy > PULL && dy > Math.abs(dx)
 
 /** A tab of the sheet tapped: another one switches to it and opens; the current one opens or collapses. */
 export function tapTab(open: boolean, current: boolean): boolean {

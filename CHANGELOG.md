@@ -11,6 +11,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - A "Keyboard shortcuts" button at the foot of the camera controls opens the list that `?` opens; it shows
   where there is a mouse or trackpad.
+
+### Fixed
+
+- The dock timeline: a bar shows its truck's number, not a cut-off id (the full id is in its tooltip and
+  read out by screen readers); a key says what solid, hatched and faded bars mean; a truck that has left opens
+  itself while it is still about, not the bay's current truck; and the clock's label no longer covers the
+  half hour beside it.
+- The dock timeline keeps its clock in view while its rows scroll (a site with many bays, the network), a
+  half hour the "now" label would cover is left out on every screen, and a truck's id that does not fit ends
+  in "…" instead of being cut mid-letter; a bar too short for a few letters shows none.
+- A search result chosen with the keyboard moves the focus to the card that opens, instead of dropping it on
+  the page; one chosen with the mouse leaves focus as before.
+
+## [0.1.2] - 2026-12-10
+
+### Added
+
 - A layout for phones (windows narrower than 600 px), which are no longer shown a shrunken desktop. The top
   bar keeps the logo, the site picker, search, notifications and a "More" menu holding the clock with pause
   and speed, the theme, the language, the tour and who is signed in. The KPIs are one row of three cards,
@@ -18,10 +35,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   tracker share a bottom sheet: collapsed it shows its tabs, a tap or a swipe opens it, and a selection
   opens it on its details while the camera keeps the selection in view above it. Each site opens framed on
   its building and the trucks at its bays, and the network view fills the screen with the sites' names clear
-  of each other, their figures in the sheet. Stepping into or out of a building collapses the sheet, and
-  something picked inside moves the hall up above it; a pull down from the top of the sheet's content
-  collapses it, and tabs cut off at the edge fade out. With a keyboard, Esc closes the search and the More
-  menu back to their buttons, and tabbing into the collapsed sheet opens it.
+  of each other, their figures in the sheet. Opening the sheet moves the view up so that what was in view
+  stays above it, and collapsing it moves the view back. Stepping into or out of a building collapses the
+  sheet, and a bay or forklift picked inside is brought into view above it; a pull down from the top of the
+  sheet's content collapses it, and tabs cut off at the edge fade out. With a keyboard, Esc closes the
+  search and the More menu back to their buttons, tabbing out of the More menu closes it, and tabbing into
+  the collapsed sheet opens it.
 
 ### Changed
 
@@ -31,10 +50,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
-- The dock timeline: a bar shows its truck's number, not a cut-off id (the full id is in its tooltip and
-  read out by screen readers); a key says what solid, hatched and faded bars mean; a truck that has left opens
-  itself while it is still about, not the bay's current truck; and the clock's label no longer covers the
-  half hour beside it.
 - A truck reversing into its bay is counted on site, not also on its way: the KPI card's second line now
   reads "N on the way" (on the road or at the gate), and "inbound" counts the same trucks everywhere: the
   site picker, the overview's site list, the site labels in the scene and the site and network cards, whose
@@ -76,11 +91,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   says "nothing was changed", which a slow backend could make untrue: it says "The backend did not confirm
   this — if nothing changes, try again". Sending it again does no harm: a command for the state that already
   holds changes nothing, and a truck already sent off is not sent off twice.
-- The dock timeline keeps its clock in view while its rows scroll (a site with many bays, the network), a
-  half hour the "now" label would cover is left out on every screen, and a truck's id that does not fit ends
-  in "…" instead of being cut mid-letter; a bar too short for a few letters shows none.
-- A search result chosen with the keyboard moves the focus to the card that opens, instead of dropping it on
-  the page; one chosen with the mouse leaves focus as before.
 
 ## [0.1.1] - 2026-12-09
 

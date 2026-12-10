@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PHONE_PEEK, PHONE_TOP, phoneLift } from '../app/layout'
-import { ELEVATION, cam, frameScale, panBy, panelShift } from './camera'
+import { ELEVATION, cam, frameScale, holdInHall, liftAt, panBy, panelShift, sheetLift, siteInView } from './camera'
 
 describe('centring a selection where the panels leave room', () => {
   afterEach(() => vi.unstubAllGlobals())
@@ -34,6 +34,97 @@ describe('centring a selection where the panels leave room', () => {
     panBy(0, -phoneLift(844))
     expect(cam.gx).toBeCloseTo(dx)
     expect(cam.gz).toBeCloseTo(dz)
+  })
+})
+
+describe('the view inside a hall', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    cam.bounds = null
+  })
+  const hall = { x0: -20, x1: 20, z0: -6015, z1: -5973, zoomMin: 10 }
+
+  it('on a phone keeps a pick at the front wall above the open sheet, and holds the plain view in the hall', () => {
+    vi.stubGlobal('window', { innerWidth: 390, innerHeight: 844 })
+    cam.az = cam.gaz = 0.7
+    cam.gzoom = 20
+    cam.bounds = { ...hall }
+    // A bay on the front wall, lifted above the sheet: the lift reaches past the hall's edge and is kept.
+    const [dx, dz] = panelShift(20, true)
+    expect(-5975 + dz).toBeGreaterThan(hall.z1)
+    cam.gx = 4 + dx
+    cam.gz = -5975 + dz
+    holdInHall(sheetLift())
+    expect(cam.gx).toBeCloseTo(4 + dx)
+    expect(cam.gz).toBeCloseTo(-5975 + dz)
+    // What is seen above the sheet is still held over the hall.
+    cam.gz = -5900 + dz
+    holdInHall(sheetLift())
+    expect(cam.gz).toBeCloseTo(hall.z1 + dz)
+    // With no lift held, the view is held as before.
+    cam.gz = -5975 + dz
+    holdInHall(0)
+    expect(cam.gz).toBeCloseTo(hall.z1)
+    cam.gzoom = 2
+    holdInHall(0)
+    expect(cam.gzoom).toBe(hall.zoomMin)
+  })
+
+  it('on a desktop holds the view in the hall as before: nothing is lifted there', () => {
+    vi.stubGlobal('window', { innerWidth: 1440, innerHeight: 900 })
+    cam.gaz = 0.7
+    cam.gzoom = 20
+    cam.bounds = { ...hall }
+    cam.gx = 30
+    cam.gz = -5900
+    expect(sheetLift()).toBe(0)
+    holdInHall(sheetLift())
+    expect(cam.gx).toBe(hall.x1)
+    expect(cam.gz).toBe(hall.z1)
+  })
+})
+
+describe('which site is in view', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it("on a phone with the sheet open over a site's home view, is that site", async () => {
+    vi.stubGlobal('window', { innerWidth: 390, innerHeight: 844 })
+    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const { siteFrame } = await import('./camera')
+    const { world } = await import('../sim/world')
+    for (const id of SITE_ORDER) {
+      const home = siteFrame(SITES[id], world.docks.filter((d) => d.siteId === id))
+      // Its home view, and a pick there at the zoom a pick moves in to.
+      for (const zoom of [home.zoom, 19]) {
+        cam.az = cam.gaz = home.az
+        cam.zoom = cam.gzoom = zoom
+        const [dx, dz] = liftAt(sheetLift(), zoom)
+        cam.x = home.x + dx
+        cam.z = home.z + dz
+        expect(siteInView(sheetLift()), `${id} at ${zoom.toFixed(1)}`).toBe(id)
+      }
+    }
+  })
+
+  it('is measured as the camera stands mid-turn, not where it is turning to', async () => {
+    vi.stubGlobal('window', { innerWidth: 390, innerHeight: 844 })
+    const { SITES } = await import('../data/sites')
+    const [ox, oz] = SITES['WH-02'].origin
+    cam.zoom = cam.gzoom = 12
+    // A key turned the goal a quarter; the camera has not followed yet.
+    cam.az = 0.9
+    cam.gaz = 0.9 + Math.PI / 2
+    const [dx, dz] = liftAt(sheetLift(), 12, cam.az)
+    cam.x = ox + dx
+    cam.z = oz + dz
+    expect(siteInView(sheetLift())).toBe('WH-02')
+  })
+
+  it('is none far from every site', () => {
+    vi.stubGlobal('window', { innerWidth: 1440, innerHeight: 900 })
+    cam.x = 5000
+    cam.z = 5000
+    expect(siteInView(0)).toBeNull()
   })
 })
 
@@ -94,6 +185,19 @@ describe('home and network views on a phone', () => {
     }
     // Their middle mid-strip, a little low for the names above them; not mid-screen, half behind the top panels.
     expect((Math.min(...ys) + Math.max(...ys)) / 2).toBeCloseTo((PHONE_TOP + h - PHONE_PEEK) / 2 + 20, 3)
+  })
+
+  it('stays a network view however few sites there are, within the zoom the rig allows', async () => {
+    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const { OVERVIEW_LEAVE, ZOOM_MIN, overviewFrame } = await import('./camera')
+    for (const [w, h] of [[390, 844], [599, 900], [560, 320]]) {
+      vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
+      for (const ids of [[SITE_ORDER[0]], [SITE_ORDER[1], SITE_ORDER[4]], SITE_ORDER]) {
+        const { zoom } = overviewFrame(ids.map((id) => SITES[id]))
+        expect(zoom).toBeLessThan(OVERVIEW_LEAVE)
+        expect(zoom).toBeGreaterThanOrEqual(ZOOM_MIN - 1e-9)
+      }
+    }
   })
 
   it('keeps the desktop views as they were set', async () => {

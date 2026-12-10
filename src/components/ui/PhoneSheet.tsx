@@ -38,16 +38,20 @@ export function PhoneSheet() {
   const swiped = useRef(false)
   const card = useRef<HTMLDivElement>(null)
   useCardFocus(card)
-  const pull = useRef<number | null>(null)
+  const pull = useRef<{ x: number; y: number } | null>(null)
 
-  // Tabs cut off at the right edge fade out there, so the strip reads as one that scrolls.
+  // Tabs cut off at an edge fade out there, so the strip reads as one that scrolls.
   const tablist = useRef<HTMLDivElement>(null)
-  const [more, setMore] = useState(false)
+  const [fade, setFade] = useState({ left: false, right: false })
   const measure = useCallback(() => {
     const el = tablist.current
-    setMore(!!el && el.scrollLeft + el.clientWidth < el.scrollWidth - 1)
+    const left = !!el && el.scrollLeft > 1
+    const right = !!el && el.scrollLeft + el.clientWidth < el.scrollWidth - 1
+    setFade((f) => (f.left === left && f.right === right ? f : { left, right }))
   }, [])
-  useLayoutEffect(measure)
+  // Measured again when the tabs' words or counts change, not on every tick.
+  const words = [overview, ...(has('operations') ? ops.tabs.map((x) => `${x.label}${x.count}`) : [])].join('|')
+  useLayoutEffect(measure, [measure, words, detail.selected])
   useEffect(() => {
     window.addEventListener('resize', measure)
     return () => window.removeEventListener('resize', measure)
@@ -68,7 +72,8 @@ export function PhoneSheet() {
   useEffect(() => {
     if (entered.current === inside) return
     entered.current = inside
-    useStore.getState().setSheet(false)
+    // Unless the same step picked something at another site, whose details open instead.
+    if (!useStore.getState().selection) useStore.getState().setSheet(false)
   }, [inside])
 
   // Whatever it shows next starts at the top.
@@ -150,7 +155,8 @@ export function PhoneSheet() {
             ref={tablist}
             role="tablist"
             onScroll={measure}
-            className={cx('no-scrollbar flex touch-pan-x overflow-x-auto px-[6px]', more && '[mask-image:linear-gradient(to_left,transparent,#000_36px)]')}
+            className="no-scrollbar flex touch-pan-x overflow-x-auto px-[6px]"
+            style={{ maskImage: fade.left || fade.right ? `linear-gradient(to right, ${fade.left ? 'transparent, #000 36px' : '#000'}, ${fade.right ? '#000 calc(100% - 36px), transparent' : '#000'})` : undefined }}
           >
             {tabs.map((item) => {
               const on = item.key === current
@@ -187,12 +193,13 @@ export function PhoneSheet() {
         }}
         // Pulled down from the top of what it shows, the open sheet collapses.
         onTouchStart={(e) => {
-          pull.current = open && e.currentTarget.scrollTop <= 0 ? e.touches[0].clientY : null
+          pull.current = open && e.currentTarget.scrollTop <= 0 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null
         }}
         onTouchEnd={(e) => {
           const from = pull.current
           pull.current = null
-          if (from !== null && e.currentTarget.scrollTop <= 0 && pulledClosed(e.changedTouches[0].clientY - from)) setSheet(false)
+          const to = e.changedTouches[0]
+          if (from && e.currentTarget.scrollTop <= 0 && pulledClosed(to.clientY - from.y, to.clientX - from.x)) setSheet(false)
         }}
         className={cx(
           'thin-scroll min-h-0 flex-1 overscroll-contain px-[14px] pb-[18px]',

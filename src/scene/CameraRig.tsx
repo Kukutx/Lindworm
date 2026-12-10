@@ -1,11 +1,10 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { SITES, SITE_ORDER } from '../data/sites'
 import { poseOf, type Pose } from '../sim/view'
 import { reducedMotion } from '../app/motion'
-import { useStore } from '../store/useStore'
-import { ELEVATION, FOV, ZOOM_MAX, ZOOM_MIN, cam, frameScale, panBy, panelShift, zoomBy } from './camera'
+import { heldLift, useStore } from '../store/useStore'
+import { ELEVATION, FOV, OVERVIEW_LEAVE, ZOOM_MAX, ZOOM_MIN, cam, frameScale, holdInHall, panBy, panelShift, siteInView, zoomBy } from './camera'
 import { registerCanvas, syncCursor } from './interaction'
 import { TIERS } from './quality'
 import { LOOKS } from './theme'
@@ -160,17 +159,12 @@ export function CameraRig() {
     cam.scale = frameScale(size.width, size.height)
 
     if (cam.follow && poseOf(cam.follow, pose)) {
-      const [dx, dz] = panelShift()
+      // On a phone, raised above the sheet only while it is open.
+      const [dx, dz] = panelShift(undefined, useStore.getState().sheet)
       cam.gx = pose.x + dx
       cam.gz = pose.z + dz
     }
-    // Indoors the view stays over the hall.
-    const b = cam.bounds
-    if (b) {
-      cam.gx = Math.max(b.x0, Math.min(b.x1, cam.gx))
-      cam.gz = Math.max(b.z0, Math.min(b.z1, cam.gz))
-      cam.gzoom = Math.max(b.zoomMin, cam.gzoom)
-    }
+    holdInHall(heldLift())
     // With reduced motion the camera cuts to where it is going instead of gliding there.
     const cut = reducedMotion()
     const k = cut ? 1 : 1 - Math.exp(-dt * 4.2)
@@ -260,20 +254,11 @@ export function CameraRig() {
       if (cam.bounds) return
       if (!cam.dragging && Math.abs(cam.gx - cam.x) + Math.abs(cam.gz - cam.z) > 6) return
       if (st.overview) {
-        if (cam.zoom > 7.5) useStore.setState({ overview: false })
+        if (cam.zoom > OVERVIEW_LEAVE) useStore.setState({ overview: false })
         return
       }
-      let best = st.activeSite
-      let bestD = Infinity
-      for (const id of SITE_ORDER) {
-        const s = SITES[id]
-        const d = Math.hypot(s.origin[0] - cam.x, (s.origin[1] - cam.z) * 1.1)
-        if (d < bestD) {
-          bestD = d
-          best = id
-        }
-      }
-      if (bestD < 58) st.setActiveSite(best)
+      const site = siteInView(heldLift())
+      if (site) st.setActiveSite(site)
     }
   })
 

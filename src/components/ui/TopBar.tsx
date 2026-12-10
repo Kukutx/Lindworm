@@ -196,8 +196,8 @@ function SiteSelector({ phone = false }: { phone?: boolean }) {
   const ring = open ? 'border-brand/50 shadow-[0_0_0_3px_rgb(47_92_234/0.12)]' : 'border-line-2'
   const current = (
     <>
-      {/* On the narrowest phones the site's name has the room; its code is in the list. */}
-      <SiteChip id={overview ? 'ALL' : active} className={phone ? '@max-[360px]:hidden' : undefined} />
+      {/* On narrow phones (360 px is common) the site's name has the room; its code is in the list. */}
+      <SiteChip id={overview ? 'ALL' : active} className={phone ? '@max-[380px]:hidden' : undefined} />
       <span className="min-w-0 flex-1 leading-tight">
         <span className="block truncate text-[12.5px] font-semibold text-ink">{overview ? t('Network overview') : stats.site.name}</span>
         <span className="tnum block truncate text-[10.5px] text-mute">
@@ -323,6 +323,7 @@ function GlobalSearch({ phone = false, onClose }: { phone?: boolean; onClose?: (
   const [focus, setFocus] = useState(false)
   const [cursor, setCursor] = useState(0)
   const input = useRef<HTMLInputElement>(null)
+  const wrap = useRef<HTMLDivElement>(null)
   const select = useStore((s) => s.select)
   // Not memoised: the results are worded in the current language and the world keeps moving.
   const hits = searchWorld(q)
@@ -349,7 +350,24 @@ function GlobalSearch({ phone = false, onClose }: { phone?: boolean; onClose?: (
 
   return (
     // On a phone the results are placed against the bar, not this field.
-    <div className={phone ? 'min-w-0 flex-1' : 'relative min-w-[150px] max-w-[405px] flex-1'}>
+    <div
+      ref={wrap}
+      className={phone ? 'min-w-0 flex-1' : 'relative min-w-[150px] max-w-[405px] flex-1'}
+      // The field and its results are one place: focus moving between them keeps the results open.
+      onFocus={() => setFocus(true)}
+      onBlur={(e) => {
+        const next = e.relatedTarget
+        if (next && e.currentTarget.contains(next)) return
+        // On a phone, leaving the search is done with it: a tap on the scene closes it; moving on
+        // to the bar's own Close button does not.
+        const inBar = !!next && !!e.currentTarget.closest('header')?.contains(next)
+        setTimeout(() => {
+          if (wrap.current?.contains(document.activeElement)) return
+          setFocus(false)
+          if (phone && !inBar) onClose?.(false)
+        }, 120)
+      }}
+    >
       <label className={cx('flex w-full items-center gap-[10px] border bg-card pr-[9px] pl-[14px] transition-shadow', phone ? 'h-[44px] rounded-[12px]' : 'h-[38px] rounded-[11px]', focus ? 'border-brand/50 shadow-[0_0_0_3px_rgb(47_92_234/0.12)]' : 'border-line-2')}>
         <Search size={15} strokeWidth={2.2} className="shrink-0 text-ink-2" />
         <input
@@ -358,16 +376,6 @@ function GlobalSearch({ phone = false, onClose }: { phone?: boolean; onClose?: (
           onChange={(e) => {
             setQ(e.target.value)
             setCursor(0)
-          }}
-          onFocus={() => setFocus(true)}
-          // On a phone, leaving the field is done with it: a tap on the scene closes it. Moving
-          // on to the bar's own Close button or the results is not.
-          onBlur={(e) => {
-            const staying = !!e.relatedTarget && !!e.currentTarget.closest('header')?.contains(e.relatedTarget)
-            setTimeout(() => {
-              setFocus(false)
-              if (phone && !staying) onClose?.(false)
-            }, 120)
           }}
           autoFocus={phone}
           onKeyDown={(e) => {
@@ -423,6 +431,10 @@ export function SearchResults({ q, hits, cursor, onChoose, onCursor }: { q: stri
         onPointerDown={(e) => {
           e.preventDefault()
           onChoose(h)
+        }}
+        // Reached with Tab, Enter or Space opens it too (a pointer's click was handled on the way down).
+        onClick={(e) => {
+          if (e.detail === 0) onChoose(h)
         }}
         onPointerEnter={() => onCursor(i)}
       >

@@ -1,5 +1,6 @@
 import { PHONE_PEEK, PHONE_TOP, isPhoneWidth, phoneLift, uiScale } from '../app/layout'
-import type { EntityRef } from '../types'
+import { SITES, SITE_ORDER, TRUCK } from '../data/sites'
+import type { EntityRef, SiteId } from '../types'
 
 /** Isometric rig constants. Elevation is fixed so the scene can never flip. */
 export const ELEVATION = (33 * Math.PI) / 180
@@ -8,6 +9,8 @@ export const HOME_AZIMUTH = (52 * Math.PI) / 180
 export const FOV = 15
 export const ZOOM_MIN = 1.5
 export const ZOOM_MAX = 70
+/** Zoomed in past this, the network view gives way to the site nearest the middle (see CameraRig). */
+export const OVERVIEW_LEAVE = 7.5
 export const OVERVIEW = { x: 0, z: 84, zoom: 4.3 }
 /**
  * Where a building's interior is drawn: its own patch of ground, far from the
@@ -40,7 +43,7 @@ function fitPhone(points: readonly (readonly number[])[], az: number, room: { ac
   const down = points.map(([x, z, y]) => (x * sin + z * cos) * Math.sin(ELEVATION) - y * Math.cos(ELEVATION))
   const span = (v: number[]) => Math.max(1, Math.max(...v) - Math.min(...v))
   const mid = (v: number[]) => (Math.max(...v) + Math.min(...v)) / 2
-  const px = Math.max(0.3, Math.min((w - room.across) / span(across), (h - PHONE_TOP - PHONE_PEEK - room.up) / span(down), most))
+  const px = Math.max(ZOOM_MIN * frameScale(w, h), Math.min((w - room.across) / span(across), (h - PHONE_TOP - PHONE_PEEK - room.up) / span(down), most))
   const below = (PHONE_TOP + h - PHONE_PEEK) / 2 + low - h / 2
   const a = mid(across)
   const t = (mid(down) - below / px) / Math.sin(ELEVATION)
@@ -56,8 +59,8 @@ function fitPhone(points: readonly (readonly number[])[], az: number, room: { ac
 export function overviewFrame(sites: readonly { origin: readonly number[]; labelAt: readonly number[] }[]) {
   if (!isPhoneWidth(window.innerWidth) || !sites.length) return { x: OVERVIEW.x, z: OVERVIEW.z, zoom: overviewZoom(), az: HOME_AZIMUTH }
   const names = sites.map((s) => [s.origin[0] + s.labelAt[0], s.origin[1] + s.labelAt[2], s.labelAt[1]])
-  // A single site is not zoomed in on as if it were the network.
-  return fitPhone(names, HOME_AZIMUTH, { across: 200, up: 80 }, 20, window.innerWidth / 120)
+  // One or two sites are not zoomed in on so far that the view stops being the network's.
+  return fitPhone(names, HOME_AZIMUTH, { across: 200, up: 80 }, 20, 0.9 * OVERVIEW_LEAVE * frameScale(window.innerWidth, window.innerHeight))
 }
 
 interface Framed {
@@ -68,8 +71,6 @@ interface Framed {
   bounds: { c: readonly number[]; s: readonly number[] }
 }
 
-/** Half a parked truck's length and its height, in metres, for framing its bay. */
-const TRUCK = { half: 7.5, high: 4 }
 
 /**
  * A site's home view. The desktop's is set by hand, leaving room for its side
@@ -84,7 +85,8 @@ export function siteFrame(site: Framed, bays: readonly { x: number; z: number; h
   const { c, s } = site.bounds
   const points: number[][] = []
   for (const dx of [-1, 1]) for (const dz of [-1, 1]) for (const y of [0, c[1] + s[1] / 2]) points.push([site.origin[0] + c[0] + (dx * s[0]) / 2, site.origin[1] + c[2] + (dz * s[2]) / 2, y])
-  for (const b of bays) for (const end of [-1, 1]) points.push([b.x + end * TRUCK.half * Math.sin(b.heading), b.z + end * TRUCK.half * Math.cos(b.heading), TRUCK.high])
+  const half = TRUCK.length / 2
+  for (const b of bays) for (const end of [-1, 1]) points.push([b.x + end * half * Math.sin(b.heading), b.z + end * half * Math.cos(b.heading), TRUCK.height])
   return fitPhone(points, az, { across: 32, up: 32 }, 0, site.zoom * frameScale(w, h))
 }
 
@@ -125,15 +127,62 @@ export const cam = {
  * (`selected`): the point then sits in the strip above the sheet.
  */
 export function panelShift(zoom = cam.gzoom, selected = true): [number, number] {
-  if (isPhoneWidth(window.innerWidth)) {
-    if (!selected) return [0, 0]
-    // Towards the viewer on the ground moves the point up the screen. The scale
-    // comes from the window: a link's selection lands before the first frame sets `cam.scale`.
-    const d = phoneLift(window.innerHeight) / (zoom * frameScale(window.innerWidth, window.innerHeight) * Math.sin(ELEVATION))
-    return [Math.sin(cam.gaz) * d, Math.cos(cam.gaz) * d]
-  }
+  if (isPhoneWidth(window.innerWidth)) return selected ? liftAt(sheetLift(), zoom) : [0, 0]
   const d = (170 * uiScale(window.innerWidth)) / (zoom * cam.scale)
   return [Math.cos(cam.gaz) * d, -Math.sin(cam.gaz) * d]
+}
+
+/**
+ * On a phone, how far a point is moved up above the open sheet, on the ground at a
+ * zoom of 1 (it shrinks as the view zooms in); 0 on a desktop. The scale comes from
+ * the window: a link's selection lands before the first frame sets `cam.scale`.
+ */
+export function sheetLift(): number {
+  if (!isPhoneWidth(window.innerWidth)) return 0
+  return phoneLift(window.innerHeight) / (frameScale(window.innerWidth, window.innerHeight) * Math.sin(ELEVATION))
+}
+
+/** A lift of that size on the ground, at a zoom and heading (by default those the view is going to): towards the viewer moves a point up the screen. */
+export function liftAt(lift: number, zoom = cam.gzoom, az = cam.gaz): [number, number] {
+  if (!lift) return [0, 0]
+  const d = lift / zoom
+  return [Math.sin(az) * d, Math.cos(az) * d]
+}
+
+/**
+ * Indoors the view stays over the hall. With the goal lifted above a phone's sheet,
+ * what is held over the hall is the point seen above the sheet, not the lifted centre.
+ */
+export function holdInHall(lift: number) {
+  const b = cam.bounds
+  if (!b) return
+  cam.gzoom = Math.max(b.zoomMin, cam.gzoom)
+  const [lx, lz] = liftAt(lift)
+  cam.gx = lx + Math.max(b.x0, Math.min(b.x1, cam.gx - lx))
+  cam.gz = lz + Math.max(b.z0, Math.min(b.z1, cam.gz - lz))
+}
+
+/**
+ * The site whose yard is in view, if one is near enough. It is measured from the point
+ * seen in the middle, which with the goal lifted above a phone's sheet stands short of
+ * the camera's centre by the lift.
+ */
+export function siteInView(lift: number): SiteId | null {
+  // As the camera stands now, mid-turn included.
+  const [lx, lz] = liftAt(lift, cam.zoom, cam.az)
+  const x = cam.x - lx
+  const z = cam.z - lz
+  let best: SiteId | null = null
+  let bestD = 58
+  for (const id of SITE_ORDER) {
+    const s = SITES[id]
+    const d = Math.hypot(s.origin[0] - x, (s.origin[1] - z) * 1.1)
+    if (d < bestD) {
+      bestD = d
+      best = id
+    }
+  }
+  return best
 }
 
 export function flyTo(x: number, z: number, zoom?: number, az?: number) {

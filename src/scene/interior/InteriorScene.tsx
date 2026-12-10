@@ -9,6 +9,7 @@ import { world } from '../../sim/world'
 import { useStore, useTick } from '../../store/useStore'
 import type { Dock, Forklift as ForkliftData, PalletLook, ProductKey, SiteId, Truck } from '../../types'
 import { INDOOR, cam } from '../camera'
+import { indoorSpots, spotKey } from './spots'
 import { pointCursor } from '../interaction'
 import { Kit } from '../kit'
 import { C, decalMat, mats, tagDecal, trailerDecal } from '../materials'
@@ -213,6 +214,12 @@ const holdMat = new THREE.MeshStandardMaterial({ color: '#39415a', roughness: 1 
 const short = (label: string) => label.replace(/^(\w)\w*\s*/, '$1')
 
 function DoorUnit({ door, dock, setLabel }: { door: Door; dock: Dock; setLabel: SetLabel }) {
+  // A bay picked indoors is framed at its door.
+  useEffect(() => {
+    const key = spotKey({ kind: 'dock', id: dock.id })
+    indoorSpots.set(key, { x: door.x, z: door.z })
+    return () => void indoorSpots.delete(key)
+  }, [door, dock.id])
   const shutter = useRef<THREE.Mesh>(null)
   const light = useRef<THREE.MeshBasicMaterial>(null)
   const truck = useRef<THREE.Group>(null)
@@ -317,6 +324,9 @@ function IndoorForklift({ data, index, plan, setLabel }: { data: ForkliftData; i
   const select = useStore((s) => s.select)
   const M = mats()
   const { width: W } = plan.spec
+  // Where it is, for framing it when picked; gone with it.
+  const spot = spotKey({ kind: 'forklift', id: data.id })
+  useEffect(() => () => void indoorSpots.delete(spot), [spot])
 
   const rig = useRef<{ x: number; z: number; heading: number; lift: number; carrying: boolean; path: Point[]; face: number | null; wait: number; job: string | null; leg: 'out' | 'back' | 'park' | 'parked'; trips: number } | null>(null)
 
@@ -450,6 +460,7 @@ function IndoorForklift({ data, index, plan, setLabel }: { data: ForkliftData; i
     g.position.set(r.x, 0, r.z)
     g.rotation.y = r.heading
     whereabouts.set(data.id, r)
+    indoorSpots.set(spot, r)
     forks.current.position.y = r.lift * FORK_TRAVEL
     load.current.visible = r.carrying
   })

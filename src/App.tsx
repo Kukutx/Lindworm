@@ -179,8 +179,9 @@ export default function App() {
   useEffect(() => {
     if (wasPhone.current === phone) return
     wasPhone.current = phone
-    const { selection, inside, focusSelection } = useStore.getState()
+    const { selection, inside, focusSelection, settleSheet } = useStore.getState()
     if (selection || inside) focusSelection()
+    else settleSheet()
   }, [phone])
 
   // World-space pills live inside the canvas layer; hand them the same scale.
