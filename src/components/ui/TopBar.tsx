@@ -233,8 +233,9 @@ function SiteSelector({ phone = false }: { phone?: boolean }) {
           onClick={() => setOpen((o) => !o)}
           aria-expanded={open}
           aria-controls="site-menu"
-          aria-label={`${t('Choose site')} · ${overview ? t('Network overview') : stats.site.name}`}
         >
+          {/* Named by what it shows, so that the words on it reach it by voice too (WCAG 2.5.3), after what it is for. */}
+          <span className="sr-only">{`${t('Choose site')} · `}</span>
           {current}
           <ChevronDown size={16} strokeWidth={2.2} className={cx('shrink-0 text-ink-2 transition-transform duration-200', open && 'rotate-180')} />
         </button>
