@@ -127,15 +127,39 @@ export const cam = {
  * (`selected`): the point then sits in the strip above the sheet.
  */
 export function panelShift(zoom = cam.gzoom, selected = true): [number, number] {
-  if (isPhoneWidth(window.innerWidth)) {
-    if (!selected) return [0, 0]
-    // Towards the viewer on the ground moves the point up the screen. The scale
-    // comes from the window: a link's selection lands before the first frame sets `cam.scale`.
-    const d = phoneLift(window.innerHeight) / (zoom * frameScale(window.innerWidth, window.innerHeight) * Math.sin(ELEVATION))
-    return [Math.sin(cam.gaz) * d, Math.cos(cam.gaz) * d]
-  }
+  if (isPhoneWidth(window.innerWidth)) return selected ? liftAt(sheetLift(), zoom) : [0, 0]
   const d = (170 * uiScale(window.innerWidth)) / (zoom * cam.scale)
   return [Math.cos(cam.gaz) * d, -Math.sin(cam.gaz) * d]
+}
+
+/**
+ * On a phone, how far a point is moved up above the open sheet, on the ground at a
+ * zoom of 1 (it shrinks as the view zooms in); 0 on a desktop. The scale comes from
+ * the window: a link's selection lands before the first frame sets `cam.scale`.
+ */
+export function sheetLift(): number {
+  if (!isPhoneWidth(window.innerWidth)) return 0
+  return phoneLift(window.innerHeight) / (frameScale(window.innerWidth, window.innerHeight) * Math.sin(ELEVATION))
+}
+
+/** A lift of that size on the ground, at a zoom and the heading the view is going to: towards the viewer moves a point up the screen. */
+export function liftAt(lift: number, zoom = cam.gzoom): [number, number] {
+  if (!lift) return [0, 0]
+  const d = lift / zoom
+  return [Math.sin(cam.gaz) * d, Math.cos(cam.gaz) * d]
+}
+
+/**
+ * Indoors the view stays over the hall. With the goal lifted above a phone's sheet,
+ * what is held over the hall is the point seen above the sheet, not the lifted centre.
+ */
+export function holdInHall(lift: number) {
+  const b = cam.bounds
+  if (!b) return
+  cam.gzoom = Math.max(b.zoomMin, cam.gzoom)
+  const [lx, lz] = liftAt(lift)
+  cam.gx = lx + Math.max(b.x0, Math.min(b.x1, cam.gx - lx))
+  cam.gz = lz + Math.max(b.z0, Math.min(b.z1, cam.gz - lz))
 }
 
 export function flyTo(x: number, z: number, zoom?: number, az?: number) {

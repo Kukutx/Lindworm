@@ -4,8 +4,8 @@ import * as THREE from 'three'
 import { SITES, SITE_ORDER } from '../data/sites'
 import { poseOf, type Pose } from '../sim/view'
 import { reducedMotion } from '../app/motion'
-import { useStore } from '../store/useStore'
-import { ELEVATION, FOV, OVERVIEW_LEAVE, ZOOM_MAX, ZOOM_MIN, cam, frameScale, panBy, panelShift, zoomBy } from './camera'
+import { heldLift, useStore } from '../store/useStore'
+import { ELEVATION, FOV, OVERVIEW_LEAVE, ZOOM_MAX, ZOOM_MIN, cam, frameScale, holdInHall, panBy, panelShift, zoomBy } from './camera'
 import { registerCanvas, syncCursor } from './interaction'
 import { TIERS } from './quality'
 import { LOOKS } from './theme'
@@ -165,13 +165,7 @@ export function CameraRig() {
       cam.gx = pose.x + dx
       cam.gz = pose.z + dz
     }
-    // Indoors the view stays over the hall.
-    const b = cam.bounds
-    if (b) {
-      cam.gx = Math.max(b.x0, Math.min(b.x1, cam.gx))
-      cam.gz = Math.max(b.z0, Math.min(b.z1, cam.gz))
-      cam.gzoom = Math.max(b.zoomMin, cam.gzoom)
-    }
+    holdInHall(heldLift())
     // With reduced motion the camera cuts to where it is going instead of gliding there.
     const cut = reducedMotion()
     const k = cut ? 1 : 1 - Math.exp(-dt * 4.2)

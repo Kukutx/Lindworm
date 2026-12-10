@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PHONE_PEEK, PHONE_TOP, phoneLift } from '../app/layout'
-import { ELEVATION, cam, frameScale, panBy, panelShift } from './camera'
+import { ELEVATION, cam, frameScale, holdInHall, panBy, panelShift, sheetLift } from './camera'
 
 describe('centring a selection where the panels leave room', () => {
   afterEach(() => vi.unstubAllGlobals())
@@ -34,6 +34,53 @@ describe('centring a selection where the panels leave room', () => {
     panBy(0, -phoneLift(844))
     expect(cam.gx).toBeCloseTo(dx)
     expect(cam.gz).toBeCloseTo(dz)
+  })
+})
+
+describe('the view inside a hall', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    cam.bounds = null
+  })
+  const hall = { x0: -20, x1: 20, z0: -6015, z1: -5973, zoomMin: 10 }
+
+  it('on a phone keeps a pick at the front wall above the open sheet, and holds the plain view in the hall', () => {
+    vi.stubGlobal('window', { innerWidth: 390, innerHeight: 844 })
+    cam.az = cam.gaz = 0.7
+    cam.gzoom = 20
+    cam.bounds = { ...hall }
+    // A bay on the front wall, lifted above the sheet: the lift reaches past the hall's edge and is kept.
+    const [dx, dz] = panelShift(20, true)
+    expect(-5975 + dz).toBeGreaterThan(hall.z1)
+    cam.gx = 4 + dx
+    cam.gz = -5975 + dz
+    holdInHall(sheetLift())
+    expect(cam.gx).toBeCloseTo(4 + dx)
+    expect(cam.gz).toBeCloseTo(-5975 + dz)
+    // What is seen above the sheet is still held over the hall.
+    cam.gz = -5900 + dz
+    holdInHall(sheetLift())
+    expect(cam.gz).toBeCloseTo(hall.z1 + dz)
+    // With no lift held, the view is held as before.
+    cam.gz = -5975 + dz
+    holdInHall(0)
+    expect(cam.gz).toBeCloseTo(hall.z1)
+    cam.gzoom = 2
+    holdInHall(0)
+    expect(cam.gzoom).toBe(hall.zoomMin)
+  })
+
+  it('on a desktop holds the view in the hall as before: nothing is lifted there', () => {
+    vi.stubGlobal('window', { innerWidth: 1440, innerHeight: 900 })
+    cam.gaz = 0.7
+    cam.gzoom = 20
+    cam.bounds = { ...hall }
+    cam.gx = 30
+    cam.gz = -5900
+    expect(sheetLift()).toBe(0)
+    holdInHall(sheetLift())
+    expect(cam.gx).toBe(hall.x1)
+    expect(cam.gz).toBe(hall.z1)
   })
 })
 

@@ -44,7 +44,7 @@ describe('the view and the phone sheet', () => {
     vi.stubGlobal('window', { innerWidth: width, innerHeight: height })
     vi.resetModules()
     const { useStore } = await import('./useStore')
-    const { INDOOR, cam, panelShift } = await import('../scene/camera')
+    const { INDOOR, cam, panelShift, liftAt, sheetLift } = await import('../scene/camera')
     const { world } = await import('../sim/world')
     const { indoorSpots } = await import('../scene/interior/spots')
     const at = () => ({ x: cam.gx, z: cam.gz })
@@ -52,7 +52,7 @@ describe('the view and the phone sheet', () => {
       expect(a.x).toBeCloseTo(b.x)
       expect(a.z).toBeCloseTo(b.z)
     }
-    return { useStore, INDOOR, cam, panelShift, world, indoorSpots, at, near }
+    return { useStore, INDOOR, cam, panelShift, liftAt, sheetLift, world, indoorSpots, at, near }
   }
 
   it('on a phone, moves what is in view up above the opened sheet, from wherever it is, and back down', async () => {
@@ -68,6 +68,84 @@ describe('the view and the phone sheet', () => {
     near(at(), { x: before.x + dx, z: before.z + dz })
     useStore.getState().setSheet(false)
     near(at(), before)
+  })
+
+  it('collapsing after a pinch or a turn moves the view by the lift it needs then, not the one it had', async () => {
+    const { useStore, cam, liftAt, sheetLift, at, near } = await setUp(390, 844)
+    useStore.getState().setSheet(true)
+    // Zoomed in about the middle: the goal stays, and less ground now fills the lift.
+    cam.gzoom *= 2.5
+    let before = at()
+    let [dx, dz] = liftAt(sheetLift())
+    useStore.getState().setSheet(false)
+    near(at(), { x: before.x - dx, z: before.z - dz })
+    // Turned a quarter while open: the view comes down the screen as it now stands.
+    useStore.getState().setSheet(true)
+    cam.gaz += Math.PI / 2
+    before = at()
+    ;[dx, dz] = liftAt(sheetLift())
+    useStore.getState().setSheet(false)
+    near(at(), { x: before.x - dx, z: before.z - dz })
+  })
+
+  it('a phone turned to the desktop layout drops the lift; turned back with the sheet open, it is lifted again', async () => {
+    const { useStore, liftAt, sheetLift, at, near } = await setUp(390, 844)
+    const before = at()
+    useStore.getState().setSheet(true)
+    const [dx, dz] = liftAt(sheetLift())
+    vi.stubGlobal('window', { innerWidth: 844, innerHeight: 390 })
+    useStore.getState().settleSheet()
+    near(at(), before)
+    vi.stubGlobal('window', { innerWidth: 390, innerHeight: 844 })
+    useStore.getState().settleSheet()
+    near(at(), { x: before.x + dx, z: before.z + dz })
+  })
+
+  it('a pick framed again for the desktop layout holds no lift; back on the phone it is lifted once', async () => {
+    const { useStore, world, liftAt, sheetLift, at, near } = await setUp(390, 844)
+    useStore.getState().setSheet(true)
+    const forklift = world.forklifts.find((f) => f.siteId === 'WH-01')!
+    useStore.getState().select({ kind: 'forklift', id: forklift.id })
+    vi.stubGlobal('window', { innerWidth: 844, innerHeight: 390 })
+    useStore.getState().focusSelection()
+    const desk = at()
+    vi.stubGlobal('window', { innerWidth: 390, innerHeight: 844 })
+    useStore.getState().settleSheet()
+    const [dx, dz] = liftAt(sheetLift())
+    near(at(), { x: desk.x + dx, z: desk.z + dz })
+  })
+
+  it('steps out of a hall into the yard as it was, down again if the sheet collapsed inside', async () => {
+    const { useStore, cam, at, near } = await setUp(390, 844)
+    const yard = at()
+    useStore.getState().setSheet(true)
+    useStore.getState().enterSite('WH-01')
+    await vi.advanceTimersByTimeAsync(300)
+    // Stepping in collapses the sheet (the sheet does that); the hall was framed for it collapsed.
+    const hall = at()
+    useStore.getState().setSheet(false)
+    near(at(), hall)
+    useStore.getState().exitSite()
+    await vi.advanceTimersByTimeAsync(300)
+    near(at(), yard)
+    expect(cam.x).toBeCloseTo(cam.gx)
+    // Opened again in the yard, it lifts as anywhere.
+    useStore.getState().setSheet(true)
+    expect(at().z).not.toBeCloseTo(yard.z)
+  })
+
+  it('frames the network above the sheet that is open, and drops it when the sheet collapses', async () => {
+    const { useStore, cam, liftAt, sheetLift, at, near } = await setUp(390, 844)
+    const { overviewFrame } = await import('../scene/camera')
+    const { SITES, SITE_ORDER } = await import('../data/sites')
+    useStore.getState().setSheet(true)
+    useStore.getState().goOverview()
+    const frame = overviewFrame(SITE_ORDER.map((id) => SITES[id]))
+    expect(cam.gzoom).toBeCloseTo(frame.zoom)
+    const [dx, dz] = liftAt(sheetLift())
+    near(at(), { x: frame.x + dx, z: frame.z + dz })
+    useStore.getState().setSheet(false)
+    near(at(), frame)
   })
 
   it('on a desktop, leaves the view where it is', async () => {
@@ -116,6 +194,20 @@ describe('the view and the phone sheet', () => {
     useStore.getState().select(null)
     useStore.getState().setSheet(false)
     near(at(), { x: INDOOR.x + 10, z: INDOOR.z - 4 })
+  })
+
+  it('a hall framed again for the desktop layout holds no lift, so its bounds are not shifted', async () => {
+    const { useStore, world, indoorSpots } = await setUp(390, 844)
+    const { heldLift } = await import('./useStore')
+    useStore.getState().enterSite('WH-01')
+    await vi.advanceTimersByTimeAsync(300)
+    const forklift = world.forklifts.find((f) => f.siteId === 'WH-01')!
+    indoorSpots.set(`forklift:${forklift.id}`, { x: 10, z: -4 })
+    useStore.getState().select({ kind: 'forklift', id: forklift.id })
+    expect(heldLift()).toBeGreaterThan(0)
+    vi.stubGlobal('window', { innerWidth: 844, innerHeight: 390 })
+    useStore.getState().focusSelection()
+    expect(heldLift()).toBe(0)
   })
 })
 
