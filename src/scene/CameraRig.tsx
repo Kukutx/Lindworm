@@ -3,8 +3,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { poseOf, type Pose } from '../sim/view'
 import { reducedMotion } from '../app/motion'
-import { heldLift, useStore } from '../store/useStore'
-import { ELEVATION, FOV, OVERVIEW_LEAVE, ZOOM_MAX, ZOOM_MIN, cam, frameScale, holdInHall, panBy, panelShift, siteInView, zoomBy } from './camera'
+import { useStore } from '../store/useStore'
+import { ELEVATION, FOV, INDOOR, OVERVIEW_LEAVE, ZOOM_MAX, ZOOM_MIN, cam, frameScale, holdAt, holdInHall, panBy, siteInView, zoomBy } from './camera'
+import { indoorSpots, spotKey } from './interior/spots'
 import { registerCanvas, syncCursor } from './interaction'
 import { TIERS } from './quality'
 import { LOOKS } from './theme'
@@ -158,19 +159,38 @@ export function CameraRig() {
     const dt = Math.min(dtRaw, 0.1)
     cam.scale = frameScale(size.width, size.height)
 
-    if (cam.follow && poseOf(cam.follow, pose)) {
-      // On a phone, raised above the sheet only while it is open.
-      const [dx, dz] = panelShift(undefined, useStore.getState().sheet)
-      cam.gx = pose.x + dx
-      cam.gz = pose.z + dz
+    if (cam.follow) {
+      // In the yard where the world has it; inside a hall where the hall has it, while it shows it.
+      const spot = cam.bounds && indoorSpots.get(spotKey(cam.follow))
+      const found = cam.bounds ? !!spot : poseOf(cam.follow, pose)
+      if (found) {
+        // Where a pick is framed: clear of the panels, or above the sheet while it is open.
+        const [dx, dz] = holdAt(cam.hold)
+        cam.gx = (spot ? INDOOR.x + spot.x : pose.x) + dx
+        cam.gz = (spot ? INDOOR.z + spot.z : pose.z) + dz
+      }
     }
-    holdInHall(heldLift())
+    holdInHall()
     // With reduced motion the camera cuts to where it is going instead of gliding there.
     const cut = reducedMotion()
     const k = cut ? 1 : 1 - Math.exp(-dt * 4.2)
-    cam.x += (cam.gx - cam.x) * k
-    cam.z += (cam.gz - cam.z) * k
+    // What eases is the point in the middle of the room the panels leave (the hold off the centre), not the
+    // screen's middle, so that a turn keeps that point, where a pick is framed, in place.
+    const hs = cam.hold.side / cam.gzoom
+    const hu = cam.hold.up / cam.gzoom
+    let cos = Math.cos(cam.az)
+    let sin = Math.sin(cam.az)
+    let mx = cam.x - (cos * hs + sin * hu)
+    let mz = cam.z - (cos * hu - sin * hs)
+    cos = Math.cos(cam.gaz)
+    sin = Math.sin(cam.gaz)
+    mx += (cam.gx - (cos * hs + sin * hu) - mx) * k
+    mz += (cam.gz - (cos * hu - sin * hs) - mz) * k
     cam.az += (cam.gaz - cam.az) * (cut ? 1 : 1 - Math.exp(-dt * 6))
+    cos = Math.cos(cam.az)
+    sin = Math.sin(cam.az)
+    cam.x = mx + cos * hs + sin * hu
+    cam.z = mz + cos * hu - sin * hs
     cam.gzoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, cam.gzoom))
     cam.zoom *= Math.pow(cam.gzoom / cam.zoom, cut ? 1 : 1 - Math.exp(-dt * 5))
 
@@ -257,7 +277,7 @@ export function CameraRig() {
         if (cam.zoom > OVERVIEW_LEAVE) useStore.setState({ overview: false })
         return
       }
-      const site = siteInView(heldLift())
+      const site = siteInView()
       if (site) st.setActiveSite(site)
     }
   })

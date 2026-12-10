@@ -1,7 +1,7 @@
 import { MotionConfig } from 'framer-motion'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { config, has } from './app/config'
-import { TOP_BAR, inPhoneLayout } from './app/layout'
+import { TOP_BAR, inPhoneLayout, measureStrip } from './app/layout'
 import { formatView, linkedPick, parseView } from './app/urlState'
 import { CameraControls } from './components/ui/CameraControls'
 import { DetailPanel } from './components/ui/DetailPanel'
@@ -21,7 +21,7 @@ import { installBridge } from './embed/bridge'
 import { usePhone } from './hooks/usePhone'
 import { useTour } from './hooks/useTour'
 import { useUiScale } from './hooks/useUiScale'
-import { panBy, rotateBy, zoomBy } from './scene/camera'
+import { NO_HOLD, cam, deskHold, panBy, rotateBy, zoomBy } from './scene/camera'
 import { WarehouseScene } from './scene/WarehouseScene'
 import { worldSource } from './sim/source'
 import { useStore } from './store/useStore'
@@ -126,11 +126,14 @@ function useShortcuts() {
 /**
  * Links: opens on whatever view the URL describes, then keeps the URL
  * describing the view, so the address bar can always be copied and shared.
+ * Applied before the first paint, so a link into a hall never shows the yard first.
  */
 function useViewInUrl() {
-  useEffect(() => {
+  useLayoutEffect(() => {
     const s = useStore.getState()
     const view = parseView(location.search)
+    // The opening view is the first site's desktop home, which allows for the desktop's panels.
+    cam.hold = inPhoneLayout() ? NO_HOLD : deskHold()
     if (view.lang) s.setLang(view.lang)
     if (view.theme) s.setTheme(view.theme)
     if (view.lens) s.setProjection(view.lens)
@@ -139,7 +142,7 @@ function useViewInUrl() {
     else if (view.site) s.goToSite(view.site)
     // The opening view is set for the desktop; a phone frames the first site its own way.
     else if (inPhoneLayout()) s.goToSite(s.activeSite)
-    if (view.inside) s.enterSite(view.inside)
+    if (view.inside) s.enterSite(view.inside, true)
     if (view.tour) s.setTour(true)
 
     // A linked selection waits until it can be made; until then the URL is left as it came.
@@ -162,17 +165,45 @@ export default function App() {
   useShortcuts()
   useTour()
   // The bridge first: opening on a linked selection goes through it.
-  useEffect(() => installBridge(), [])
+  useLayoutEffect(() => installBridge(), [])
   useViewInUrl()
 
-  // Across the phone width the panels move: what is selected, or the hall, is framed again for the new ones.
+  // The panels move with the window: once a resize has settled (a phone turned, a window dragged), and at
+  // once across the phone width, what is picked, or what was in view, is framed again for the room they leave.
   const wasPhone = useRef(phone)
   useEffect(() => {
     if (wasPhone.current === phone) return
     wasPhone.current = phone
-    const { selection, inside, focusSelection, settleSheet } = useStore.getState()
-    if (selection || inside) focusSelection()
-    else settleSheet()
+    useStore.getState().reframe()
+  }, [phone])
+  useEffect(() => {
+    let timer = 0
+    const resized = () => {
+      clearTimeout(timer)
+      timer = window.setTimeout(() => useStore.getState().reframe(), 200)
+    }
+    window.addEventListener('resize', resized)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('resize', resized)
+    }
+  }, [])
+
+  // On a phone the KPI strip's labels may wrap (a narrow screen, a longer language): what makes way for the
+  // open sheet, and what is lifted above it, go by where its foot really is.
+  useLayoutEffect(() => {
+    const strip = phone ? document.querySelector<HTMLElement>('[data-kpi]') : null
+    if (!strip || typeof ResizeObserver === 'undefined') return
+    const measure = () => {
+      if (!measureStrip(strip.getBoundingClientRect().bottom)) return
+      // The strip's own query is read again on the next beat, and the view takes the lift it now asks for.
+      useStore.getState().settleSheet()
+      useStore.getState().bump()
+    }
+    const watch = new ResizeObserver(measure)
+    watch.observe(strip)
+    measure()
+    return () => watch.disconnect()
   }, [phone])
 
   // The layout chosen, for the `phone:` styles (index.css), before the panels are painted.

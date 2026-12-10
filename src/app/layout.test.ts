@@ -6,7 +6,7 @@ import ops from '../components/ui/OpsPanel.tsx?raw'
 import tracker from '../components/ui/ShipmentTracker.tsx?raw'
 import topBar from '../components/ui/TopBar.tsx?raw'
 import { resolveConfig, type Feature } from './config'
-import { CONTROLS_BELOW, KPI_COLUMN_BELOW, OPS_ON_TRACKER_BELOW, PHONE_SHEET, PHONE_TOP, PHONE_TOP_SHORT, STRIP_BELOW, TOP_BAR, TRACKER_UNDER_BELOW, desktopRoom, inPhoneLayout, isPhoneLayout, mediaQuery, phoneLift, phoneQuery, uiScale } from './layout'
+import { CONTROLS_BELOW, KPI_COLUMN_BELOW, OPS_ON_TRACKER_BELOW, PHONE_SHEET, PHONE_TOP, PHONE_TOP_SHORT, STRIP_BELOW, STRIP_QUERY, TOP_BAR, TRACKER_UNDER_BELOW, desktopRoom, inPhoneLayout, isPhoneLayout, measureStrip, mediaQuery, phoneLift, phoneQuery, phoneTop, uiScale } from './layout'
 
 /** What a preset draws. */
 const drawn = (search: string) => {
@@ -168,5 +168,40 @@ describe('the two layouts', () => {
     expect(STRIP_BELOW).toBeLessThanOrEqual(640)
     expect(controlsTop(CONTROLS_BELOW)).toBeGreaterThanOrEqual(56 + 6)
     expect(controlsTop(CONTROLS_BELOW - 1)).toBeLessThan(56 + 6)
+  })
+
+  it('go by where the KPI strip\'s foot really is, its labels wrapped or not', () => {
+    const controlsTop = (height: number) => height * (1 - PHONE_SHEET) - 10 - 146
+    // Below about 348 px the English labels wrap onto a second line, and the strip ends at 131 px.
+    try {
+      expect(measureStrip(131)).toBe(true)
+      expect(controlsTop(STRIP_BELOW)).toBeGreaterThanOrEqual(131 + 6)
+      expect(controlsTop(STRIP_BELOW - 1)).toBeLessThan(131 + 6)
+      expect(STRIP_QUERY).toBe(`(max-height: ${STRIP_BELOW - 0.02}px)`)
+      // At 344 x 640 the zoom control ran 5.6 px into "On-time delivery": there the strip now makes way.
+      expect(640).toBeLessThan(STRIP_BELOW)
+      // The strip a selection is lifted into starts under it.
+      expect(phoneTop(700)).toBe(131 + 10)
+      expect(700 / 2 - phoneLift(700)).toBeCloseTo((131 + 10 + 700 * (1 - PHONE_SHEET)) / 2)
+      expect(measureStrip(131)).toBe(false)
+    } finally {
+      measureStrip(118)
+    }
+    expect(STRIP_BELOW).toBeLessThanOrEqual(640)
+  })
+
+  it('lower a pick on a short strip so that its name pill clears the top bar, but never onto the sheet', () => {
+    // A phone on its side at 125 % (675 x 312): the strip above the open sheet runs from the top bar, and a
+    // forklift's pill stands some 52 px over where it stands.
+    const height = 312
+    const sheetTop = height * (1 - PHONE_SHEET)
+    const at = (above: number) => height / 2 - phoneLift(height, above)
+    expect(at(0) - 52).toBeLessThan(PHONE_TOP_SHORT)
+    expect(at(52) - 52).toBeGreaterThanOrEqual(PHONE_TOP_SHORT - 1e-9)
+    expect(at(52)).toBeLessThanOrEqual(sheetTop - 12)
+    // Where there is no room for both, it stays above the sheet.
+    expect(at(200)).toBeCloseTo(sheetTop - 12)
+    // A tall screen has the room: the middle of the strip, as before.
+    expect(phoneLift(844, 52)).toBe(phoneLift(844))
   })
 })
