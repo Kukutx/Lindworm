@@ -22,6 +22,25 @@ const HEAD_H = 15
 const ROW = 'border-b border-line [grid-area:1/1/2/2] phone:!h-[44px]'
 /** Drawn on the row: centred above its line, or the line's whole height on a phone. */
 const ON_ROW = 'absolute top-0 my-auto [grid-area:1/1/2/2] phone:h-auto'
+/** The least width, in px, of a bar the chart's edge cuts: its end shows, and the keyboard's ring has a bar to go round. */
+export const CUT_LEAST = 12
+
+/**
+ * Where a visit from `from` to `to` (clock minutes) is drawn on a chart of the `span` minutes from `t0`, as CSS, and
+ * which edge of the chart cuts it. A bar inside the chart runs from its start to its end, at least 3 px wide. One the
+ * edge cuts runs off it, its corners there square, and is at least `CUT_LEAST` px wide, as a calendar draws a short
+ * event, so that it is not a sliver; it stops 2 px short of the row's bar beside it (`beside`: the next bar's start
+ * or the one before's end), if that is nearer.
+ */
+export function barPlace(from: number, to: number, t0: number, span: number, beside?: number) {
+  const share = (minutes: number) => (Math.max(0, Math.min(span, minutes)) / span) * 100
+  const width = `${((Math.min(t0 + span, to) - Math.max(t0, from)) / span) * 100}%`
+  const cut: 'left' | 'right' | null = from < t0 && to < t0 + span ? 'left' : to > t0 + span && from > t0 ? 'right' : null
+  const room = beside === undefined ? null : cut === 'left' ? share(beside - t0) : share(t0 + span - beside)
+  const least = cut ? (room === null ? `${CUT_LEAST}px` : `min(${CUT_LEAST}px, calc(${room}% - 2px))`) : 3
+  const style = cut === 'right' ? { right: 0, width, minWidth: least } : { left: `${share(from - t0)}%`, width, minWidth: least }
+  return { style, cut }
+}
 
 /**
  * The bays of a site against the clock: who was on each, who is there now and
@@ -61,7 +80,6 @@ export function DockTimeline({ docks, legend = true }: { docks: Dock[]; legend?:
     const bay = openBay.current
     if (bay) for (const el of chart.current?.querySelectorAll<HTMLButtonElement>('[data-bay]') ?? []) if (el.dataset.bay === bay) el.focus()
   }, [open, drawn])
-  const width = (from: number, to: number) => `${((Math.min(t0 + SPAN, to) - Math.max(t0, from)) / SPAN) * 100}%`
 
   // Grid lines on the half hour.
   const ticks: number[] = []
@@ -121,6 +139,12 @@ export function DockTimeline({ docks, legend = true }: { docks: Dock[]; legend?:
             // open their truck, whose card has them.
             const past = b.kind === 'past'
             const booked = b.kind === 'booked'
+            // Cut by the chart's edge, the bar is drawn at least a few px wide, short of the row's bar beside it.
+            const after = shown.filter((o) => o.from > b.from).map((o) => o.from)
+            const before = shown.filter((o) => o.to < b.to).map((o) => o.to)
+            const { style, cut } = barPlace(b.from, b.to, t0, SPAN, b.from < t0 ? (after.length ? Math.min(...after) : undefined) : before.length ? Math.max(...before) : undefined)
+            // Square where it runs off the chart.
+            const square = cut === 'left' ? 'rounded-l-none phone:rounded-l-none' : cut === 'right' ? 'rounded-r-none phone:rounded-r-none' : null
             return (
               <button
                 key={b.key}
@@ -140,12 +164,13 @@ export function DockTimeline({ docks, legend = true }: { docks: Dock[]; legend?:
                 onKeyDown={escape}
                 onPointerEnter={() => setHover(b.ref)}
                 onPointerLeave={() => setHover(null)}
-                className={cx('@container z-[1] flex h-[18px] items-center rounded-[4px] phone:rounded-[5px]', ON_ROW, above)}
-                style={{ left: pct(b.from), width: width(b.from, b.to), minWidth: 3 }}
+                className={cx('@container z-[1] flex h-[18px] items-center rounded-[4px] phone:rounded-[5px]', ON_ROW, above, square)}
+                style={style}
               >
                 <span
                   className={cx(
                     'timeline-bar block h-[18px] w-full overflow-hidden rounded-[4px] px-[4px] text-left text-[10.5px] leading-[18px] font-semibold whitespace-nowrap phone:h-[24px] phone:rounded-[5px] phone:leading-[24px]',
+                    square,
                     past && 'timeline-bar--past',
                     booked && 'timeline-bar--booked',
                     (chosen || open === b.key) && 'ring-2 ring-brand ring-offset-1 ring-offset-card',
@@ -246,7 +271,7 @@ export function VisitDetails({ id, className, dock, bar, onClose, onKeyDown }: {
       className={cx('relative z-[2] my-[4px] flex items-center gap-[9px] rounded-[10px] border border-line-2 bg-(--pop) py-[6px] pr-[4px] pl-[10px] shadow-seg phone:my-[6px] phone:py-[4px]', className)}
       style={{ marginLeft: -LABEL_W }}
     >
-      <span className="h-[8px] w-[8px] shrink-0 rounded-full" style={{ background: bar.color }} aria-hidden />
+      <span className="carrier-dot h-[8px] w-[8px] shrink-0 rounded-full" style={{ '--dot': bar.color } as React.CSSProperties} aria-hidden />
       <span className="min-w-0 flex-1 leading-[1.35]">
         <span className="tnum block truncate text-[11px] font-semibold text-ink phone:text-[12px]">
           {visit.truckId} · {CARRIERS[visit.carrier].name}

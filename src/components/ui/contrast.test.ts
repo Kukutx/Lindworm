@@ -53,6 +53,20 @@ describe('text contrast (WCAG AA, 4.5:1)', () => {
     }
   })
 
+  it('rims every carrier dot on the dark theme, so that a dark carrier still shows on the card (3:1, as for a shape)', () => {
+    const at = css.indexOf(":root[data-theme='dark'] .carrier-dot {")
+    expect(at).toBeGreaterThan(0)
+    const rule = css.slice(at, css.indexOf('}', at))
+    const share = Number(/box-shadow: 0 0 0 1px color-mix\(in srgb, var\(--dot\) (\d+)%, var\(--color-ink\)\);/.exec(rule)![1]) / 100
+    for (const carrier of Object.values(CARRIERS)) {
+      expect(contrast(mix(carrier.color, dark.ink, share), dark.card), carrier.name).toBeGreaterThanOrEqual(3)
+      // Bluepeak's navy, without its rim, was all but lost on the card.
+      if (carrier.id === 'bluepeak') expect(contrast(carrier.color, dark.card)).toBeLessThan(1.5)
+    }
+    // The light theme's dots are as they were.
+    expect(css.slice(css.indexOf('.carrier-dot {'), css.indexOf('}', css.indexOf('.carrier-dot {')))).not.toContain('box-shadow')
+  })
+
   it('writes the selected label over the scene in full white on the brand colour, as the buttons are', () => {
     const rule = (selector: string) => css.slice(css.indexOf(`${selector} {`)).split('}')[0]
     expect(rule('.world-pill--on')).toMatch(/background: var\(--color-brand\);[\s\S]*color: #fff;/)

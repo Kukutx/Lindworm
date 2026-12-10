@@ -565,6 +565,47 @@ describe('the network view beside the panels', () => {
     }
   })
 
+  it('without the card, frames the site cards in the room it would take, clear of the camera controls at the edge', async () => {
+    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const { overviewFrame } = await import('./camera')
+    const { config, resolveConfig } = await import('../app/config')
+    const sites = SITE_ORDER.map((id) => SITES[id])
+    const was = { ...config.features }
+    try {
+      Object.assign(config.features, resolveConfig({}, {}, '?features=-detail').features)
+      for (const [w, h] of [
+        [760, 900],
+        [1280, 720],
+        [1440, 900],
+      ]) {
+        vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
+        const f = overviewFrame(sites, false, CARDS.own)
+        const ui = uiScale(w, false, h)
+        const cards = sites.map((s, i) => {
+          const [sx, sy] = throughLens(f, [s.origin[0] + s.labelAt[0], s.origin[1] + s.labelAt[2], s.labelAt[1]], w, h)
+          const [cw, ch] = [CARDS.own[i].w * ui, CARDS.own[i].h * ui]
+          return { id: s.id, left: sx - cw / 2, right: sx + cw / 2, top: sy - 8 * ui - ch, bottom: sy - 8 * ui }
+        })
+        const lifts = declutter(cards)
+        const placed = cards.map((c, i) => ({ ...c, top: c.top - lifts[i], bottom: c.bottom + 8 * ui }))
+        // The camera controls, 37 px wide and 26 px in from the right edge (CameraControls), and the panels beside them.
+        const panels = panelsOf(w, h, ui).filter((p) => p.name !== 'camera controls and card')
+        panels.push({ name: 'camera controls', left: w - (26 + 37) * ui, right: w - 26 * ui, top: 79 * ui, bottom: h })
+        for (const c of placed) {
+          expect(c.right, `${c.id} at ${w}x${h}`).toBeLessThanOrEqual(w)
+          for (const p of panels) {
+            const over = Math.min(c.right, p.right) - Math.max(c.left, p.left) > 0.05 && Math.min(c.bottom, p.bottom) - Math.max(c.top, p.top) > 0.05
+            expect(over, `${c.id} at ${w}x${h}: under the ${p.name}`).toBe(false)
+          }
+        }
+        // On a narrow window, where the cards need it, into the room the card would have taken.
+        if (w === 760) expect(Math.max(...placed.map((c) => c.right))).toBeGreaterThan(w - 410)
+      }
+    } finally {
+      Object.assign(config.features, was)
+    }
+  })
+
   it('finds the least move that clears the panels, and the least left over them where none does', async () => {
     const { leastMove } = await import('./camera')
     const room = { left: 0, right: 1000, top: 0, bottom: 800 }

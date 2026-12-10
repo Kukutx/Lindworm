@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { Camera, DoorOpen, Ellipsis, House, Keyboard, LogOut, Maximize, Minimize, Minus, Play, Plus, RotateCcw, RotateCw, Square } from 'lucide-react'
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { has } from '../../app/config'
-import { PHONE_PEEK, PHONE_TOP, PHONE_TOP_SHORT, phoneSheetCss, useTouchScreen } from '../../app/layout'
+import { PHONE_PEEK, PHONE_TOP, PHONE_TOP_SHORT, phoneSheetCss, useFinePointer, useTouchScreen } from '../../app/layout'
 import { useMakeWay, usePhone } from '../../hooks/usePhone'
 import { usePopover } from '../../hooks/usePopover'
 import { useUiScale } from '../../hooks/useUiScale'
@@ -133,9 +133,6 @@ export function CameraControls() {
   return usePhone() ? <PhoneControls /> : <DeskControls />
 }
 
-// A mouse or trackpad suggests a keyboard too; a touch-only tablet has no use for the shortcut list.
-const keyboard = typeof matchMedia === 'function' && matchMedia('(any-pointer: fine)').matches
-
 interface Tool {
   key: string
   title: string
@@ -178,6 +175,8 @@ function DeskControls() {
   const perspective = projection === 'perspective'
   // A touch screen's buttons are a finger's size (`touch:`), so fewer fit; a 2-in-1 can change between the two.
   const touch = useTouchScreen()
+  // A mouse or trackpad suggests a keyboard too; a touch-only tablet has no use for the shortcut list.
+  const keyboard = useFinePointer()
   const [fullscreen, toggleFullscreen] = useFullscreen()
   const place = useRef<HTMLDivElement>(null)
   const room = useHeight(place)
@@ -233,9 +232,16 @@ function DeskControls() {
   let left = shown
 
   return (
-    // The column ends above the operations panel; what does not fit goes into a menu at its foot,
-    // which opens over the panels beside it.
-    <div ref={place} className="pointer-events-none absolute top-[79px] right-[373px] bottom-[max(var(--ops-room,16px),var(--tracker-room,16px))] z-20 w-[37px] touch:w-[50px]">
+    // Beside the card, 10 px from it; without one, at the edge where the card would be, over the operations
+    // panel. The column ends above that panel; what does not fit goes into a menu at its foot, which opens over
+    // the panels beside it.
+    <div
+      ref={place}
+      className={cx(
+        'pointer-events-none absolute top-[79px] bottom-[max(var(--ops-room,16px),var(--tracker-room,16px))] z-20 w-[37px] touch:w-[50px]',
+        has('detail') ? 'right-[373px]' : 'right-[26px]',
+      )}
+    >
       <motion.div
         initial={{ opacity: 0, x: 10 }}
         animate={{ opacity: 1, x: 0 }}

@@ -104,31 +104,34 @@ function PhoneBar() {
   }, [])
 
   return (
-    <header className="pointer-events-auto absolute inset-x-0 top-0 z-30 top-bar flex h-[56px] items-center gap-[2px] border-b border-edge px-[6px] shadow-[0_1px_0_rgb(26_40_92/0.04),0_6px_22px_-12px_rgb(31_50_120/0.28)]">
-      {searching ? (
-        <>
-          <GlobalSearch phone onClose={closeSearch} />
-          <BarButton label={t('Close search')} onClick={() => closeSearch(true)}>
-            <X size={20} strokeWidth={2} />
-          </BarButton>
-        </>
-      ) : (
-        <>
-          {/* Below 340 px the mark gives its room to the site's line ("78% full · 1 docked" at 125 % text); the name stays for screen readers. */}
-          <span className="grid h-[44px] w-[36px] shrink-0 place-items-center @max-[360px]:w-[32px] @max-[339px]:hidden" aria-hidden="true">
-            <Logo size={26} />
-          </span>
-          <span className="sr-only">{config.brand.name}</span>
-          <SiteSelector phone />
-          {has('search') && (
-            <BarButton ref={searchButton} label={t('Search')} onClick={() => setSearching(true)}>
-              <Search size={20} strokeWidth={2} />
+    <header className="pointer-events-auto absolute inset-x-0 top-0 z-30 top-bar h-[56px] border-b border-edge shadow-[0_1px_0_rgb(26_40_92/0.04),0_6px_22px_-12px_rgb(31_50_120/0.28)]">
+      {/* On a wide screen the bar's row is the sheet's width, centred over it (PhoneSheet), and its menus span the row. */}
+      <div className="relative mx-auto flex h-full items-center gap-[2px] px-[6px] @min-[736px]:max-w-[640px]">
+        {searching ? (
+          <>
+            <GlobalSearch phone onClose={closeSearch} />
+            <BarButton label={t('Close search')} onClick={() => closeSearch(true)}>
+              <X size={20} strokeWidth={2} />
             </BarButton>
-          )}
-          {has('notifications') && <Notifications phone />}
-          <MoreMenu />
-        </>
-      )}
+          </>
+        ) : (
+          <>
+            {/* Below 340 px the mark gives its room to the site's line ("78% full · 1 docked" at 125 % text); the name stays for screen readers. */}
+            <span className="grid h-[44px] w-[36px] shrink-0 place-items-center @max-[360px]:w-[32px] @max-[339px]:hidden" aria-hidden="true">
+              <Logo size={26} />
+            </span>
+            <span className="sr-only">{config.brand.name}</span>
+            <SiteSelector phone />
+            {has('search') && (
+              <BarButton ref={searchButton} label={t('Search')} onClick={() => setSearching(true)}>
+                <Search size={20} strokeWidth={2} />
+              </BarButton>
+            )}
+            {has('notifications') && <Notifications phone />}
+            <MoreMenu />
+          </>
+        )}
+      </div>
     </header>
   )
 }

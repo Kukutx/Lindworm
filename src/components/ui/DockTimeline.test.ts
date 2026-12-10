@@ -29,6 +29,24 @@ describe('effects that scroll', () => {
   })
 })
 
+describe("a timeline's bars", () => {
+  it('run from start to end, and one the chart cuts runs off its edge at least 12 px wide, short of the bar beside it', async () => {
+    const { barPlace, CUT_LEAST } = await import('./DockTimeline')
+    expect(CUT_LEAST).toBe(12)
+    // Inside the 100 minutes from 0: as long as it is, at least 3 px.
+    expect(barPlace(10, 30, 0, 100)).toEqual({ style: { left: '10%', width: '20%', minWidth: 3 }, cut: null })
+    // Its last minute in view: drawn from the left edge, square there.
+    expect(barPlace(-20, 1, 0, 100)).toEqual({ style: { left: '0%', width: '1%', minWidth: '12px' }, cut: 'left' })
+    // The next visit on its bay 3 minutes in: no further than 2 px short of it.
+    expect(barPlace(-20, 1, 0, 100, 3).style.minWidth).toBe('min(12px, calc(3% - 2px))')
+    // Its first minute in view at the right edge: drawn back from that edge, short of the bar before it.
+    expect(barPlace(99, 120, 0, 100, 96)).toEqual({ style: { right: 0, width: '1%', minWidth: 'min(12px, calc(4% - 2px))' }, cut: 'right' })
+    // Across the whole chart, or within it: no edge cuts it.
+    expect(barPlace(-5, 105, 0, 100).cut).toBeNull()
+    expect(barPlace(0, 100, 0, 100).cut).toBeNull()
+  })
+})
+
 describe("a timeline's visits", () => {
   it('keeps the details open only while their visit is drawn, as a visit that is over', async () => {
     const { visitDrawn } = await import('./DockTimeline')
@@ -130,6 +148,22 @@ describe("a timeline's visits", () => {
     }
   })
 
+  it('draws a visit the left edge cuts to its last minute as a bar running off the edge, wide enough to see and to focus', () => {
+    const { world, history, DockTimeline } = ctx
+    const docks = world.docks.filter((d) => d.siteId === world.docks[0].siteId)
+    const dock = docks[0]
+    const visits = history.visitsOf(dock.id) as import('../../sim/history').Visit[]
+    // Over a minute after the chart's start (70 minutes back), with nothing else on the bay for a while after it.
+    const t0 = world.clock - 70
+    visits.splice(0, visits.length, { truckId: 'TRK-0901', carrier: 'bluepeak', flow: 'inbound', start: t0 - 20, end: t0 + 1, pallets: 4, total: 4 })
+    const html = renderToStaticMarkup(createElement(DockTimeline, { docks }))
+    const bar = html.match(/<button[^>]*aria-label="TRK-0901 ·[^"]*"[^>]*>/)![0]
+    // Square where it runs off the chart, at least 12 px wide, still a button for the keyboard and a finger.
+    expect(bar).toMatch(/class="[^"]*rounded-\[4px\][^"]*rounded-l-none phone:rounded-l-none/)
+    expect(bar).toMatch(/style="left:0%;width:1%;min-width:12px"/)
+    expect(bar).not.toContain('tabindex')
+  })
+
   it("says who was on the bay, when and how far the work got, and offers the truck while it is still about", () => {
     const { world, history, barsFor, VisitDetails } = ctx
     const dock = world.docks.find((d) => history.visitsOf(d.id).some((v) => v.end !== null))!
@@ -138,6 +172,8 @@ describe("a timeline's visits", () => {
     const html = () => renderToStaticMarkup(createElement(VisitDetails, { id: 'v', dock, bar, onClose: () => {}, onKeyDown: () => {} }))
     const draw = () => html().replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
     const text = draw()
+    // The carrier's dot, rimmed on the dark theme (index.css).
+    expect(html()).toMatch(new RegExp(`<span class="carrier-dot [^"]*" style="--dot:${bar.color}"`))
     expect(text).toContain(`${visit.truckId} · `)
     expect(text).toMatch(new RegExp(`\\d\\d:\\d\\d–\\d\\d:\\d\\d · ${visit.pallets}/${visit.total} pallets (un)?loaded`))
     expect(html()).toContain('aria-label="Close"')

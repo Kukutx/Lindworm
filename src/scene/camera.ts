@@ -89,14 +89,16 @@ export function phoneBox(open: boolean): Box {
 /**
  * On a desktop, the part of the window its panels leave over the scene, as far as the deployment
  * draws them: left of the right-hand column (the camera controls and the card, 410 px from the edge;
- * 423 on a touch screen, whose controls are 50 px wide), under the KPI cards where they stand in a row
- * (else the top bar) and above the shipment tracker.
+ * 423 on a touch screen, whose controls are 50 px wide; without the card, the controls alone at the
+ * edge, 26 px in, with 8 px to keep clear), under the KPI cards where they stand in a row (else the
+ * top bar) and above the shipment tracker.
  */
 function deskBox(w = window.innerWidth, h = window.innerHeight): Box {
   const ui = uiScale(w, undefined, h)
   const row = has('kpi') && w / ui >= KPI_COLUMN_BELOW
   const top = (row ? 146 : 64) - (has('topbar') ? 0 : TOP_BAR) + 8
-  const right = has('controls') ? (touchScreen() ? 423 : 410) : has('detail') ? 410 : 16
+  const rail = touchScreen() ? 50 : 37
+  const right = has('detail') ? 410 + (has('controls') ? rail - 37 : 0) : has('controls') ? 26 + rail + 8 : 16
   const bottom = has('tracker') ? 26 + 121 + 8 : 16
   return { left: 16 * ui, right: w - right * ui, top: top * ui, bottom: h - bottom * ui }
 }
