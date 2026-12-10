@@ -155,6 +155,8 @@ describe('translations', () => {
     // A visit without its pallet count, a clock that is not a number, an event without its time: a throw while
     // drawing would blank the whole interface.
     const missing = [NaN, Infinity, -Infinity, undefined as unknown as number, 'soon' as unknown as number]
+    // A timestamp in milliseconds sent where minutes belong is finite but makes no date.
+    for (const n of [Date.now(), -1e12]) expect(formatTime(n)).toBe('—')
     for (const n of missing) {
       expect(formatTime(n)).toBe('—')
       expect(formatNumber(n)).toBe('—')

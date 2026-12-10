@@ -9,7 +9,7 @@ import tracker from '../components/ui/ShipmentTracker.tsx?raw'
 import topBar from '../components/ui/TopBar.tsx?raw'
 import { resolveConfig, type Feature } from './config'
 import { PHONE_TOOLS as TOOLBAR_PHONE, TOOL, TOUCH_BUTTON } from '../components/ui/toolbar'
-import { CONTROLS_BELOW, DESK_SIZES, KPI_COLUMN_BELOW, OPS_ON_TRACKER_BELOW, PHONE_PEEK, PHONE_SHEET, PHONE_CONTROLS_CARD, PHONE_TOP, PHONE_TOP_SHORT, STRIP_BELOW, STRIP_QUERY, TOP_BAR, TRACKER_UNDER_BELOW, desktopRoom, inPhoneLayout, isPhoneLayout, measureStrip, mediaQuery, phoneControls, phoneLift, phoneQuery, phoneTop, phoneTopFoot, noRoom, resizeFollower, takesText, uiScale } from './layout'
+import { CONTROLS_BELOW, DESK_SIZES, KPI_COLUMN_BELOW, OPS_ON_TRACKER_BELOW, PHONE_PEEK, PHONE_SHEET, PHONE_CONTROLS_CARD, PHONE_TOP, PHONE_TOP_SHORT, STRIP_BELOW, STRIP_QUERY, TOP_BAR, TRACKER_UNDER_BELOW, desktopRoom, inPhoneLayout, isPhoneLayout, measureStrip, mediaQuery, phoneControls, phoneLift, phoneQuery, phoneSheetCss, phoneTop, phoneTopFoot, noRoom, resizeFollower, takesText, uiScale } from './layout'
 
 /** What a preset draws. */
 const drawn = (search: string) => {
@@ -136,6 +136,22 @@ describe('the two layouts', () => {
     // Without the top bar the KPI strip stands 58 px higher, and so does the room PhoneControls measures under it:
     // at 360 x 640, from 70 px down to 10 px above the open sheet (271.6 px), room for a column.
     expect(phoneControls(360, 640, true, drawn('?features=-topbar'))).toEqual({ left: 304, right: 352, top: 640 * (1 - PHONE_SHEET) - 10 - 146, bottom: 640 * (1 - PHONE_SHEET) - 10 })
+  })
+
+  it('on a phone, make the open sheet its share of the window, also where the panels\' layer reaches over it', () => {
+    // Without the top bar the panels' layer is 58 px taller than the window; the sheet is a share of the window all
+    // the same, which is what the camera fits the network for.
+    const sheet = (css: string, layer: number) => {
+      const m = /^calc\(([\d.]+) \* \(100% - ([\d.]+)px\) \+ ([\d.-]+)px\)$/.exec(css)
+      if (!m) throw new Error(`unexpected sheet height ${css}`)
+      return Number(m[1]) * (layer - Number(m[2])) + Number(m[3])
+    }
+    for (const height of [640, 675, 844]) {
+      expect(sheet(phoneSheetCss(), height)).toBeCloseTo(PHONE_SHEET * height)
+      expect(sheet(phoneSheetCss(0, drawn('?features=-topbar')), height + TOP_BAR)).toBeCloseTo(PHONE_SHEET * height)
+      expect(sheet(phoneSheetCss(0, drawn('?ui=compact')), height + TOP_BAR)).toBeCloseTo(PHONE_SHEET * height)
+      expect(sheet(phoneSheetCss(10, drawn('?features=-topbar')), height + TOP_BAR)).toBeCloseTo(PHONE_SHEET * height + 10)
+    }
   })
 
   it("on a phone, start the room under the top from what is drawn there: the KPI strip, the top bar, or neither", () => {

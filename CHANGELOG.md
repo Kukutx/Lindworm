@@ -27,7 +27,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 - On a phone the network view keeps every site's name clear of the KPI strip, the open sheet and the camera
-  controls (312 × 675 and 360 × 640 with the sheet open), and is framed again after a language switch, when fonts
+  controls (312 × 675 with the sheet open; at 360 × 640 with the sheet open, where five names need more room than
+  there is, each stays whole and at most a few pixels under them), and is framed again after a language switch, when fonts
   arrive late and when the KPI strip changes height, unless the reader has moved it since.
 - On a phone without the KPI strip or the top bar (`features=-kpi`, `ui=compact`) the network uses the room at
   the top, and the open sheet and the camera controls on it stand where the view is fitted for: site names no

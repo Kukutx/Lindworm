@@ -159,5 +159,7 @@ export function formatTime(minutes: number): string {
   if (!Number.isFinite(minutes)) return NONE
   // A day's minutes past the end roll over to the next day, as on a clock.
   const at = new Date(Date.UTC(2000, 0, 1, 0, Math.floor(minutes)))
+  // A count far outside any day (a timestamp sent as minutes) makes no date either.
+  if (Number.isNaN(at.getTime())) return NONE
   return cached(timeFormats, locale(), (tag) => new Intl.DateTimeFormat(tag, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'UTC' })).format(at)
 }
