@@ -1,20 +1,20 @@
-import { Html } from '@react-three/drei'
 import { addAfterEffect, useFrame } from '@react-three/fiber'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type Ref } from 'react'
 import * as THREE from 'three'
 import { reducedMotion, swing } from '../app/motion'
 import { usePhone } from '../hooks/usePhone'
 import { SITES, SITE_ORDER } from '../data/sites'
-import { t } from '../i18n'
-import { labelOf, poseOf, siteStats, type Pose } from '../sim/view'
+import { labelOf, poseOf, type Pose } from '../sim/view'
 import { findDock, findTruck } from '../sim/world'
 import { useStore, useTick } from '../store/useStore'
-import type { EntityRef, PathLeg } from '../types'
+import type { EntityRef, PathLeg, SiteId } from '../types'
 import { cam } from './camera'
 import { declutter, type Box } from './declutter'
 import { glowTexture } from './materials'
 import { Marker, type Size } from './Marker'
 import { pinGeo } from './models'
+import { cardLine } from './plates'
+import { SceneHtml } from './SceneHtml'
 
 const pose: Pose = { x: 0, y: 0, z: 0, heading: 0, w: 1, h: 1, d: 1 }
 const same = (a: EntityRef | null, b: EntityRef | null) => a?.kind === b?.kind && a?.id === b?.id
@@ -275,34 +275,49 @@ function SiteLabels() {
       {SITE_ORDER.map((id) => {
         const s = SITES[id]
         const on = !overview && id === active
-        const stats = mode === 2 ? siteStats(id) : null
         return (
-          <Html key={id} position={[s.origin[0] + s.labelAt[0], s.labelAt[1], s.origin[1] + s.labelAt[2]]} zIndexRange={PLATE_LAYERS} wrapperClass="site-plate">
-            {stats ? (
-              <button ref={plate(id)} className="site-card" onClick={() => goToSite(id)}>
-                <span className="site-card__head">
-                  <i style={{ background: s.accent }}>{id}</i>
-                  <b>{s.name}</b>
-                </span>
-                <span className="site-card__bar">
-                  <span style={{ width: `${stats.pct}%` }} />
-                </span>
-                <span className="site-card__meta">
-                  <span>{t('{pct}% full', { pct: stats.pct })}</span>
-                  <span>{t('{a}/{b} docked', { a: stats.docked, b: stats.docks.length })}</span>
-                  {stats.onTheWay > 0 && <em>{t('{n} inbound', { n: stats.onTheWay })}</em>}
-                </span>
-              </button>
-            ) : (
-              <button ref={plate(id)} className={`world-pill world-pill--site ${on ? 'world-pill--on' : ''}`} onClick={() => goToSite(id)}>
-                <b>{id}</b>
-                <span>{s.name}</span>
-              </button>
-            )}
-          </Html>
+          <SceneHtml key={id} position={[s.origin[0] + s.labelAt[0], s.labelAt[1], s.origin[1] + s.labelAt[2]]} zIndexRange={PLATE_LAYERS} wrapperClass="site-plate">
+            <SitePlate id={id} card={mode === 2} on={on} plate={plate(id)} onOpen={() => goToSite(id)} />
+          </SceneHtml>
         )
       })}
     </>
+  )
+}
+
+/**
+ * A site's plate over the map: its name, or its live status card (`card`). A
+ * pointer opens the site with it, and a screen reader reads and presses it; it
+ * is no stop for Tab, as it can lie under a panel or off the window. The site
+ * menu in the top bar and the keys 1 to 5 are the keyboard's way to every site.
+ */
+export function SitePlate({ id, card, on, plate, onOpen }: { id: SiteId; card: boolean; on: boolean; plate?: Ref<HTMLButtonElement>; onOpen: () => void }) {
+  const s = SITES[id]
+  if (card) {
+    // The same words, and markup, as plates.ts measures the cards by.
+    const line = cardLine(id)
+    return (
+      <button ref={plate} tabIndex={-1} className="site-card" onClick={onOpen}>
+        <span className="site-card__head">
+          <i style={{ background: s.accent }}>{id}</i>
+          <b>{s.name}</b>
+        </span>
+        <span className="site-card__bar">
+          <span style={{ width: `${line.pct}%` }} />
+        </span>
+        <span className="site-card__meta">
+          <span>{line.full}</span>
+          <span>{line.docked}</span>
+          {line.inbound && <em>{line.inbound}</em>}
+        </span>
+      </button>
+    )
+  }
+  return (
+    <button ref={plate} tabIndex={-1} className={`world-pill world-pill--site ${on ? 'world-pill--on' : ''}`} onClick={onOpen}>
+      <b>{id}</b>
+      <span>{s.name}</span>
+    </button>
   )
 }
 

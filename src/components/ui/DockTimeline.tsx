@@ -1,7 +1,10 @@
-import { Fragment } from 'react'
+import { X } from 'lucide-react'
+import { Fragment, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import { CARRIERS } from '../../data/catalog'
 import { t } from '../../i18n'
-import { fmtClock } from '../../sim/view'
-import { world } from '../../sim/world'
+import { visitsOf } from '../../sim/history'
+import { fmtClock, visitText } from '../../sim/view'
+import { findTruck, world } from '../../sim/world'
 import { useStore } from '../../store/useStore'
 import type { Dock } from '../../types'
 import { textOn } from './contrast'
@@ -24,10 +27,36 @@ export function DockTimeline({ docks, legend = true }: { docks: Dock[]; legend?:
   const select = useStore((s) => s.select)
   const setHover = useStore((s) => s.setHover)
   const selection = useStore((s) => s.selection)
+  // The visit that is over whose details are open under its bay, by its bar's key: one at a time.
+  const [open, setOpen] = useState<string | null>(null)
+  const bars = useRef(new Map<string, HTMLButtonElement>())
+  // The bay whose visit is open, and the chart, to give the focus back to that bay if the details go away.
+  const openBay = useRef<string | null>(null)
+  const chart = useRef<HTMLDivElement>(null)
+  // The details' element id: a bay's own id has spaces and colons, which an id reference cannot hold.
+  const detailsId = `${useId()}visit`
+  /** Closes the details from the keyboard, back on the bar that opened them, before Esc clears the selection. */
+  const escape = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape' || !open || !drawn) return
+    e.stopPropagation()
+    bars.current.get(open)?.focus()
+    setOpen(null)
+  }
   const now = world.clock
   const several = new Set(docks.map((d) => d.siteId)).size > 1
   const t0 = now - BACK
   const pct = (minute: number) => `${(Math.max(0, Math.min(SPAN, minute - t0)) / SPAN) * 100}%`
+  const rows = docks.map((dock) => barsFor(dock, now).filter((b) => b.to > t0 && b.from < t0 + SPAN))
+  const drawn = visitDrawn(open, rows)
+  // The visit can leave the window, or its site the list, while its details are open: they close, and a focus they
+  // held goes to its bay's name instead of the page.
+  useEffect(() => {
+    if (open === null || drawn) return
+    setOpen(null)
+    if (document.activeElement && document.activeElement !== document.body) return
+    const bay = openBay.current
+    if (bay) for (const el of chart.current?.querySelectorAll<HTMLButtonElement>('[data-bay]') ?? []) if (el.dataset.bay === bay) el.focus()
+  }, [open, drawn])
   const width = (from: number, to: number) => `${((Math.min(t0 + SPAN, to) - Math.max(t0, from)) / SPAN) * 100}%`
 
   // Grid lines on the half hour.
@@ -36,7 +65,7 @@ export function DockTimeline({ docks, legend = true }: { docks: Dock[]; legend?:
 
   return (
     <>
-      <div className="relative shrink-0 pb-[2px]" style={{ paddingLeft: LABEL_W }}>
+      <div ref={chart} className="relative shrink-0 pb-[2px]" style={{ paddingLeft: LABEL_W }}>
         <div className="absolute inset-y-0 right-0" style={{ left: LABEL_W }}>
           {ticks.map((m) => (
             <span key={m} className="absolute inset-y-0 border-l border-line" style={{ left: pct(m) }} />
@@ -66,6 +95,8 @@ export function DockTimeline({ docks, legend = true }: { docks: Dock[]; legend?:
           const on = selection?.kind === 'dock' && selection.id === dock.id
           // Bays of several sites share labels, so each site's rows get its code above them.
           const head = several && docks[i - 1]?.siteId !== dock.siteId
+          const shown = rows[i]
+          const details = shown.find((b) => b.key === open && b.kind === 'past')
           return (
             <Fragment key={dock.id}>
               {head && (
@@ -75,45 +106,85 @@ export function DockTimeline({ docks, legend = true }: { docks: Dock[]; legend?:
                   </span>
                 </div>
               )}
-              <div className="relative flex items-center border-b border-line last:border-b-0 phone:!h-[36px]" style={{ height: ROW_H }}>
+              {/* On a phone a row is a finger's height, and so are its bars' and its name's targets. */}
+              <div className="relative flex items-center border-b border-line last:border-b-0 phone:!h-[44px]" style={{ height: ROW_H }}>
                 <button
-                  className={cx('tnum absolute truncate text-left text-[10.5px] font-bold phone:py-[8px] phone:text-[11.5px]', on ? 'text-brand-ink' : dock.closed ? 'text-mute line-through' : 'text-ink')}
+                  data-bay={dock.id}
+                  className={cx('tnum absolute truncate text-left text-[10.5px] font-bold phone:h-full phone:text-[11.5px]', on ? 'text-brand-ink' : dock.closed ? 'text-mute line-through' : 'text-ink')}
                   style={{ left: -LABEL_W, width: LABEL_W - 4 }}
                   onClick={() => select({ kind: 'dock', id: dock.id })}
                   title={dock.closed ? t('Closed to new trucks') : dock.label}
                 >
                   {dock.label}
                 </button>
-                {barsFor(dock, now)
-                  .filter((b) => b.to > t0 && b.from < t0 + SPAN)
-                  .map((b) => {
-                    const chosen = selection?.kind === b.ref.kind && selection.id === b.ref.id && b.ref.kind === 'truck'
-                    return (
-                      <button
-                        key={b.key}
-                        title={b.title}
-                        aria-label={b.title}
-                        onClick={() => select(b.ref)}
-                        onPointerEnter={() => setHover(b.ref)}
-                        onPointerLeave={() => setHover(null)}
+                {shown.map((b) => {
+                  const chosen = selection?.kind === b.ref.kind && selection.id === b.ref.id && b.ref.kind === 'truck'
+                  // A visit that is over has no card of its own: its bar opens its details under the row. The others
+                  // open their truck, whose card has them.
+                  const past = b.kind === 'past'
+                  return (
+                    <button
+                      key={b.key}
+                      ref={(el) => {
+                        if (el) bars.current.set(b.key, el)
+                        else bars.current.delete(b.key)
+                      }}
+                      title={b.title}
+                      aria-label={b.title}
+                      aria-expanded={past ? open === b.key : undefined}
+                      aria-controls={past && open === b.key ? detailsId : undefined}
+                      onClick={() => {
+                        if (!past) return select(b.ref)
+                        openBay.current = dock.id
+                        setOpen(open === b.key ? null : b.key)
+                      }}
+                      onKeyDown={escape}
+                      onPointerEnter={() => setHover(b.ref)}
+                      onPointerLeave={() => setHover(null)}
+                      className="@container absolute z-[1] flex h-[18px] items-center rounded-[4px] phone:h-full phone:rounded-[5px]"
+                      style={{ left: pct(b.from), width: width(b.from, b.to), minWidth: 3 }}
+                    >
+                      <span
                         className={cx(
-                          'timeline-bar @container absolute z-[1] h-[18px] overflow-hidden rounded-[4px] px-[4px] text-left text-[10.5px] leading-[18px] font-semibold whitespace-nowrap phone:h-[24px] phone:rounded-[5px] phone:text-[10.5px] phone:leading-[24px]',
-                          b.kind === 'past' && 'timeline-bar--past',
+                          'timeline-bar block h-[18px] w-full overflow-hidden rounded-[4px] px-[4px] text-left text-[10.5px] leading-[18px] font-semibold whitespace-nowrap phone:h-[24px] phone:rounded-[5px] phone:leading-[24px]',
+                          past && 'timeline-bar--past',
                           b.kind === 'booked' && 'timeline-bar--booked',
-                          chosen && 'ring-2 ring-brand ring-offset-1 ring-offset-card',
+                          (chosen || open === b.key) && 'ring-2 ring-brand ring-offset-1 ring-offset-card',
                         )}
                         // Past visits are washed out and take the theme's text colour (see the stylesheet); on a carrier's own colour, white or dark, whichever reads.
-                        style={{ left: pct(b.from), width: width(b.from, b.to), minWidth: 3, '--bar': b.color, color: b.kind === 'past' ? undefined : textOn(b.color) } as React.CSSProperties}
+                        style={{ '--bar': b.color, color: past ? undefined : textOn(b.color) } as React.CSSProperties}
                       >
                         {/* A booked visit is hatched; its id sits on a solid patch of the colour so the stripes do not run through it.
-                            A bar too short for a few letters shows none; its title still names it. */}
-                        <span className={cx('inline-block max-w-full truncate align-top @max-[28px]:hidden', b.kind === 'booked' && 'timeline-bar__tag')}>
-                          {b.tag}
+                            The whole id where it fits, else the number; a bar too short for a few letters shows none, its title
+                            still names it. */}
+                        <span className={cx('inline-block max-w-full truncate align-top @max-[36px]:hidden', b.kind === 'booked' && 'timeline-bar__tag')}>
+                          {b.tag === b.label ? (
+                            b.tag
+                          ) : (
+                            <>
+                              <span className="hidden @min-[64px]:inline">{b.label}</span>
+                              <span className="@min-[64px]:hidden">{b.tag}</span>
+                            </>
+                          )}
                         </span>
-                      </button>
-                    )
-                  })}
+                      </span>
+                    </button>
+                  )
+                })}
               </div>
+              {details && (
+                <VisitDetails
+                  key={details.key}
+                  id={detailsId}
+                  dock={dock}
+                  bar={details}
+                  onKeyDown={escape}
+                  onClose={() => {
+                    bars.current.get(details.key)?.focus()
+                    setOpen(null)
+                  }}
+                />
+              )}
             </Fragment>
           )
         })}
@@ -121,6 +192,64 @@ export function DockTimeline({ docks, legend = true }: { docks: Dock[]; legend?:
       {/* Below the chart, clear of its grid lines. */}
       {legend && <TimelineKey className="mt-[8px] text-[11px]" />}
     </>
+  )
+}
+
+/** Whether the visit whose details are open is drawn on one of the rows (a past visit, inside the window). */
+export function visitDrawn(open: string | null, rows: readonly (readonly Bar[])[]): boolean {
+  return open !== null && rows.some((row) => row.some((b) => b.key === open && b.kind === 'past'))
+}
+
+/**
+ * A visit that is over, opened from its bar: the truck and its carrier, when it was on the bay and how far its
+ * work got, and the truck itself while it is still about. The bar's tooltip says the same to a mouse; this is
+ * for a finger and the keyboard too.
+ */
+export function VisitDetails({ id, dock, bar, onClose, onKeyDown }: { id: string; dock: Dock; bar: Bar; onClose: () => void; onKeyDown: (e: KeyboardEvent) => void }) {
+  const select = useStore((s) => s.select)
+  const box = useRef<HTMLDivElement>(null)
+  const visit = visitsOf(dock.id).find((v) => v.truckId === bar.label && v.start === bar.from)
+  const truck = findTruck(bar.label)
+  // Brought into view as it opens, under a bay at the foot of a scrolling list. In a block: current browsers return a
+  // promise from scrollIntoView, which an effect would take for its clean-up and call.
+  useEffect(() => {
+    box.current?.scrollIntoView({ block: 'nearest' })
+  }, [])
+  if (!visit) return null
+  return (
+    <div
+      ref={box}
+      id={id}
+      role="group"
+      aria-label={bar.label}
+      onKeyDown={onKeyDown}
+      className="relative z-[2] my-[4px] flex items-center gap-[9px] rounded-[10px] border border-line-2 bg-(--pop) py-[6px] pr-[4px] pl-[10px] shadow-seg phone:my-[6px] phone:py-[4px]"
+      style={{ marginLeft: -LABEL_W }}
+    >
+      <span className="h-[8px] w-[8px] shrink-0 rounded-full" style={{ background: bar.color }} aria-hidden />
+      <span className="min-w-0 flex-1 leading-[1.35]">
+        <span className="tnum block truncate text-[11px] font-semibold text-ink phone:text-[12px]">
+          {visit.truckId} · {CARRIERS[visit.carrier].name}
+        </span>
+        <span className="tnum block truncate text-[10.5px] text-mute phone:text-[11.5px]">{visitText(visit)}</span>
+      </span>
+      {truck && (
+        <button
+          onClick={() => select({ kind: 'truck', id: truck.id })}
+          className="h-[24px] shrink-0 rounded-[7px] px-[8px] text-[11px] font-semibold text-brand-ink hover:bg-hover phone:h-[44px] phone:text-[12px]"
+        >
+          {t('Show truck')}
+        </button>
+      )}
+      <button
+        title={t('Close')}
+        aria-label={t('Close')}
+        onClick={onClose}
+        className="grid h-[24px] w-[24px] shrink-0 place-items-center rounded-[7px] text-ink-2 hover:bg-hover phone:h-[44px] phone:w-[44px]"
+      >
+        <X size={13} strokeWidth={2.3} />
+      </button>
+    </div>
   )
 }
 

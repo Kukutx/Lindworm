@@ -59,7 +59,7 @@ Each of these is covered below in brief and in [docs/INTEGRATION.md](docs/INTEGR
   trucks backed up to the doors and forklifts working between them. A pick there is marked as in the yard,
   and a forklift out of sight among the racks shows through them as a faint box.
 - **Act as the operator.** Close or reopen a bay, hold a truck at the gate and release it, send a part-worked
-  truck away, stand a forklift down to recharge. A button stays busy until the owner of the state has
+  truck away, send a forklift to charge until full. A button stays busy until the owner of the state has
   answered; a refusal is shown as a message that says why, and an accepted action appears in the scene and in
   the activity feed.
 - **See what needs attention.** Alerts are derived from the state of the world (held trucks, stalled bays,
@@ -111,21 +111,21 @@ Open the live URL in two tabs and both show the same yard, because the simulatio
 | --- | --- |
 | Drag, arrow keys | Pan |
 | Wheel, `+` / `-` | Zoom |
-| Right-drag, Shift-drag, `Q` / `E`, rotate buttons | Turn the scene (elevation is fixed) |
+| Right-drag, Shift-drag, `Q` / `E`, rotate buttons | Turn the scene (elevation is fixed); `Q`, `E` and the buttons turn about the selection, which stays in place |
 | One finger; two fingers | Pan; pinch to zoom and twist to turn |
 | Click an object | Select it: detail card, world label, camera glide |
 | Double-click a building | Step inside it |
 | Double-click anything else | Zoom in on it |
 | Click open ground, `Esc` | Clear the selection. With nothing selected inside a building, `Esc` steps back out |
-| Arrow button on a truck or forklift card, `F` | Follow it (in the yard) |
+| Arrow button on a truck or forklift card, `F` | Follow it, in the yard and inside a building; moving the view stops it |
 | `1`–`5`, `0` | Jump to the first to fifth site of the deployment, or to the network overview |
-| `H`, home button | Home view of the active site |
+| `H`, home button | Home view of the active site; inside a building, the hall as you stepped in, keeping the selection |
 | `I`, door button, "Step inside" on the site card | Step inside the active site's building, and back out to the yard |
 | `T`, play button | Start or stop the tour. Any other key, click or wheel movement also stops it |
 | `Space`, speed buttons | Pause or resume the demo, or run it at 1×, 2× or 4×. Not available in live mode |
 | `M` | Show or hide the network minimap (click or drag on it to fly there) |
 | `P`, lens button | Switch between the perspective lens and true isometric |
-| `/` | Focus the search box; `↑` `↓` `Enter` choose a result, `Esc` leaves it |
+| `/` | Focus the search box; `↑` `↓` `Enter` choose a result; `Esc` clears it, a second `Esc` leaves it |
 | `?` | Show or hide a card listing the keyboard shortcuts this deployment offers. `Esc` or a click outside closes it |
 | Camera button | Save a PNG of the scene |
 | Full-screen button | Enter or leave full screen |
@@ -371,7 +371,7 @@ docs/             architecture, integration, extending, performance, OpenAPI des
 
 ## Status
 
-Version 0.1.4; see [CHANGELOG.md](CHANGELOG.md). The view works end to end in demo mode and against the
+Version 0.1.5; see [CHANGELOG.md](CHANGELOG.md). The view works end to end in demo mode and against the
 reference backend. What it is not, yet:
 
 - The reference backend is a simulation. It has no authentication, no persistence and no real data.

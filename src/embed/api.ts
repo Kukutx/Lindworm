@@ -24,8 +24,12 @@ export interface StateSummary {
   language: Lang
   theme: Theme
   view: { site: SiteId; network: boolean; inside: SiteId | null; selection: EntityRef | null; graphics: 'ok' | 'lost' | 'failed' }
-  /** `trucksOnSite` are reversing into or at a bay; `trucksInbound` are on the road or at the gate. No truck is in both. */
-  sites: { id: SiteId; name: string; kind: string; fillPercent: number; stock: number; capacity: number; docksBusy: number; docksTotal: number; trucksOnSite: number; trucksInbound: number; alerts: number }[]
+  /**
+   * `trucksOnSite` are reversing into or at a bay; `trucksInbound` are on the road or at the gate. No truck is in both.
+   * `docksInUse` counts the bays with a truck docked or reversing in, as the interface's "Truck bays … in use" does;
+   * `docksBusy` also counts the bays booked for a truck still inbound, and is kept for hosts that read it.
+   */
+  sites: { id: SiteId; name: string; kind: string; fillPercent: number; stock: number; capacity: number; docksBusy: number; docksInUse: number; docksTotal: number; trucksOnSite: number; trucksInbound: number; alerts: number }[]
   docks: { id: string; site: SiteId; label: string; closed: boolean; truck: string | null }[]
   /** `status` is enroute | gate | docking | working | departing. */
   trucks: { id: string; site: SiteId; dock: string; carrier: string; flow: 'inbound' | 'outbound'; status: string; held: boolean; palletsDone: number; palletsTotal: number; minutesLeft: number }[]

@@ -1,13 +1,16 @@
 /** The desktop camera controls, in px: a button, the rule between groups, the gap between items, the card's padding. */
 export const TOOL = { button: 31, rule: 7, gap: 1, pad: 6 }
+/** A button's height on a touch screen given the desktop layout (`touch:` in index.css). */
+export const TOUCH_BUTTON = 44
 
 /**
  * How many tools, taken in order, the column shows in `room` px of height;
- * `groups` are the sizes of its groups, which rules divide. All of them when
- * they fit; otherwise as many as fit with, after a rule, a last button that
- * opens the rest. Zoom in and out stay whatever the room.
+ * `groups` are the sizes of its groups, which rules divide, and `button` each
+ * button's height. All of them when they fit; otherwise as many as fit with,
+ * after a rule, a last button that opens the rest. Zoom in and out stay
+ * whatever the room.
  */
-export function toolsThatFit(groups: number[], room: number): number {
+export function toolsThatFit(groups: number[], room: number, button = TOOL.button): number {
   const total = groups.reduce((sum, size) => sum + size, 0)
   const height = (shown: number, more: boolean) => {
     let items = 0
@@ -20,12 +23,12 @@ export function toolsThatFit(groups: number[], room: number): number {
         px += TOOL.rule
         items++
       }
-      px += take * TOOL.button
+      px += take * button
       items += take
       left -= take
     }
     if (more) {
-      px += TOOL.rule + TOOL.button
+      px += TOOL.rule + button
       items += 2
     }
     return px + TOOL.gap * Math.max(0, items - 1)
@@ -35,3 +38,19 @@ export function toolsThatFit(groups: number[], room: number): number {
   while (shown > 2 && height(shown, true) > room) shown--
   return shown
 }
+
+/**
+ * A tool's name without the key hint its tooltip ends with ("Switch to
+ * isometric (P)", or "（P）" in Chinese): a menu shows the key at the right.
+ */
+export const withoutKey = (name: string) => name.replace(/\s*[(（][^()（）]*[)）]\s*$/u, '')
+
+/** The phone's camera controls, in px: three 44 px buttons in a column with a rule and padding, or in a row. */
+export const PHONE_TOOLS = { column: 146, row: 48 }
+
+/**
+ * How the phone's camera controls stand in `room` px of height between the
+ * panels at the top and the sheet: in their column, in a row where the column
+ * does not fit, or not at all (a pinch zooms).
+ */
+export const phoneToolsFit = (room: number): 'column' | 'row' | 'none' => (room >= PHONE_TOOLS.column ? 'column' : room >= PHONE_TOOLS.row ? 'row' : 'none')

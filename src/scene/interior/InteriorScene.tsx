@@ -1,4 +1,3 @@
-import { Html } from '@react-three/drei'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
@@ -14,9 +13,10 @@ import { indoorSpots, spotKey, type Spot } from './spots'
 import { pointCursor } from '../interaction'
 import { Kit } from '../kit'
 import { Marker } from '../Marker'
+import { SceneHtml } from '../SceneHtml'
 import { C, decalMat, mats, tagDecal, trailerDecal } from '../materials'
 import { BOX, FORK_REACH, FORK_TRAVEL, forkliftBodyGeo, forkliftForksGeo, palletGeo, trailerDecalGeo, truckGeo } from '../models'
-import { DOOR, RACK, SERVICE, STAGING, planInterior, stockZones, zoneAt, zoneFill, type Door, type InteriorPlan } from './plan'
+import { DOOR, RACK, REVERSE, SERVICE, STAGING, planInterior, stockZones, zoneAt, zoneFill, type Door, type InteriorPlan } from './plan'
 
 const WALL = { h: 1.3, t: 0.36, color: '#dde2ee' }
 const LOAD_COLOR: Record<PalletLook, string> = { cardboard: C.tan, blue: '#3f6cf0', white: '#f1f2f6' }
@@ -268,7 +268,7 @@ function DoorUnit({ door, dock, setLabel }: { door: Door; dock: Dock; setLabel: 
     if (tr!.carrier !== carrier) setCarrier(tr!.carrier)
     // A reversing truck closes the last metres onto the door.
     const leg = tr!.legs[tr!.leg]
-    const away = reversing && leg ? (1 - Math.min(1, tr!.s / leg.length)) * 16 : 0
+    const away = reversing && leg ? (1 - Math.min(1, tr!.s / leg.length)) * REVERSE : 0
     const reach = 0.3 - REAR + away
     g.position.set(door.x + ox * reach, 0, door.z + oz * reach)
     Object.assign(truckSpot.current, { x: g.position.x, z: g.position.z, heading: turn })
@@ -522,12 +522,12 @@ function HoverPill({ label }: { label: Label }) {
   if (label.key && label.key === picked) return null
   return (
     <group position={[label.x, label.y, label.z]}>
-      <Html zIndexRange={[40, 0]} style={{ pointerEvents: 'none' }}>
+      <SceneHtml zIndexRange={[40, 0]} style={{ pointerEvents: 'none' }}>
         <div className="world-pill">
           <b>{label.title}</b>
           <span>{label.sub}</span>
         </div>
-      </Html>
+      </SceneHtml>
     </group>
   )
 }

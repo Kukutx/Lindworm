@@ -44,24 +44,30 @@ describe('the view and the phone sheet', () => {
     vi.stubGlobal('window', { innerWidth: width, innerHeight: height })
     vi.resetModules()
     const { useStore } = await import('./useStore')
-    const { INDOOR, cam, panelShift, liftAt, sheetLift } = await import('../scene/camera')
+    const { INDOOR, NO_HOLD, cam, deskHold, holdAt, sheetHold } = await import('../scene/camera')
+    const { inPhoneLayout } = await import('../app/layout')
     const { world } = await import('../sim/world')
     const { indoorSpots } = await import('../scene/interior/spots')
+    // As the page opens (App.tsx): on the first site's home view, which allows for the desktop's panels.
+    cam.hold = inPhoneLayout() ? NO_HOLD : deskHold()
     const at = () => ({ x: cam.gx, z: cam.gz })
     const near = (a: { x: number; z: number }, b: { x: number; z: number }) => {
       expect(a.x).toBeCloseTo(b.x)
       expect(a.z).toBeCloseTo(b.z)
     }
-    return { useStore, INDOOR, cam, panelShift, liftAt, sheetLift, world, indoorSpots, at, near }
+    // Where the panels move what is framed: above the open sheet (left of the controls beside it), or left of the desktop's card.
+    const sheet = () => holdAt(sheetHold())
+    const desk = () => holdAt(deskHold())
+    return { useStore, INDOOR, cam, holdAt, sheetHold, deskHold, sheet, desk, world, indoorSpots, at, near }
   }
 
   it('on a phone, moves what is in view up above the opened sheet, from wherever it is, and back down', async () => {
-    const { useStore, cam, panelShift, at, near } = await setUp(390, 844)
+    const { useStore, cam, sheet, at, near } = await setUp(390, 844)
     // The reader has panned somewhere.
     cam.gx += 12
     cam.gz -= 5
     const before = at()
-    const [dx, dz] = panelShift(undefined, true)
+    const [dx, dz] = sheet()
     useStore.getState().setSheet(true)
     near(at(), { x: before.x + dx, z: before.z + dz })
     useStore.getState().setSheet(true)
@@ -71,48 +77,51 @@ describe('the view and the phone sheet', () => {
   })
 
   it('collapsing after a pinch or a turn moves the view by the lift it needs then, not the one it had', async () => {
-    const { useStore, cam, liftAt, sheetLift, at, near } = await setUp(390, 844)
+    const { useStore, cam, sheet, at, near } = await setUp(390, 844)
     useStore.getState().setSheet(true)
     // Zoomed in about the middle: the goal stays, and less ground now fills the lift.
     cam.gzoom *= 2.5
     let before = at()
-    let [dx, dz] = liftAt(sheetLift())
+    let [dx, dz] = sheet()
     useStore.getState().setSheet(false)
     near(at(), { x: before.x - dx, z: before.z - dz })
     // Turned a quarter while open: the view comes down the screen as it now stands.
     useStore.getState().setSheet(true)
     cam.gaz += Math.PI / 2
     before = at()
-    ;[dx, dz] = liftAt(sheetLift())
+    ;[dx, dz] = sheet()
     useStore.getState().setSheet(false)
     near(at(), { x: before.x - dx, z: before.z - dz })
   })
 
-  it('a window widened to the desktop layout drops the lift; narrowed again with the sheet open, it is lifted again', async () => {
-    const { useStore, liftAt, sheetLift, at, near } = await setUp(390, 844)
+  it('a window widened to the desktop layout drops the lift for the card; narrowed again with the sheet open, it is lifted again', async () => {
+    const { useStore, sheet, desk, at, near } = await setUp(390, 844)
     const before = at()
     useStore.getState().setSheet(true)
-    const [dx, dz] = liftAt(sheetLift())
+    const [dx, dz] = sheet()
     vi.stubGlobal('window', { innerWidth: 1180, innerHeight: 820 })
     useStore.getState().settleSheet()
-    near(at(), before)
+    const [cx, cz] = desk()
+    near(at(), { x: before.x + cx, z: before.z + cz })
     vi.stubGlobal('window', { innerWidth: 390, innerHeight: 844 })
     useStore.getState().settleSheet()
     near(at(), { x: before.x + dx, z: before.z + dz })
   })
 
   it('a pick framed again for the desktop layout holds no lift; back on the phone it is lifted once', async () => {
-    const { useStore, world, liftAt, sheetLift, at, near } = await setUp(390, 844)
+    const { useStore, cam, world, holdAt, sheet, at, near } = await setUp(390, 844)
     useStore.getState().setSheet(true)
     const forklift = world.forklifts.find((f) => f.siteId === 'WH-01')!
     useStore.getState().select({ kind: 'forklift', id: forklift.id })
     vi.stubGlobal('window', { innerWidth: 1180, innerHeight: 820 })
     useStore.getState().focusSelection()
+    expect(cam.hold.up).toBe(0)
+    const [cx, cz] = holdAt(cam.hold)
     const desk = at()
     vi.stubGlobal('window', { innerWidth: 390, innerHeight: 844 })
     useStore.getState().settleSheet()
-    const [dx, dz] = liftAt(sheetLift())
-    near(at(), { x: desk.x + dx, z: desk.z + dz })
+    const [dx, dz] = sheet()
+    near(at(), { x: desk.x - cx + dx, z: desk.z - cz + dz })
   })
 
   it('steps out of a hall into the yard as it was, down again if the sheet collapsed inside', async () => {
@@ -148,24 +157,27 @@ describe('the view and the phone sheet', () => {
     near(at(), yard)
   })
 
-  it('frames the network above the sheet that is open, and drops it when the sheet collapses', async () => {
-    const { useStore, cam, liftAt, sheetLift, at, near } = await setUp(390, 844)
+  it('frames the whole network for the room the sheet leaves, open or collapsed', async () => {
+    const { useStore, cam, at, near } = await setUp(390, 844)
     const { overviewFrame } = await import('../scene/camera')
     const { SITES, SITE_ORDER } = await import('../data/sites')
+    const sites = SITE_ORDER.map((id) => SITES[id])
     useStore.getState().setSheet(true)
     useStore.getState().goOverview()
-    const frame = overviewFrame(SITE_ORDER.map((id) => SITES[id]))
-    expect(cam.gzoom).toBeCloseTo(frame.zoom)
-    const [dx, dz] = liftAt(sheetLift())
-    near(at(), { x: frame.x + dx, z: frame.z + dz })
+    const open = overviewFrame(sites, true)
+    expect(cam.gzoom).toBeCloseTo(open.zoom)
+    near(at(), open)
     useStore.getState().setSheet(false)
-    near(at(), frame)
+    const collapsed = overviewFrame(sites, false)
+    expect(cam.gzoom).toBeCloseTo(collapsed.zoom)
+    near(at(), collapsed)
+    // Above the open sheet the network is shown smaller, not cut off.
+    expect(open.zoom).toBeLessThan(collapsed.zoom)
   })
 
   it('keeps the site of a pick in the top bar while it is shown above the sheet', async () => {
     const { useStore, cam, world } = await setUp(390, 844)
     const { siteInView } = await import('../scene/camera')
-    const { heldLift } = await import('./useStore')
     const { SITE_ORDER } = await import('../data/sites')
     for (const site of SITE_ORDER) {
       useStore.getState().goToSite(site)
@@ -181,7 +193,7 @@ describe('the view and the phone sheet', () => {
         cam.z = cam.gz
         cam.zoom = cam.gzoom
         cam.az = cam.gaz
-        expect(siteInView(heldLift()), `${ref.kind} ${ref.id}`).toBe(site)
+        expect(siteInView(cam.hold), `${ref.kind} ${ref.id}`).toBe(site)
         useStore.getState().select(null)
       }
     }
@@ -195,7 +207,7 @@ describe('the view and the phone sheet', () => {
   })
 
   it('frames a site above the sheet that is open, and drops it when the sheet collapses', async () => {
-    const { useStore, cam, panelShift, at, near } = await setUp(390, 844)
+    const { useStore, cam, sheet, at, near } = await setUp(390, 844)
     useStore.getState().setSheet(true)
     useStore.getState().goToSite('WH-02')
     const { siteFrame } = await import('../scene/camera')
@@ -207,7 +219,7 @@ describe('the view and the phone sheet', () => {
       world.chargers.filter((c) => c.siteId === 'WH-02'),
     )
     expect(cam.gzoom).toBeCloseTo(home.zoom)
-    const [dx, dz] = panelShift(undefined, true)
+    const [dx, dz] = sheet()
     near(at(), { x: home.x + dx, z: home.z + dz })
     useStore.getState().setSheet(false)
     near(at(), home)
@@ -223,13 +235,13 @@ describe('the view and the phone sheet', () => {
   })
 
   it('inside a hall on a phone, frames a pick where the hall says it stands, above the sheet', async () => {
-    const { useStore, INDOOR, world, indoorSpots, panelShift, at, near } = await setUp(390, 844)
+    const { useStore, INDOOR, world, indoorSpots, sheet, at, near } = await setUp(390, 844)
     useStore.getState().enterSite('WH-01')
     await vi.advanceTimersByTimeAsync(300)
     const forklift = world.forklifts.find((f) => f.siteId === 'WH-01')!
     indoorSpots.set(`forklift:${forklift.id}`, { x: 10, z: -4 })
     useStore.getState().select({ kind: 'forklift', id: forklift.id })
-    const [dx, dz] = panelShift(undefined, true)
+    const [dx, dz] = sheet()
     near(at(), { x: INDOOR.x + 10 + dx, z: INDOOR.z - 4 + dz })
     // The sheet that opens on it does not lift it again; cleared and collapsed, the view goes down.
     useStore.getState().setSheet(true)
@@ -240,7 +252,7 @@ describe('the view and the phone sheet', () => {
   })
 
   it('inside a hall on a desktop, a pick and centring go to the pick where the hall says it stands, else to the hall', async () => {
-    const { useStore, INDOOR, cam, world, indoorSpots, panelShift, at, near } = await setUp(1440, 900)
+    const { useStore, INDOOR, cam, world, indoorSpots, desk, at, near } = await setUp(1440, 900)
     const { framePlaced } = await import('./useStore')
     useStore.getState().enterSite('WH-01')
     await vi.advanceTimersByTimeAsync(300)
@@ -248,7 +260,7 @@ describe('the view and the phone sheet', () => {
     indoorSpots.set(`forklift:${forklift.id}`, { x: 10, z: -4 })
     // Picked, it is brought into view clear of the panel, as in the yard.
     useStore.getState().select({ kind: 'forklift', id: forklift.id })
-    const [dx, dz] = panelShift(undefined, true)
+    const [dx, dz] = desk()
     near(at(), { x: INDOOR.x + 10 + dx, z: INDOOR.z - 4 + dz })
     // Moved away by the reader, centring brings it back.
     cam.gx += 5
@@ -269,7 +281,7 @@ describe('the view and the phone sheet', () => {
   })
 
   it('on a phone, a pick made inside before the hall placed it (a link opened there) is framed once it is placed', async () => {
-    const { useStore, INDOOR, cam, world, indoorSpots, liftAt, sheetLift, at, near } = await setUp(390, 844)
+    const { useStore, INDOOR, cam, world, indoorSpots, sheet, at, near } = await setUp(390, 844)
     const { framePlaced } = await import('./useStore')
     useStore.getState().enterSite('WH-01')
     await vi.advanceTimersByTimeAsync(300)
@@ -283,7 +295,7 @@ describe('the view and the phone sheet', () => {
     // As centring would, for the sheet as it is: collapsed, then lifted once as it opens.
     near(at(), { x: INDOOR.x + 10, z: INDOOR.z - 4 })
     useStore.getState().setSheet(true)
-    const [dx, dz] = liftAt(sheetLift())
+    const [dx, dz] = sheet()
     near(at(), { x: INDOOR.x + 10 + dx, z: INDOOR.z - 4 + dz })
     // Only once: moved by the reader after that, the view is left alone.
     cam.gx += 5
@@ -327,18 +339,18 @@ describe('the view and the phone sheet', () => {
     indoorSpots.clear()
   })
 
-  it('a hall framed again for the desktop layout holds no lift, so its bounds are not shifted', async () => {
-    const { useStore, world, indoorSpots } = await setUp(390, 844)
-    const { heldLift } = await import('./useStore')
+  it('a hall framed again for the desktop layout holds no lift, so its bounds are not shifted by one', async () => {
+    const { useStore, cam, deskHold, world, indoorSpots } = await setUp(390, 844)
     useStore.getState().enterSite('WH-01')
     await vi.advanceTimersByTimeAsync(300)
     const forklift = world.forklifts.find((f) => f.siteId === 'WH-01')!
     indoorSpots.set(`forklift:${forklift.id}`, { x: 10, z: -4 })
     useStore.getState().select({ kind: 'forklift', id: forklift.id })
-    expect(heldLift()).toBeGreaterThan(0)
+    expect(cam.hold.up).toBeGreaterThan(0)
     vi.stubGlobal('window', { innerWidth: 1180, innerHeight: 820 })
     useStore.getState().focusSelection()
-    expect(heldLift()).toBe(0)
+    expect(cam.hold).toEqual(deskHold())
+    indoorSpots.clear()
   })
 })
 
@@ -359,5 +371,453 @@ describe('notices', () => {
     const sticky = useStore.getState().toasts[0]
     useStore.getState().dismissToast(sticky.id)
     expect(useStore.getState().toasts.some((x) => x.id === sticky.id)).toBe(false)
+  })
+})
+
+describe('framing what is picked, or in view, for the room the panels leave', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  const setUp = async (width: number, height: number) => {
+    vi.useFakeTimers()
+    vi.stubGlobal('window', { innerWidth: width, innerHeight: height })
+    vi.resetModules()
+    const { useStore } = await import('./useStore')
+    const camera = await import('../scene/camera')
+    const { inPhoneLayout } = await import('../app/layout')
+    const { world } = await import('../sim/world')
+    const { indoorSpots } = await import('../scene/interior/spots')
+    const { poseOf } = await import('../sim/view')
+    const { cam, holdAt, deskHold, NO_HOLD } = camera
+    cam.hold = inPhoneLayout() ? NO_HOLD : deskHold()
+    const at = () => ({ x: cam.gx, z: cam.gz })
+    const near = (a: { x: number; z: number }, b: { x: number; z: number }) => {
+      expect(a.x).toBeCloseTo(b.x)
+      expect(a.z).toBeCloseTo(b.z)
+    }
+    /** The ground point in the middle of the room the panels leave. */
+    const middle = () => {
+      const [dx, dz] = holdAt(cam.hold)
+      return { x: cam.gx - dx, z: cam.gz - dz }
+    }
+    /** Where a ground point lands on the window once the camera has arrived, by the rig's axes. */
+    const onScreen = (x: number, z: number, y = 0) => {
+      const w = window.innerWidth
+      const h = window.innerHeight
+      const px = cam.gzoom * camera.frameScale(w, h)
+      const [sin, cos] = [Math.sin(cam.gaz), Math.cos(cam.gaz)]
+      const across = (x - cam.gx) * cos - (z - cam.gz) * sin
+      const down = ((x - cam.gx) * sin + (z - cam.gz) * cos) * Math.sin(camera.ELEVATION) - y * Math.cos(camera.ELEVATION)
+      return [w / 2 + across * px, h / 2 + down * px]
+    }
+    const pose = { x: 0, y: 0, z: 0, heading: 0, w: 1, h: 1, d: 1 }
+    const placeOf = (ref: { kind: 'forklift' | 'truck' | 'pallet' | 'dock' | 'container'; id: string }) => (poseOf(ref, pose), { ...pose })
+    return { useStore, ...camera, world, indoorSpots, at, near, middle, onScreen, placeOf }
+  }
+
+  it('a turned phone frames the pick again above the sheet, its pill clear of the top bar', async () => {
+    const { useStore, world, onScreen, placeOf, pillAbove } = await setUp(390, 844)
+    const forklift = world.forklifts.find((f) => f.siteId === 'WH-02')!
+    const ref = { kind: 'forklift' as const, id: forklift.id }
+    useStore.getState().select(ref)
+    useStore.getState().setSheet(true)
+    for (const [w, h] of [
+      [844, 390],
+      [390, 844],
+      [675, 312],
+    ]) {
+      vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
+      useStore.getState().reframe()
+      const p = placeOf(ref)
+      const [sx, sy] = onScreen(p.x, p.z, p.y)
+      // Between the top bar (56 px) and the open sheet, its pill under the bar, and left of any controls beside it.
+      expect(sy - pillAbove(p.y + p.h), `${w}x${h}`).toBeGreaterThanOrEqual(56)
+      expect(sy, `${w}x${h}`).toBeLessThanOrEqual(h * 0.44)
+      expect(sx, `${w}x${h}`).toBeLessThan(w / 2 + 1)
+    }
+  })
+
+  it('a resized desktop window keeps what was in the middle of the room beside the card there', async () => {
+    const { useStore, cam, deskHold, middle, near } = await setUp(1440, 900)
+    useStore.getState().goToSite('WH-03')
+    cam.gx += 7
+    const before = middle()
+    for (const [w, h] of [
+      [760, 900],
+      [1920, 1080],
+      [1280, 600],
+    ]) {
+      vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
+      useStore.getState().reframe()
+      expect(cam.hold).toEqual(deskHold())
+      near(middle(), before)
+    }
+  })
+
+  it('a resized window frames a pick inside a hall again where the hall has it, and the network whole again', async () => {
+    const { useStore, cam, INDOOR, world, indoorSpots, holdAt, deskHold, overviewFrame, at, near } = await setUp(1440, 900)
+    useStore.getState().enterSite('WH-01', true)
+    const forklift = world.forklifts.find((f) => f.siteId === 'WH-01')!
+    indoorSpots.set(`forklift:${forklift.id}`, { x: 10, z: -4 })
+    useStore.getState().select({ kind: 'forklift', id: forklift.id })
+    cam.gx += 12
+    vi.stubGlobal('window', { innerWidth: 760, innerHeight: 900 })
+    useStore.getState().reframe()
+    const [dx, dz] = holdAt(deskHold())
+    near(at(), { x: INDOOR.x + 10 + dx, z: INDOOR.z - 4 + dz })
+    indoorSpots.clear()
+
+    const { SITES, SITE_ORDER } = await import('../data/sites')
+    useStore.getState().goOverview()
+    vi.stubGlobal('window', { innerWidth: 1280, innerHeight: 600 })
+    useStore.getState().reframe()
+    const f = overviewFrame(SITE_ORDER.map((id) => SITES[id]))
+    near(at(), f)
+    expect(cam.gzoom).toBeCloseTo(f.zoom)
+  })
+
+  it('follows a truck or forklift inside a hall as in the yard, until it is let go or the hall is left', async () => {
+    const { useStore, cam, world } = await setUp(1440, 900)
+    useStore.getState().enterSite('WH-01', true)
+    const forklift = world.forklifts.find((f) => f.siteId === 'WH-01')!
+    const ref = { kind: 'forklift' as const, id: forklift.id }
+    useStore.getState().select(ref)
+    useStore.getState().toggleFollow()
+    expect(useStore.getState().follow).toBe(true)
+    expect(cam.follow).toEqual(ref)
+    useStore.getState().toggleFollow()
+    expect(cam.follow).toBeNull()
+    useStore.getState().toggleFollow()
+    // Another pick in the hall is not followed until asked.
+    useStore.getState().select({ kind: 'dock', id: world.docks.find((d) => d.siteId === 'WH-01')!.id })
+    expect(cam.follow).toBeNull()
+    expect(useStore.getState().follow).toBe(false)
+    useStore.getState().select(ref)
+    useStore.getState().toggleFollow()
+    useStore.getState().exitSite()
+    await vi.advanceTimersByTimeAsync(300)
+    expect(cam.follow).toBeNull()
+    expect(useStore.getState().follow).toBe(false)
+  })
+
+  it('lets go of a truck followed inside a hall once the hall stops showing it, gone out of its door', async () => {
+    const { useStore, cam, world, indoorSpots, INDOOR, holdAt, deskHold, at, near } = await setUp(1440, 900)
+    const { trackFollow } = await import('./useStore')
+    useStore.getState().enterSite('WH-01', true)
+    const truck = world.trucks.find((t) => t.siteId === 'WH-01')!
+    const key = `truck:${truck.id}`
+    indoorSpots.set(key, { x: 6, z: 9 })
+    useStore.getState().select({ kind: 'truck', id: truck.id })
+    useStore.getState().toggleFollow()
+    const [dx, dz] = holdAt(deskHold())
+    // Followed where the hall has it, clear of the panels, as it moves.
+    trackFollow()
+    near(at(), { x: INDOOR.x + 6 + dx, z: INDOOR.z + 9 + dz })
+    indoorSpots.set(key, { x: 6, z: 12 })
+    trackFollow()
+    near(at(), { x: INDOOR.x + 6 + dx, z: INDOOR.z + 12 + dz })
+    // Out of its door: the view stays where it was, no longer saying it follows.
+    indoorSpots.delete(key)
+    trackFollow()
+    expect(useStore.getState()).toMatchObject({ follow: false, selection: { kind: 'truck', id: truck.id } })
+    expect(cam.follow).toBeNull()
+    near(at(), { x: INDOOR.x + 6 + dx, z: INDOOR.z + 12 + dz })
+    // One the hall has not placed yet is waited for, not let go.
+    useStore.getState().toggleFollow()
+    trackFollow()
+    expect(useStore.getState().follow).toBe(true)
+    // Let go and followed again while the hall has it out of sight: waited for too, whatever it was before.
+    indoorSpots.set(key, { x: 6, z: 12 })
+    trackFollow()
+    useStore.getState().toggleFollow()
+    indoorSpots.delete(key)
+    useStore.getState().toggleFollow()
+    trackFollow()
+    expect(useStore.getState().follow).toBe(true)
+    indoorSpots.clear()
+  })
+
+  it('stepping from one hall straight into another, the way out is the second site', async () => {
+    const { useStore, siteFrame, world, at, near } = await setUp(1440, 900)
+    const { SITES } = await import('../data/sites')
+    // As the host page's API or a tool can: from WH-01's yard into its hall, then into WH-04's.
+    useStore.getState().enterSite('WH-01', true)
+    useStore.getState().enterSite('WH-04', true)
+    useStore.getState().exitSite()
+    await vi.advanceTimersByTimeAsync(300)
+    const home = siteFrame(
+      SITES['WH-04'],
+      world.docks.filter((d) => d.siteId === 'WH-04'),
+    )
+    expect(useStore.getState()).toMatchObject({ inside: null, activeSite: 'WH-04' })
+    near(at(), home)
+  })
+
+  it('leaves the view as it is while the window has no size, and frames it again once it has', async () => {
+    const { useStore, cam, world, overviewFrame, at, near } = await setUp(420, 800)
+    const { SITES, SITE_ORDER } = await import('../data/sites')
+    // A phone-sized embed, a pick shown above the open sheet; then its frame collapsed to nothing.
+    useStore.getState().select({ kind: 'forklift', id: world.forklifts[0].id })
+    useStore.getState().setSheet(true)
+    const goal = () => ({ x: cam.gx, z: cam.gz, zoom: cam.gzoom, az: cam.gaz, hold: cam.hold })
+    const before = goal()
+    vi.stubGlobal('window', { innerWidth: 0, innerHeight: 0 })
+    useStore.getState().reframe()
+    useStore.getState().settleSheet()
+    useStore.getState().setSheet(false)
+    useStore.getState().setSheet(true)
+    expect(goal()).toEqual(before)
+    // The network view too.
+    vi.stubGlobal('window', { innerWidth: 420, innerHeight: 800 })
+    useStore.getState().goOverview()
+    const network = goal()
+    vi.stubGlobal('window', { innerWidth: 0, innerHeight: 0 })
+    useStore.getState().reframe()
+    expect(goal()).toEqual(network)
+    // Shown again at another size: framed for it.
+    vi.stubGlobal('window', { innerWidth: 390, innerHeight: 844 })
+    useStore.getState().reframe()
+    const f = overviewFrame(
+      SITE_ORDER.map((id) => SITES[id]),
+      true,
+    )
+    near(at(), f)
+    expect(cam.gzoom).toBeCloseTo(f.zoom)
+  })
+
+  it('an embed opened with no size shows what its link asks for once it has one: a site, its hall and the way out', async () => {
+    const { useStore, cam, siteFrame, hallFrame, holdAt, deskHold, world, at, near } = await setUp(0, 0)
+    const { SITES } = await import('../data/sites')
+    const { HALLS } = await import('../scene/interior/plan')
+    const { viewWaits } = await import('./useStore')
+    const home = (id: 'WH-02' | 'WH-03') =>
+      siteFrame(
+        SITES[id],
+        world.docks.filter((d) => d.siteId === id),
+      )
+    // Hidden (display:none, or a 0 x 0 frame): a link to WH-03, or a host's goToSite, then into its hall and out.
+    useStore.getState().goToSite('WH-03')
+    useStore.getState().enterSite('WH-03', true)
+    useStore.getState().exitSite()
+    await vi.advanceTimersByTimeAsync(300)
+    expect([cam.gx, cam.gz, cam.gzoom, cam.x, cam.z, cam.zoom].every(Number.isFinite)).toBe(true)
+    expect(viewWaits()).toBe(true)
+    // Shown: WH-03's home view, at once, nothing glided to from the view it waited with.
+    vi.stubGlobal('window', { innerWidth: 1280, innerHeight: 720 })
+    useStore.getState().reframe()
+    expect(viewWaits()).toBe(false)
+    expect(useStore.getState()).toMatchObject({ activeSite: 'WH-03', inside: null })
+    near(at(), home('WH-03'))
+    expect(cam.gzoom).toBeCloseTo(home('WH-03').zoom)
+    near({ x: cam.x, z: cam.z }, at())
+
+    // Hidden again, a link into WH-02's hall: shown, the hall framed for the desktop; Back to the yard, WH-02's home.
+    vi.stubGlobal('window', { innerWidth: 0, innerHeight: 0 })
+    useStore.getState().enterSite('WH-02', true)
+    vi.stubGlobal('window', { innerWidth: 1280, innerHeight: 720 })
+    useStore.getState().reframe()
+    const f = hallFrame(HALLS[SITES['WH-02'].style])
+    const [dx, dz] = holdAt(deskHold())
+    near(at(), { x: f.x + dx, z: f.z + dz })
+    expect(cam.gzoom).toBeCloseTo(f.zoom)
+    useStore.getState().exitSite()
+    await vi.advanceTimersByTimeAsync(300)
+    near(at(), home('WH-02'))
+
+    // Hidden, WH-03 asked for and its hall stepped into; shown, then out: WH-03's yard, not the one in view before.
+    vi.stubGlobal('window', { innerWidth: 0, innerHeight: 0 })
+    useStore.getState().goToSite('WH-03')
+    useStore.getState().enterSite('WH-03', true)
+    vi.stubGlobal('window', { innerWidth: 1280, innerHeight: 720 })
+    useStore.getState().reframe()
+    useStore.getState().exitSite()
+    await vi.advanceTimersByTimeAsync(300)
+    near(at(), home('WH-03'))
+  })
+
+  it('keeps the view the reader set through a hide and a show', async () => {
+    const { useStore, cam, at, near } = await setUp(1280, 720)
+    const { viewWaits } = await import('./useStore')
+    useStore.getState().goToSite('WH-01')
+    // Panned and zoomed in by the reader.
+    cam.gx += 25
+    cam.gz += 10
+    cam.gzoom = 40
+    const before = { ...at(), zoom: cam.gzoom, hold: cam.hold }
+    // Collapsed: the resize, the layout flip and the strip's measure all reach the view.
+    vi.stubGlobal('window', { innerWidth: 0, innerHeight: 0 })
+    useStore.getState().reframe()
+    useStore.getState().settleSheet()
+    expect(viewWaits()).toBe(false)
+    vi.stubGlobal('window', { innerWidth: 1280, innerHeight: 720 })
+    useStore.getState().reframe()
+    expect(cam.gzoom).toBe(before.zoom)
+    expect(cam.hold).toEqual(before.hold)
+    near(at(), before)
+  })
+
+  it('a pick asked for while hidden is shown as a pick is: moved in from far out, a moving truck followed', async () => {
+    const { useStore, cam, world, holdAt, deskHold, at, near, placeOf } = await setUp(1280, 720)
+    useStore.getState().goOverview()
+    const far = cam.gzoom
+    expect(far).toBeLessThan(13)
+    vi.stubGlobal('window', { innerWidth: 0, innerHeight: 0 })
+    const dock = world.docks.find((d) => d.siteId === 'WH-02')!
+    useStore.getState().select({ kind: 'dock', id: dock.id })
+    vi.stubGlobal('window', { innerWidth: 1280, innerHeight: 720 })
+    useStore.getState().reframe()
+    // As a pick made in view is: at 19, not as far out as the network was.
+    expect(cam.gzoom).toBe(19)
+    const p = placeOf({ kind: 'dock', id: dock.id })
+    const [dx, dz] = holdAt(deskHold())
+    near(at(), { x: p.x + dx, z: p.z + dz })
+    near({ x: cam.x, z: cam.z }, at())
+    // A truck on the move, picked while hidden: followed, and the view goes straight to it.
+    const { isMoving } = await import('../sim/view')
+    const truck = world.trucks.find((t) => isMoving({ kind: 'truck', id: t.id }))
+    expect(truck).toBeTruthy()
+    if (truck) {
+      useStore.getState().goOverview()
+      vi.stubGlobal('window', { innerWidth: 0, innerHeight: 0 })
+      useStore.getState().select({ kind: 'truck', id: truck.id })
+      expect(cam.follow).toEqual({ kind: 'truck', id: truck.id })
+      vi.stubGlobal('window', { innerWidth: 1280, innerHeight: 720 })
+      useStore.getState().reframe()
+      expect(cam.gzoom).toBe(19)
+      const t = placeOf({ kind: 'truck', id: truck.id })
+      near(at(), { x: t.x + dx, z: t.z + dz })
+      near({ x: cam.x, z: cam.z }, at())
+    }
+  })
+
+  it('takes a window squeezed to a line or a dot for one with no room', async () => {
+    const { useStore, cam, siteFrame, at, near } = await setUp(1280, 720)
+    const { SITES } = await import('../data/sites')
+    for (const [w, h] of [
+      [1, 1],
+      [2, 2],
+      [300, 1],
+      [40, 800],
+    ]) {
+      useStore.getState().goToSite('WH-01')
+      const before = at()
+      vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
+      useStore.getState().goToSite('WH-03')
+      near(at(), before)
+      vi.stubGlobal('window', { innerWidth: 1280, innerHeight: 720 })
+      useStore.getState().reframe()
+      near(at(), siteFrame(SITES['WH-03'], []))
+      expect(cam.gzoom).toBeCloseTo(SITES['WH-03'].zoom)
+    }
+  })
+
+  it('keeps the network clear of the desktop map, framing it again as the map opens or closes', async () => {
+    const { useStore, cam, overviewFrame, at, near } = await setUp(1000, 900)
+    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const sites = SITE_ORDER.map((id) => SITES[id])
+    useStore.setState({ mapOpen: false })
+    useStore.getState().goOverview()
+    near(at(), overviewFrame(sites, false, null, false))
+    useStore.getState().toggleMap()
+    const open = overviewFrame(sites, false, null, true)
+    const closed = overviewFrame(sites, false, null, false)
+    expect(Math.hypot(open.x - closed.x, open.z - closed.z)).toBeGreaterThan(1)
+    near(at(), open)
+    expect(cam.gzoom).toBeCloseTo(open.zoom)
+    useStore.getState().toggleMap()
+    near(at(), overviewFrame(sites, false, null, false))
+  })
+
+  it('home inside a hall is the hall as it was stepped into, keeping the pick', async () => {
+    const { useStore, cam, world, HOME_AZIMUTH, hallFrame, holdAt, deskHold, at, near } = await setUp(1440, 900)
+    const { HALLS } = await import('../scene/interior/plan')
+    const { SITES } = await import('../data/sites')
+    useStore.getState().enterSite('WH-02', true)
+    const forklift = world.forklifts.find((f) => f.siteId === 'WH-02')!
+    useStore.getState().select({ kind: 'forklift', id: forklift.id })
+    useStore.getState().toggleFollow()
+    cam.gx += 9
+    cam.gzoom *= 1.7
+    cam.gaz += 1.2
+    useStore.getState().goHome()
+    expect(useStore.getState()).toMatchObject({ inside: 'WH-02', selection: { kind: 'forklift', id: forklift.id }, follow: false })
+    expect(cam.follow).toBeNull()
+    const f = hallFrame(HALLS[SITES['WH-02'].style])
+    expect(cam.gzoom).toBeCloseTo(f.zoom)
+    expect(Math.cos(cam.gaz - HOME_AZIMUTH)).toBeCloseTo(1)
+    const [dx, dz] = holdAt(deskHold())
+    near(at(), { x: f.x + dx, z: f.z + dz })
+  })
+
+  it('a link into a hall enters it at once, and its way out is that site, wherever the yard was', async () => {
+    const { useStore, cam, siteFrame, at, near } = await setUp(1440, 900)
+    const { SITES } = await import('../data/sites')
+    const { world } = await import('../sim/world')
+    useStore.getState().enterSite('WH-02', true)
+    // No curtain and no wait: the first frame is the hall's.
+    expect(useStore.getState()).toMatchObject({ inside: 'WH-02', veil: false })
+    useStore.getState().exitSite()
+    await vi.advanceTimersByTimeAsync(300)
+    const home = siteFrame(
+      SITES['WH-02'],
+      world.docks.filter((d) => d.siteId === 'WH-02'),
+    )
+    near(at(), home)
+    expect(cam.gzoom).toBeCloseTo(home.zoom)
+    // Stepped into from its own yard, the way out is that yard as it was.
+    cam.gx += 6
+    const yard = at()
+    useStore.getState().enterSite('WH-02')
+    await vi.advanceTimersByTimeAsync(300)
+    useStore.getState().exitSite()
+    await vi.advanceTimersByTimeAsync(300)
+    near(at(), yard)
+  })
+
+  it('lets the view be held over the apron before side doors too, so a truck there is framed as anywhere', async () => {
+    const { useStore, cam, INDOOR, holdAt, deskHold, holdInHall, at, near } = await setUp(760, 900)
+    const { HALLS, APRON } = await import('../scene/interior/plan')
+    const { SITES } = await import('../data/sites')
+    const spec = HALLS[SITES['WH-04'].style]
+    useStore.getState().enterSite('WH-04', true)
+    expect(cam.bounds!.x1).toBeCloseTo(INDOOR.x + spec.width / 2 + APRON)
+    // A truck at a side door at the start of its reversing, 20.7 m out.
+    const truck = { x: INDOOR.x + spec.width / 2 + 20.7, z: INDOOR.z - 4 }
+    const [dx, dz] = holdAt(deskHold())
+    cam.gx = truck.x + dx
+    cam.gz = truck.z + dz
+    holdInHall()
+    near(at(), { x: truck.x + dx, z: truck.z + dz })
+    // A hall without side doors keeps its side wall.
+    useStore.getState().enterSite('WH-01', true)
+    expect(cam.bounds!.x1).toBeCloseTo(INDOOR.x + HALLS[SITES['WH-01'].style].width / 2)
+  })
+
+  it('a pallet or container out in the yard of the hall that is open is flown to out there', async () => {
+    const { useStore, world, holdAt, deskHold, at, near, placeOf } = await setUp(1440, 900)
+    const pallet = world.pallets.find((p) => p.siteId === 'WH-01')!
+    useStore.getState().enterSite('WH-01', true)
+    useStore.getState().select({ kind: 'pallet', id: pallet.id })
+    expect(useStore.getState()).toMatchObject({ inside: null, selection: { kind: 'pallet', id: pallet.id } })
+    const p = placeOf({ kind: 'pallet', id: pallet.id })
+    const [dx, dz] = holdAt(deskHold())
+    near(at(), { x: p.x + dx, z: p.z + dz })
+  })
+
+  it('on a desktop without the right-hand card, centres what is picked', async () => {
+    const { useStore, world, deskHold, at, near, placeOf } = await setUp(1440, 900)
+    // The modules as set up afresh, so the same settings as the store reads.
+    const { config } = await import('../app/config')
+    config.features.detail = false
+    try {
+      expect(deskHold()).toEqual({ side: 0, up: 0 })
+      const forklift = world.forklifts.find((f) => f.siteId === 'WH-03')!
+      useStore.getState().select({ kind: 'forklift', id: forklift.id })
+      near(at(), placeOf({ kind: 'forklift', id: forklift.id }))
+    } finally {
+      config.features.detail = true
+    }
   })
 })

@@ -1,37 +1,38 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { PHONE_PEEK, PHONE_TOP, phoneLift } from '../app/layout'
-import { ELEVATION, cam, frameScale, holdInHall, liftAt, panBy, panelShift, sheetLift, siteInView } from './camera'
+import { PHONE_CONTROLS_WIDE, PHONE_PEEK, PHONE_TOP, phoneLift, uiScale } from '../app/layout'
+import { ELEVATION, NO_HOLD, cam, deskHold, frameScale, holdAt, holdInHall, panBy, sheetHold, siteInView } from './camera'
+import { declutter } from './declutter'
 
 describe('centring a selection where the panels leave room', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('on a desktop puts it left of the right-hand card, selected or not, as before', () => {
+  it('on a desktop puts it left of the right-hand card', () => {
     vi.stubGlobal('window', { innerWidth: 1440, innerHeight: 900 })
     cam.gaz = 0
     cam.scale = 1
-    const [dx, dz] = panelShift(20)
+    const [dx, dz] = holdAt(deskHold(), 20)
     // At this heading the screen's right is +x on the ground.
     expect(dx).toBeCloseTo(170 / 20)
     expect(dz).toBeCloseTo(0)
-    expect(panelShift(20, false)).toEqual([dx, dz])
   })
 
-  it('on a phone lifts it into the strip above the open sheet, and leaves it centred with nothing selected', () => {
+  it('on a phone lifts it into the strip above the open sheet, left of the camera controls beside it', () => {
     vi.stubGlobal('window', { innerWidth: 390, innerHeight: 844 })
     cam.az = cam.gaz = 0.7
     // Before the first frame: a link's selection must not be framed for the default scale.
     cam.scale = 1
-    const [dx, dz] = panelShift(20)
+    const hold = sheetHold()
     expect(frameScale(390, 844)).toBeCloseTo(0.39)
-    expect(Math.hypot(dx, dz)).toBeCloseTo(phoneLift(844) / (20 * 0.39 * Math.sin(ELEVATION)))
-    expect(panelShift(20, false)).toEqual([0, 0])
+    expect(hold.up).toBeCloseTo(phoneLift(844) / (0.39 * Math.sin(ELEVATION)))
+    expect(hold.side).toBeCloseTo(PHONE_CONTROLS_WIDE / 2 / 0.39)
 
-    // The same move as dragging the view up by the lift: the point goes up the screen.
+    // The same move as dragging the view up by the lift and left by half the controls: the point goes up the screen, and left.
     cam.x = cam.gx = 0
     cam.z = cam.gz = 0
     cam.zoom = 20
     cam.scale = 0.39
-    panBy(0, -phoneLift(844))
+    panBy(-PHONE_CONTROLS_WIDE / 2, -phoneLift(844))
+    const [dx, dz] = holdAt(hold, 20)
     expect(cam.gx).toBeCloseTo(dx)
     expect(cam.gz).toBeCloseTo(dz)
   })
@@ -50,23 +51,24 @@ describe('the view inside a hall', () => {
     cam.gzoom = 20
     cam.bounds = { ...hall }
     // A bay on the front wall, lifted above the sheet: the lift reaches past the hall's edge and is kept.
-    const [dx, dz] = panelShift(20, true)
+    const [dx, dz] = holdAt(sheetHold(), 20)
     expect(-5975 + dz).toBeGreaterThan(hall.z1)
     cam.gx = 4 + dx
     cam.gz = -5975 + dz
-    holdInHall(sheetLift())
+    holdInHall(sheetHold())
     expect(cam.gx).toBeCloseTo(4 + dx)
     expect(cam.gz).toBeCloseTo(-5975 + dz)
     // What is seen above the sheet is still held over the hall.
     cam.gz = -5900 + dz
-    holdInHall(sheetLift())
+    holdInHall(sheetHold())
     expect(cam.gz).toBeCloseTo(hall.z1 + dz)
     // With no lift held, the view is held as before.
+    cam.gx = 4
     cam.gz = -5975 + dz
-    holdInHall(0)
+    holdInHall(NO_HOLD)
     expect(cam.gz).toBeCloseTo(hall.z1)
     cam.gzoom = 2
-    holdInHall(0)
+    holdInHall(NO_HOLD)
     expect(cam.gzoom).toBe(hall.zoomMin)
   })
 
@@ -78,25 +80,42 @@ describe('the view inside a hall', () => {
     cam.zoom = 5
     cam.scale = 1
     cam.bounds = { ...hall }
-    expect(sheetLift()).toBe(0)
-    const [dx, dz] = panelShift()
+    const hold = deskHold()
+    const [dx, dz] = holdAt(hold)
     // A bay on the side wall, centred left of the panel: the shift reaches past the wall and is kept.
     cam.gx = hall.x1 + dx
     cam.gz = -5990 + dz
-    holdInHall(sheetLift())
+    holdInHall(hold)
     expect(cam.gx).toBeCloseTo(hall.x1 + dx)
     expect(cam.gz).toBeCloseTo(-5990 + dz)
     // Beyond the hall, the point left of the panel stops at its edge.
     cam.gx = 30
     cam.gz = -5900
-    holdInHall(sheetLift())
+    holdInHall(hold)
     expect(cam.gx).toBeCloseTo(hall.x1 + dx)
     expect(cam.gz).toBeCloseTo(hall.z1 + dz)
     cam.gx = -30
     cam.gz = -6100
-    holdInHall(sheetLift())
+    holdInHall(hold)
     expect(cam.gx).toBeCloseTo(hall.x0 + dx)
     expect(cam.gz).toBeCloseTo(hall.z0 + dz)
+  })
+})
+
+describe('a goal that is not a number', () => {
+  it('is not taken: the last one that was stays, and a camera gone astray starts again from it', async () => {
+    const { keepFinite } = await import('./camera')
+    Object.assign(cam, { x: 1, z: 2, zoom: 10, az: 0.5, gx: 3, gz: 4, gzoom: 12, gaz: 0.6, hold: { side: 5, up: 6 } })
+    keepFinite()
+    // Worked out for a window with no size: a hold divided by a scale of 0.
+    Object.assign(cam, { gx: NaN, gz: NaN, hold: { side: NaN, up: Infinity } })
+    keepFinite()
+    expect(cam).toMatchObject({ gx: 3, gz: 4, gzoom: 12, gaz: 0.6, hold: { side: 5, up: 6 }, x: 1, z: 2 })
+    cam.x = NaN
+    cam.zoom = NaN
+    keepFinite()
+    expect(cam).toMatchObject({ x: 3, z: 4, zoom: 12, az: 0.6 })
+    cam.hold = NO_HOLD
   })
 })
 
@@ -118,10 +137,26 @@ describe('which site is in view', () => {
       for (const zoom of [home.zoom, 19]) {
         cam.az = cam.gaz = home.az
         cam.zoom = cam.gzoom = zoom
-        const [dx, dz] = liftAt(sheetLift(), zoom)
+        const [dx, dz] = holdAt(sheetHold(), zoom)
         cam.x = home.x + dx
         cam.z = home.z + dz
-        expect(siteInView(sheetLift()), `${id} at ${zoom.toFixed(1)}`).toBe(id)
+        expect(siteInView(sheetHold()), `${id} at ${zoom.toFixed(1)}`).toBe(id)
+      }
+    }
+  })
+
+  it("on a desktop, over a site's home view, is that site, measured left of the card", async () => {
+    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const { siteFrame } = await import('./camera')
+    for (const [w, h] of [
+      [1440, 900],
+      [760, 900],
+    ]) {
+      vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
+      for (const id of SITE_ORDER) {
+        const home = siteFrame(SITES[id], [])
+        Object.assign(cam, { x: home.x, z: home.z, zoom: home.zoom, az: home.az })
+        expect(siteInView(deskHold()), `${id} at ${w}`).toBe(id)
       }
     }
   })
@@ -134,17 +169,17 @@ describe('which site is in view', () => {
     // A key turned the goal a quarter; the camera has not followed yet.
     cam.az = 0.9
     cam.gaz = 0.9 + Math.PI / 2
-    const [dx, dz] = liftAt(sheetLift(), 12, cam.az)
+    const [dx, dz] = holdAt(sheetHold(), 12, cam.az)
     cam.x = ox + dx
     cam.z = oz + dz
-    expect(siteInView(sheetLift())).toBe('WH-02')
+    expect(siteInView(sheetHold())).toBe('WH-02')
   })
 
   it('is none far from every site', () => {
     vi.stubGlobal('window', { innerWidth: 1440, innerHeight: 900 })
     cam.x = 5000
     cam.z = 5000
-    expect(siteInView(0)).toBeNull()
+    expect(siteInView(NO_HOLD)).toBeNull()
   })
 })
 
@@ -242,6 +277,246 @@ describe('home and network views on a phone', () => {
     vi.stubGlobal('window', { innerWidth: 1440, innerHeight: 900 })
     const s = SITES['WH-01']
     expect(siteFrame(s, [])).toEqual({ x: s.origin[0] + s.focus[0], z: s.origin[1] + s.focus[1], zoom: s.zoom, az: HOME_AZIMUTH + (s.turn ?? 0) })
-    expect(overviewFrame(SITE_ORDER.map((id) => SITES[id]))).toMatchObject({ x: OVERVIEW.x, z: OVERVIEW.z, az: HOME_AZIMUTH })
+    // The site cards as the page draws them with the sites' own names (see below).
+    const cards = [160.9, 140.4, 175.7, 192.1, 195.1].map((w) => ({ w, h: 55.3 }))
+    expect(
+      overviewFrame(
+        SITE_ORDER.map((id) => SITES[id]),
+        false,
+        cards,
+      ),
+    ).toMatchObject({ x: OVERVIEW.x, z: OVERVIEW.z, az: HOME_AZIMUTH })
+  })
+})
+
+describe('turning the view', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    cam.hold = NO_HOLD
+  })
+
+  it('turns about the middle of the room the panels leave, where a pick is framed, not the screen', async () => {
+    const { rotateBy } = await import('./camera')
+    vi.stubGlobal('window', { innerWidth: 760, innerHeight: 900 })
+    cam.gzoom = 20
+    cam.gaz = 0.4
+    cam.gx = 10
+    cam.gz = 5
+    cam.hold = deskHold()
+    const middle = () => {
+      const [dx, dz] = holdAt(cam.hold)
+      return [cam.gx - dx, cam.gz - dz]
+    }
+    const [x, z] = middle()
+    rotateBy(Math.PI / 4)
+    expect(cam.gaz).toBeCloseTo(0.4 + Math.PI / 4)
+    expect(middle()[0]).toBeCloseTo(x)
+    expect(middle()[1]).toBeCloseTo(z)
+    // With nothing held (a phone, its sheet collapsed), about the screen's middle.
+    cam.hold = NO_HOLD
+    rotateBy(-Math.PI / 4)
+    expect(cam.gx).toBeCloseTo(x + holdAt(deskHold(), 20, 0.4 + Math.PI / 4)[0])
+  })
+})
+
+describe('the view on stepping into a hall', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  /** How far the floor reaches right of where the view is held, in px, and the room there is to the card. */
+  const reach = async (w: number, h: number, style: 'depot' | 'dc' | 'cold' | 'sawtooth' | 'highbay') => {
+    const { HALLS } = await import('./interior/plan')
+    const { hallFrame, INDOOR } = await import('./camera')
+    vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
+    const spec = HALLS[style]
+    const f = hallFrame(spec)
+    const px = f.zoom * frameScale(w, h)
+    const across = [-1, 1].flatMap((sx) => [-1, 1].map((sz) => (INDOOR.x + (sx * spec.width) / 2 - f.x) * Math.cos(f.az) - (INDOOR.z + (sz * spec.depth) / 2 - f.z) * Math.sin(f.az)))
+    const middle = w / 2 - deskHold().side * frameScale(w, h)
+    return { zoom: f.zoom, floor: Math.max(...across) * px, room: w - 410 - middle }
+  }
+
+  it('shows the floor in the same share of the room beside the card on any desktop, as designed at 1440 x 900', async () => {
+    for (const style of ['depot', 'dc', 'cold', 'sawtooth', 'highbay'] as const) {
+      const design = await reach(1440, 900, style)
+      expect(design.zoom).toBeCloseTo(Math.min(864 / { depot: 50, dc: 86, cold: 68, sawtooth: 82, highbay: 74 }[style], 666 / { depot: 36, dc: 50, cold: 44, sawtooth: 44, highbay: 48 }[style]))
+      // Wider windows keep the design; a narrow one shows the hall smaller, no further under the card.
+      expect((await reach(1920, 1080, style)).zoom).toBeCloseTo(design.zoom)
+      const narrow = await reach(760, 900, style)
+      expect(narrow.zoom, style).toBeLessThan(design.zoom * 0.6)
+      expect(narrow.floor / narrow.room, style).toBeLessThanOrEqual(design.floor / design.room + 1e-9)
+    }
+  })
+
+  it('keeps the design on a phone', async () => {
+    const { HALLS } = await import('./interior/plan')
+    const { hallFrame } = await import('./camera')
+    vi.stubGlobal('window', { innerWidth: 390, innerHeight: 844 })
+    expect(hallFrame(HALLS.dc).zoom).toBeCloseTo(864 / 86)
+  })
+})
+
+describe('the network view beside the panels', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  // Where a ground point (x, z, height) lands on screen for a view, by the rig's axes.
+  const onScreen = (f: { x: number; z: number; zoom: number; az: number }, [x, z, y]: number[], w: number, h: number) => {
+    const px = f.zoom * frameScale(w, h)
+    const [sin, cos] = [Math.sin(f.az), Math.cos(f.az)]
+    const across = (x - f.x) * cos - (z - f.z) * sin
+    const down = ((x - f.x) * sin + (z - f.z) * cos) * Math.sin(ELEVATION) - y * Math.cos(ELEVATION)
+    return [w / 2 + across * px, h / 2 + down * px]
+  }
+
+  // The same through the perspective lens the view opens with: a point nearer the viewer than the middle shows larger.
+  const throughLens = (f: { x: number; z: number; zoom: number; az: number }, [x, z, y]: number[], w: number, h: number) => {
+    const px = f.zoom * frameScale(w, h)
+    const distance = h / (2 * px * Math.tan((15 * Math.PI) / 360))
+    const near = ((x - f.x) * Math.sin(f.az) + (z - f.z) * Math.cos(f.az)) * Math.cos(ELEVATION) + y * Math.sin(ELEVATION)
+    const [sx, sy] = onScreen(f, [x, z, y], w, h)
+    const k = distance / (distance - near)
+    return [w / 2 + (sx - w / 2) * k, h / 2 + (sy - h / 2) * k]
+  }
+
+  // The site cards as the page draws them (measured at 1440 x 900 with Inter loaded, in px of the 1440 layout):
+  // with the sites' own names, and with long customer names a deployment's config gives them.
+  const CARDS = {
+    own: [160.9, 140.4, 175.7, 192.1, 195.1].map((w) => ({ w, h: 55.3 })),
+    long: [275.3, 250.3, 334.8, 261.4, 236.7].map((w) => ({ w, h: 55.3 })),
+  }
+  // The desktop's panels as the page draws them, in px of the 1440 layout: the top bar; the KPI cards (77 px
+  // down, 69 tall, 212 wide, from 31 px in: in a row 10 apart, or a column 8 apart below 1120 px); the camera
+  // controls and the card from 410 px from the right edge, 79 px down; the tracker (31 px in, 26 px up, 121
+  // tall); the operations panel (26 px in from the right, 430 wide, up to 202 tall, its foot 26 px up, or
+  // 157 px on the tracker below 1360 px); the network map (31 px in, its foot 157 px up), open 210 by 224 px,
+  // or its 36 px button, drawn where the open map fits under the KPI cards.
+  const panelsOf = (w: number, h: number, ui: number, mapOpen = false) => {
+    const L = w / ui
+    const H = h / ui
+    const kpi = L < 1120 ? [0, 1, 2].map((i) => [31, 243, 77 + i * 77, 146 + i * 77]) : [0, 1, 2].map((i) => [31 + i * 222, 243 + i * 222, 77, 146])
+    const opsFoot = L < 1360 ? 157 : 26
+    const named: [string, number[]][] = [
+      ['top bar', [0, L, 0, 64]],
+      ...kpi.map((k, i): [string, number[]] => [`KPI card ${i + 1}`, k]),
+      ['camera controls and card', [L - 410, L, 79, H - 147]],
+      ['tracker', [31, 31 + Math.min(860, L - 62), H - 147, H - 26]],
+      ['operations panel', [L - 456, L - 26, H - opsFoot - 202, H - opsFoot]],
+    ]
+    if (H - 157 - 224 >= (L < 1120 ? 300 : 146) + 8) named.push(mapOpen ? ['open map', [31, 241, H - 381, H - 157]] : ['map button', [31, 67, H - 193, H - 157]])
+    return named.map(([name, [l, r, t, b]]) => ({ name, left: l * ui, right: r * ui, top: t * ui, bottom: b * ui }))
+  }
+
+  it('on a desktop keeps every site card clear of the panels, as wide as it is drawn, and the view as set where they fit', async () => {
+    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const { OVERVIEW, overviewFrame } = await import('./camera')
+    const sites = SITE_ORDER.map((id) => SITES[id])
+    for (const [w, h, names, mapOpen = false] of [
+      [1000, 900, 'own'],
+      [1100, 700, 'own'],
+      [1280, 600, 'own'],
+      [1280, 720, 'own'],
+      [1440, 900, 'own'],
+      [1920, 1080, 'own'],
+      [1000, 900, 'long'],
+      [1280, 720, 'long'],
+      [1440, 900, 'long'],
+      // With the network map open (M).
+      [1000, 900, 'own', true],
+      [1100, 900, 'own', true],
+      [1280, 720, 'own', true],
+      [1440, 900, 'own', true],
+      [1440, 900, 'long', true],
+    ] as const) {
+      vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
+      const plates = CARDS[names]
+      const f = overviewFrame(sites, false, plates, mapOpen)
+      const ui = uiScale(w, false, h)
+      // Each card 8 px over its anchor as the perspective lens shows it, lifted clear of those below it as drawn.
+      const cards = sites.map((s, i) => {
+        const [sx, sy] = throughLens(f, [s.origin[0] + s.labelAt[0], s.origin[1] + s.labelAt[2], s.labelAt[1]], w, h)
+        const [cw, ch] = [plates[i].w * ui, plates[i].h * ui]
+        return { id: s.id, left: sx - cw / 2, right: sx + cw / 2, top: sy - 8 * ui - ch, bottom: sy - 8 * ui }
+      })
+      const lifts = declutter(cards)
+      for (const [i, c] of cards.entries()) {
+        const where = `${c.id} (${names} names${mapOpen ? ', map open' : ''}) at ${w}x${h}`
+        const card = { left: c.left, right: c.right, top: c.top - lifts[i], bottom: c.bottom + 8 * ui }
+        expect(card.left, where).toBeGreaterThanOrEqual(0)
+        expect(card.right, where).toBeLessThanOrEqual(w)
+        for (const p of panelsOf(w, h, ui, mapOpen)) {
+          const over = Math.min(card.right, p.right) - Math.max(card.left, p.left) > 0.05 && Math.min(card.bottom, p.bottom) - Math.max(card.top, p.top) > 0.05
+          expect(over, `${where}: under the ${p.name}`).toBe(false)
+        }
+      }
+    }
+    // Where they fit, the view as set.
+    vi.stubGlobal('window', { innerWidth: 1440, innerHeight: 900 })
+    expect(overviewFrame(sites, false, CARDS.own)).toMatchObject({ x: OVERVIEW.x, z: OVERVIEW.z, zoom: (900 * 0.74) / 250 })
+  })
+
+  it('finds the least move that clears the panels, and the least left over them where none does', async () => {
+    const { leastMove } = await import('./camera')
+    const room = { left: 0, right: 1000, top: 0, bottom: 800 }
+    // A column of cards in the top left corner, as the KPI column stands there.
+    const column = { left: 0, right: 250, top: 0, bottom: 300 }
+    const box = { left: 100, right: 300, top: 200, bottom: 260 }
+    // Clear of it 100 px down, or 150 px across: down.
+    expect(leastMove([box], room, [column])).toEqual({ x: 0, y: 100, over: 0 })
+    // Clear already: no move.
+    expect(leastMove([{ ...box, left: 400, right: 600 }], room, [column])).toEqual({ x: 0, y: 0, over: 0 })
+    // Two boxes, one blocked below by the room's foot: the move is across.
+    const low = { left: 100, right: 300, top: 700, bottom: 790 }
+    expect(leastMove([box, low], room, [column])).toEqual({ x: 150, y: 0, over: 0 })
+    // A box that cannot clear it: as far from it as the room allows, 20 px across and 10 down, 230 x 190 px left over it.
+    const wide = { left: 0, right: 980, top: 100, bottom: 790 }
+    expect(leastMove([wide], room, [column])).toEqual({ x: 20, y: 10, over: 230 * 190 })
+  })
+
+  // The sites' name pills as a phone draws them (measured at 390 x 844, touch padding): their own names, and long ones.
+  const PILLS = {
+    own: [137.4, 138.3, 169.8, 184.2, 187].map((w) => ({ w, h: 30 })),
+    long: [258.4, 236.3, 312.2, 247.2, 224.2].map((w) => ({ w, h: 30 })),
+  }
+
+  it('on a phone, open or collapsed, frames every name pill whole, as wide as it is drawn, above the sheet and left of the camera controls', async () => {
+    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const { overviewFrame } = await import('./camera')
+    const { phoneTop } = await import('../app/layout')
+    for (const [w, h] of [
+      [360, 740],
+      [390, 844],
+      [312, 675],
+    ]) {
+      vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
+      for (const open of [false, true]) {
+        const f = overviewFrame(
+          SITE_ORDER.map((id) => SITES[id]),
+          open,
+          PILLS.own,
+        )
+        for (const [i, id] of SITE_ORDER.entries()) {
+          const s = SITES[id]
+          const [sx, sy] = onScreen(f, [s.origin[0] + s.labelAt[0], s.origin[1] + s.labelAt[2], s.labelAt[1]], w, h)
+          const where = `${id} at ${w}x${h}${open ? ', sheet open' : ''}`
+          const half = PILLS.own[i].w / 2
+          expect(sx - half, where).toBeGreaterThanOrEqual(-1e-6)
+          expect(sx + half, where).toBeLessThanOrEqual((open ? w - PHONE_CONTROLS_WIDE : w) + 1e-6)
+          // The pill 37 px tall over its anchor with its tail, under the top panels; above the sheet.
+          expect(sy, where).toBeGreaterThanOrEqual(phoneTop(open ? h : Infinity) + 37)
+          expect(sy, where).toBeLessThanOrEqual(open ? h * 0.44 : h - PHONE_PEEK)
+        }
+      }
+    }
+  })
+
+  it('on a phone, does not take names as wide as the screen so far out that the network is too small to read', async () => {
+    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const { overviewFrame, ZOOM_MIN } = await import('./camera')
+    vi.stubGlobal('window', { innerWidth: 390, innerHeight: 844 })
+    const sites = SITE_ORDER.map((id) => SITES[id])
+    const own = overviewFrame(sites, false, PILLS.own)
+    const long = overviewFrame(sites, false, PILLS.long)
+    // Out a little further for them, not to the least zoom there is.
+    expect(long.zoom).toBeLessThan(own.zoom)
+    expect(long.zoom).toBeGreaterThan(ZOOM_MIN * 1.5)
   })
 })

@@ -1,5 +1,5 @@
-import { ArrowUpRight, DoorOpen, LogOut, X } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { DoorOpen, LogOut, Navigation, X } from 'lucide-react'
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { CARRIERS, PRODUCTS } from '../../data/catalog'
 import { REGION, SITES, SITE_ORDER } from '../../data/sites'
 import { has } from '../../app/config'
@@ -13,16 +13,18 @@ import { computeAlerts } from '../../sim/alerts'
 import {
   chargerStatus,
   dockStatus,
+  distanceText,
   dockSummary,
   dockTruck,
   fmtInt,
   forkliftActivity,
-  forkliftSpeedKmh,
   forkliftStatus,
+  palletsMoved,
   productCategory,
   productName,
   siteStats,
   siteStatus,
+  speedText,
   truckCargo,
   truckDistanceLeft,
   truckEta,
@@ -30,6 +32,8 @@ import {
   truckSpeedKmh,
   truckStatus,
   truckSummary,
+  trucksLine,
+  weightText,
   type Status,
 } from '../../sim/view'
 import { findCharger, findForklift, isCharged, world } from '../../sim/world'
@@ -43,27 +47,55 @@ import { Bar, Chip, IconButton, Row, Thumb } from '../ui/primitives'
 /* ---------------------------------------------------------------- */
 /*  Shared chrome                                                     */
 /* ---------------------------------------------------------------- */
+// A card's head (`data-card-head`) is pinned at the top while a short card scrolls, so its name and buttons stay in
+// reach. Opaque, as the action row at the foot is, and covering the scroller's top padding too, so no row shows above
+// it. Not on a window under 500 px tall (a phone on its side), where the sheet is so short that a pinned head would
+// leave a row or two to read.
+const HEAD =
+  'sticky top-0 z-[2] flex items-start gap-[10px] border-b border-line bg-(--pop) pb-[11px] before:absolute before:inset-x-0 before:bottom-full before:h-[14px] before:bg-(--pop) [@media(max-height:499.98px)]:static [@media(max-height:499.98px)]:before:hidden'
+// Two lines where one is too short, as with larger text on a phone: a driver and plate are read whole.
+const SUB = 'tnum mt-[4px] line-clamp-2 text-[11px] leading-[1.3] text-mute phone:text-[11.5px]'
+
+/**
+ * A "Maya Reyes · KTR-4410" line that wraps between its parts, never inside one (a plate at its hyphen), each
+ * part keeping the dot after it. A line of one part wraps as words do.
+ */
+function Parts({ text }: { text: string }) {
+  const parts = text.split(' · ')
+  if (parts.length === 1) return text
+  return parts.map((part, i) => (
+    <Fragment key={i}>
+      <span className="inline-block max-w-full truncate align-bottom">{i < parts.length - 1 ? `${part} ·` : part}</span>
+      {i < parts.length - 1 && ' '}
+    </Fragment>
+  ))
+}
+
 function Header({ thumb, eyebrow, title, sub, follow, closable = true }: { thumb: ThumbKey; eyebrow: string; title: string; sub: string; follow?: boolean; closable?: boolean }) {
   const following = useStore((s) => s.follow)
   const toggleFollow = useStore((s) => s.toggleFollow)
   const focus = useStore((s) => s.focusSelection)
   const select = useStore((s) => s.select)
   return (
-    <div className="flex items-start gap-[10px] border-b border-line pb-[11px]">
+    <div data-card-head className={HEAD}>
       {/* Narrow phones (360 and 375 px are common) give its room to the words beside the buttons: a driver and plate. */}
       <Thumb k={thumb} size={42} className="@max-[380px]:hidden" />
       <div className="min-w-0 flex-1 pt-[1px] leading-none">
         <div className="truncate text-[9.5px] font-bold tracking-[0.07em] text-brand-ink uppercase phone:text-[10.5px]">{eyebrow}</div>
         <div className="mt-[4px] truncate text-[15px] font-bold tracking-[-0.01em] text-ink">{title}</div>
-        <div className="tnum mt-[4px] truncate text-[11px] text-mute phone:text-[11.5px]">{sub}</div>
+        <div className={SUB}>
+          <Parts text={sub} />
+        </div>
       </div>
-      <div className="flex gap-[5px] phone:gap-[6px]">
+      {/* On a touch screen given the desktop layout, the buttons' 44 px tap boxes side by side, not overlapping. */}
+      <div className="flex gap-[5px] phone:gap-[6px] touch:gap-[18px]">
         <IconButton title={t('Centre on this')} onClick={focus}>
           <FocusGlyph size={14} />
         </IconButton>
         {follow && (
           <IconButton title={following ? t('Stop following') : t('Follow')} active={following} onClick={toggleFollow}>
-            <ArrowUpRight size={14} strokeWidth={2.3} />
+            {/* The location arrow of a map app's "follow" mode, filled while it follows. */}
+            <Navigation size={13} strokeWidth={2.2} fill={following ? 'currentColor' : 'none'} />
           </IconButton>
         )}
         {closable && (
@@ -76,13 +108,15 @@ function Header({ thumb, eyebrow, title, sub, follow, closable = true }: { thumb
   )
 }
 
-function StatusLine({ status, children }: { status: Status; children: ReactNode }) {
+function StatusLine({ status, children }: { status: Status; children: string }) {
   return (
     <div className="flex items-center gap-[9px] pt-[11px] pb-[9px]">
-      <Chip tone={status.tone} className="h-[24px] px-[9px] text-[11.5px]">
+      <Chip tone={status.tone} className="h-[24px] shrink-0 px-[9px] text-[11.5px]">
         {status.label}
       </Chip>
-      <span className="tnum truncate text-[11px] text-mute">{children}</span>
+      <span className="tnum line-clamp-2 min-w-0 text-[11px] leading-[1.3] text-mute">
+        <Parts text={children} />
+      </span>
     </div>
   )
 }
@@ -103,7 +137,7 @@ function Actions({ children, hint }: { children: ReactNode; hint?: string }) {
   return (
     <div className="card-foot flex items-center gap-[9px] pt-[9px]">
       {children}
-      {hint && <span className="min-w-0 flex-1 truncate text-[10.5px] text-mute phone:text-[11.5px]">{hint}</span>}
+      {hint && <span className="line-clamp-2 min-w-0 flex-1 text-[10.5px] leading-[1.3] text-mute phone:text-[11.5px]">{hint}</span>}
     </div>
   )
 }
@@ -130,7 +164,7 @@ function Action({ children, onClick, primary }: { children: ReactNode; onClick: 
         })
       }}
       className={cx(
-        'flex h-[27px] shrink-0 items-center gap-[6px] rounded-[8px] px-[11px] text-[11.5px] font-semibold transition-colors disabled:cursor-default disabled:opacity-60 phone:h-[44px] phone:rounded-[11px] phone:px-[14px] phone:text-[12.5px]',
+        'flex h-[27px] shrink-0 items-center gap-[6px] rounded-[8px] px-[11px] text-[11.5px] font-semibold transition-colors disabled:cursor-default disabled:opacity-60 phone:h-[44px] phone:rounded-[11px] phone:px-[14px] phone:text-[12.5px] touch:hit-area',
         primary ? 'bg-brand text-white hover:bg-brand-600' : 'border border-line-2 bg-card text-ink hover:bg-tile',
       )}
     >
@@ -144,8 +178,9 @@ function Action({ children, onClick, primary }: { children: ReactNode; onClick: 
 function Link({ to, children }: { to: EntityRef; children: ReactNode }) {
   const select = useStore((s) => s.select)
   return (
-    // On a phone, padded for a finger without moving the text around it.
-    <button className="font-semibold text-brand-ink hover:underline phone:-mx-[6px] phone:px-[6px] phone:py-[10px]" onClick={() => select(to)}>
+    // On a phone, padded for a finger without moving the text around it; on a touch screen given the desktop layout,
+    // tapped in a 44 px box over the rows beside it, which hold no buttons.
+    <button className="font-semibold text-brand-ink hover:underline phone:-mx-[6px] phone:px-[6px] phone:py-[10px] touch:hit-area" onClick={() => select(to)}>
       {children}
     </button>
   )
@@ -178,7 +213,7 @@ function EnterButton({ id }: { id: SiteId }) {
       <button
         onClick={() => (here ? exit() : enter(id))}
         className={cx(
-          'flex h-[30px] w-full items-center justify-center gap-[7px] rounded-[9px] text-[11.5px] font-semibold transition-colors phone:h-[44px] phone:rounded-[11px] phone:text-[12.5px]',
+          'flex h-[30px] w-full items-center justify-center gap-[7px] rounded-[9px] text-[11.5px] font-semibold transition-colors phone:h-[44px] phone:rounded-[11px] phone:text-[12.5px] touch:hit-area',
           here ? 'border border-line-2 bg-card text-ink hover:bg-tile' : 'bg-brand text-white hover:bg-brand-600',
         )}
       >
@@ -201,15 +236,18 @@ export function SiteDetail({ id }: { id: SiteId }) {
         sub={site.address}
         closable={false}
       />
-      <StatusLine status={siteStatus(computeAlerts(), id)}>{t('{a} docked · {b} inbound · {c} staged', { a: s.docked, b: s.onTheWay, c: s.staged })}</StatusLine>
+      <StatusLine status={siteStatus(computeAlerts(), id)}>
+        {`${trucksLine(s.docked, s.onTheWay)} · ${t(s.staged === 1 ? '1 pallet staged' : '{n} pallets staged', { n: s.staged })}`}
+      </StatusLine>
       <div className="grid grid-cols-2 gap-[7px]">
         <Tile label={t('Stock on hand')} bar={site.stock / site.capacity}>
           {fmtInt(site.stock)}
           <span className="text-[11px] font-medium text-mute">/ {fmtInt(site.capacity)}</span>
         </Tile>
-        <Tile label={t('Truck bays')} bar={s.busy / s.docks.length} tone="green">
-          {s.busy}
-          <span className="text-[11px] font-medium text-mute">{t('/ {n} busy', { n: s.docks.length })}</span>
+        {/* In use while a truck is docked at it: the trucks the other lines call docked, one to a bay. */}
+        <Tile label={t('Truck bays')} bar={s.docked / s.docks.length} tone="green">
+          {s.docked}
+          <span className="text-[11px] font-medium text-mute">{t('/ {n} in use', { n: s.docks.length })}</span>
         </Tile>
         <Tile label={t('Outbound today')}>
           {site.outboundToday}
@@ -264,39 +302,41 @@ export function NetworkDetail() {
   const stock = sum((s) => s.site.stock)
   const capacity = sum((s) => s.site.capacity)
   const bays = sum((s) => s.docks.length)
+  const working = sum((s) => s.working)
   return (
     <>
-      <div className="flex items-start gap-[10px] border-b border-line pb-[11px]">
+      <div data-card-head className={HEAD}>
         <span className="grid h-[42px] w-[42px] shrink-0 place-items-center rounded-[11px] bg-[#303a55] text-[11px] font-bold tracking-[0.04em] text-white">ALL</span>
         <div className="min-w-0 flex-1 pt-[1px] leading-none">
           <div className="truncate text-[9.5px] font-bold tracking-[0.07em] text-brand-ink uppercase phone:text-[10.5px]">{t('Network · {n} sites', { n: all.length })}</div>
           <div className="mt-[4px] truncate text-[15px] font-bold tracking-[-0.01em] text-ink">{t('Network overview')}</div>
-          <div className="mt-[4px] truncate text-[11px] text-mute">
+          <div className={SUB}>
             {t(touchScreen() ? '{region} · tap a site to open it' : '{region} · click a site to open it', { region: t(REGION) })}
           </div>
         </div>
       </div>
       <StatusLine status={siteStatus(computeAlerts())}>
-        {t('{a} docked · {b} inbound · {c} forklifts out', { a: sum((s) => s.docked), b: sum((s) => s.onTheWay), c: sum((s) => s.working) })}
+        {`${trucksLine(sum((s) => s.docked), sum((s) => s.onTheWay))} · ${t(working === 1 ? '1 forklift working' : '{n} forklifts working', { n: working })}`}
       </StatusLine>
       <div className="grid grid-cols-2 gap-[7px]">
         <Tile label={t('Stock on hand')} bar={stock / capacity}>
           {fmtInt(stock)}
           <span className="text-[11px] font-medium text-mute">/ {fmtInt(capacity)}</span>
         </Tile>
-        <Tile label={t('Truck bays')} bar={sum((s) => s.busy) / bays} tone="green">
-          {sum((s) => s.busy)}
-          <span className="text-[11px] font-medium text-mute">{t('/ {n} busy', { n: bays })}</span>
+        <Tile label={t('Truck bays')} bar={sum((s) => s.docked) / bays} tone="green">
+          {sum((s) => s.docked)}
+          <span className="text-[11px] font-medium text-mute">{t('/ {n} in use', { n: bays })}</span>
         </Tile>
       </div>
       <div className="mt-[11px] flex items-baseline justify-between pb-[3px]">
         <span className="text-[11.5px] font-bold text-ink">{t('Sites')}</span>
-        <span className="text-[10px] text-mute phone:text-[11px]">{t('fill · docks')}</span>
+        <span className="text-[10px] text-mute phone:text-[11px]">{t('fill')}</span>
       </div>
       {all.map((s) => (
         <button
           key={s.site.id}
-          className="flex h-[38px] w-full items-center gap-[9px] rounded-[9px] border-b border-line px-[4px] text-left last:border-b-0 hover:bg-hover phone:h-[50px]"
+          // Rows one above the other cannot share a tap box: on a touch screen given the desktop layout each is 44 px.
+          className="flex h-[38px] w-full items-center gap-[9px] rounded-[9px] border-b border-line px-[4px] text-left last:border-b-0 hover:bg-hover phone:h-[50px] touch:h-[44px]"
           onClick={() => goToSite(s.site.id)}
           onPointerEnter={() => setHover({ kind: 'site', id: s.site.id })}
           onPointerLeave={() => setHover(null)}
@@ -306,7 +346,7 @@ export function NetworkDetail() {
           </span>
           <span className="min-w-0 flex-1 leading-none">
             <span className="block truncate text-[11.5px] font-semibold text-ink phone:text-[12.5px]">{s.site.name}</span>
-            <span className="tnum mt-[3px] block truncate text-[10px] text-mute phone:mt-[4px] phone:text-[11px]">{t('{a}/{b} docked · {n} inbound', { a: s.docked, b: s.docks.length, n: s.onTheWay })}</span>
+            <span className="tnum mt-[3px] block truncate text-[10px] text-mute phone:mt-[4px] phone:text-[11px]">{trucksLine(s.docked, s.onTheWay)}</span>
           </span>
           <Bar value={s.pct / 100} className="w-[54px]" />
           <span className="tnum w-[30px] text-right text-[11px] font-semibold text-ink">{s.pct}%</span>
@@ -331,11 +371,11 @@ export function TruckDetail({ truck: tr }: { truck: Truck }) {
       <StatusLine status={truckStatus(tr)}>{truckSummary(tr)}</StatusLine>
       {moving ? (
         <Meter value={total ? 1 - left / total : 0} tone="blue">
-          {tr.phase === 'departing' ? t('leaving') : t('{n} m left', { n: Math.max(0, Math.round(left)) })}
+          {tr.phase === 'departing' ? t('leaving') : distanceText(left)}
         </Meter>
       ) : (
         <Meter value={tr.total ? tr.done / tr.total : 1} tone="green">
-          {tr.done}/{tr.total}
+          {palletsMoved(tr.flow, tr.done, tr.total)}
         </Meter>
       )}
       <Row label={t('Shipment')} link>
@@ -344,7 +384,7 @@ export function TruckDetail({ truck: tr }: { truck: Truck }) {
       <Row label={t('Customer')}>{shipment?.customer ?? '—'}</Row>
       <Row label={t('Destination')}>{shipment?.destination ?? '—'}</Row>
       <Row label={t('ETA')}>{truckEta(tr)}</Row>
-      <Row label={t('Speed')}>{truckSpeedKmh(tr)} km/h</Row>
+      <Row label={t('Speed')}>{speedText(truckSpeedKmh(tr))}</Row>
       <Row label={t('Bay')}>
         <Link to={{ kind: 'dock', id: tr.dockId }}>{tr.dockId.split(':')[1]}</Link> · {tr.siteId}
       </Row>
@@ -381,12 +421,12 @@ export function ForkliftDetail({ forklift: f }: { forklift: Forklift }) {
       </Meter>
       <Row label={t('Carrying')}>{f.carrying ? t('1 pallet') : t('Empty')}</Row>
       <Row label={t('Moves today')}>{f.movesToday}</Row>
-      <Row label={t('Speed')}>{forkliftSpeedKmh(f)} km/h</Row>
+      <Row label={t('Speed')}>{speedText(f.speed * 3.5)}</Row>
       <Row label={t('Charger')}>{charger ? <Link to={{ kind: 'charger', id: charger.id }}>{charger.label}</Link> : '—'}</Row>
       <Row label={t('Site')}>{SITES[f.siteId].name}</Row>
       {/* Full, on its charger or on its way back to it, a rest would end at once: nothing to offer. */}
       {(f.resting || !homeward || !isCharged(f)) && (
-        <Actions hint={f.resting ? t('Returns to duty by itself at 100%') : undefined}>
+        <Actions hint={f.resting ? t('Returns to duty by itself at 100%') : t('No new jobs until fully charged')}>
           <Action primary={f.resting} onClick={() => toggleRest(f.id)}>
             {f.resting ? t('Put back on call') : homeward ? t('Charge to full') : t('Send to charger')}
           </Action>
@@ -404,11 +444,9 @@ export function PalletDetail({ pallet: p }: { pallet: Pallet }) {
   return (
     <>
       <Header thumb={`icon:${product.icon}`} eyebrow={t('Pallet · {category}', { category: productCategory(p.product) })} title={productName(p.product)} sub={`${p.id} · ${p.sku}`} />
-      <StatusLine status={{ label: t(p.status), tone: 'green' }}>
-        {p.siteId} · {p.slot}
-      </StatusLine>
+      <StatusLine status={{ label: t(p.status), tone: 'green' }}>{`${p.siteId} · ${p.slot}`}</StatusLine>
       <Row label={t('Quantity')}>{t('{n} units', { n: p.quantity })}</Row>
-      <Row label={t('Gross weight')}>{fmtInt(p.weight)} kg</Row>
+      <Row label={t('Gross weight')}>{weightText(p.weight)}</Row>
       <Row label={t('Location')}>
         {p.siteId} · {p.slot}
       </Row>
@@ -486,10 +524,10 @@ export function ContainerDetail({ container: c }: { container: Container }) {
     <>
       <Header thumb={`container:${c.color}`} eyebrow={t('Container · {site}', { site: c.siteId })} title={c.id} sub={`${c.line} · ${c.kind}`} />
       <StatusLine status={{ label: t(c.status), tone: c.status === 'Stored' ? 'grey' : c.status === 'Stripping' ? 'green' : 'amber' }}>
-        {c.siteId} · {c.slot}
+        {`${c.siteId} · ${c.slot}`}
       </StatusLine>
       <Row label={t('Contents')}>{c.contents}</Row>
-      <Row label={t('Gross weight')}>{fmtInt(c.grossKg)} kg</Row>
+      <Row label={t('Gross weight')}>{weightText(c.grossKg)}</Row>
       <Row label={t('Location')}>
         {c.siteId} · {c.slot}
       </Row>

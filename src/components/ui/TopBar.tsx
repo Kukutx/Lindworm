@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { ChevronDown, ChevronRight, Moon, Search, Sun, X } from 'lucide-react'
+import { BatteryCharging, ChevronDown, ChevronRight, Container, Forklift, MapPin, Moon, Package, Search, Sun, Truck, Warehouse, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { SITES, SITE_ORDER } from '../../data/sites'
 import { config, has } from '../../app/config'
@@ -8,7 +8,7 @@ import { usePopover } from '../../hooks/usePopover'
 import { languages, t, type Lang } from '../../i18n'
 import { searchWorld, type Hit } from '../../sim/search'
 import { totalOf } from '../../sim/trend'
-import { siteStats } from '../../sim/view'
+import { siteLine, siteOf, siteStats, trucksLine } from '../../sim/view'
 import { useLang, useStore, useTick } from '../../store/useStore'
 import type { EntityKind, SiteId } from '../../types'
 import { Avatar, Logo } from './icons'
@@ -16,7 +16,7 @@ import { MoreMenu } from './MoreMenu'
 import { Notifications } from './Notifications'
 import { cx } from './cx'
 import { Bar } from './primitives'
-import { moveFocus } from './roving'
+import { escapeStep, moveFocus } from './roving'
 import { SimClock } from './SimClock'
 
 export function TopBar() {
@@ -24,7 +24,7 @@ export function TopBar() {
   const phone = usePhone()
   if (phone) return <PhoneBar />
   return (
-    <header className="pointer-events-auto absolute inset-x-0 top-0 z-30 flex h-16 items-center border-b border-edge bg-bar pr-[30px] pl-[48px] @max-[930px]:pr-[16px] @max-[930px]:pl-[20px] shadow-[0_1px_0_rgb(26_40_92/0.04),0_6px_22px_-12px_rgb(31_50_120/0.28)] backdrop-blur-xl">
+    <header className="pointer-events-auto absolute inset-x-0 top-0 z-30 top-bar flex h-16 items-center border-b border-edge pr-[30px] pl-[48px] @max-[930px]:pr-[16px] @max-[930px]:pl-[20px] shadow-[0_1px_0_rgb(26_40_92/0.04),0_6px_22px_-12px_rgb(31_50_120/0.28)]">
       <div className="flex w-[222px] shrink-0 items-center gap-[11px] @max-[1100px]:w-auto @max-[1100px]:pr-[22px] @max-[930px]:pr-[14px]">
         <Logo size={27} />
         {/* A narrow window keeps the logo; the name gives its room to search. */}
@@ -37,15 +37,16 @@ export function TopBar() {
         <LangToggle />
         <ThemeToggle />
         {has('notifications') && <Notifications />}
-        {/* Narrower than 1300 px, the clock's speed, the language, the theme and who is signed in move into a menu, as on a phone. */}
-        <div className="ml-[6px] hidden @max-[1300px]:block">
+        {/* Narrower than 1300 px, and on a touch screen, the clock's speed, the language, the theme and who is
+            signed in move into a menu, as on a phone, whose controls are a finger's size. */}
+        <div className="ml-[6px] hidden @max-[1300px]:block touch:block">
           <MoreMenu desk />
         </div>
         {has('account') && config.user && (
           <>
-            <span className="mx-[14px] h-7 w-px bg-line @max-[1300px]:hidden" />
+            <span className="mx-[14px] h-7 w-px bg-line @max-[1300px]:hidden touch:hidden" />
             {/* Who is signed in, shown, not a menu: there is nothing behind it to open. */}
-            <div className="flex items-center gap-[10px] py-1 pr-1 pl-1 @max-[1300px]:hidden" title={config.user.name}>
+            <div className="flex items-center gap-[10px] py-1 pr-1 pl-1 @max-[1300px]:hidden touch:hidden" title={config.user.name}>
               <Avatar size={36} />
               {/* Without room for it, the name is still read out, and shown on pointing at the picture. */}
               <span className="w-[118px] leading-tight @max-[1440px]:sr-only">
@@ -103,7 +104,7 @@ function PhoneBar() {
   }, [])
 
   return (
-    <header className="pointer-events-auto absolute inset-x-0 top-0 z-30 flex h-[56px] items-center gap-[2px] border-b border-edge bg-bar px-[6px] shadow-[0_1px_0_rgb(26_40_92/0.04),0_6px_22px_-12px_rgb(31_50_120/0.28)] backdrop-blur-xl">
+    <header className="pointer-events-auto absolute inset-x-0 top-0 z-30 top-bar flex h-[56px] items-center gap-[2px] border-b border-edge px-[6px] shadow-[0_1px_0_rgb(26_40_92/0.04),0_6px_22px_-12px_rgb(31_50_120/0.28)]">
       {searching ? (
         <>
           <GlobalSearch phone onClose={closeSearch} />
@@ -113,10 +114,11 @@ function PhoneBar() {
         </>
       ) : (
         <>
-          <span className="grid h-[44px] w-[36px] shrink-0 place-items-center @max-[360px]:w-[32px]">
+          {/* Below 340 px the mark gives its room to the site's line ("78% full · 1 docked" at 125 % text); the name stays for screen readers. */}
+          <span className="grid h-[44px] w-[36px] shrink-0 place-items-center @max-[360px]:w-[32px] @max-[339px]:hidden" aria-hidden="true">
             <Logo size={26} />
-            <span className="sr-only">{config.brand.name}</span>
           </span>
+          <span className="sr-only">{config.brand.name}</span>
           <SiteSelector phone />
           {has('search') && (
             <BarButton ref={searchButton} label={t('Search')} onClick={() => setSearching(true)}>
@@ -138,7 +140,7 @@ function LangToggle() {
   // Every language the deployment has, built in or added.
   const options = languages().map((l): [Lang, string] => [l.code, l.label])
   return (
-    <div className="ml-[10px] flex h-[28px] items-center rounded-full bg-seg p-[2px] @max-[1300px]:hidden" role="group" aria-label={t('Language')}>
+    <div className="ml-[10px] flex h-[28px] items-center rounded-full bg-seg p-[2px] @max-[1300px]:hidden touch:hidden" role="group" aria-label={t('Language')}>
       {options.map(([code, label]) => (
         <button
           key={code}
@@ -159,7 +161,7 @@ function ThemeToggle() {
   const dark = theme === 'dark'
   const title = dark ? t('Switch to the light theme') : t('Switch to the dark theme')
   return (
-    <button className="ml-[8px] grid h-8 w-8 place-items-center rounded-lg text-ink-2 hover:bg-tile @max-[1300px]:hidden" title={title} aria-label={title} onClick={() => setTheme(dark ? 'light' : 'dark')}>
+    <button className="ml-[8px] grid h-8 w-8 place-items-center rounded-lg text-ink-2 hover:bg-tile @max-[1300px]:hidden touch:hidden" title={title} aria-label={title} onClick={() => setTheme(dark ? 'light' : 'dark')}>
       {dark ? <Sun size={17} strokeWidth={1.9} /> : <Moon size={17} strokeWidth={1.9} />}
     </button>
   )
@@ -209,7 +211,7 @@ function SiteSelector({ phone = false }: { phone?: boolean }) {
         <span className="tnum block truncate text-[10.5px] text-mute">
           {overview
             ? t('{n} sites · {d} docked', { n: SITE_ORDER.length, d: totalOf(SITE_ORDER)!.onSite })
-            : t('{pct}% full · {a}/{b} docked', { pct: stats.pct, a: stats.docked, b: stats.docks.length })}
+            : siteLine(stats.pct, stats.docked)}
         </span>
       </span>
     </>
@@ -231,14 +233,14 @@ function SiteSelector({ phone = false }: { phone?: boolean }) {
           <ChevronDown size={16} strokeWidth={2.2} className={cx('shrink-0 text-ink-2 transition-transform duration-200', open && 'rotate-180')} />
         </button>
       ) : (
-        <div className={cx('flex h-[42px] w-[272px] items-stretch rounded-[12px] border bg-card transition-colors', ring)}>
+        <div className={cx('flex h-[42px] w-[272px] items-stretch rounded-[12px] border bg-card transition-colors touch:h-[44px]', ring)}>
           <button className="flex min-w-0 flex-1 items-center gap-[9px] rounded-l-[12px] pr-2 pl-[6px] text-left hover:bg-hover" onClick={() => (overview ? goOverview() : goToSite(active))}>
             {current}
             <ChevronRight size={14} strokeWidth={2.2} className="shrink-0 text-faint" />
           </button>
           <button
             ref={trigger}
-            className="grid w-[34px] place-items-center rounded-r-[12px] border-l border-line-2 text-ink-2 hover:bg-hover"
+            className="grid w-[34px] place-items-center rounded-r-[12px] border-l border-line-2 text-ink-2 hover:bg-hover touch:w-[44px]"
             onClick={() => setOpen((o) => !o)}
             aria-expanded={open}
             aria-controls="site-menu"
@@ -300,7 +302,7 @@ function SiteSelector({ phone = false }: { phone?: boolean }) {
                     <span className="mt-[5px] flex items-center gap-2">
                       <Bar value={s.pct / 100} className="w-[58px]" />
                       <span className="tnum ml-auto text-[10.5px] text-mute">
-                        {t('{a}/{b} docked · {n} inbound', { a: s.docked, b: s.docks.length, n: s.onTheWay })}
+                        {trucksLine(s.docked, s.onTheWay)}
                       </span>
                     </span>
                   </span>
@@ -317,6 +319,9 @@ function SiteSelector({ phone = false }: { phone?: boolean }) {
 /* ---------------------------------------------------------------- */
 /*  Global search                                                     */
 /* ---------------------------------------------------------------- */
+/** Each kind of result's mark, so the row can give its room to the name and the site. */
+const KIND_ICON: Record<EntityKind, LucideIcon> = { site: MapPin, truck: Truck, forklift: Forklift, pallet: Package, dock: Warehouse, charger: BatteryCharging, container: Container }
+
 /** What kind of thing a result is, in the interface language. */
 const kindLabel = (kind: EntityKind) => {
   switch (kind) {
@@ -391,7 +396,7 @@ function GlobalSearch({ phone = false, onClose }: { phone?: boolean; onClose?: (
         }, 120)
       }}
     >
-      <label className={cx('flex w-full items-center gap-[10px] border bg-card pr-[9px] pl-[14px] transition-shadow', phone ? 'h-[44px] rounded-[12px]' : 'h-[38px] rounded-[11px]', focus ? 'border-brand/50 shadow-[0_0_0_3px_rgb(47_92_234/0.12)]' : 'border-line-2')}>
+      <label className={cx('flex w-full items-center gap-[10px] border bg-card pr-[9px] pl-[14px] transition-shadow', phone ? 'h-[44px] rounded-[12px]' : 'h-[38px] rounded-[11px] touch:h-[44px]', focus ? 'border-brand/50 shadow-[0_0_0_3px_rgb(47_92_234/0.12)]' : 'border-line-2')}>
         <Search size={15} strokeWidth={2.2} className="shrink-0 text-ink-2" />
         <input
           ref={input}
@@ -406,9 +411,12 @@ function GlobalSearch({ phone = false, onClose }: { phone?: boolean; onClose?: (
             else if (e.key === 'ArrowUp') setCursor((c) => Math.max(0, c - 1))
             else if (e.key === 'Enter' && hits[cursor]) choose(hits[cursor], true)
             else if (e.key === 'Escape') {
-              if (phone) return onClose?.(true)
-              setQ('')
-              input.current?.blur()
+              const step = escapeStep(q)
+              if (step === 'clear') {
+                setQ('')
+                setCursor(0)
+              } else if (phone) onClose?.(true)
+              else input.current?.blur()
             }
           }}
           // Short enough for the bar at every width; the full list is the field's name.
@@ -442,15 +450,20 @@ function GlobalSearch({ phone = false, onClose }: { phone?: boolean; onClose?: (
 export function SearchResults({ q, hits, cursor, onChoose, onCursor }: { q: string; hits: Hit[]; cursor: number; onChoose: (hit: Hit, keyboard?: boolean) => void; onCursor: (i: number) => void }) {
   if (!hits.length) {
     return (
-      <li role="status" className="flex h-[34px] items-center px-[9px] text-[11.5px] text-mute phone:h-[44px] phone:text-[12.5px]">
+      <li role="status" className="flex h-[34px] items-center px-[9px] text-[11.5px] text-mute phone:h-[44px] phone:text-[12.5px] touch:h-[44px]">
         {t('No results for “{q}”', { q: q.trim() })}
       </li>
     )
   }
-  return hits.map((h, i) => (
+  return hits.map((h, i) => {
+    const Icon = KIND_ICON[h.ref.kind]
+    // The site at the right of every row, a truck's too; a site's own row is the site.
+    const site = h.ref.kind === 'site' ? undefined : siteOf(h.ref)
+    const text = site ? withoutSite(h.text, site) : h.text
+    return (
     <li key={`${h.ref.kind}:${h.ref.id}`}>
       <button
-        className={cx('flex h-[34px] w-full items-center gap-[10px] rounded-[9px] px-[9px] text-left phone:h-[44px]', i === cursor ? 'bg-brand-50' : 'hover:bg-hover')}
+        className={cx('flex h-[34px] w-full items-center gap-[9px] rounded-[9px] px-[9px] text-left phone:h-[44px] phone:gap-[10px] touch:h-[44px]', i === cursor ? 'bg-brand-50' : 'hover:bg-hover')}
         onPointerDown={(e) => {
           e.preventDefault()
           onChoose(h)
@@ -461,10 +474,18 @@ export function SearchResults({ q, hits, cursor, onChoose, onCursor }: { q: stri
         }}
         onPointerEnter={() => onCursor(i)}
       >
-        <span className="w-[58px] text-[9.5px] font-bold tracking-[0.07em] text-brand-ink uppercase phone:w-[64px] phone:shrink-0 phone:text-[10.5px]">{kindLabel(h.ref.kind)}</span>
-        <span className="text-[12px] font-semibold text-ink phone:shrink-0 phone:text-[13px]">{h.code}</span>
-        <span className="truncate text-[11.5px] text-mute phone:text-[12px]">{h.text}</span>
+        <span className="grid w-[16px] shrink-0 place-items-center text-brand-ink" title={kindLabel(h.ref.kind)}>
+          <Icon size={15} strokeWidth={2} aria-hidden />
+          <span className="sr-only">{kindLabel(h.ref.kind)}</span>
+        </span>
+        <span className="shrink-0 text-[12px] font-semibold text-ink phone:text-[13px]">{h.code}</span>
+        <span className="min-w-0 flex-1 truncate text-[11.5px] text-mute phone:text-[12px]">{text}</span>
+        {site && <span className="tnum shrink-0 text-[10.5px] font-semibold text-ink-2 phone:text-[11px]">{site}</span>}
       </button>
     </li>
-  ))
+    )
+  })
 }
+
+/** A result's words without the site at their end, which its row shows at the right. */
+const withoutSite = (text: string, site: string) => (text === site ? '' : text.endsWith(` · ${site}`) ? text.slice(0, -(site.length + 3)) : text)

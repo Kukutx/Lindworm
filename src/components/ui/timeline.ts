@@ -1,7 +1,7 @@
 import { CARRIERS } from '../../data/catalog'
 import { t } from '../../i18n'
 import { bookingsOf, visitsOf } from '../../sim/history'
-import { fmtClock, truckMinutesLeft } from '../../sim/view'
+import { fmtClock, palletsMoved, truckMinutesLeft } from '../../sim/view'
 import { findTruck } from '../../sim/world'
 import type { Dock, EntityRef } from '../../types'
 
@@ -43,7 +43,7 @@ export function barsFor(dock: Dock, now: number): Bar[] {
       color: carrier.color,
       label: v.truckId,
       tag: '',
-      title: `${v.truckId} · ${carrier.name} · ${fmtClock(v.start)}–${live ? `~${fmtClock(to)}` : fmtClock(to)} · ${t('{a}/{b} pallets', { a: v.pallets, b: v.total })}`,
+      title: `${v.truckId} · ${carrier.name} · ${fmtClock(v.start)}–${live ? `~${fmtClock(to)}` : fmtClock(to)} · ${palletsMoved(v.flow, v.pallets, v.total)}`,
       ref: truck ? { kind: 'truck', id: v.truckId } : dockRef,
       kind: live ? 'now' : 'past',
     })

@@ -1,10 +1,10 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { poseOf, type Pose } from '../sim/view'
 import { reducedMotion } from '../app/motion'
-import { heldLift, useStore } from '../store/useStore'
-import { ELEVATION, FOV, OVERVIEW_LEAVE, ZOOM_MAX, ZOOM_MIN, cam, frameScale, holdInHall, panBy, panelShift, siteInView, zoomBy } from './camera'
+import { noRoom } from '../app/layout'
+import { trackFollow, useStore, viewWaits } from '../store/useStore'
+import { ELEVATION, FOV, OVERVIEW_LEAVE, ZOOM_MAX, ZOOM_MIN, cam, frameScale, holdInHall, keepFinite, panBy, siteInView, zoomBy } from './camera'
 import { registerCanvas, syncCursor } from './interaction'
 import { TIERS } from './quality'
 import { LOOKS } from './theme'
@@ -12,7 +12,6 @@ import { LOOKS } from './theme'
 /** How far back the orthographic camera sits; any distance gives the same picture. */
 const ORTHO_DISTANCE = 420
 const HALF_FOV_TAN = Math.tan((FOV * Math.PI) / 360)
-const pose: Pose = { x: 0, y: 0, z: 0, heading: 0, w: 1, h: 1, d: 1 }
 const LIGHT_DIR = new THREE.Vector3(-0.62, 1.0, 0.3).normalize()
 const LIGHT_RIGHT = new THREE.Vector3(0, 1, 0).cross(LIGHT_DIR).normalize()
 const LIGHT_UP = LIGHT_DIR.clone().cross(LIGHT_RIGHT).normalize()
@@ -155,22 +154,35 @@ export function CameraRig() {
   }, [gl])
 
   useFrame(({ camera, size, scene }, dtRaw) => {
+    // A window with no size (an embed hidden, or collapsed to nothing) shows nothing: the view waits as it is.
+    // (The canvas keeps the last size it had, so it is the window's that says so.)
+    if (noRoom()) return
     const dt = Math.min(dtRaw, 0.1)
     cam.scale = frameScale(size.width, size.height)
 
-    if (cam.follow && poseOf(cam.follow, pose)) {
-      // On a phone, raised above the sheet only while it is open.
-      const [dx, dz] = panelShift(undefined, useStore.getState().sheet)
-      cam.gx = pose.x + dx
-      cam.gz = pose.z + dz
-    }
-    holdInHall(heldLift())
+    trackFollow()
+    holdInHall()
+    keepFinite()
     // With reduced motion the camera cuts to where it is going instead of gliding there.
     const cut = reducedMotion()
     const k = cut ? 1 : 1 - Math.exp(-dt * 4.2)
-    cam.x += (cam.gx - cam.x) * k
-    cam.z += (cam.gz - cam.z) * k
+    // What eases is the point in the middle of the room the panels leave (the hold off the centre), not the
+    // screen's middle, so that a turn keeps that point, where a pick is framed, in place.
+    const hs = cam.hold.side / cam.gzoom
+    const hu = cam.hold.up / cam.gzoom
+    let cos = Math.cos(cam.az)
+    let sin = Math.sin(cam.az)
+    let mx = cam.x - (cos * hs + sin * hu)
+    let mz = cam.z - (cos * hu - sin * hs)
+    cos = Math.cos(cam.gaz)
+    sin = Math.sin(cam.gaz)
+    mx += (cam.gx - (cos * hs + sin * hu) - mx) * k
+    mz += (cam.gz - (cos * hu - sin * hs) - mz) * k
     cam.az += (cam.gaz - cam.az) * (cut ? 1 : 1 - Math.exp(-dt * 6))
+    cos = Math.cos(cam.az)
+    sin = Math.sin(cam.az)
+    cam.x = mx + cos * hs + sin * hu
+    cam.z = mz + cos * hu - sin * hs
     cam.gzoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, cam.gzoom))
     cam.zoom *= Math.pow(cam.gzoom / cam.zoom, cut ? 1 : 1 - Math.exp(-dt * 5))
 
@@ -250,14 +262,14 @@ export function CameraRig() {
     if (siteClock.current > 0.25) {
       siteClock.current = 0
       const st = useStore.getState()
-      // Indoors there is only the one site to be at.
-      if (cam.bounds) return
+      // Indoors there is only the one site to be at; a view waiting to be framed says nothing yet.
+      if (cam.bounds || viewWaits()) return
       if (!cam.dragging && Math.abs(cam.gx - cam.x) + Math.abs(cam.gz - cam.z) > 6) return
       if (st.overview) {
         if (cam.zoom > OVERVIEW_LEAVE) useStore.setState({ overview: false })
         return
       }
-      const site = siteInView(heldLift())
+      const site = siteInView()
       if (site) st.setActiveSite(site)
     }
   })

@@ -22,6 +22,57 @@ export function followSelection(state: SheetState, selected: boolean): SheetStat
 /** Shorter than this (px) a drag on the sheet's head is a tap, not a swipe. */
 export const SWIPE = 24
 
+/** Moved less than this (px), a press on the sheet is still a tap, and the sheet stays where it is. */
+export const SLOP = 8
+
+/**
+ * Where the sheet stands, in px below its open place, while a drag of `dy` px
+ * that began with it `open` (or collapsed, `travel` px lower) is under way: it
+ * follows the finger, and goes no higher than open nor lower than collapsed.
+ */
+export const dragTo = (open: boolean, dy: number, travel: number) => Math.min(travel, Math.max(0, (open ? 0 : travel) + dy))
+
+/** A drag on the sheet, kept by the one finger that began it. */
+export interface Swipe {
+  id: number
+  open: boolean
+  from: number
+  fromX: number
+  travel: number
+  dragging: boolean
+}
+
+type Press = { pointerId: number; isPrimary?: boolean; clientX: number; clientY: number }
+
+/** A press on the sheet starts a drag for the primary finger, and only while no other drag is under way. */
+export function swipeStart(under: Swipe | null, e: Press, open: boolean, travel: number): Swipe | null {
+  if (under || e.isPrimary === false) return null
+  return { id: e.pointerId, open, from: e.clientY, fromX: e.clientX, travel, dragging: false }
+}
+
+/**
+ * A move of the finger that began the drag: where the sheet stands (px below its open place), once the move is
+ * vertical and past the slop; null for another finger, or before that.
+ */
+export function swipeMove(s: Swipe, e: Press): number | null {
+  if (e.pointerId !== s.id) return null
+  const dy = e.clientY - s.from
+  if (!s.dragging && (Math.abs(dy) < SLOP || Math.abs(dy) < Math.abs(e.clientX - s.fromX))) return null
+  s.dragging = true
+  return dragTo(s.open, dy, s.travel)
+}
+
+/**
+ * The finger that began the drag lifted (null for another one): where the sheet comes to rest if it was dragged,
+ * given whether the store has it open now (a pick may have opened or closed it meanwhile); what to ask the store
+ * for; and whether the click that ends it is swallowed rather than taken for a tap.
+ */
+export function swipeEnd(s: Swipe, e: Press, openNow: boolean): { settle: boolean | null; set: boolean | null; swallow: boolean } | null {
+  if (e.pointerId !== s.id) return null
+  const to = swipeTo(e.clientY - s.from)
+  return { settle: s.dragging ? (to ?? openNow) : null, set: to, swallow: to !== null || s.dragging }
+}
+
 /** What a vertical drag of `dy` px on the sheet's head asks for: open (up), collapsed (down), or nothing. */
 export function swipeTo(dy: number): boolean | null {
   if (Math.abs(dy) < SWIPE) return null

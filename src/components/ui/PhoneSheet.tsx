@@ -9,11 +9,15 @@ import { markRunsOn } from '../../hooks/markRunsOn'
 import { useDetail } from '../../hooks/useDetail'
 import { useOps } from '../../hooks/useOps'
 import { OpsList } from './OpsPanel'
+import { useReturnFocus } from './returnFocus'
 import { tabKeys } from './roving'
-import { followSelection, pulledClosed, swipeTo, tapTab } from './sheet'
+import { followSelection, pulledClosed, swipeEnd, swipeMove, swipeStart, tapTab, type Swipe } from './sheet'
 import { TrackerSection } from './ShipmentTracker'
 
 type Section = 'site' | OpsTab
+
+/** The sheet's transform at rest, open or collapsed to its peek. */
+const rest = (open: boolean) => (open ? 'translateY(0)' : `translateY(calc(100% - ${PHONE_PEEK}px))`)
 
 /**
  * The phone's bottom sheet, which holds what the desktop shows in the detail
@@ -38,6 +42,8 @@ export function PhoneSheet() {
   const body = useRef<HTMLDivElement>(null)
   const back = useRef<boolean | null>(null)
   const swiped = useRef(false)
+  // The drag under way, if any: one at a time.
+  const swipe = useRef<Swipe | null>(null)
   const card = useRef<HTMLDivElement>(null)
   useCardFocus(useCallback(() => card.current, []))
   // The card's box: focused after a search, and marked while it runs on under its pinned action row.
@@ -50,6 +56,8 @@ export function PhoneSheet() {
     }
   }, [])
   const pull = useRef<{ x: number; y: number } | null>(null)
+  const sheet = useRef<HTMLElement>(null)
+  useReturnFocus(useCallback(() => sheet.current, []))
 
   // Tabs cut off at an edge fade out there, so the strip reads as one that scrolls.
   const tablist = useRef<HTMLDivElement>(null)
@@ -110,25 +118,54 @@ export function PhoneSheet() {
   }
 
   // A swipe on the head, or anywhere on the sheet while it is collapsed; an open sheet's body scrolls instead.
+  // The sheet follows the finger, written straight to its style rather than through a render per move; let
+  // go, it settles open or collapsed (`swipeTo`), its transform the one the render gives for that.
   const startSwipe = (e: PointerEvent) => {
+    const el = sheet.current
+    if (!el || (open && !head.current?.contains(e.target as Node))) return
+    // One finger drags; a second one on the sheet, or on the map meanwhile, is not followed.
+    const s = swipeStart(swipe.current, e, open, el.offsetHeight - PHONE_PEEK)
+    if (!s) return
+    swipe.current = s
     swiped.current = false
-    if (open && !head.current?.contains(e.target as Node)) return
-    const from = e.clientY
+    const move = (ev: globalThis.PointerEvent) => {
+      const y = swipeMove(s, ev)
+      if (y === null) return
+      el.style.transition = 'none'
+      el.style.transform = `translateY(${y}px)`
+      // What it holds comes into view as it rises, as in a sheet that is open.
+      if (body.current) body.current.style.visibility = 'visible'
+    }
+    const settle = (to: boolean) => {
+      el.style.transition = ''
+      el.style.transform = rest(to)
+      if (body.current) body.current.style.visibility = ''
+    }
     const done = () => {
+      window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', end)
-      window.removeEventListener('pointercancel', done)
+      window.removeEventListener('pointercancel', cancel)
+      swipe.current = null
+    }
+    const cancel = (ev: globalThis.PointerEvent) => {
+      if (ev.pointerId !== s.id) return
+      done()
+      if (s.dragging) settle(useStore.getState().sheet)
     }
     const end = (up: globalThis.PointerEvent) => {
+      const r = swipeEnd(s, up, useStore.getState().sheet)
+      if (!r) return
       done()
-      const to = swipeTo(up.clientY - from)
-      if (to === null) return
-      // The click that ends a swipe is not also a tap on what it ended on.
+      if (r.settle !== null) settle(r.settle)
+      // The click that ends a drag is not also a tap on what it ended on.
+      if (!r.swallow) return
       swiped.current = true
       setTimeout(() => (swiped.current = false), 0)
-      useStore.getState().setSheet(to)
+      if (r.set !== null) useStore.getState().setSheet(r.set)
     }
+    window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', end)
-    window.addEventListener('pointercancel', done)
+    window.addEventListener('pointercancel', cancel)
   }
   const swallow = (e: MouseEvent) => {
     if (!swiped.current) return
@@ -142,16 +179,20 @@ export function PhoneSheet() {
 
   return (
     <section
-      className="sheet pointer-events-auto absolute inset-x-0 bottom-0 z-20 flex flex-col rounded-t-[20px] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
-      style={{ height: `${PHONE_SHEET * 100}%`, transform: open ? 'translateY(0)' : `translateY(calc(100% - ${PHONE_PEEK}px))` }}
+      ref={sheet}
+      // As wide as the screen until 640 px leaves at least 48 px of map either side (a tablet, a wide phone on its
+      // side); then 640 px, centred, as bottom sheets are on a wider screen. Narrower, the slivers would only look cut.
+      className="sheet pointer-events-auto absolute inset-x-0 bottom-0 z-20 mx-auto flex flex-col rounded-t-[20px] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] @min-[736px]:max-w-[640px]"
+      style={{ height: `${PHONE_SHEET * 100}%`, transform: rest(open) }}
       onPointerDown={startSwipe}
       onClickCapture={swallow}
       onClick={tapClosed}
     >
       <div ref={head} className="shrink-0">
+        {/* 36 px tall, and 8 more above the sheet's edge, where nothing else lies: a finger's 44 px, as the tabs. */}
         <button
           data-sheet-handle
-          className="flex h-[28px] w-full touch-none items-center justify-center"
+          className="relative flex h-[36px] w-full touch-none items-center justify-center before:absolute before:inset-x-0 before:-top-[8px] before:h-[8px] before:content-['']"
           aria-expanded={open}
           aria-controls="sheet-body"
           aria-label={open ? t('Show less') : t('Show more')}
@@ -167,7 +208,7 @@ export function PhoneSheet() {
             role="tablist"
             onKeyDown={tabKeys}
             onScroll={measure}
-            className="no-scrollbar flex touch-pan-x overflow-x-auto px-[6px]"
+            className="no-scrollbar inset-focus flex touch-pan-x overflow-x-auto px-[6px]"
             style={{ maskImage: fade.left || fade.right ? `linear-gradient(to right, ${fade.left ? 'transparent, #000 36px' : '#000'}, ${fade.right ? '#000 calc(100% - 36px), transparent' : '#000'})` : undefined }}
           >
             {tabs.map((item) => {

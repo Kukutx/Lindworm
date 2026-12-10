@@ -21,7 +21,7 @@ export const VIEW_TOOLS: ToolSpec[] = [
   {
     name: 'get_state',
     description:
-      'Read the current state of the logistics yard: the clock, each site (fill, docks, trucks, alerts), every truck (site, dock, status, pallets done, minutes left), dock, forklift and open alert, and what the 3D view is showing. Call this before answering questions about the yard or acting on it.',
+      'Read the current state of the logistics yard: the clock, each site (fill, bays in use, trucks docked and inbound, alerts), every truck (site, dock, status, pallets done, minutes left), dock, forklift and open alert, and what the 3D view is showing. Call this before answering questions about the yard or acting on it.',
     input_schema: none,
     effect: 'read',
   },

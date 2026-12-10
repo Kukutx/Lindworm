@@ -42,18 +42,28 @@ export function Change({ by, text, since, judged = false }: { by: number; text: 
   )
 }
 
-function Kpi({ icon, label, value, change, sub, index }: { icon: ReactNode; label: string; value: string; change?: ReactNode; sub: string; index: number }) {
+/** `short` is the label for a phone's narrow card, where the full one would take two lines. */
+function Kpi({ icon, label, short, value, change, sub, index }: { icon: ReactNode; label: string; short?: string; value: string; change?: ReactNode; sub: string; index: number }) {
   return (
     <motion.div
       initial={{ opacity: 0, y: -10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5, delay: 0.15 + index * 0.08, ease: [0.22, 1, 0.36, 1] }}
       // On a phone: one of three in a strip, the label over the value, no icon, change or second line.
-      className="card pointer-events-auto flex h-[69px] w-[212px] items-center gap-[11px] px-[12px] phone:h-auto phone:w-auto phone:min-w-0 phone:flex-1 phone:items-stretch phone:!rounded-[14px] phone:px-[9px] phone:py-[8px]"
+      className="card pointer-events-auto @container flex h-[69px] w-[212px] items-center gap-[11px] px-[12px] phone:h-auto phone:w-auto phone:min-w-0 phone:flex-1 phone:items-stretch phone:!rounded-[14px] phone:px-[9px] phone:py-[8px]"
     >
       <span className="grid h-[40px] w-[40px] shrink-0 place-items-center rounded-[11px] bg-brand-50 phone:hidden">{icon}</span>
       <span className="min-w-0 leading-none phone:flex phone:w-full phone:flex-col phone:justify-between phone:gap-[5px]">
-        <span className="block text-[11.5px] font-medium text-ink-2 phone:text-[11px] phone:leading-[1.2]">{label}</span>
+        <span className="block text-[11.5px] font-medium text-ink-2 phone:text-[11px] phone:leading-[1.2]">
+          {short ? (
+            <>
+              <span className="@max-[90px]:hidden">{label}</span>
+              <span className="hidden @max-[90px]:inline">{short}</span>
+            </>
+          ) : (
+            label
+          )}
+        </span>
         <span className="mt-[5px] flex items-center gap-[8px] phone:mt-0">
           <span className="tnum text-[21px] font-bold tracking-[-0.02em] text-ink phone:text-[18px] phone:leading-[1.1]">{value}</span>
           <span className="contents phone:hidden">{change}</span>
@@ -101,15 +111,16 @@ export function KpiCards() {
       <Kpi
         index={1}
         icon={<TruckGlyph />}
-        label={t('Trucks on site')}
+        label={t('Docked trucks')}
         value={String(now.onSite)}
         change={change && <Change by={change.onSite} text={fmtChange(change.onSite)} since={change.since} />}
-        sub={t('{n} on the way · {scope}', { n: onTheWay, scope })}
+        sub={t('{n} inbound · {scope}', { n: onTheWay, scope })}
       />
       <Kpi
         index={2}
         icon={<ClockGlyph />}
         label={t('On-time delivery')}
+        short={t('On time')}
         value={`${now.onTime.toFixed(1)}%`}
         change={change && <Change by={change.onTime} text={fmtChange(change.onTime, 1, '%')} since={change.since} judged />}
         sub={t('last 30 days · {scope}', { scope })}

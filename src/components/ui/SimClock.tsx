@@ -5,20 +5,14 @@ import { worldSource } from '../../sim/source'
 import { world } from '../../sim/world'
 import { useStore, useTick, type SimSpeed } from '../../store/useStore'
 import { cx } from './cx'
-import { Segmented } from './primitives'
+import { MenuLine, Segmented } from './primitives'
 
 const RATES: SimSpeed[] = [1, 2, 4]
 
-/**
- * The clock and where its time comes from: the demo simulation (which can be
- * paused or run fast) or a backend (which shows the state of the connection).
- * `menu`: laid out for the More menu, with controls sized for a finger; `desk`:
- * the desktop's, where the clock itself stays in the top bar.
- */
-export function SimClock({ menu = false, desk = false }: { menu?: boolean; desk?: boolean }) {
+/** The clock and where its time comes from: the demo simulation, paused or running, or a backend and its link. */
+export function ClockPill() {
   useTick()
   const speed = useStore((s) => s.speed)
-  const setSpeed = useStore((s) => s.setSpeed)
   const live = worldSource().live
   const paused = !live && speed === 0
   const link = world.link
@@ -26,12 +20,11 @@ export function SimClock({ menu = false, desk = false }: { menu?: boolean; desk?
   const tone = paused ? 'idle' : link === 'offline' ? 'down' : link === 'connecting' ? 'wait' : live ? 'ok' : 'demo'
   // "Live" only for a backend's real state: the built-in simulation says what it is.
   const label = paused ? t('Paused') : link === 'offline' ? t('Offline') : link === 'connecting' ? t('Connecting') : live ? t('Live') : t('Demo')
-
-  const pill = (
+  return (
     <div
       title={live ? t('Following the operations backend') : t('Built-in demo simulation')}
       className={cx(
-        'flex h-[28px] items-center gap-[7px] rounded-full pr-[11px] pl-[10px] transition-colors',
+        'flex h-[28px] shrink-0 items-center gap-[7px] rounded-full pr-[11px] pl-[10px] transition-colors',
         tone === 'ok' && 'bg-ok-bg',
         tone === 'demo' && 'bg-brand-50',
         tone === 'idle' && 'bg-seg',
@@ -57,15 +50,36 @@ export function SimClock({ menu = false, desk = false }: { menu?: boolean; desk?
       <span className="tnum text-[12px] font-semibold text-ink">{fmtClock(world.clock)}</span>
     </div>
   )
+}
+
+/**
+ * The clock (`ClockPill`) and, for the demo simulation, its pause and speed.
+ * `menu`: laid out for the More menu, with controls sized for a finger, the
+ * pill on a line of its own with `pill`, which `pillClass` may hide where the
+ * menu shows it beside who is signed in instead; `desk`: the desktop's, where
+ * the clock itself stays in the top bar.
+ */
+export function SimClock({ menu = false, desk = false, pill = !desk, pillClass }: { menu?: boolean; desk?: boolean; pill?: boolean; pillClass?: string }) {
+  useTick()
+  const speed = useStore((s) => s.speed)
+  const setSpeed = useStore((s) => s.setSpeed)
+  const live = worldSource().live
+  const paused = !live && speed === 0
 
   if (menu) {
     // On a desktop the clock stays in the top bar: the menu holds only its speed.
-    if (desk && live) return null
+    if (live && !pill) return null
     return (
-      <div className="flex flex-col items-start gap-[8px] border-b border-line px-[10px] py-[10px]">
-        {!desk && pill}
+      // A backend's clock has no speed: where its pill is hidden, so is the whole line.
+      <div className={cx('border-b border-line py-[5px]', live && pillClass)}>
+        {pill && (
+          <div className={cx('flex px-[10px] pt-[5px] pb-[3px]', pillClass)}>
+            <ClockPill />
+          </div>
+        )}
+        {/* Named as the theme and the language below it are. */}
         {!live && (
-          <div className="w-full">
+          <MenuLine label={t('Simulation speed')}>
             <Segmented
               label={t('Simulation speed')}
               value={speed}
@@ -75,7 +89,7 @@ export function SimClock({ menu = false, desk = false }: { menu?: boolean; desk?
                 ...RATES.map((r) => ({ value: r, label: `${r}×`, title: t('{n}× speed', { n: r }) })),
               ]}
             />
-          </div>
+          </MenuLine>
         )}
       </div>
     )
@@ -83,9 +97,9 @@ export function SimClock({ menu = false, desk = false }: { menu?: boolean; desk?
 
   return (
     <div className="ml-[14px] flex items-center gap-[6px]">
-      {pill}
+      <ClockPill />
       {!live && (
-        <div className="flex h-[28px] items-center rounded-full bg-seg p-[2px] @max-[1300px]:hidden" role="group" aria-label={t('Simulation speed')}>
+        <div className="flex h-[28px] items-center rounded-full bg-seg p-[2px] @max-[1300px]:hidden touch:hidden" role="group" aria-label={t('Simulation speed')}>
           <button
             title={paused ? t('Resume (Space)') : t('Pause (Space)')}
             aria-label={paused ? t('Resume') : t('Pause')}

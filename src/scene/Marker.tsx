@@ -1,8 +1,8 @@
-import { Html } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import type { Pose } from '../sim/view'
+import { SceneHtml } from './SceneHtml'
 
 function bracketGeometry(w: number, h: number, d: number) {
   const p: number[] = []
@@ -127,12 +127,12 @@ export function Marker({
       </group>
       <group ref={anchor}>
         {text && (
-          <Html zIndexRange={[selected ? 30 : 40, 0]} style={{ pointerEvents: 'none' }}>
+          <SceneHtml zIndexRange={[selected ? 30 : 40, 0]} style={{ pointerEvents: 'none' }}>
             <div className={`world-pill ${selected ? 'world-pill--on' : ''}`}>
               <b>{text[0]}</b>
               <span>{text[1]}</span>
             </div>
-          </Html>
+          </SceneHtml>
         )}
       </group>
     </>

@@ -130,7 +130,7 @@ English and Chinese are built in. A language is added whole:
       "locale": "ja-JP",
       "messages": {
         "Stock on hand": "在庫",
-        "Trucks on site": "構内トラック",
+        "Docked trucks": "接車中のトラック",
         "{n} sites": "{n} 拠点"
       }
     }

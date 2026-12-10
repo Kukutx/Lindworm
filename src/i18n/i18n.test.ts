@@ -3,6 +3,7 @@ import { PRODUCTS } from '../data/catalog'
 import { REGION, SITES } from '../data/sites'
 import { setLang, t } from './index'
 import { zh } from './zh'
+import example from '../../public/waretrack.config.example.json?raw'
 
 // Every source file as text, to find the strings that go through t().
 const sources = import.meta.glob<string>(['../**/*.{ts,tsx}', '!../**/*.test.ts'], { query: '?raw', import: 'default', eager: true })
@@ -71,9 +72,28 @@ describe('translations', () => {
     expect(Object.entries(zh).filter(([, value]) => ascii.test(value) || value.includes('...'))).toEqual([])
   })
 
+  it('spaces Latin letters, numbers and placeholders apart from Chinese characters', () => {
+    // A placeholder may be filled with a Latin name ("LED Panel 60×60") or a Chinese one: a space or a full-width
+    // mark beside it reads right either way, where "的LED 面板 60×60库存偏低" did not.
+    const han = '[\\u4e00-\\u9fff]'
+    const tight = new RegExp(`${han}[A-Za-z0-9{}]|[A-Za-z0-9{}]${han}`)
+    expect(Object.entries(zh).filter(([, value]) => tight.test(value))).toEqual([])
+  })
+
   it('has no entry that nothing uses', () => {
     const used = new Set([...usedKeys().keys(), ...dataKeys])
     expect(Object.keys(zh).filter((key) => !used.has(key))).toEqual([])
+  })
+
+  it('translates only strings the interface uses in the example configuration', () => {
+    const used = new Set([...usedKeys().keys(), ...dataKeys])
+    const config = JSON.parse(example) as { languages?: Record<string, { messages?: Record<string, string> }>; messages?: Record<string, Record<string, string>> }
+    const keys = [
+      ...Object.values(config.languages ?? {}).flatMap((l) => Object.keys(l.messages ?? {})),
+      ...Object.values(config.messages ?? {}).flatMap((m) => Object.keys(m)),
+    ]
+    expect(keys.length).toBeGreaterThan(0)
+    expect(keys.filter((key) => !used.has(key))).toEqual([])
   })
 
   it('falls back to English for an unknown string and fills placeholders', () => {

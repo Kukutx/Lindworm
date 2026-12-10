@@ -112,3 +112,15 @@ describe('stock on the racks', () => {
     expect(zoneAt(stockZones([]), 0.4)).toBeUndefined()
   })
 })
+
+describe('where the view may be held over a hall', () => {
+  it('reaches over the apron before the front wall, and before side doors where a hall has them, as far as a truck stands there', async () => {
+    const { APRON, HALLS, REVERSE, hallBounds } = await import('./plan')
+    const { BOX } = await import('../models')
+    // A truck stands docked 0.3 m from its door plus its body behind its origin (InteriorScene), and REVERSE more as it starts reversing.
+    expect(APRON).toBeGreaterThanOrEqual(0.3 - (BOX.z - BOX.d / 2) + REVERSE)
+    const spec = HALLS.sawtooth
+    expect(hallBounds(spec, true)).toEqual({ x0: -spec.width / 2, x1: spec.width / 2 + APRON, z0: -spec.depth / 2, z1: spec.depth / 2 + APRON })
+    expect(hallBounds(spec, false).x1).toBe(spec.width / 2)
+  })
+})

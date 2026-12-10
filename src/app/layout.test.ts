@@ -1,12 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import app from '../App.tsx?raw'
 import camera from '../components/ui/CameraControls.tsx?raw'
 import banner from '../components/ui/InsideBanner.tsx?raw'
 import kpis from '../components/ui/KpiCards.tsx?raw'
+import minimap from '../components/ui/MiniMap.tsx?raw'
 import ops from '../components/ui/OpsPanel.tsx?raw'
 import tracker from '../components/ui/ShipmentTracker.tsx?raw'
 import topBar from '../components/ui/TopBar.tsx?raw'
 import { resolveConfig, type Feature } from './config'
-import { CONTROLS_BELOW, KPI_COLUMN_BELOW, OPS_ON_TRACKER_BELOW, PHONE_SHEET, PHONE_TOP, PHONE_TOP_SHORT, STRIP_BELOW, TOP_BAR, TRACKER_UNDER_BELOW, desktopRoom, inPhoneLayout, isPhoneLayout, mediaQuery, phoneLift, phoneQuery, uiScale } from './layout'
+import { CONTROLS_BELOW, KPI_COLUMN_BELOW, OPS_ON_TRACKER_BELOW, PHONE_SHEET, PHONE_TOP, PHONE_TOP_SHORT, STRIP_BELOW, STRIP_QUERY, TOP_BAR, TRACKER_UNDER_BELOW, desktopRoom, inPhoneLayout, isPhoneLayout, measureStrip, mediaQuery, phoneLift, phoneQuery, phoneTop, noRoom, resizeFollower, takesText, uiScale } from './layout'
 
 /** What a preset draws. */
 const drawn = (search: string) => {
@@ -101,6 +103,18 @@ describe('the two layouts', () => {
 
   it('count on the panels where they draw them', () => {
     expect(kpis).toContain(`@max-[${KPI_COLUMN_BELOW}px]:flex-col`)
+    // The KPI cards' column, which the network view keeps its site cards clear of (camera.ts): 31 px in, 77 px
+    // down, three cards 212 by 69 px, 8 apart.
+    expect(kpis).toContain('top-[77px] left-[31px]')
+    expect(kpis).toContain(`@max-[${KPI_COLUMN_BELOW}px]:gap-[8px]`)
+    expect(kpis).toMatch(/ h-\[69px\] w-\[212px\] /)
+    // The network map, which it keeps clear of too: 31 px in, its foot 157 px up; open, a 196 px map in 7 px of
+    // padding under its 22 px head (210 by 224 px), or a 36 px button; drawn only where the open map fits.
+    expect(minimap).toContain('absolute bottom-[157px] left-[31px]')
+    expect(minimap).toContain('const W = 196')
+    expect(minimap).toContain('const CARD = H + 22 + 14')
+    expect(minimap).toContain('className="card origin-bottom-left p-[7px]"')
+    expect(minimap).toContain(' h-[36px] w-[36px] ')
     expect(banner).toContain('bottom-[157px]')
     expect(banner).toContain(' h-[38px] ')
     expect(ops).toContain(`@max-[${OPS_ON_TRACKER_BELOW}px]:bottom-[157px]`)
@@ -168,5 +182,101 @@ describe('the two layouts', () => {
     expect(STRIP_BELOW).toBeLessThanOrEqual(640)
     expect(controlsTop(CONTROLS_BELOW)).toBeGreaterThanOrEqual(56 + 6)
     expect(controlsTop(CONTROLS_BELOW - 1)).toBeLessThan(56 + 6)
+  })
+
+  it('go by where the KPI strip\'s foot really is, its labels wrapped or not', () => {
+    const controlsTop = (height: number) => height * (1 - PHONE_SHEET) - 10 - 146
+    // Below about 348 px the English labels wrap onto a second line, and the strip ends at 131 px.
+    try {
+      expect(measureStrip(131)).toBe(true)
+      expect(controlsTop(STRIP_BELOW)).toBeGreaterThanOrEqual(131 + 6)
+      expect(controlsTop(STRIP_BELOW - 1)).toBeLessThan(131 + 6)
+      expect(STRIP_QUERY).toBe(`(max-height: ${STRIP_BELOW - 0.02}px)`)
+      // At 344 x 640 the zoom control ran 5.6 px into "On-time delivery": there the strip now makes way.
+      expect(640).toBeLessThan(STRIP_BELOW)
+      // The strip a selection is lifted into starts under it.
+      expect(phoneTop(700)).toBe(131 + 10)
+      expect(700 / 2 - phoneLift(700)).toBeCloseTo((131 + 10 + 700 * (1 - PHONE_SHEET)) / 2)
+      expect(measureStrip(131)).toBe(false)
+    } finally {
+      measureStrip(118)
+    }
+    expect(STRIP_BELOW).toBeLessThanOrEqual(640)
+  })
+
+  it('measure the KPI strip with the phone\'s styles: the layout is marked before the strip is measured', () => {
+    // Layout effects run in the order they are declared (App.tsx).
+    expect(app.indexOf('dataset.layout =')).toBeGreaterThan(0)
+    expect(app.indexOf('dataset.layout =')).toBeLessThan(app.indexOf('measureStrip('))
+  })
+
+  it('frame the view again after a resize, but not for a phone keyboard that resizes the page over a field being typed in', () => {
+    // A keyboard coming up over the search field, and going down with the field still focused: nothing, then a settle.
+    let follow = resizeFollower([390, 844])
+    expect(follow([390, 524], true, true)).toBe('none')
+    expect(follow([390, 844], true, true)).toBe('settle')
+    // Going down because the field lost focus (a tap on the map): a settle too, not a re-frame.
+    follow = resizeFollower([390, 844])
+    expect(follow([390, 524], true, true)).toBe('none')
+    expect(follow([390, 844], false, true)).toBe('settle')
+    // Going down in two steps: both settle; after that a change of height is a resize like any other.
+    follow = resizeFollower([390, 844])
+    follow([390, 524], true, true)
+    expect(follow([390, 700], false, true)).toBe('settle')
+    expect(follow([390, 844], false, true)).toBe('settle')
+    expect(follow([390, 600], false, true)).toBe('reframe')
+    expect(follow([390, 844], false, true)).toBe('reframe')
+    // A phone turned with the keyboard up: framed again, and what was up is forgotten.
+    follow = resizeFollower([390, 844])
+    follow([390, 524], true, true)
+    expect(follow([844, 390], true, true)).toBe('reframe')
+    expect(follow([844, 500], false, true)).toBe('reframe')
+    // Nothing typed: a resize like any other; a desktop window too; no change at all, nothing.
+    expect(resizeFollower([390, 844])([390, 524], false, true)).toBe('reframe')
+    expect(resizeFollower([1440, 900])([1440, 700], true, false)).toBe('reframe')
+    expect(resizeFollower([390, 844])([390, 844], false, true)).toBe('none')
+    // Shown again after having no size: framed again.
+    expect(resizeFollower([0, 0])([390, 844], false, true)).toBe('reframe')
+    // A view that waits for room is framed once there is room, even when the size came back as it was (hidden
+    // and shown within the wait), or only the height changed while a field has focus; not while there is none.
+    expect(resizeFollower([390, 844])([390, 844], false, true, true)).toBe('reframe')
+    expect(resizeFollower([390, 844])([390, 524], true, true, true)).toBe('reframe')
+    expect(resizeFollower([390, 844])([390, 0], true, true, true)).not.toBe('reframe')
+  })
+
+  it('take a window squeezed to a dot or a line for one with no room to frame a view in', () => {
+    for (const [w, h] of [
+      [0, 0],
+      [1, 1],
+      [2, 2],
+      [300, 1],
+      [49, 900],
+    ])
+      expect(noRoom(w, h), `${w}x${h}`).toBe(true)
+    for (const [w, h] of [
+      [50, 50],
+      [312, 675],
+      [1280, 720],
+    ])
+      expect(noRoom(w, h), `${w}x${h}`).toBe(false)
+    // What takes typing: fields and editable text, not buttons.
+    const el = (tagName: string, isContentEditable = false) => ({ tagName, isContentEditable }) as unknown as Element
+    expect([el('INPUT'), el('TEXTAREA'), el('DIV', true)].map(takesText)).toEqual([true, true, true])
+    expect([el('BUTTON'), el('DIV'), null].map(takesText)).toEqual([false, false, false])
+  })
+
+  it('lower a pick on a short strip so that its name pill clears the top bar, but never onto the sheet', () => {
+    // A phone on its side at 125 % (675 x 312): the strip above the open sheet runs from the top bar, and a
+    // forklift's pill stands some 52 px over where it stands.
+    const height = 312
+    const sheetTop = height * (1 - PHONE_SHEET)
+    const at = (above: number) => height / 2 - phoneLift(height, above)
+    expect(at(0) - 52).toBeLessThan(PHONE_TOP_SHORT)
+    expect(at(52) - 52).toBeGreaterThanOrEqual(PHONE_TOP_SHORT - 1e-9)
+    expect(at(52)).toBeLessThanOrEqual(sheetTop - 12)
+    // Where there is no room for both, it stays above the sheet.
+    expect(at(200)).toBeCloseTo(sheetTop - 12)
+    // A tall screen has the room: the middle of the strip, as before.
+    expect(phoneLift(844, 52)).toBe(phoneLift(844))
   })
 })

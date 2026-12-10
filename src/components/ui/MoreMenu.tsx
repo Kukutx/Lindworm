@@ -1,24 +1,14 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { Ellipsis, Moon, Play, Square, Sun } from 'lucide-react'
-import type { ReactNode } from 'react'
 import { config, has } from '../../app/config'
+import { markRunsOn } from '../../hooks/markRunsOn'
 import { usePopover } from '../../hooks/usePopover'
 import { languages, t } from '../../i18n'
 import { useLang, useStore } from '../../store/useStore'
 import { cx } from './cx'
 import { Avatar } from './icons'
-import { Segmented } from './primitives'
-import { SimClock } from './SimClock'
-
-/** A labelled line of the menu: the label on the left, its control on the right. */
-function Line({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex items-center justify-between gap-[12px] px-[10px] py-[5px]">
-      <span className="min-w-0 truncate text-[12.5px] text-ink-2">{label}</span>
-      <div className="w-[min(184px,62%)] shrink-0">{children}</div>
-    </div>
-  )
-}
+import { MenuLine, Segmented } from './primitives'
+import { ClockPill, SimClock } from './SimClock'
 
 /**
  * The "More" menu: what a wide desktop top bar shows and a phone's, or a
@@ -35,7 +25,7 @@ export function MoreMenu({ desk = false }: { desk?: boolean }) {
     <div ref={root} className="shrink-0" onBlur={onBlur}>
       <button
         ref={trigger}
-        className={cx('grid place-items-center text-ink-2 hover:bg-tile', desk ? 'h-8 w-8 rounded-lg' : 'h-[44px] w-[44px] rounded-[12px]', open && 'bg-tile')}
+        className={cx('grid place-items-center text-ink-2 hover:bg-tile', desk ? 'h-8 w-8 rounded-lg touch:h-[44px] touch:w-[44px] touch:rounded-[12px]' : 'h-[44px] w-[44px] rounded-[12px]', open && 'bg-tile')}
         aria-label={t('More')}
         title={t('More')}
         aria-expanded={open}
@@ -56,10 +46,14 @@ export function MoreMenu({ desk = false }: { desk?: boolean }) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -4, scale: 0.98 }}
             transition={{ duration: 0.16, ease: 'easeOut' }}
-            // No taller than the screen below the top bar (a phone on its side): what does not fit scrolls.
-            className="pop thin-scroll absolute top-[calc(100%+6px)] right-[8px] max-h-[calc(100dvh-100%-14px)] w-[min(320px,calc(100%_-_16px))] origin-top-right overflow-y-auto overscroll-contain rounded-[16px] p-[4px] shadow-pop outline-none"
+            // No taller than the screen below the top bar (a phone on its side): what does not fit scrolls,
+            // with a shadow at the foot while it does.
+            className="pop thin-scroll @container absolute top-[calc(100%+6px)] right-[8px] max-h-[calc(100dvh-100%-14px)] w-[min(320px,calc(100%_-_16px))] origin-top-right overflow-y-auto overscroll-contain rounded-[16px] p-[4px] shadow-pop outline-none [--foot-pad:4px]"
           >
-            <MenuItems onDone={close} desk={desk} />
+            <div ref={markRunsOn}>
+              <MenuItems onDone={close} desk={desk} />
+            </div>
+            <div className="card-end" aria-hidden />
           </motion.div>
         )}
       </AnimatePresence>
@@ -80,16 +74,23 @@ export function MenuItems({ onDone, desk = false }: { onDone: () => void; desk?:
       {user && (
         <div className="flex items-center gap-[10px] border-b border-line px-[10px] pt-[8px] pb-[10px]">
           <Avatar size={36} />
-          <span className="min-w-0 leading-tight">
+          <span className="min-w-0 flex-1 leading-tight">
             <span className="block truncate text-[13px] font-semibold text-ink">{user.name}</span>
             {/* The built-in role is ours to translate; a deployment's own is shown as given. */}
             {user.role && <span className="block truncate text-[11px] text-mute">{user.role === 'Operations Manager' ? t('Operations Manager') : user.role}</span>}
           </span>
+          {/* On a phone the clock stands beside who is signed in where the menu is wide enough for both, so it
+              fits a phone on its side; a narrower one keeps it on a line of its own and the role uncut. */}
+          {!desk && (
+            <span className="hidden @min-[300px]:flex">
+              <ClockPill />
+            </span>
+          )}
         </div>
       )}
-      <SimClock menu desk={desk} />
+      <SimClock menu desk={desk} pillClass={user ? '@min-[300px]:hidden' : undefined} />
       <div className="py-[5px]">
-        <Line label={t('Theme')}>
+        <MenuLine label={t('Theme')}>
           <Segmented
             label={t('Theme')}
             value={theme}
@@ -99,10 +100,10 @@ export function MenuItems({ onDone, desk = false }: { onDone: () => void; desk?:
               { value: 'dark', label: <><Moon size={15} strokeWidth={2} />{t('Dark')}</> },
             ]}
           />
-        </Line>
-        <Line label={t('Language')}>
+        </MenuLine>
+        <MenuLine label={t('Language')}>
           <Segmented label={t('Language')} value={lang} onChange={setLang} options={languages().map((l) => ({ value: l.code, label: l.label }))} />
-        </Line>
+        </MenuLine>
       </div>
       {has('tour') && (
         <div className="border-t border-line p-[4px]">
