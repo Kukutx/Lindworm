@@ -111,12 +111,11 @@ export function overviewFrame(sites: readonly { origin: readonly number[]; label
   const w = window.innerWidth
   const h = window.innerHeight
   if (!names.length) return { x: OVERVIEW.x, z: OVERVIEW.z, zoom: overviewZoom(), az: HOME_AZIMUTH }
+  const fs = frameScale(w, h)
   // One or two sites are not zoomed in on so far that the view stops being the network's. Above the open
   // sheet the strip is short: the names get the room their pills take (up to some 170 px wide, 39 px over
   // their anchors with the tail), not the collapsed view's more generous margin.
-  const most = 0.9 * OVERVIEW_LEAVE * frameScale(w, h)
-  if (inPhoneLayout()) return fitIn(names, HOME_AZIMUTH, phoneBox(open), open ? { across: 170, up: 48 } : { across: 200, up: 80 }, 20, most)
-  const fs = frameScale(w, h)
+  if (inPhoneLayout()) return fitIn(names, HOME_AZIMUTH, phoneBox(open), open ? { across: 170, up: 48 } : { across: 200, up: 80 }, 20, 0.9 * OVERVIEW_LEAVE * fs)
   const ui = uiScale(w, undefined, h)
   const box = deskBox()
   const { across, down } = alongScreen(names, HOME_AZIMUTH)
