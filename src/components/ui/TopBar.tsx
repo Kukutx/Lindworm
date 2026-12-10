@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { SITES, SITE_ORDER } from '../../data/sites'
 import { config, has } from '../../app/config'
 import { usePhone } from '../../hooks/usePhone'
+import { usePopover } from '../../hooks/usePopover'
 import { languages, t, type Lang } from '../../i18n'
 import { searchWorld, type Hit } from '../../sim/search'
 import { totalOf } from '../../sim/trend'
@@ -15,6 +16,7 @@ import { MoreMenu } from './MoreMenu'
 import { Notifications } from './Notifications'
 import { cx } from './cx'
 import { Bar } from './primitives'
+import { moveFocus } from './roving'
 import { SimClock } from './SimClock'
 
 export function TopBar() {
@@ -179,25 +181,23 @@ function SiteChip({ id, big, className }: { id: SiteId | 'ALL'; big?: boolean; c
   )
 }
 
-/** The site in view and the list to change it. On a `phone` it is one button, and the list spans the bar. */
+/**
+ * The site in view and the list to change it. On a `phone` it is one button, and the list spans the bar.
+ * Opened, the focus is on the site in view; the arrow keys, Home and End move through the list.
+ */
 function SiteSelector({ phone = false }: { phone?: boolean }) {
   useTick()
-  const [open, setOpen] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
+  const { open, setOpen, close, root, trigger, panel, onBlur } = usePopover()
   const active = useStore((s) => s.activeSite)
   const overview = useStore((s) => s.overview)
   const goToSite = useStore((s) => s.goToSite)
   const goOverview = useStore((s) => s.goOverview)
   const stats = siteStats(active)
 
+  // After the menu took the focus (usePopover's effect runs first), the current choice takes it.
   useEffect(() => {
-    if (!open) return
-    const close = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false)
-    }
-    window.addEventListener('pointerdown', close)
-    return () => window.removeEventListener('pointerdown', close)
-  }, [open])
+    if (open) panel.current?.querySelector<HTMLElement>('[aria-current="true"]')?.focus()
+  }, [open, panel])
 
   const ring = open ? 'border-brand/50 shadow-[0_0_0_3px_rgb(47_92_234/0.12)]' : 'border-line-2'
   const current = (
@@ -217,12 +217,14 @@ function SiteSelector({ phone = false }: { phone?: boolean }) {
 
   return (
     // On a phone the list is placed against the bar, not this button.
-    <div ref={ref} className={phone ? 'min-w-0 flex-1' : 'relative'}>
+    <div ref={root} className={phone ? 'min-w-0 flex-1' : 'relative'} onBlur={onBlur}>
       {phone ? (
         <button
+          ref={trigger}
           className={cx('flex h-[44px] w-full min-w-0 items-center gap-[8px] rounded-[12px] border bg-card pr-[9px] pl-[5px] text-left transition-colors @max-[360px]:gap-[6px] @max-[360px]:pl-[8px]', ring)}
           onClick={() => setOpen((o) => !o)}
           aria-expanded={open}
+          aria-controls="site-menu"
           aria-label={`${t('Choose site')} · ${overview ? t('Network overview') : stats.site.name}`}
         >
           {current}
@@ -234,7 +236,14 @@ function SiteSelector({ phone = false }: { phone?: boolean }) {
             {current}
             <ChevronRight size={14} strokeWidth={2.2} className="shrink-0 text-faint" />
           </button>
-          <button className="grid w-[34px] place-items-center rounded-r-[12px] border-l border-line-2 text-ink-2 hover:bg-hover" onClick={() => setOpen((o) => !o)} aria-label={t('Choose site')}>
+          <button
+            ref={trigger}
+            className="grid w-[34px] place-items-center rounded-r-[12px] border-l border-line-2 text-ink-2 hover:bg-hover"
+            onClick={() => setOpen((o) => !o)}
+            aria-expanded={open}
+            aria-controls="site-menu"
+            aria-label={t('Choose site')}
+          >
             <ChevronDown size={15} strokeWidth={2.2} className={cx('transition-transform duration-200', open && 'rotate-180')} />
           </button>
         </div>
@@ -243,17 +252,24 @@ function SiteSelector({ phone = false }: { phone?: boolean }) {
       <AnimatePresence>
         {open && (
           <motion.div
+            ref={panel}
+            id="site-menu"
+            role="dialog"
+            tabIndex={-1}
+            aria-label={t('Choose site')}
+            onKeyDown={(e) => moveFocus(e, 'button')}
             initial={{ opacity: 0, y: -6, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -4, scale: 0.98 }}
             transition={{ duration: 0.16, ease: 'easeOut' }}
-            className={cx('absolute origin-top rounded-[16px] pop p-[6px] shadow-pop', phone ? 'thin-scroll inset-x-[8px] top-[calc(100%+6px)] max-h-[calc(100dvh_-_80px)] overflow-y-auto' : 'top-[52px] left-0 w-[286px]')}
+            className={cx('absolute origin-top rounded-[16px] pop p-[6px] shadow-pop outline-none', phone ? 'thin-scroll inset-x-[8px] top-[calc(100%+6px)] max-h-[calc(100dvh_-_80px)] overflow-y-auto' : 'top-[52px] left-0 w-[286px]')}
           >
             <button
               className={cx('flex w-full items-center gap-[10px] rounded-[11px] p-[7px] text-left', overview ? 'bg-brand-50 ring-1 ring-brand/25' : 'hover:bg-hover')}
+              aria-current={overview}
               onClick={() => {
                 goOverview()
-                setOpen(false)
+                close()
               }}
             >
               <SiteChip id="ALL" big />
@@ -269,9 +285,10 @@ function SiteSelector({ phone = false }: { phone?: boolean }) {
                 <button
                   key={id}
                   className={cx('mt-[2px] flex w-full items-center gap-[10px] rounded-[11px] p-[7px] text-left', on ? 'bg-brand-50 ring-1 ring-brand/25' : 'hover:bg-hover')}
+                  aria-current={on}
                   onClick={() => {
                     goToSite(id)
-                    setOpen(false)
+                    close()
                   }}
                 >
                   <SiteChip id={id} big />

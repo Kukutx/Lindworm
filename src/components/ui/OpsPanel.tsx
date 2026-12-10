@@ -12,6 +12,7 @@ import { DockTimeline, TimelineKey } from './DockTimeline'
 import { DockGlyph } from './icons'
 import { cx } from './cx'
 import { Bar, Chip } from './primitives'
+import { tabKeys } from './roving'
 
 function Line({ to, head, sub, children, status, tail }: { to: EntityRef; head: string; sub: string; children: ReactNode; status: Status; tail: ReactNode }) {
   const select = useStore((s) => s.select)
@@ -143,10 +144,15 @@ export function OpsPanel() {
     >
       <div className="flex items-center gap-[9px] pb-[7px]">
         <DockGlyph />
-        <div className="flex rounded-[9px] bg-seg p-[2px]">
+        <div className="flex rounded-[9px] bg-seg p-[2px]" role="tablist" onKeyDown={tabKeys}>
           {ops.tabs.map((item) => (
             <button
               key={item.key}
+              id={`ops-tab-${item.key}`}
+              role="tab"
+              aria-selected={tab === item.key}
+              aria-controls="ops-panel"
+              tabIndex={tab === item.key ? 0 : -1}
               onClick={() => setTab(item.key)}
               className={cx('flex h-[24px] items-center gap-[5px] rounded-[7px] px-[8px] text-[11.5px] font-semibold transition-all', tab === item.key ? 'bg-raised text-ink shadow-seg' : 'text-ink-2 hover:text-ink')}
             >
@@ -158,7 +164,7 @@ export function OpsPanel() {
         <span className="ml-auto truncate pr-[6px] text-[11px] text-ink-2">{ops.s.place}</span>
       </div>
 
-      <div className="thin-scroll flex max-h-[128px] flex-col overflow-y-auto">
+      <div id="ops-panel" role="tabpanel" aria-labelledby={`ops-tab-${tab}`} className="thin-scroll flex max-h-[128px] flex-col overflow-y-auto">
         <OpsList tab={tab} ops={ops} legend={false} />
       </div>
       {/* Under the rows, not after them: the list scrolls, the key stays in view. */}

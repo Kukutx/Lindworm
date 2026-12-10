@@ -65,6 +65,19 @@ describe('what the panels claim', () => {
     expect(offer()).toEqual([])
   })
 
+  it('the operations tabs are one Tab stop, and the list says which tab it is', async () => {
+    const { OpsPanel } = await import('./OpsPanel')
+    const { useStore, draw } = ctx
+    Object.assign(useStore.getInitialState(), { tab: 'trucks' })
+    const html = draw(OpsPanel)
+    expect(html).toContain('role="tablist"')
+    expect(html.match(/role="tab"/g)!.length).toBeGreaterThan(2)
+    // The shown tab alone is in the Tab order; the arrow keys reach the others.
+    expect(html.match(/role="tab"[^>]*tabindex="0"/g)).toEqual([expect.stringContaining('aria-selected="true"')])
+    expect(html).toMatch(/id="ops-tab-trucks" role="tab" aria-selected="true"/)
+    expect(html).toContain('id="ops-panel" role="tabpanel" aria-labelledby="ops-tab-trucks"')
+  })
+
   it('lists every site in the network overview, not the last one opened', async () => {
     const { OpsPanel } = await import('./OpsPanel')
     const { ShipmentTracker } = await import('./ShipmentTracker')

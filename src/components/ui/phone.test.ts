@@ -55,6 +55,9 @@ describe('on a phone', () => {
     expect(html).toContain('role="tablist"')
     for (const tab of ['>Site<', '>Docks<', '>Forklifts<', '>Trucks<', '>Timeline<']) expect(html).toContain(tab)
     expect(html).toMatch(/aria-selected="true"[^>]*>Docks</)
+    // One stop for Tab, the shown tab; the arrow keys reach the others. The list says which tab it is.
+    expect(html.match(/id="sheet-tab-\w+" role="tab"[^>]*tabindex="0"/g)).toEqual([expect.stringContaining('id="sheet-tab-docks"')])
+    expect(html).toContain('id="sheet-panel" tabindex="-1" class="outline-none" role="tabpanel" aria-labelledby="sheet-tab-docks"')
     expect(html).toContain('>Bay 1<')
     expect(html).toContain('Shipment Tracking')
     // The tracker's truck is one tap away.
@@ -72,6 +75,7 @@ describe('on a phone', () => {
     show({ selection: { kind: 'truck', id: truck.id } })
     const html = draw(PhoneSheet)
     expect(html).not.toContain('role="tablist"')
+    expect(html).not.toContain('role="tabpanel"')
     expect(html).toContain(`>${truck.id}<`)
     expect(html).toContain('aria-label="Close"')
     expect(html).toContain(`#${truck.shipmentId}`)

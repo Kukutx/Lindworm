@@ -49,8 +49,8 @@ function Header({ thumb, eyebrow, title, sub, follow, closable = true }: { thumb
   const select = useStore((s) => s.select)
   return (
     <div className="flex items-start gap-[10px] border-b border-line pb-[11px]">
-      {/* The narrowest phones give its room to the words beside the buttons. */}
-      <Thumb k={thumb} size={42} className="@max-[360px]:hidden" />
+      {/* Narrow phones (360 and 375 px are common) give its room to the words beside the buttons: a driver and plate. */}
+      <Thumb k={thumb} size={42} className="@max-[380px]:hidden" />
       <div className="min-w-0 flex-1 pt-[1px] leading-none">
         <div className="truncate text-[9.5px] font-bold tracking-[0.07em] text-brand-ink uppercase phone:text-[10.5px]">{eyebrow}</div>
         <div className="mt-[4px] truncate text-[15px] font-bold tracking-[-0.01em] text-ink">{title}</div>

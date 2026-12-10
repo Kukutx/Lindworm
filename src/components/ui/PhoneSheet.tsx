@@ -9,6 +9,7 @@ import { markRunsOn } from '../../hooks/markRunsOn'
 import { useDetail } from '../../hooks/useDetail'
 import { useOps } from '../../hooks/useOps'
 import { OpsList } from './OpsPanel'
+import { tabKeys } from './roving'
 import { followSelection, pulledClosed, swipeTo, tapTab } from './sheet'
 import { TrackerSection } from './ShipmentTracker'
 
@@ -164,6 +165,7 @@ export function PhoneSheet() {
           <div
             ref={tablist}
             role="tablist"
+            onKeyDown={tabKeys}
             onScroll={measure}
             className="no-scrollbar flex touch-pan-x overflow-x-auto px-[6px]"
             style={{ maskImage: fade.left || fade.right ? `linear-gradient(to right, ${fade.left ? 'transparent, #000 36px' : '#000'}, ${fade.right ? '#000 calc(100% - 36px), transparent' : '#000'})` : undefined }}
@@ -173,15 +175,18 @@ export function PhoneSheet() {
               return (
                 <button
                   key={item.key}
+                  id={`sheet-tab-${item.key}`}
                   role="tab"
                   aria-selected={on}
-                  aria-controls="sheet-body"
+                  aria-controls="sheet-panel"
+                  tabIndex={on ? 0 : -1}
                   onClick={(e) => {
                     choose(item.key)
                     // One cut off at the edge comes fully into view.
                     e.currentTarget.scrollIntoView({ inline: 'nearest', block: 'nearest' })
                   }}
-                  className={cx('relative flex h-[44px] min-w-[48px] shrink-0 grow items-center justify-center gap-[5px] px-[9px] text-[12.5px] font-semibold whitespace-nowrap transition-colors', on ? 'text-ink' : 'text-ink-2')}
+                  // Narrow phones (360 px is common) keep five tabs in view by closing them up.
+                  className={cx('relative flex h-[44px] min-w-[48px] shrink-0 grow items-center justify-center gap-[5px] px-[9px] text-[12.5px] font-semibold whitespace-nowrap transition-colors @max-[380px]:px-[6px]', on ? 'text-ink' : 'text-ink-2')}
                 >
                   {item.label}
                   {/* The narrowest screens keep the names whole and leave the counts to the lists. */}
@@ -221,7 +226,14 @@ export function PhoneSheet() {
         )}
       >
         {/* Its own box, so its last row ends without a rule above the tracker's. */}
-        <div ref={mergeCard} tabIndex={-1} className="outline-none">
+        <div
+          ref={mergeCard}
+          id="sheet-panel"
+          tabIndex={-1}
+          className="outline-none"
+          role={strip ? 'tabpanel' : undefined}
+          aria-labelledby={strip ? `sheet-tab-${current}` : undefined}
+        >
           {selected !== null || (onSite && showDetail) ? detail.body : showOps ? <OpsList tab={tab} ops={ops} /> : null}
         </div>
         {has('tracker') && <TrackerSection />}
