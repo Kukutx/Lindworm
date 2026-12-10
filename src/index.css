@@ -311,14 +311,11 @@ body {
     transition: opacity 0.2s;
     pointer-events: none;
   }
-  /* Stuck below the window's foot by the padding, the shadow is drawn up from the foot itself. */
+  /* Pinned at the foot of what the scroller shows (measured in Chrome), so the shadow is drawn up from there. */
   .card-end {
     position: sticky;
     bottom: calc(-1 * var(--foot-pad, 0px));
     height: 0;
-  }
-  .card-end::before {
-    bottom: calc(100% + var(--foot-pad, 0px));
   }
   [data-more] .card-foot::before,
   [data-more] .card-end::before {

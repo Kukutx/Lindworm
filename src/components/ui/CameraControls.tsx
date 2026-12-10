@@ -1,7 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { Camera, DoorOpen, Ellipsis, House, Keyboard, LogOut, Maximize, Minimize, Minus, Play, Plus, RotateCcw, RotateCw, Square } from 'lucide-react'
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { flushSync } from 'react-dom'
 import { has } from '../../app/config'
 import { PHONE_PEEK, PHONE_SHEET, PHONE_TOP, PHONE_TOP_SHORT, touchScreen } from '../../app/layout'
 import { useMakeWay, usePhone } from '../../hooks/usePhone'
@@ -151,9 +150,8 @@ interface Tool {
 }
 
 /**
- * The height of `el`, kept current. A change is drawn in the frame that made it: the
- * observer reports before the paint, and the column is laid out again before it, so
- * a window that grows the interface's zoom never shows it running past its foot.
+ * The height of `el`, kept current through a ResizeObserver. (Drawing a change in the frame that made it, with
+ * flushSync, set off "ResizeObserver loop" errors on every resize; a frame late is the lesser harm.)
  */
 function useHeight(el: RefObject<HTMLElement | null>) {
   const [height, setHeight] = useState(Infinity)
@@ -161,7 +159,7 @@ function useHeight(el: RefObject<HTMLElement | null>) {
     const node = el.current
     if (!node) return
     const measure = () => setHeight(node.clientHeight)
-    const watch = new ResizeObserver(() => flushSync(measure))
+    const watch = new ResizeObserver(measure)
     watch.observe(node)
     measure()
     return () => watch.disconnect()
@@ -292,10 +290,8 @@ function MoreTools({ tools }: { tools: Tool[] }) {
       if (top !== undefined) setRoom((window.innerHeight - top) / scale - 12)
     }
     measure()
-    // Before the frame is drawn, as the column's own height is.
-    const resized = () => flushSync(measure)
-    window.addEventListener('resize', resized)
-    return () => window.removeEventListener('resize', resized)
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
   }, [open, scale])
   return (
     <div ref={root} onBlur={onBlur}>
@@ -329,7 +325,7 @@ function MoreTools({ tools }: { tools: Tool[] }) {
               {tools.map((tool) => (
                 <button
                   key={tool.key}
-                  aria-keyshortcuts={tool.keys}
+                  aria-keyshortcuts={tool.keys && /^[A-Z?]$/.test(tool.keys) ? tool.keys : undefined}
                   aria-pressed={tool.label ? undefined : tool.active}
                   disabled={tool.disabled}
                   onClick={() => {

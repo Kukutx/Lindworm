@@ -11,7 +11,7 @@ import { useOps } from '../../hooks/useOps'
 import { OpsList } from './OpsPanel'
 import { useReturnFocus } from './returnFocus'
 import { tabKeys } from './roving'
-import { SLOP, dragTo, followSelection, pulledClosed, swipeTo, tapTab } from './sheet'
+import { followSelection, pulledClosed, swipeEnd, swipeMove, swipeStart, tapTab, type Swipe } from './sheet'
 import { TrackerSection } from './ShipmentTracker'
 
 type Section = 'site' | OpsTab
@@ -42,6 +42,8 @@ export function PhoneSheet() {
   const body = useRef<HTMLDivElement>(null)
   const back = useRef<boolean | null>(null)
   const swiped = useRef(false)
+  // The drag under way, if any: one at a time.
+  const swipe = useRef<Swipe | null>(null)
   const card = useRef<HTMLDivElement>(null)
   useCardFocus(useCallback(() => card.current, []))
   // The card's box: focused after a search, and marked while it runs on under its pinned action row.
@@ -119,20 +121,18 @@ export function PhoneSheet() {
   // The sheet follows the finger, written straight to its style rather than through a render per move; let
   // go, it settles open or collapsed (`swipeTo`), its transform the one the render gives for that.
   const startSwipe = (e: PointerEvent) => {
-    swiped.current = false
     const el = sheet.current
     if (!el || (open && !head.current?.contains(e.target as Node))) return
-    const from = e.clientY
-    const fromX = e.clientX
-    const travel = el.offsetHeight - PHONE_PEEK
-    let dragging = false
+    // One finger drags; a second one on the sheet, or on the map meanwhile, is not followed.
+    const s = swipeStart(swipe.current, e, open, el.offsetHeight - PHONE_PEEK)
+    if (!s) return
+    swipe.current = s
+    swiped.current = false
     const move = (ev: globalThis.PointerEvent) => {
-      const dy = ev.clientY - from
-      // Up or down, past a tap's slop; sideways is the tab strip's own scroll.
-      if (!dragging && (Math.abs(dy) < SLOP || Math.abs(dy) < Math.abs(ev.clientX - fromX))) return
-      dragging = true
+      const y = swipeMove(s, ev)
+      if (y === null) return
       el.style.transition = 'none'
-      el.style.transform = `translateY(${dragTo(open, dy, travel)}px)`
+      el.style.transform = `translateY(${y}px)`
       // What it holds comes into view as it rises, as in a sheet that is open.
       if (body.current) body.current.style.visibility = 'visible'
     }
@@ -145,20 +145,23 @@ export function PhoneSheet() {
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', end)
       window.removeEventListener('pointercancel', cancel)
+      swipe.current = null
     }
-    const cancel = () => {
+    const cancel = (ev: globalThis.PointerEvent) => {
+      if (ev.pointerId !== s.id) return
       done()
-      if (dragging) settle(open)
+      if (s.dragging) settle(useStore.getState().sheet)
     }
     const end = (up: globalThis.PointerEvent) => {
+      const r = swipeEnd(s, up, useStore.getState().sheet)
+      if (!r) return
       done()
-      const to = swipeTo(up.clientY - from)
-      if (dragging) settle(to ?? open)
+      if (r.settle !== null) settle(r.settle)
       // The click that ends a drag is not also a tap on what it ended on.
-      if (to === null && !dragging) return
+      if (!r.swallow) return
       swiped.current = true
       setTimeout(() => (swiped.current = false), 0)
-      if (to !== null) useStore.getState().setSheet(to)
+      if (r.set !== null) useStore.getState().setSheet(r.set)
     }
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', end)

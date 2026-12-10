@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PULL, SLOP, SWIPE, dragTo, followSelection, pulledClosed, swipeTo, tapTab } from './sheet'
+import { PULL, SLOP, SWIPE, dragTo, followSelection, pulledClosed, swipeEnd, swipeMove, swipeStart, swipeTo, tapTab } from './sheet'
 
 describe('the phone sheet', () => {
   it('opens on a selection and goes back to how it was once the selection is cleared', () => {
@@ -69,5 +69,40 @@ describe('the phone sheet', () => {
     expect(tapTab(true, false)).toBe(true)
     expect(tapTab(false, true)).toBe(true)
     expect(tapTab(true, true)).toBe(false)
+  })
+})
+
+describe('a drag on the sheet, by one finger', () => {
+  const press = (pointerId: number, clientY: number, clientX = 100, isPrimary = true) => ({ pointerId, clientX, clientY, isPrimary })
+
+  it('starts for the primary finger only, and not while another drag is under way', () => {
+    const s = swipeStart(null, press(1, 500), false, 300)
+    expect(s).not.toBeNull()
+    expect(swipeStart(s, press(2, 400), false, 300)).toBeNull()
+    expect(swipeStart(null, press(3, 400, 100, false), false, 300)).toBeNull()
+  })
+
+  it("follows only the finger that began it, once it moves past the slop and up or down", () => {
+    const s = swipeStart(null, press(1, 500), false, 300)!
+    // A second finger pinching the map moves a long way: the sheet stays.
+    expect(swipeMove(s, press(2, 100))).toBeNull()
+    expect(swipeMove(s, press(1, 500 - (SLOP - 1)))).toBeNull()
+    // Mostly sideways: the tab strip's own scroll.
+    expect(swipeMove(s, press(1, 490, 160))).toBeNull()
+    expect(swipeMove(s, press(1, 400))).toBe(200)
+    expect(s.dragging).toBe(true)
+  })
+
+  it('ends on the lift of its own finger, resting where the store has the sheet now when the drag was short', () => {
+    const s = swipeStart(null, press(1, 500), false, 300)!
+    swipeMove(s, press(1, 480))
+    expect(swipeEnd(s, press(2, 100), false)).toBeNull()
+    // A pick opened the sheet meanwhile; a short drag leaves it open, as the store has it.
+    expect(swipeEnd(s, press(1, 490), true)).toEqual({ settle: true, set: null, swallow: true })
+    // Far enough up: open, asked of the store.
+    expect(swipeEnd(s, press(1, 500 - SWIPE), false)).toEqual({ settle: true, set: true, swallow: true })
+    // A tap that never moved: nothing settles, and the click is a tap.
+    const tap = swipeStart(null, press(1, 500), false, 300)!
+    expect(swipeEnd(tap, press(1, 502), false)).toEqual({ settle: null, set: null, swallow: false })
   })
 })

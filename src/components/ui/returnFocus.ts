@@ -27,24 +27,31 @@ export const pickKey = (ref: EntityRef) => `${ref.kind}:${ref.id}`
 export function useReturnFocus(card: () => HTMLElement | null | undefined) {
   useEffect(() => {
     let opener: HTMLElement | null = null
+    // The opener's own pick, to find it again where the list is drawn anew (a phone's sheet); the card may have
+    // moved on through links meanwhile, so it is not the pick that was closed.
+    let openerPick: string | null = null
     // Read when the selection changes, before the card is drawn again.
     return useStore.subscribe((state, prev) => {
       if (state.selection === prev.selection) return
       const focused = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null
       const inCard = !!focused && !!card()?.contains(focused)
       const step = openerStep(!!prev.selection, !!state.selection, inCard)
-      if (step === 'take') opener = focused && openerOf(focused)
+      if (step === 'take') {
+        opener = focused && openerOf(focused)
+        openerPick = focused?.closest<HTMLElement>('[data-pick]')?.dataset.pick ?? (state.selection ? pickKey(state.selection) : null)
+      }
       if (step === 'keep' || step === 'take') return
       const back = opener
-      const closed = prev.selection
+      const pick = openerPick
       opener = null
-      if (step === 'drop' || !back || !closed || !focused?.matches(':focus-visible')) return
+      openerPick = null
+      if (step === 'drop' || !back || !focused?.matches(':focus-visible')) return
       // Once what the card covered is drawn. The card's own button may still hold the focus while the card
       // animates out; anything else that took it meanwhile keeps it.
       requestAnimationFrame(() => {
         const now = document.activeElement
         if (now && now !== document.body && now !== focused) return
-        const target = back.isConnected ? back : card()?.querySelector<HTMLElement>(`[data-pick="${CSS.escape(pickKey(closed))}"]`)
+        const target = back.isConnected ? back : pick ? card()?.querySelector<HTMLElement>(`[data-pick="${CSS.escape(pick)}"]`) : null
         target?.focus()
       })
     })
