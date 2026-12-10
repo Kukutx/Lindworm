@@ -42,6 +42,8 @@ const engines: { name: string; browser: Project['use'] }[] = [
 
 export default defineConfig({
   testDir: 'e2e',
+  // The *.test.ts files there are unit tests of the check's own tooling, run by vitest.
+  testMatch: '*.spec.ts',
   // One browser at a time, each project's tests in order.
   workers: 1,
   fullyParallel: false,
