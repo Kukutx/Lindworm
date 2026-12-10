@@ -1,27 +1,35 @@
 import { inflateSync } from 'node:zlib'
 import { test as base, expect, type Locator, type Page, type TestInfo } from '@playwright/test'
 
+type Engine = 'chromium' | 'firefox' | 'webkit'
+
 /**
  * Console messages and page errors that are known and harmless. Every other console error or warning, uncaught
  * error, failed request or error status fails the test that saw it. Add an entry only for what is not a defect of
- * the app, with the reason.
+ * the app, with the reason, and only for the engines that show it (`engines`; every engine if left out); `once`
+ * allows it once a page load, and fails the test on its second time.
  */
-export const ALLOWED_MESSAGES: { text: RegExp; why: string }[] = [
+export const ALLOWED_MESSAGES: { text: RegExp; engines?: readonly Engine[]; once?: boolean; why: string }[] = [
   {
     text: /^THREE\.Clock: This module has been deprecated/,
     why: 'react-three-fiber 9.8 still creates a THREE.Clock, which three 0.186 deprecates; nothing to change until it moves to THREE.Timer',
   },
   {
     text: /^WebGL context was lost\.$/,
-    why: 'Firefox: webgl2Available (src/scene/capability.ts) releases its test context on purpose, which Firefox reports',
+    engines: ['firefox'],
+    // A second one is the scene's own context lost.
+    once: true,
+    why: 'webgl2Available (src/scene/capability.ts) releases its test context on purpose as the page loads, which Firefox reports',
   },
   {
     text: /^WebGL warning: drawElementsInstanced: Depth texture comparison requests \(e\.g\. `LINEAR`\) Filtering, but behavior is implementation-defined/,
-    why: 'Firefox: three.js shadow maps compare depth with linear filtering, which WebGL leaves to the driver; a note, not an error',
+    engines: ['firefox'],
+    why: 'three.js shadow maps compare depth with linear filtering, which WebGL leaves to the driver; a note, not an error',
   },
   {
     text: /^ResizeObserver loop completed with undelivered notifications\.$/,
-    why: "WebKit only, now and then as a panel changes size: the spec's guard against endless resize loops, which leaves the rest of a frame's resize notifications for the next frame; nothing is lost and nothing repeats",
+    engines: ['webkit'],
+    why: "now and then as a panel changes size: the spec's guard against endless resize loops, which leaves the rest of a frame's resize notifications for the next frame; nothing is lost and nothing repeats",
   },
 ]
 
@@ -37,14 +45,30 @@ export const test = base.extend<{ problems: string[] }>({
       const channel = info.project.use.channel
       info.annotations.push({ type: 'browser', description: `${channel ?? browserName} ${page.context().browser()?.version() ?? ''}` })
       const problems: string[] = []
+      // How often each allowed message has been seen since the page last loaded.
+      const seen = new Map<RegExp, number>()
+      page.on('framenavigated', (frame) => {
+        if (frame === page.mainFrame()) seen.clear()
+      })
+      const allowed = (text: string) => {
+        const entry = ALLOWED_MESSAGES.find((a) => a.text.test(text) && (!a.engines || a.engines.includes(browserName)))
+        if (!entry) return false
+        seen.set(entry.text, (seen.get(entry.text) ?? 0) + 1)
+        return !entry.once || seen.get(entry.text) === 1
+      }
+      // A canvas in the page that loses its WebGL context is the scene's (the capability probe's is never in the page),
+      // which not every engine reports on its own.
+      await page.addInitScript(() =>
+        addEventListener('webglcontextlost', (e) => console.error(`A WebGL context in the page was lost (${(e.target as Element).tagName.toLowerCase()})`), true),
+      )
       page.on('console', (m) => {
         if (m.type() !== 'error' && m.type() !== 'warning') return
         const text = unwrap(m.text())
-        if (ALLOWED_MESSAGES.some((a) => a.text.test(text))) return
+        if (allowed(text)) return
         problems.push(`console.${m.type()}: ${text.slice(0, 500)}`)
       })
       page.on('pageerror', (e) => {
-        if (ALLOWED_MESSAGES.some((a) => a.text.test(e.message))) return
+        if (allowed(e.message)) return
         // A stack usually starts with the name and message; WebKit's does not.
         const head = `${e.name}: ${e.message}`
         problems.push(`page error: ${(e.stack?.startsWith(head) ? e.stack : `${head}\n${e.stack ?? ''}`).trim().slice(0, 800)}`)

@@ -43,8 +43,9 @@ Chrome and Firefox may set their page processes back to normal). It takes about 
 computer is busy, and ends with a line per browser and screen. It uses the default settings: your own
 `public/waretrack.config.json`, `.env` files and `VITE_*` variables are left out.
 
-- A test fails on an uncaught error, a console error or warning, or a failed request. Messages that are known
-  and harmless are listed, each with its reason, in `ALLOWED_MESSAGES` in `e2e/fixtures.ts`.
+- A test fails on an uncaught error, a console error or warning, a failed request, or a WebGL context lost by a
+  canvas in the page. Messages that are known and harmless are listed, each with its reason and the engines that
+  show it, in `ALLOWED_MESSAGES` in `e2e/fixtures.ts`.
 - The accessibility test runs axe-core with the WCAG 2.0 to 2.2 A and AA rules on the main states and fails on
   any finding. `ALLOWED` in `e2e/a11y.spec.ts` lists the findings that are not defects, each with its reason;
   never add a real defect there to make the check pass.
