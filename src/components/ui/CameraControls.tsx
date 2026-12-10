@@ -248,10 +248,20 @@ function DeskControls() {
 /**
  * The tools a short window has no room for, named in full, in a menu to the
  * left of the column: level with its foot, or with its head when the menu is
- * the taller, so it never runs up under the top bar.
+ * the taller, so it never runs up under the top bar; and never past the
+ * window's foot, the rest scrolling.
  */
 function MoreTools({ tools }: { tools: Tool[] }) {
   const { open, setOpen, close, root, trigger, panel, onBlur } = usePopover()
+  const column = useRef<HTMLDivElement>(null)
+  const [room, setRoom] = useState<number>()
+  const toggle = () => {
+    const top = column.current?.getBoundingClientRect().top
+    // In the layout's own px: the desktop is zoomed by --ui (App.tsx).
+    const zoom = Number(getComputedStyle(document.documentElement).getPropertyValue('--ui')) || 1
+    if (top !== undefined) setRoom((window.innerHeight - top) / zoom - 12)
+    setOpen((o) => !o)
+  }
   return (
     <div ref={root} onBlur={onBlur}>
       <button
@@ -260,12 +270,12 @@ function MoreTools({ tools }: { tools: Tool[] }) {
         aria-label={t('More tools')}
         aria-expanded={open}
         aria-controls="more-tools"
-        onClick={() => setOpen((o) => !o)}
+        onClick={toggle}
         className={cx('grid h-[31px] w-full place-items-center rounded-[9px] hover:bg-seg active:bg-track', open ? 'bg-seg text-brand-ink' : 'text-ink')}
       >
         <Ellipsis size={16} strokeWidth={2.1} />
       </button>
-      <div className="pointer-events-none absolute inset-y-0 right-[calc(100%+10px)] flex flex-col justify-end-safe">
+      <div ref={column} className="pointer-events-none absolute inset-y-0 right-[calc(100%+10px)] flex flex-col justify-end-safe">
         <AnimatePresence>
           {open && (
             <motion.div
@@ -278,7 +288,8 @@ function MoreTools({ tools }: { tools: Tool[] }) {
               animate={{ opacity: 1, x: 0, scale: 1 }}
               exit={{ opacity: 0, x: 4, scale: 0.98 }}
               transition={{ duration: 0.16, ease: 'easeOut' }}
-              className="pop pointer-events-auto w-[244px] origin-bottom-right rounded-[14px] p-[4px] shadow-pop outline-none"
+              style={{ maxHeight: room }}
+              className="pop thin-scroll pointer-events-auto w-[244px] shrink-0 origin-bottom-right overflow-y-auto rounded-[14px] p-[4px] shadow-pop outline-none"
             >
               {tools.map((tool) => (
                 <button

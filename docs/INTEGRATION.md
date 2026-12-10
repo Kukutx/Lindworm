@@ -644,10 +644,13 @@ Camera and navigation shortcuts work under every preset. `M`, `T` and `I` follow
 `interior` features, so under `compact` and `none` the first two do nothing. `?` opens a card that lists the
 shortcuts the deployment offers; it is part of the interface layer, so it is not shown under `none`.
 
-The size of the frame picks the layout, whatever the preset. A frame narrower than 760 px, narrower than
-1024 px on a touch screen, or shorter than about 540 px at any width, gets the phone layout: the selection
-opens in a sheet across the foot of the view. Any other frame gets the desktop layout, with the selection in a
-card at the side; a strip across a page needs to be at least 540 px tall for it.
+The size of the frame picks the layout. A frame narrower than 760 px, or than 1024 px on a touch screen,
+gets the phone layout: the selection opens in a sheet across the foot of the view. So does a frame too short
+for the panels the preset draws: with the whole interface, shorter than about 560 px below 1360 px wide and
+about 430 px wider; with `compact`, which has no KPI cards, operations panel or top bar, only a frame under
+about 150 px. Any other frame gets the desktop layout, with the selection in a card at the side. A frame
+wider than 1440 px scales the desktop up, to one and a half times at most, as far as its height leaves the
+panels room.
 
 #### What the URL can and cannot do
 

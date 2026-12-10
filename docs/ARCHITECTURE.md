@@ -271,14 +271,17 @@ outside React: UI code nudges the goal values (`flyTo`, `zoomBy`, `rotateBy`, `p
   store. The scene follows through `src/scene/theme.ts`: the models keep their colours and only the lighting
   changes.
 - **Scaling.** The interface is laid out for a 1440 px wide window. A wider window scales it up, to 1.5 at
-  most; a narrower one never scales it down (`src/hooks/useUiScale.ts`): below about 1360 px the panels restack
+  most and only as far as its height leaves the panels room (`desktopRoom()`); a narrower one never scales it down (`src/hooks/useUiScale.ts`): below about 1360 px the panels restack
   through container queries instead. The operations panel and the shipment tracker publish the room they
   take at the foot (`--ops-room`, `--tracker-room`, `src/hooks/useRoomAbove.ts`), so the detail card and the
   camera controls above them stop there and scroll or fold.
 - **Phones and tablets.** Windows narrower than 760 px, touch screens narrower than 1024 px (a tablet
-  held upright, a phone on its side) and windows shorter than about 540 px at any width (a small embed, a
-  window over docked developer tools; below that height the operations panel meets the camera controls, and
-  the KPI column the hall's banner, `SHORT_BELOW`) get a layout of their own, unscaled (`src/app/layout.ts`). One media query decides it (`PHONE_QUERY`), read by
+  held upright, a phone on its side) and windows too short for the desktop's panels (a short embed, a window
+  over docked developer tools) get a layout of their own, unscaled (`src/app/layout.ts`). How short is
+  `desktopRoom()`, worked out from the panels the deployment draws and where they stand: about 560 px below
+  1360 px wide, where the operations panel stands on the tracker under the camera controls, about 430 px
+  wider, and far less for the compact preset, which has no KPI cards, operations panel or top bar. One media
+  query decides it (`phoneQuery()`), read by
   the styles and by the code alike (`inPhoneLayout()`), so the two never disagree. The root element carries
   `data-layout="phone"`, and the panels style it with the `phone:` variant (`src/index.css`), plus a few
   phone-only components:
@@ -287,8 +290,8 @@ outside React: UI code nudges the goal values (`flyTo`, `zoomBy`, `rotateBy`, `p
   tracker in place of their desktop panels. Whether the sheet is open is the store's `sheet` flag; the
   camera lifts a selection into the strip between the KPI row and the open sheet (`panelShift` in
   `src/scene/camera.ts`). While the sheet is open on a short screen, the KPI row makes way where the camera
-  controls would run into it (`STRIP_BELOW`, about 640 px of height), and the controls too below about 540 px
-  (`useMakeWay()`); the strip then runs from the top bar.
+  controls would run into it (`STRIP_BELOW`, about 640 px of height), and the controls too below about 500 px
+  (`CONTROLS_BELOW`, `useMakeWay()`); the strip then runs from the top bar.
 - **Configuration and features.** `src/app/config.ts` settles the settings once at start-up from four
   layers: defaults, build-time variables, the deployment's `waretrack.config.json` (or
   `window.WARETRACK_CONFIG`), and the URL. `resolveConfig` is pure, so the precedence rules are tested

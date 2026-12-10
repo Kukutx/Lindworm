@@ -1,7 +1,7 @@
 import { MotionConfig } from 'framer-motion'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { config, has } from './app/config'
-import { inPhoneLayout } from './app/layout'
+import { TOP_BAR, inPhoneLayout } from './app/layout'
 import { formatView, parseView } from './app/urlState'
 import { CameraControls } from './components/ui/CameraControls'
 import { DetailPanel } from './components/ui/DetailPanel'
@@ -25,9 +25,6 @@ import { panBy, rotateBy, zoomBy } from './scene/camera'
 import { WarehouseScene } from './scene/WarehouseScene'
 import { worldSource } from './sim/source'
 import { useStore } from './store/useStore'
-
-/** Height of the top bar, which the other panels sit below. */
-const TOP_BAR = 58
 
 /** Keyboard: 1–5 sites, 0 network, arrows pan, +/− zoom, Q/E turn, H home, F follow, M map, P lens, I inside, T tour, Space pause, Esc clear, ? this list. */
 function useShortcuts() {

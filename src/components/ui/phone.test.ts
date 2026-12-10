@@ -5,8 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 // Drawn as on a phone: the layout's media query matches, and nothing else does.
 async function phone() {
   vi.resetModules()
-  const { PHONE_QUERY } = await import('../../app/layout')
-  vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === PHONE_QUERY, addEventListener() {}, removeEventListener() {} }))
+  const { phoneQuery } = await import('../../app/layout')
+  vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === phoneQuery(), addEventListener() {}, removeEventListener() {} }))
   const { world } = await import('../../sim/world')
   const { primeWorld } = await import('../../sim/simulation')
   const { useStore } = await import('../../store/useStore')

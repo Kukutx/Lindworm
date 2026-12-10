@@ -17,10 +17,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - The phone layout is used by windows narrower than 760 px (was 600 px), by touch screens narrower than
-  1024 px and by windows shorter than about 540 px, whatever their width, so a landscape phone, a tablet held
-  upright, a window on half a laptop screen and a small embed get it too: below that height the desktop's panels
-  run into each other. While the sheet is open on a short phone, the KPI strip makes way for the map (below
-  about 640 px of height), and below about 540 px the camera controls too. The desktop layout is never shrunk
+  1024 px and by windows too short for the desktop's panels (under about 560 px below 1360 px wide, where the
+  operations panel stands on the tracker, and under about 430 px wider; counted only for the panels a
+  deployment draws, so the compact preset keeps its side card in a small embed), so a landscape phone, a
+  tablet held upright, a window on half a laptop screen and a short embed get it too. While the sheet is open
+  on a short phone, the KPI strip makes way for the map (below about 640 px of height), and below about 500 px
+  the camera controls too. The desktop layout is never shrunk
   below its own size: below 1440 px the top bar shows the user's name on pointing at the picture (screen
   readers still read it), below 1300 px it moves the clock's speed, the theme, the language and who is signed
   in into a "More" menu, and below 930 px it shows the logo without its name. Below 1120 px the KPI cards
@@ -33,12 +35,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   the site's card does not repeat it.
 - The camera controls end above the operations panel and the tracker too: on a short window, such as a 1920 × 1080 laptop
   screen at 150 % scaling, the tools that do not fit go into a "More tools" menu at the foot of the column,
-  each named in full.
+  each named in full, which ends above the window's foot and scrolls what is left.
 
 ### Fixed
 
 - On tablets, landscape phones and laptops narrower than 1440 px the whole desktop was scaled down, with
   text of 5–8 px; text now stays at its own size (9 px and up) at every width.
+- A window wider than 1440 px and not much taller than 560 px scaled the desktop up by its width alone, so far
+  that the camera controls covered the operations panel; it now scales up only as far as its height leaves
+  the panels room.
 - The dock timeline: a bar shows its truck's number instead of an id cut mid-letter (the whole id where it
   is not a prefix and a number, or where two trucks on a bay share one; the full id is in its tooltip and
   read out by screen readers), and a bar too short for a few letters shows none; a key below the chart, in

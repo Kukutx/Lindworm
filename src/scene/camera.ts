@@ -128,7 +128,7 @@ export const cam = {
  */
 export function panelShift(zoom = cam.gzoom, selected = true): [number, number] {
   if (inPhoneLayout()) return selected ? liftAt(sheetLift(), zoom) : [0, 0]
-  const d = (170 * uiScale(window.innerWidth)) / (zoom * cam.scale)
+  const d = (170 * uiScale(window.innerWidth, undefined, window.innerHeight)) / (zoom * cam.scale)
   return [Math.cos(cam.gaz) * d, -Math.sin(cam.gaz) * d]
 }
 
