@@ -11,6 +11,22 @@
   }
 }
 
+/* A finger's 44 px without drawing the control bigger: an invisible box at least 44 × 44, centred on it, takes the
+   taps, as the sheet handle's strip above its edge does. For a control that would crowd what is beside it if drawn
+   at 44 px; neighbours that both have it stand 44 px apart, centre to centre, so neither takes the other's taps. */
+@utility hit-area {
+  position: relative;
+  &::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    translate: -50% -50%;
+  }
+}
+
 @theme {
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
 

@@ -47,10 +47,11 @@ export function IconButton({ active, title, onClick, children }: { active?: bool
       title={title}
       aria-label={title}
       onClick={onClick}
-      // On a phone: a finger's size, filled rather than outlined so three in a row stay light.
+      // On a phone: a finger's size, filled rather than outlined so three in a row stay light. On a touch screen given
+      // the desktop layout, drawn as with a mouse, so a card's head keeps its room, and tapped in a 44 px box (`hit-area`).
       className={cx(
-        'grid h-[26px] w-[26px] place-items-center rounded-lg border transition-colors phone:h-[44px] phone:w-[44px] phone:rounded-full touch:h-[44px] touch:w-[44px] touch:rounded-full',
-        active ? 'border-brand bg-brand text-white' : 'border-line-2 bg-card text-ink-2 hover:bg-hover phone:border-transparent phone:bg-tile touch:border-transparent touch:bg-tile',
+        'grid h-[26px] w-[26px] place-items-center rounded-lg border transition-colors phone:h-[44px] phone:w-[44px] phone:rounded-full touch:hit-area',
+        active ? 'border-brand bg-brand text-white' : 'border-line-2 bg-card text-ink-2 hover:bg-hover phone:border-transparent phone:bg-tile',
       )}
     >
       {children}

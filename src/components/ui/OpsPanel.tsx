@@ -159,7 +159,8 @@ export function OpsPanel() {
               aria-controls="ops-panel"
               tabIndex={tab === item.key ? 0 : -1}
               onClick={() => setTab(item.key)}
-              className={cx('flex h-[24px] items-center gap-[5px] rounded-[7px] px-[8px] text-[11.5px] font-semibold transition-all touch:h-[40px] touch:px-[11px]', tab === item.key ? 'bg-raised text-ink shadow-seg' : 'text-ink-2 hover:text-ink')}
+              // On a touch screen 40 px, and tapped in 44 over the strip's edge.
+              className={cx('flex h-[24px] items-center gap-[5px] rounded-[7px] px-[8px] text-[11.5px] font-semibold transition-all touch:h-[40px] touch:px-[11px] touch:hit-area', tab === item.key ? 'bg-raised text-ink shadow-seg' : 'text-ink-2 hover:text-ink')}
             >
               {item.label}
               {item.count && <span className={cx('tnum text-[10.5px] font-semibold', tab === item.key ? 'text-brand-ink' : 'text-mute')}>{item.count}</span>}

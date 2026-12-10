@@ -87,7 +87,8 @@ function Header({ thumb, eyebrow, title, sub, follow, closable = true }: { thumb
           <Parts text={sub} />
         </div>
       </div>
-      <div className="flex gap-[5px] phone:gap-[6px]">
+      {/* On a touch screen given the desktop layout, the buttons' 44 px tap boxes side by side, not overlapping. */}
+      <div className="flex gap-[5px] phone:gap-[6px] touch:gap-[18px]">
         <IconButton title={t('Centre on this')} onClick={focus}>
           <FocusGlyph size={14} />
         </IconButton>
@@ -163,7 +164,7 @@ function Action({ children, onClick, primary }: { children: ReactNode; onClick: 
         })
       }}
       className={cx(
-        'flex h-[27px] shrink-0 items-center gap-[6px] rounded-[8px] px-[11px] text-[11.5px] font-semibold transition-colors disabled:cursor-default disabled:opacity-60 phone:h-[44px] phone:rounded-[11px] phone:px-[14px] phone:text-[12.5px]',
+        'flex h-[27px] shrink-0 items-center gap-[6px] rounded-[8px] px-[11px] text-[11.5px] font-semibold transition-colors disabled:cursor-default disabled:opacity-60 phone:h-[44px] phone:rounded-[11px] phone:px-[14px] phone:text-[12.5px] touch:hit-area',
         primary ? 'bg-brand text-white hover:bg-brand-600' : 'border border-line-2 bg-card text-ink hover:bg-tile',
       )}
     >
@@ -177,8 +178,9 @@ function Action({ children, onClick, primary }: { children: ReactNode; onClick: 
 function Link({ to, children }: { to: EntityRef; children: ReactNode }) {
   const select = useStore((s) => s.select)
   return (
-    // On a phone, padded for a finger without moving the text around it.
-    <button className="font-semibold text-brand-ink hover:underline phone:-mx-[6px] phone:px-[6px] phone:py-[10px]" onClick={() => select(to)}>
+    // On a phone, padded for a finger without moving the text around it; on a touch screen given the desktop layout,
+    // tapped in a 44 px box over the rows beside it, which hold no buttons.
+    <button className="font-semibold text-brand-ink hover:underline phone:-mx-[6px] phone:px-[6px] phone:py-[10px] touch:hit-area" onClick={() => select(to)}>
       {children}
     </button>
   )
@@ -211,7 +213,7 @@ function EnterButton({ id }: { id: SiteId }) {
       <button
         onClick={() => (here ? exit() : enter(id))}
         className={cx(
-          'flex h-[30px] w-full items-center justify-center gap-[7px] rounded-[9px] text-[11.5px] font-semibold transition-colors phone:h-[44px] phone:rounded-[11px] phone:text-[12.5px]',
+          'flex h-[30px] w-full items-center justify-center gap-[7px] rounded-[9px] text-[11.5px] font-semibold transition-colors phone:h-[44px] phone:rounded-[11px] phone:text-[12.5px] touch:hit-area',
           here ? 'border border-line-2 bg-card text-ink hover:bg-tile' : 'bg-brand text-white hover:bg-brand-600',
         )}
       >
@@ -333,7 +335,8 @@ export function NetworkDetail() {
       {all.map((s) => (
         <button
           key={s.site.id}
-          className="flex h-[38px] w-full items-center gap-[9px] rounded-[9px] border-b border-line px-[4px] text-left last:border-b-0 hover:bg-hover phone:h-[50px]"
+          // Rows one above the other cannot share a tap box: on a touch screen given the desktop layout each is 44 px.
+          className="flex h-[38px] w-full items-center gap-[9px] rounded-[9px] border-b border-line px-[4px] text-left last:border-b-0 hover:bg-hover phone:h-[50px] touch:h-[44px]"
           onClick={() => goToSite(s.site.id)}
           onPointerEnter={() => setHover({ kind: 'site', id: s.site.id })}
           onPointerLeave={() => setHover(null)}

@@ -185,6 +185,38 @@ describe('a touch screen given the desktop layout', () => {
     expect(draw(CameraControls)).toMatch(/aria-label="Zoom in"[^>]*class="[^"]*touch:h-\[44px\]/)
   })
 
+  it('taps in 44 px the controls that would crowd a card if drawn so, drawn at their mouse size', async () => {
+    // An invisible box at least 44 px square, centred on the control.
+    expect(css).toMatch(/@utility hit-area \{\s*position: relative;\s*&::before \{[^}]*position: absolute;[^}]*width: max\(100%, 44px\);\s*height: max\(100%, 44px\);\s*translate: -50% -50%;/)
+    const { draw, show } = await fresh()
+    const { world } = await import('../../sim/world')
+    const { TruckDetail, SiteDetail } = await import('../warehouse/details')
+    const { OpsPanel } = await import('./OpsPanel')
+    const truck = world.trucks.find((t) => t.phase === 'working' && t.done > 0 && t.done < t.total)!
+    show({ selection: { kind: 'truck', id: truck.id } })
+    const card = draw(TruckDetail, { truck })
+    // The head's buttons: 26 px as with a mouse, their boxes 44 px apart, centre to centre (26 + 18), so none overlaps.
+    const buttons = [...card.matchAll(/<button title="(Centre on this|Follow|Close)"[^>]*class="([^"]*)"/g)]
+    expect(buttons.map((b) => b[1])).toEqual(['Centre on this', 'Follow', 'Close'])
+    for (const [, , cls] of buttons) {
+      expect(cls).toContain('h-[26px] w-[26px]')
+      expect(cls).toContain('touch:hit-area')
+      expect(cls).not.toMatch(/touch:(h|w)-\[44px\]/)
+    }
+    expect(card).toMatch(/class="flex gap-\[5px\] phone:gap-\[6px\] touch:gap-\[18px\]"><button title="Centre on this"/)
+    // An action at the foot, and a link in a row.
+    expect(card).toMatch(/<button[^>]*class="[^"]*h-\[27px\][^"]*touch:hit-area[^"]*"[^>]*>Depart now<\/button>/)
+    expect(card).toMatch(/<button class="[^"]*touch:hit-area"[^>]*>Bay \d<\/button>/)
+    expect(draw(SiteDetail, { id: 'WH-02' as const })).toMatch(/<button class="[^"]*h-\[30px\][^"]*touch:hit-area[^"]*">.*Step inside<\/button>/)
+    show({ tab: 'docks' })
+    expect(draw(OpsPanel)).toMatch(/role="tab"[^>]*class="[^"]*touch:h-\[40px\][^"]*touch:hit-area/)
+    // Rows one above the other cannot share a tap box: the network card's sites are 44 px tall.
+    const { NetworkDetail } = await import('../warehouse/details')
+    const sites = draw(NetworkDetail).match(/<button class="[^"]*h-\[38px\][^"]*"/g) ?? []
+    expect(sites).toHaveLength(5)
+    for (const row of sites) expect(row).toContain('touch:h-[44px]')
+  })
+
   it('fits fewer of the bigger camera tools in the same room', async () => {
     const { TOUCH_BUTTON, toolsThatFit } = await import('./toolbar')
     expect(toolsThatFit([2, 3, 2, 3, 1], 389)).toBe(11)
