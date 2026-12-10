@@ -342,13 +342,52 @@ describe('turning the view', () => {
     }
   })
 
-  it('is what a right-drag, a two-finger twist and the tour turn the view with', async () => {
-    const rig = (await import('./CameraRig.tsx?raw')).default
+  it('is what a right-drag and a two-finger twist turn the view with: the same point stays in the middle', async () => {
+    const { steer } = await import('./interaction')
+    vi.stubGlobal('window', Object.assign(new EventTarget(), { innerWidth: 760, innerHeight: 900 }))
+    const canvas = new EventTarget() as HTMLElement
+    const pointer = (type: string, at: { x: number; y: number; id?: number; button?: number; finger?: boolean }) =>
+      Object.assign(new Event(type), { pointerType: at.finger ? 'touch' : 'mouse', pointerId: at.id ?? 1, button: at.button ?? 0, shiftKey: false, clientX: at.x, clientY: at.y })
+    const held = () => {
+      const [dx, dz] = holdAt(cam.hold, cam.gzoom, cam.gaz)
+      return [cam.gx - dx, cam.gz - dz]
+    }
+    const gestures = {
+      // 50 px to the right with the right button held.
+      'right-drag': () => {
+        canvas.dispatchEvent(pointer('pointerdown', { x: 300, y: 400, button: 2 }))
+        window.dispatchEvent(pointer('pointermove', { x: 350, y: 400, button: 2 }))
+        window.dispatchEvent(pointer('pointerup', { x: 350, y: 400, button: 2 }))
+      },
+      // Two fingers 100 px apart, the second going 0.3 rad round the first.
+      twist: () => {
+        canvas.dispatchEvent(pointer('pointerdown', { x: 300, y: 400, id: 1, finger: true }))
+        canvas.dispatchEvent(pointer('pointerdown', { x: 400, y: 400, id: 2, finger: true }))
+        window.dispatchEvent(pointer('pointermove', { x: 300 + 100 * Math.cos(0.3), y: 400 + 100 * Math.sin(0.3), id: 2, finger: true }))
+        window.dispatchEvent(pointer('pointerup', { x: 300, y: 400, id: 2, finger: true }))
+        window.dispatchEvent(pointer('pointerup', { x: 300, y: 400, id: 1, finger: true }))
+      },
+    }
+    const stop = steer(canvas)
+    try {
+      for (const [name, gesture] of Object.entries(gestures)) {
+        Object.assign(cam, { x: 10, z: 5, az: 0.4, gx: 10, gz: 5, gzoom: 20, gaz: 0.4, hold: deskHold(), follow: null, dragging: false })
+        const [x, z] = held()
+        gesture()
+        expect(cam.gaz, name).toBeCloseTo(0.1)
+        expect(cam.az, name).toBeCloseTo(0.1)
+        expect(held()[0], name).toBeCloseTo(x)
+        expect(held()[1], name).toBeCloseTo(z)
+        expect(cam.dragging, name).toBe(false)
+      }
+    } finally {
+      stop()
+    }
+  })
+
+  it('is what the tour turns the view with', async () => {
+    // A text check: the turn is one line in a loop that a React effect and the frame clock run.
     const tour = (await import('../hooks/useTour.ts?raw')).default
-    expect(rig).toContain('turnBy(-turn)')
-    expect(rig).toContain('if (drag.rotate) turnBy(-dx * 0.006)')
-    // Nothing sets the heading by itself, which would turn the view about the screen's middle.
-    expect(rig).not.toMatch(/cam\.az = cam\.gaz/)
     expect(tour).toContain('rotateBy(DRIFT * dt)')
     expect(tour).not.toMatch(/cam\.gaz \+=/)
   })
