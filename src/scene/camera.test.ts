@@ -396,72 +396,200 @@ describe('turning the view', () => {
 describe('the view on stepping into a hall', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  /** How far the floor reaches right of where the view is held, in px, and the room there is to the card. */
-  const reach = async (w: number, h: number, style: 'depot' | 'dc' | 'cold' | 'sawtooth' | 'highbay') => {
-    const { HALLS } = await import('./interior/plan')
-    const { hallFrame, INDOOR } = await import('./camera')
+  const STYLES = { 'WH-01': 'depot', 'WH-02': 'dc', 'WH-03': 'cold', 'WH-04': 'sawtooth', 'WH-05': 'highbay' } as const
+  // The banner that leads back out, as the page draws it with each site's name (measured at 1440 x 900 in English, in
+  // px of the layout; Chinese draws it 333 to 336 wide), at most as wide as its max-width leaves it.
+  const BANNER = { 'WH-01': 334, 'WH-02': 335, 'WH-03': 371, 'WH-04': 388, 'WH-05': 391 } as const
+
+  /** A desktop window, a mouse's or a touch screen's, with the deployment's features. */
+  const desk = async (w: number, h: number, touch = false, query = '') => {
     vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
-    const spec = HALLS[style]
-    const f = hallFrame(spec)
-    const px = f.zoom * frameScale(w, h)
-    const across = [-1, 1].flatMap((sx) => [-1, 1].map((sz) => (INDOOR.x + (sx * spec.width) / 2 - f.x) * Math.cos(f.az) - (INDOOR.z + (sz * spec.depth) / 2 - f.z) * Math.sin(f.az)))
-    const middle = w / 2 - deskHold().side * frameScale(w, h)
-    return { zoom: f.zoom, floor: Math.max(...across) * px, room: w - 410 - middle }
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === '(pointer: coarse)' ? touch : undefined, addEventListener() {}, removeEventListener() {} }))
+    const { config, resolveConfig } = await import('../app/config')
+    Object.assign(config, resolveConfig({}, {}, query))
+  }
+  afterEach(async () => {
+    const { config, resolveConfig } = await import('../app/config')
+    Object.assign(config, resolveConfig({}, {}, ''))
+  })
+
+  /**
+   * The panels as the page draws them over a hall, in px of the 1440 layout: the top bar; the KPI cards (77 px down, 69
+   * tall, 212 wide, 31 px in: in a row 10 apart, or a column 8 apart below 1120 px); the tracker (31 px in, 26 px up, 121
+   * tall, 860 wide or 62 less than the layout); the operations panel (26 px in from the right, 430 wide, 202 tall or 266
+   * on a touch screen, its foot 26 px up, or 157 on the tracker below 1360 px); and the banner (31 px in, its foot 157
+   * px up, 38 tall or 52 on a touch screen, at most 495 px less than the layout wide, 449 without the operations panel).
+   */
+  const drawn = async (w: number, h: number, touch: boolean, site: keyof typeof BANNER) => {
+    const { has } = await import('../app/config')
+    const ui = uiScale(w, touch, h)
+    const [L, H] = [w / ui, h / ui]
+    const up = has('topbar') ? 0 : 58
+    const boxes: [string, number[]][] = []
+    if (has('topbar')) boxes.push(['top bar', [0, L, 0, 64]])
+    if (has('kpi')) for (let i = 0; i < 3; i++) boxes.push([`KPI card ${i + 1}`, L < 1120 ? [31, 243, 77 + i * 77 - up, 146 + i * 77 - up] : [31 + i * 222, 243 + i * 222, 77 - up, 146 - up]])
+    if (has('tracker')) boxes.push(['tracker', [31, 31 + Math.min(860, L - 62), H - 147, H - 26]])
+    if (has('operations')) boxes.push(['operations panel', [L - 456, L - 26, H - (L < 1360 ? 157 : 26) - (touch ? 266 : 202), H - (L < 1360 ? 157 : 26)]])
+    const banner = { w: Math.min(BANNER[site], L - (has('operations') ? 495 : 449)), h: touch ? 52 : 38 }
+    boxes.push(['banner', [31, 31 + banner.w, H - 157 - banner.h, H - 157]])
+    return { banner, panels: boxes.map(([name, [l, r, t, b]]) => ({ name, box: { left: l * ui, right: r * ui, top: t * ui, bottom: b * ui } })) }
   }
 
-  it('shows the floor in the same share of the room beside the card on any desktop, as designed at 1440 x 900', async () => {
-    for (const style of ['depot', 'dc', 'cold', 'sawtooth', 'highbay'] as const) {
-      const design = await reach(1440, 900, style)
-      expect(design.zoom).toBeCloseTo(Math.min(864 / { depot: 50, dc: 86, cold: 68, sawtooth: 82, highbay: 74 }[style], 666 / { depot: 36, dc: 50, cold: 44, sawtooth: 44, highbay: 48 }[style]))
-      // Wider windows keep the design; a narrow one shows the hall smaller, no further under the card.
-      expect((await reach(1920, 1080, style)).zoom).toBeCloseTo(design.zoom)
+  /** A site's hall, and whether it has doors on its side (a cross-dock's). */
+  const hallOf = async (site: keyof typeof STYLES) => {
+    const { HALLS } = await import('./interior/plan')
+    const { world } = await import('../sim/world')
+    return { spec: HALLS[STYLES[site]], sideDoors: world.docks.some((d) => d.siteId === site && d.heading !== 0) }
+  }
+
+  /**
+   * What a real three.js camera, set as the rig sets it, shows of a hall from a view: the floor with its walls, and
+   * the racking, each as the outline of its box on screen.
+   */
+  const shown = async (f: { x: number; z: number; zoom: number; az: number }, site: keyof typeof STYLES, w: number, h: number) => {
+    const THREE = await import('three')
+    const { WALL, rackBlock, rackHeight } = await import('./interior/plan')
+    const { FOV, INDOOR } = await import('./camera')
+    const { spec, sideDoors } = await hallOf(site)
+    const [hx, hz] = holdAt(deskHold(w, h), f.zoom, f.az)
+    const px = f.zoom * frameScale(w, h)
+    const distance = h / (2 * px * Math.tan((FOV * Math.PI) / 360))
+    const camera = new THREE.PerspectiveCamera(FOV, w / h, Math.max(2, distance * 0.2), distance * 5 + 600)
+    const [lx, lz] = [f.x + hx, f.z + hz]
+    camera.position.set(lx + Math.sin(f.az) * Math.cos(ELEVATION) * distance, Math.sin(ELEVATION) * distance, lz + Math.cos(f.az) * Math.cos(ELEVATION) * distance)
+    camera.lookAt(lx, 0, lz)
+    camera.updateProjectionMatrix()
+    camera.updateMatrixWorld()
+    const box = (x0: number, x1: number, z0: number, z1: number, top: number) =>
+      outline(
+        [x0, x1].flatMap((x) =>
+          [z0, z1].flatMap((z) =>
+            [0, top].map((y): [number, number] => {
+              const v = new THREE.Vector3(INDOOR.x + x, y, INDOOR.z + z).project(camera)
+              return [((v.x + 1) / 2) * w, ((1 - v.y) / 2) * h]
+            }),
+          ),
+        ),
+      )
+    const out = WALL.t / 2 + 0.02
+    const racks = rackBlock(spec, sideDoors)
+    return [box(-spec.width / 2 - out, spec.width / 2 + out, -spec.depth / 2 - out, spec.depth / 2 + out, WALL.h + WALL.cap), box(racks.x0, racks.x1, racks.z0, racks.z1, rackHeight(spec.levels))]
+  }
+
+  /** The convex outline round points on screen. */
+  const outline = (points: [number, number][]) => {
+    const turn = (o: number[], a: number[], b: number[]) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+    const sorted = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1])
+    const half = (list: [number, number][]) => {
+      const out: [number, number][] = []
+      for (const p of list) {
+        while (out.length >= 2 && turn(out[out.length - 2], out[out.length - 1], p) <= 0) out.pop()
+        out.push(p)
+      }
+      return out.slice(0, -1)
+    }
+    return [...half(sorted), ...half([...sorted].reverse())]
+  }
+
+  /** How far apart an outline on screen and a panel are, edge to edge (any point of either, not only corners); below 0 where they overlap. */
+  const apart = (shape: [number, number][], b: { left: number; right: number; top: number; bottom: number }) => {
+    const turn = (o: number[], p: number[], q: number[]) => (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0])
+    const toSegment = (p: number[], a: number[], c: number[]) => {
+      const [dx, dy] = [c[0] - a[0], c[1] - a[1]]
+      const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)))
+      return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy)
+    }
+    const corners: [number, number][] = [[b.left, b.top], [b.right, b.top], [b.right, b.bottom], [b.left, b.bottom]]
+    let least = Infinity
+    shape.forEach((a, i) => {
+      const c = shape[(i + 1) % shape.length]
+      corners.forEach((p, j) => {
+        const q = corners[(j + 1) % 4]
+        const cross = turn(a, c, p) * turn(a, c, q) <= 0 && turn(p, q, a) * turn(p, q, c) <= 0
+        least = Math.min(least, cross ? 0 : Math.min(toSegment(a, p, q), toSegment(c, p, q), toSegment(p, a, c), toSegment(q, a, c)))
+      })
+    })
+    const within = (p: number[]) => shape.every((a, i) => turn(a, shape[(i + 1) % shape.length], p) > 0)
+    if (least > 0 && !shape.some(([x, y]) => x > b.left && x < b.right && y > b.top && y < b.bottom) && !corners.some(within)) return least
+    // Overlapping: by as much as the least push out either way.
+    const xs = shape.map((p) => p[0])
+    const ys = shape.map((p) => p[1])
+    return -Math.min(Math.max(...xs) - b.left, b.right - Math.min(...xs), Math.max(...ys) - b.top, b.bottom - Math.min(...ys))
+  }
+
+  const SIZES = [[1024, 600], [1024, 768], [1280, 720], [1280, 800], [1366, 768], [1440, 900], [1600, 700], [1920, 1080], [2560, 1440]] as const
+  const FEATURES = ['', '?features=-detail', '?features=-operations', '?features=-detail,-operations', '?ui=compact']
+
+  it('keeps the floor, its walls and its racking 8 px clear of every panel drawn over the room, as a real camera shows them, and frames a point in the hall', async () => {
+    const { inPhoneLayout } = await import('../app/layout')
+    const { hallBounds } = await import('./interior/plan')
+    const { hallFrame, INDOOR } = await import('./camera')
+    let checked = 0
+    for (const touch of [false, true])
+      for (const query of FEATURES)
+        for (const [w, h] of SIZES) {
+          await desk(w, h, touch, query)
+          // A touch screen this small has the phone's layout (and the design: below).
+          if (inPhoneLayout()) continue
+          for (const site of Object.keys(STYLES) as (keyof typeof STYLES)[]) {
+            const { banner, panels } = await drawn(w, h, touch, site)
+            const { spec, sideDoors } = await hallOf(site)
+            const f = hallFrame(spec, { sideDoors, banner })
+            const shapes = await shown(f, site, w, h)
+            const at = `${site} at ${w} x ${h}${touch ? ' (touch)' : ''} ${query || 'with every panel'}`
+            for (const { name, box } of panels) for (const shape of shapes) expect(apart(shape, box), `${at}: the ${name}`).toBeGreaterThan(8 - 0.05)
+            // Within the bounds the view inside is held to (holdInHall), so this is the view drawn.
+            const b = hallBounds(spec, sideDoors)
+            expect(f.x - INDOOR.x, at).toBeGreaterThanOrEqual(b.x0 - 1e-9)
+            expect(f.x - INDOOR.x, at).toBeLessThanOrEqual(b.x1 + 1e-9)
+            expect(f.z - INDOOR.z, at).toBeGreaterThanOrEqual(b.z0 - 1e-9)
+            expect(f.z - INDOOR.z, at).toBeLessThanOrEqual(b.z1 + 1e-9)
+            checked++
+          }
+        }
+    expect(checked).toBeGreaterThan(FEATURES.length * SIZES.length * 5)
+  }, 60_000)
+
+  it('keeps the design where it is that clear already, and is no larger than it anywhere', async () => {
+    const { HOME_AZIMUTH, hallFrame, INDOOR } = await import('./camera')
+    let kept = 0
+    for (const query of FEATURES)
+      for (const [w, h] of [[1440, 900], [1920, 1080], [2560, 1440]] as const) {
+        await desk(w, h, false, query)
+        for (const site of Object.keys(STYLES) as (keyof typeof STYLES)[]) {
+          const { banner, panels } = await drawn(w, h, false, site)
+          const { spec, sideDoors } = await hallOf(site)
+          const design = { x: INDOOR.x, z: INDOOR.z + 3, zoom: Math.min(864 / spec.width, 666 / spec.depth), az: HOME_AZIMUTH }
+          const f = hallFrame(spec, { sideDoors, banner })
+          expect(f.zoom).toBeLessThanOrEqual(design.zoom + 1e-9)
+          const shapes = await shown(design, site, w, h)
+          if (w === 1440 && panels.every(({ box }) => shapes.every((s) => apart(s, box) >= 8))) {
+            expect(f, `${site} ${query}`).toEqual(design)
+            kept++
+          }
+        }
+      }
+    expect(kept).toBeGreaterThan(0)
+  })
+
+  it('shows the floor in no larger a share of the room beside the card on a narrower desktop than designed at 1440 x 900', async () => {
+    const { HALLS } = await import('./interior/plan')
+    const { HOME_AZIMUTH, hallFrame, INDOOR } = await import('./camera')
+    /** How far the floor reaches right of where the view is held, in px, and the room there is to the card: as framed, or as designed. */
+    const reach = async (w: number, h: number, style: keyof typeof HALLS, designed = false) => {
+      await desk(w, h)
+      const spec = HALLS[style]
+      const f = designed ? { x: INDOOR.x, z: INDOOR.z + 3, zoom: Math.min(864 / spec.width, 666 / spec.depth), az: HOME_AZIMUTH } : hallFrame(spec)
+      const px = f.zoom * frameScale(w, h)
+      const across = [-1, 1].flatMap((sx) => [-1, 1].map((sz) => (INDOOR.x + (sx * spec.width) / 2 - f.x) * Math.cos(f.az) - (INDOOR.z + (sz * spec.depth) / 2 - f.z) * Math.sin(f.az)))
+      const middle = w / 2 - deskHold().side * frameScale(w, h)
+      return { zoom: f.zoom, floor: Math.max(...across) * px, room: w - 410 - middle }
+    }
+    for (const style of Object.values(STYLES)) {
+      const design = await reach(1440, 900, style, true)
       const narrow = await reach(760, 900, style)
       expect(narrow.zoom, style).toBeLessThan(design.zoom * 0.6)
       expect(narrow.floor / narrow.room, style).toBeLessThanOrEqual(design.floor / design.room + 1e-9)
-    }
-  })
-
-  it('without the card, keeps the floor and its racking clear of the panels drawn over the room, and the design where they are clear', async () => {
-    const { HALLS, RACK, SERVICE, STAGING, CROSS_AISLE } = await import('./interior/plan')
-    const { hallFrame, INDOOR } = await import('./camera')
-    const { config, resolveConfig } = await import('../app/config')
-    Object.assign(config, resolveConfig({}, {}, '?features=-detail'))
-    try {
-      for (const [w, h] of [[1024, 768], [1280, 720], [1366, 768], [1440, 900], [1920, 1080]] as const) {
-        vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
-        const ui = uiScale(w, false, h)
-        const [L, H] = [w / ui, h / ui]
-        // As drawn, in px of the 1440 layout: the operations panel at its tallest (on the tracker below 1360 px), the
-        // KPI cards in a column below 1120 px, and the banner that leads back out (31 px in, its foot 157 px up).
-        const panels = [
-          { name: 'operations panel', box: [L - 456, L - 26, H - (L < 1360 ? 157 : 26) - 202, H - (L < 1360 ? 157 : 26)] },
-          ...(L < 1120 ? [{ name: 'KPI cards', box: [31, 243, 77, 300] }] : []),
-          { name: 'banner', box: [31, 31 + 340, H - 157 - 38, H - 157] },
-        ]
-        for (const style of ['depot', 'dc', 'cold', 'sawtooth', 'highbay'] as const) {
-          const spec = HALLS[style]
-          const f = hallFrame(spec)
-          const px = f.zoom * frameScale(w, h)
-          const distance = h / (2 * px * Math.tan((15 * Math.PI) / 360))
-          const top = RACK.first + spec.levels * RACK.level
-          const corners = [
-            ...[-1, 1].flatMap((sx) => [-1, 1].map((sz) => [(sx * spec.width) / 2, (sz * spec.depth) / 2, 0])),
-            ...[-spec.width / 2 + SERVICE, spec.width / 2 - 1.2].flatMap((x) => [-spec.depth / 2 + 1.4, spec.depth / 2 - STAGING - CROSS_AISLE].map((z) => [x, z, top])),
-          ]
-          for (const [x, z, y] of corners) {
-            const [dx, dz] = [INDOOR.x + x - f.x, INDOOR.z + z - f.z]
-            const across = dx * Math.cos(f.az) - dz * Math.sin(f.az)
-            const down = (dx * Math.sin(f.az) + dz * Math.cos(f.az)) * Math.sin(ELEVATION) - y * Math.cos(ELEVATION)
-            const k = distance / (distance - ((dx * Math.sin(f.az) + dz * Math.cos(f.az)) * Math.cos(ELEVATION) + y * Math.sin(ELEVATION)))
-            const [sx, sy] = [(w / 2 + across * px * k) / ui, (h / 2 + down * px * k) / ui]
-            for (const { name, box: [l, r, t, b] } of panels) expect(sx > l && sx < r && sy > t && sy < b, `${style} at ${w} x ${h}: ${x}, ${z} at ${sx.toFixed(0)}, ${sy.toFixed(0)} under the ${name}`).toBe(false)
-          }
-          // Where nothing is in the way, the design as before.
-          if (w === 1440) expect(f).toEqual({ x: INDOOR.x, z: INDOOR.z + 3, zoom: Math.min(864 / spec.width, 666 / spec.depth), az: f.az })
-        }
-      }
-    } finally {
-      Object.assign(config, resolveConfig({}, {}, ''))
     }
   })
 
@@ -470,6 +598,28 @@ describe('the view on stepping into a hall', () => {
     const { hallFrame } = await import('./camera')
     vi.stubGlobal('window', { innerWidth: 390, innerHeight: 844 })
     expect(hallFrame(HALLS.dc).zoom).toBeCloseTo(864 / 86)
+  })
+})
+
+describe('the least move that clears the panels', () => {
+  const room = { left: -1000, right: 1000, top: -1000, bottom: 1000 }
+
+  it("clears a panel that a shape's side crosses though none of its corners lie under it, by the least move", async () => {
+    const { clearMove } = await import('./camera')
+    // A side from (0, 100) to (100, 0) runs through the panel's corner at (40, 40).
+    const move = clearMove([[[0, 100], [100, 0]]], room, [{ left: 40, right: 100, top: 40, bottom: 100 }], [])!
+    expect(move[0]).toBeCloseTo(-10, 6)
+    expect(move[1]).toBeCloseTo(-10, 6)
+  })
+
+  it('keeps to the limits it is given, and finds none where nothing clears', async () => {
+    const { clearMove } = await import('./camera')
+    const panel = { left: 40, right: 100, top: 40, bottom: 100 }
+    // No move to the left: down the screen's top instead.
+    const move = clearMove([[[0, 100], [100, 0]]], room, [panel], [[-1, 0, 0]])!
+    expect(move[0]).toBeCloseTo(0, 6)
+    expect(move[1]).toBeCloseTo(-20, 6)
+    expect(clearMove([[[0, 0], [10, 10]]], { left: 0, right: 20, top: 0, bottom: 20 }, [{ left: -50, right: 50, top: -50, bottom: 50 }], [])).toBeNull()
   })
 })
 
