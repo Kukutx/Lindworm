@@ -130,7 +130,7 @@ export function OpsList({ tab, ops: { s, trucks }, legend = true }: { tab: OpsTa
 /** Bottom-right: docks, forklifts and trucks of the active site, or of every site in the network overview. */
 export function OpsPanel() {
   const ops = useOps()
-  const tab = useStore((s) => s.tab)
+  const { tab } = ops
   const setTab = useStore((s) => s.setTab)
   const panel = useRef<HTMLDivElement>(null)
   useRoomAbove(panel, '--ops-room')

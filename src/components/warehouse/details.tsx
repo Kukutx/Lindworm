@@ -370,6 +370,8 @@ export function TruckDetail({ truck: tr }: { truck: Truck }) {
 /* ---------------------------------------------------------------- */
 export function ForkliftDetail({ forklift: f }: { forklift: Forklift }) {
   const charger = findCharger(f.chargerId)
+  // On its charger, or on its way back to it.
+  const homeward = f.state === 'charging' || f.state === 'toCharger'
   return (
     <>
       <Header thumb="forklift" eyebrow={t('Forklift · {site}', { site: f.siteId })} title={f.id} sub={`${f.operator} · ${f.model}`} follow />
@@ -382,11 +384,11 @@ export function ForkliftDetail({ forklift: f }: { forklift: Forklift }) {
       <Row label={t('Speed')}>{forkliftSpeedKmh(f)} km/h</Row>
       <Row label={t('Charger')}>{charger ? <Link to={{ kind: 'charger', id: charger.id }}>{charger.label}</Link> : '—'}</Row>
       <Row label={t('Site')}>{SITES[f.siteId].name}</Row>
-      {/* Idle and full on its charger, a rest would end at once: nothing to offer. */}
-      {(f.resting || f.state !== 'charging' || !isCharged(f)) && (
+      {/* Full, on its charger or on its way back to it, a rest would end at once: nothing to offer. */}
+      {(f.resting || !homeward || !isCharged(f)) && (
         <Actions hint={f.resting ? t('Returns to duty by itself at 100%') : undefined}>
           <Action primary={f.resting} onClick={() => toggleRest(f.id)}>
-            {f.resting ? t('Put back on call') : f.state === 'charging' ? t('Charge to full') : t('Send to charger')}
+            {f.resting ? t('Put back on call') : homeward ? t('Charge to full') : t('Send to charger')}
           </Action>
         </Actions>
       )}

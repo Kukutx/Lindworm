@@ -33,7 +33,7 @@ describe('nextIndex', () => {
 describe('moveFocus and tabKeys', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  const items = () => ['a', 'b', 'c'].map((name) => ({ name, focus: vi.fn(), click: vi.fn() }))
+  const items = (selected = -1) => ['a', 'b', 'c'].map((name, i) => ({ name, focus: vi.fn(), click: vi.fn(), getAttribute: (attr: string) => (attr === 'aria-selected' ? String(i === selected) : null) }))
   const press = (key: string, list: ReturnType<typeof items>, extra: object = {}) => {
     const e = { key, currentTarget: { querySelectorAll: () => list }, preventDefault: vi.fn(), stopPropagation: vi.fn(), ...extra }
     return e as unknown as KeyboardEvent<HTMLElement> & { preventDefault: () => void; stopPropagation: () => void }
@@ -52,7 +52,7 @@ describe('moveFocus and tabKeys', () => {
   it('leaves other keys, and arrows with a modifier, to the page', () => {
     const list = items()
     vi.stubGlobal('document', { activeElement: list[0] })
-    for (const e of [press('Tab', list), press('ArrowDown', list, { altKey: true })]) {
+    for (const e of [press('Tab', list), press('ArrowDown', list, { altKey: true }), press('ArrowDown', list, { ctrlKey: true }), press('End', list, { metaKey: true })]) {
       expect(moveFocus(e, 'button')).toBeNull()
       expect(e.preventDefault).not.toHaveBeenCalled()
       expect(e.stopPropagation).not.toHaveBeenCalled()
@@ -68,5 +68,13 @@ describe('moveFocus and tabKeys', () => {
     expect(list[0].click).toHaveBeenCalled()
     tabKeys(press('ArrowDown', list))
     expect(list.filter((x) => x.click.mock.calls.length)).toHaveLength(1)
+  })
+
+  it('on the tab already shown, a key only moves the focus there', () => {
+    const list = items(0)
+    vi.stubGlobal('document', { activeElement: list[2] })
+    tabKeys(press('Home', list))
+    expect(list[0].focus).toHaveBeenCalled()
+    expect(list[0].click).not.toHaveBeenCalled()
   })
 })

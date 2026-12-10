@@ -63,6 +63,23 @@ describe('what the panels claim', () => {
     expect(offer()).toEqual(['Put back on call'])
     Object.assign(f, { state: 'charging', resting: false, battery: 100 })
     expect(offer()).toEqual([])
+    // On its way back to the charger it will charge there anyway: the rest keeps it there until full.
+    Object.assign(f, { state: 'toCharger', resting: false, battery: 60 })
+    expect(offer()).toEqual(['Charge to full'])
+    Object.assign(f, { state: 'toCharger', resting: false, battery: 100 })
+    expect(offer()).toEqual([])
+  })
+
+  it('a tab the deployment does not offer shows the first, which keeps the Tab stop', async () => {
+    const { config } = await import('../../app/config')
+    const { OpsPanel } = await import('./OpsPanel')
+    const { useStore, draw } = ctx
+    config.features.timeline = false
+    Object.assign(useStore.getInitialState(), { tab: 'timeline' })
+    const html = draw(OpsPanel)
+    expect(html).not.toContain('ops-tab-timeline')
+    expect(html).toMatch(/id="ops-tab-docks" role="tab" aria-selected="true"[^>]*tabindex="0"/)
+    expect(html).toContain('aria-labelledby="ops-tab-docks"')
   })
 
   it('the operations tabs are one Tab stop, and the list says which tab it is', async () => {

@@ -150,6 +150,10 @@ describe('home and network views on a phone', () => {
     const { primeWorld } = await import('../sim/simulation')
     primeWorld()
     const { siteFrame } = await import('./camera')
+    const { chargerGeo, forkliftBodyGeo, forkliftForksGeo } = await import('./models')
+    const bounds = (g: { computeBoundingBox(): void; boundingBox: import('three').Box3 | null }) => (g.computeBoundingBox(), g.boundingBox!)
+    const lift = bounds(forkliftBodyGeo()).clone().union(bounds(forkliftForksGeo()))
+    const post = bounds(chargerGeo())
     for (const [w, h] of [
       [360, 740],
       [390, 844],
@@ -164,15 +168,19 @@ describe('home and network views on a phone', () => {
         expect(f.zoom).toBeLessThanOrEqual(s.zoom + 1e-9)
         const { c, s: size } = s.bounds
         const corners = [-1, 1].flatMap((dx) => [-1, 1].map((dz) => [s.origin[0] + c[0] + (dx * size[0]) / 2, s.origin[1] + c[2] + (dz * size[2]) / 2, 0]))
-        // A forklift on its charger reaches about 1.5 m round it and stands 2.4 m tall.
-        const forklifts = chargers.flatMap((ch) => [-1.5, 1.5].flatMap((dx) => [-1.5, 1.5].map((dz) => [ch.x + dx, ch.z + dz, 2.4])))
+        // Each forklift as drawn, at the place it rests (heading 0), and each charger.
+        const forklifts = world.forklifts
+          .filter((f) => f.siteId === id)
+          .flatMap((f) => [lift.min.x, lift.max.x].flatMap((dx) => [lift.min.z, lift.max.z].map((dz) => [f.homeX + dx, f.homeZ + dz, lift.max.y])))
+          .concat(chargers.flatMap((ch) => [post.min.x, post.max.x].flatMap((dx) => [post.min.z, post.max.z].map((dz) => [ch.x + dx, ch.z + dz, post.max.y]))))
         for (const p of [...corners, ...bays.map((b) => [b.x, b.z, 0]), ...forklifts]) {
           const [sx, sy] = onScreen(f, p, w, h)
           const where = `${id} at ${w}: ${p.map((v) => v.toFixed(1))}`
-          expect(sx, where).toBeGreaterThanOrEqual(0)
-          expect(sx, where).toBeLessThanOrEqual(w)
-          expect(sy, where).toBeGreaterThanOrEqual(PHONE_TOP)
-          expect(sy, where).toBeLessThanOrEqual(h - PHONE_PEEK)
+          // Within the frame's own margin (16 px a side), so what it models is what is drawn.
+          expect(sx, where).toBeGreaterThanOrEqual(15)
+          expect(sx, where).toBeLessThanOrEqual(w - 15)
+          expect(sy, where).toBeGreaterThanOrEqual(PHONE_TOP + 15)
+          expect(sy, where).toBeLessThanOrEqual(h - PHONE_PEEK - 15)
         }
       }
     }

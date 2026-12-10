@@ -28,7 +28,7 @@ export function PhoneSheet() {
   const open = useStore((s) => s.sheet)
   const setSheet = useStore((s) => s.setSheet)
   const overview = useStore((s) => s.overview)
-  const tab = useStore((s) => s.tab)
+  const { tab } = ops
   const setTab = useStore((s) => s.setTab)
   const showDetail = has('detail')
   const showOps = has('operations')

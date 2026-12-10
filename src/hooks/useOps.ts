@@ -8,9 +8,14 @@ import type { Truck } from '../types'
 /** The order the trucks tab lists trucks in: at a bay first, not yet here last. */
 const ORDER: Record<Truck['phase'], number> = { working: 0, docking: 1, gate: 2, enroute: 3, departing: 4, scheduled: 5 }
 
-/** The docks, forklifts and trucks of the active site, or of every site in the network overview, and the panel's tabs. */
+/**
+ * The docks, forklifts and trucks of the active site, or of every site in the network overview, the
+ * panel's tabs and the one shown: the store's, or the first where it is not offered (a link from before
+ * the deployment switched the timeline off).
+ */
 export function useOps() {
   useTick()
+  const asked = useStore((s) => s.tab)
   const active = useStore((s) => s.activeSite)
   const overview = useStore((s) => s.overview)
   const sites = (overview ? SITE_ORDER : [active]).map(siteStats)
@@ -29,7 +34,8 @@ export function useOps() {
     ...(has('timeline') ? [{ key: 'timeline' as const, label: t('Timeline'), count: '' }] : []),
   ]
   const trucks = [...s.trucks].sort((a, b) => ORDER[a.phase] - ORDER[b.phase] || a.id.localeCompare(b.id))
-  return { s, tabs, trucks }
+  const tab = tabs.some((x) => x.key === asked) ? asked : tabs[0].key
+  return { s, tabs, trucks, tab }
 }
 
 export type Ops = ReturnType<typeof useOps>

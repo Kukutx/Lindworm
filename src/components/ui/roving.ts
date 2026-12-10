@@ -38,7 +38,12 @@ export function moveFocus(e: KeyboardEvent<HTMLElement>, selector: string, acros
 
 /**
  * A tab strip's keys: the arrows, Home and End move to a tab and show it, as a
- * click would. Put it on the element with role="tablist"; give the shown tab
- * `tabIndex={0}` and the others -1, so Tab passes the strip in one step.
+ * click would; on the tab already shown they only move the focus there (a click
+ * on it may mean more, such as folding a sheet). Put it on the element with
+ * role="tablist"; give the shown tab `tabIndex={0}` and the others -1, so Tab
+ * passes the strip in one step.
  */
-export const tabKeys = (e: KeyboardEvent<HTMLElement>) => moveFocus(e, '[role="tab"]', true)?.click()
+export function tabKeys(e: KeyboardEvent<HTMLElement>) {
+  const tab = moveFocus(e, '[role="tab"]', true)
+  if (tab && tab.getAttribute('aria-selected') !== 'true') tab.click()
+}

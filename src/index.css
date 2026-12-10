@@ -289,6 +289,10 @@ body {
   .fade-more[data-more] {
     mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
   }
+  /* A row the keyboard reaches is scrolled clear of the fade. */
+  .fade-more {
+    scroll-padding-bottom: 24px;
+  }
   [data-more]:has(.card-foot) .card-end {
     display: none;
   }

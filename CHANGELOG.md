@@ -22,16 +22,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The desktop timeline: bars 18 px tall with 10.5 px text (were 15 px and 9 px), the clock in 10 px and rows
   of 27 px, so four bays still show whole. A list in the operations panel with more rows than it shows fades
   its last row out while more lies below.
-- On a forklift already charging, "Send to charger" reads "Charge to full"; one idle and full on its charger
-  is offered no rest.
+- On a forklift charging, or on its way back to its charger, "Send to charger" reads "Charge to full"; one
+  already full is offered no rest there, since it would end at once.
 - The network card says "tap a site" on a touch screen, and names the region its sites are in.
 - Site names on the network map stand at each block's back corner, clear of the truck dots, with a halo, and
   the dots have a white ring, so a dark carrier colour shows on the dark theme.
 
 ### Fixed
 
-- At 360 px the sheet's five tabs fit, and below 380 px a card's head gives its picture's room to the driver
-  and plate.
+- At 360 px a site's five tabs in the sheet fit (the network's, longer, still scroll), and below 380 px a
+  card's head gives its picture's room to the driver and plate.
+- A link to the timeline on a deployment that turns the timeline off showed it anyway; it shows the docks.
 - The phone's home view of WH-02 cut the forklifts on their chargers at the right edge.
 
 ## [0.1.3] - 2026-12-10

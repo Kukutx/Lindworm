@@ -72,8 +72,12 @@ interface Framed {
 }
 
 
-/** A forklift on its charger, from the charger's point: how far it reaches on the ground, and how tall it is. */
-const ON_CHARGER = { reach: 1.8, height: 2.6 }
+/**
+ * A charger and the forklift resting on it, from the charger's point: world.ts parks the forklift 2.5 m out
+ * along +z, forks first, its body 1.12 m behind that point and its forks' tips 2.26 m ahead (models.ts). So
+ * 0.6 m to each side, from the charger's back (0.3 m) to 4.76 m out, and 2.45 m tall.
+ */
+const ON_CHARGER = { side: 0.6, back: -0.3, front: 2.5 + 2.26, height: 2.45 }
 
 /**
  * A site's home view. The desktop's is set by hand, leaving room for its side
@@ -90,8 +94,8 @@ export function siteFrame(site: Framed, bays: readonly { x: number; z: number; h
   for (const dx of [-1, 1]) for (const dz of [-1, 1]) for (const y of [0, c[1] + s[1] / 2]) points.push([site.origin[0] + c[0] + (dx * s[0]) / 2, site.origin[1] + c[2] + (dz * s[2]) / 2, y])
   const half = TRUCK.length / 2
   for (const b of bays) for (const end of [-1, 1]) points.push([b.x + end * half * Math.sin(b.heading), b.z + end * half * Math.cos(b.heading), TRUCK.height])
-  const r = ON_CHARGER.reach
-  for (const c of chargers) for (const dx of [-r, r]) for (const dz of [-r, r]) points.push([c.x + dx, c.z + dz, ON_CHARGER.height])
+  const { side, back, front, height } = ON_CHARGER
+  for (const c of chargers) for (const dx of [-side, side]) for (const dz of [back, front]) points.push([c.x + dx, c.z + dz, height])
   return fitPhone(points, az, { across: 32, up: 32 }, 0, site.zoom * frameScale(w, h))
 }
 
