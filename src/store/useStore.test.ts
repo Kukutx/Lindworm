@@ -360,6 +360,44 @@ describe('the view and the phone sheet', () => {
     indoorSpots.clear()
   })
 
+  it('on a desktop, frames a hall clear of its banner as drawn: at once as it is drawn with the hall, easing as it changes, not once the view is moved', async () => {
+    const { useStore, cam, world, deskHold, holdAt } = await setUp(1280, 800)
+    const { bannerMeasured } = await import('./useStore')
+    const { hallFrame } = await import('../scene/camera')
+    const { HALLS } = await import('../scene/interior/plan')
+    const sideDoors = world.docks.some((d) => d.siteId === 'WH-05' && d.heading !== 0)
+    // The goal for the hall framed clear of a banner that wide, with the hold the desktop adds.
+    const framed = (w: number) => {
+      const f = hallFrame(HALLS.highbay, { sideDoors, banner: { w, h: 38 } })
+      const [dx, dz] = holdAt(deskHold(), f.zoom, f.az)
+      return [f.x + dx, f.z + dz, f.zoom]
+    }
+    const goal = () => [cam.gx, cam.gz, cam.gzoom]
+    const live = () => [cam.x, cam.z, cam.zoom]
+    const near = (a: number[], b: number[]) => a.forEach((v, i) => expect(v).toBeCloseTo(b[i], 9))
+    expect(framed(620)).not.toEqual(framed(391))
+    useStore.getState().enterSite('WH-05')
+    await vi.advanceTimersByTimeAsync(300)
+    // Drawn with the hall: framed for it at once, before anything of the hall is seen.
+    bannerMeasured('WH-05', 620, 38, true)
+    near(goal(), framed(620))
+    near(live(), goal())
+    // Another size (another language): framed again, the view easing there.
+    bannerMeasured('WH-05', 391, 38)
+    near(goal(), framed(391))
+    expect(live()[2]).not.toBeCloseTo(goal()[2], 6)
+    // Another site's banner frames nothing; nor does one once the reader has moved the view.
+    bannerMeasured('WH-01', 620, 38)
+    near(goal(), framed(391))
+    cam.gx += 3
+    const moved = goal()
+    bannerMeasured('WH-05', 620, 38)
+    expect(goal()).toEqual(moved)
+    // The view framed whole again (the home key) is framed for the banner as last measured.
+    useStore.getState().goHome()
+    near(goal(), framed(620))
+  })
+
   it('a hall framed again for the desktop layout holds no lift, so its bounds are not shifted by one', async () => {
     const { useStore, cam, deskHold, world, indoorSpots } = await setUp(390, 844)
     useStore.getState().enterSite('WH-01')

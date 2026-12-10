@@ -304,6 +304,45 @@ interface View {
   hold: Hold
 }
 
+/** The banner that leads out of a hall, as last drawn on a desktop (px of the layout): the hall is framed clear of it. */
+let banner: { id: SiteId; w: number; h: number } | null = null
+
+/** A hall's view as last framed whole, to tell whether it has been moved since. */
+let hallFitted: { x: number; z: number; zoom: number; az: number } | null = null
+
+/** A site's hall, framed whole clear of the panels drawn over it: its banner as last measured, else as wide as it is taken to be. */
+function frameHall(id: SiteId) {
+  return hallFrame(HALLS[SITES[id].style], {
+    sideDoors: world.docks.some((d) => d.siteId === id && d.heading !== 0),
+    banner: banner?.id === id ? banner : undefined,
+  })
+}
+
+/** Takes the hall's view as framed now as the one framed whole. */
+const fitHall = () => {
+  hallFitted = { x: cam.gx, z: cam.gz, zoom: cam.gzoom, az: cam.gaz }
+}
+
+/**
+ * On a desktop inside a hall, the banner that leads back out as drawn (its width with the site's name in the
+ * language shown, and its height, in px of the layout). The hall is framed clear of it: framed again when it
+ * changes (another language, the fonts coming in), unless the view has been moved since it was framed; at once
+ * where the banner has just been drawn with the hall (`fresh`), before anything of it is seen.
+ */
+export function bannerMeasured(id: SiteId, w: number, h: number, fresh = false) {
+  const { inside, selection } = useStore.getState()
+  if (inside !== id || inPhoneLayout() || !(w > 0 && h > 0)) return
+  if (banner?.id === id && Math.abs(banner.w - w) < 0.5 && Math.abs(banner.h - h) < 0.5) return
+  banner = { id, w, h }
+  const unmoved = !!hallFitted && [cam.gx - hallFitted.x, cam.gz - hallFitted.z, cam.gzoom - hallFitted.zoom, cam.gaz - hallFitted.az].every((d) => Math.abs(d) < 1e-6)
+  if (!unmoved || selection || cam.follow || blank()) return
+  const f = frameHall(id)
+  if (cam.bounds) cam.bounds.zoomMin = Math.min(cam.bounds.zoomMin, f.zoom * 0.6)
+  frameAt(f.x, f.z, f.zoom, f.az)
+  if (fresh) Object.assign(cam, { x: cam.gx, z: cam.gz, zoom: cam.gzoom, az: cam.gaz })
+  fitHall()
+}
+
 /** Where the yard camera was when a building was entered, to return to on the way out. */
 let outdoors: View | null = null
 
@@ -320,6 +359,7 @@ function homeOf(id: SiteId): View {
 /** Puts the camera back out in the yard; `bare` when nothing stays picked, so a phone's sheet collapses on the way out. */
 function leaveHall(bare = false) {
   cam.bounds = null
+  hallFitted = null
   followOnly(null)
   unplaced = null
   // Stepped in while the window had no size: the way out is the site's home, once there is a size for it.
@@ -450,8 +490,9 @@ export const useStore = create<UIState>((set, get) => ({
     // Inside, the hall as it was stepped into, the pick kept.
     followOnly(null)
     set({ follow: false })
-    const f = hallFrame(HALLS[SITES[inside].style])
+    const f = frameHall(inside)
     frameAt(f.x, f.z, f.zoom, f.az)
+    fitHall()
   },
 
   setTab: (tab) => set({ tab }),
@@ -499,10 +540,9 @@ export const useStore = create<UIState>((set, get) => ({
       // The way back: the yard as it was if it was this site's, else this site's home, outside the door it is left
       // by; from another site's hall, this site's home too, once the window has a size to frame it for.
       outdoors = !stale && !inside && activeSite === id && !overview ? { x: cam.gx, z: cam.gz, zoom: cam.gzoom, az: cam.gaz, hold: cam.hold } : none ? null : homeOf(id)
-      const spec = HALLS[SITES[id].style]
-      const f = hallFrame(spec)
+      const f = frameHall(id)
       const b = hallBounds(
-        spec,
+        HALLS[SITES[id].style],
         world.docks.some((d) => d.siteId === id && d.heading !== 0),
       )
       followOnly(null)
@@ -514,6 +554,7 @@ export const useStore = create<UIState>((set, get) => ({
       const [dx, dz] = holdAt(cam.hold)
       cam.gx = cam.x = f.x + dx
       cam.gz = cam.z = f.z + dz
+      fitHall()
       set({ inside: id, activeSite: id, overview: false, selection: null, hover: null, follow: false, veil: false })
     }
     if (now) {
@@ -575,7 +616,7 @@ export const useStore = create<UIState>((set, get) => ({
     waiting = false
     askedZoom = undefined
     // A hall framed smaller for a smaller window may be zoomed out as far again.
-    if (inside && cam.bounds) cam.bounds.zoomMin = Math.min(cam.bounds.zoomMin, hallFrame(HALLS[SITES[inside].style]).zoom * 0.6)
+    if (inside && cam.bounds) cam.bounds.zoomMin = Math.min(cam.bounds.zoomMin, frameHall(inside).zoom * 0.6)
     const spot = !selection ? undefined : inside ? indoorSpots.get(spotKey(selection)) : poseOf(selection, pose) ? { x: pose.x, z: pose.z } : undefined
     if (cam.follow) {
       settle()
@@ -586,8 +627,9 @@ export const useStore = create<UIState>((set, get) => ({
     else if (spot) frameAt((inside ? INDOOR.x : 0) + spot.x, (inside ? INDOOR.z : 0) + spot.z, zoom)
     else if (!whole) settle()
     else if (inside) {
-      const f = hallFrame(HALLS[SITES[inside].style])
+      const f = frameHall(inside)
       frameAt(f.x, f.z, f.zoom, f.az)
+      fitHall()
     } else flyHome(activeSite)
     if (whole) Object.assign(cam, { x: cam.gx, z: cam.gz, zoom: cam.gzoom, az: cam.gaz })
   },

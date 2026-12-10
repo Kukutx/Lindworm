@@ -1,11 +1,12 @@
 import { motion } from 'framer-motion'
 import { ArrowLeft } from 'lucide-react'
+import { useLayoutEffect, useRef } from 'react'
 import { has } from '../../app/config'
 import { PHONE_PEEK, phoneSheetCss } from '../../app/layout'
 import { SITES } from '../../data/sites'
 import { usePhone } from '../../hooks/usePhone'
 import { t } from '../../i18n'
-import { useLang, useStore } from '../../store/useStore'
+import { bannerMeasured, useLang, useStore } from '../../store/useStore'
 import { textOn } from './contrast'
 import { cx } from './cx'
 
@@ -21,10 +22,25 @@ export function InsideBanner() {
   const exit = useStore((s) => s.exitSite)
   const sheet = useStore((s) => s.sheet)
   const phone = usePhone()
+  const box = useRef<HTMLDivElement>(null)
+  // On a desktop the hall is framed clear of the banner as drawn (its width, in px of the layout, as the panels are
+  // laid out): measured as it is first drawn, with the hall, and again as it changes (another language, the fonts
+  // coming in).
+  useLayoutEffect(() => {
+    const el = box.current
+    if (!inside || phone || !el) return
+    const measure = (fresh = false) => bannerMeasured(inside, el.offsetWidth, el.offsetHeight, fresh)
+    measure(true)
+    if (typeof ResizeObserver === 'undefined') return
+    const watch = new ResizeObserver(() => measure())
+    watch.observe(el)
+    return () => watch.disconnect()
+  }, [inside, phone])
   if (!inside) return null
   const site = SITES[inside]
   return (
     <motion.div
+      ref={box}
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}

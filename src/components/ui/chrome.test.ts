@@ -354,3 +354,16 @@ describe('the desktop camera controls', () => {
     }
   })
 })
+
+describe('the banner inside a hall', () => {
+  it('is measured on a desktop as it is drawn with the hall, and again as it changes, so the hall is framed clear of it', () => {
+    // A text check: the tests have no DOM to lay the banner out in (the store's side: useStore.test.ts).
+    const source = fs.readFileSync(new URL('./InsideBanner.tsx', import.meta.url), 'utf8')
+    const effect = source.slice(source.indexOf('useLayoutEffect('), source.indexOf('}, [inside, phone])'))
+    expect(effect).toContain('if (!inside || phone || !el) return')
+    expect(effect).toContain('bannerMeasured(inside, el.offsetWidth, el.offsetHeight, fresh)')
+    expect(effect).toContain('measure(true)')
+    expect(effect).toMatch(/new ResizeObserver\(\(\) => measure\(\)\)[\s\S]*watch\.observe\(el\)/)
+    expect(source).toMatch(/<motion\.div\s+ref=\{box\}/)
+  })
+})
