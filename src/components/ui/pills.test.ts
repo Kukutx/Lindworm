@@ -18,4 +18,14 @@ describe('pills over the scene', () => {
     // On the pill, not on its tail, which hangs below it.
     expect(rule('.world-pill')).not.toContain('overflow')
   })
+
+  it("in a hall, give way with the product's name and keep its units and state whole", () => {
+    // "Spring Water 24-pack" kept whole cut "1,200 units · Low Stock" at 390 px, and a long name left it no room.
+    expect(rule('.world-pill--name b')).toContain('flex-shrink: 1;')
+    expect(rule('.world-pill--name b')).toContain('min-width: 0;')
+    expect(rule('.world-pill--name > span')).toContain('flex-shrink: 0;')
+    // After the rules it overrides, which have the same weight.
+    expect(css.indexOf('\n.world-pill--name b {')).toBeGreaterThan(css.indexOf('\n.world-pill b {'))
+    expect(css.indexOf('\n.world-pill--name > span {')).toBeGreaterThan(css.indexOf('\n.world-pill > span {'))
+  })
 })

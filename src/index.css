@@ -393,7 +393,7 @@ body {
   max-width: 60vw;
 }
 .world-pill b {
-  /* Whole beside the name; cut only if it alone is wider than the pill (a deployment's long product name inside). */
+  /* A code, whole beside the name; cut only if it alone is wider than the pill. */
   flex-shrink: 0;
   max-width: 100%;
   overflow: hidden;
@@ -407,6 +407,16 @@ body {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* A pill that leads with a name (a product's in a hall) rather than a code: the name gives way, what follows it
+   (its units and state) stays whole, cut only if it alone is wider than the pill. */
+.world-pill--name b {
+  flex-shrink: 1;
+  min-width: 0;
+}
+.world-pill--name > span {
+  flex-shrink: 0;
+  max-width: 100%;
 }
 .world-pill::after {
   content: '';

@@ -33,6 +33,8 @@ interface Label {
   z: number
   title: string
   sub: string
+  /** The title is a name, perhaps long (a product's), not a short code: it gives way in the pill, the rest stays whole. */
+  named?: boolean
   /** What it names, when that can be picked: its pill gives way to the pick's own. */
   key?: string
 }
@@ -188,7 +190,7 @@ function Stock({ plan, setLabel }: { plan: InteriorPlan; setLabel: SetLabel }) {
     if (!slot || !item) return null
     const row = plan.rows[slot.row]
     const height = RACK.first + plan.spec.levels * RACK.level
-    return { x: row.x, y: height + 0.5, z: slot.z, title: productName(item.product as ProductKey), sub: `${t('{n} units', { n: fmtInt(item.units) })} · ${t(item.status)}` }
+    return { x: row.x, y: height + 0.5, z: slot.z, title: productName(item.product as ProductKey), sub: `${t('{n} units', { n: fmtInt(item.units) })} · ${t(item.status)}`, named: true }
   }
 
   return (
@@ -523,7 +525,7 @@ function HoverPill({ label }: { label: Label }) {
   return (
     <group position={[label.x, label.y, label.z]}>
       <SceneHtml zIndexRange={[40, 0]} style={{ pointerEvents: 'none' }}>
-        <div className="world-pill">
+        <div className={label.named ? 'world-pill world-pill--name' : 'world-pill'}>
           <b>{label.title}</b>
           <span>{label.sub}</span>
         </div>
