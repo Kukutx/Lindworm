@@ -31,24 +31,26 @@ describe('effects that scroll', () => {
 
 describe("a timeline's bars", () => {
   it('run from start to end, and one the chart cuts runs off its edge at least 16 px wide, short of the bar beside it', async () => {
-    const { barPlace, BAR_LEAST, CUT_LEAST } = await import('./timeline')
-    // The bay's name ends 4 px before the chart: a cut bar's middle is then 12 px from it, the radius WCAG 2.5.8 asks.
+    const { barPlace, BAR_LEAST, CUT_GAP, CUT_LEAST } = await import('./timeline')
+    // The bay's name ends 4 px before the chart: a cut bar's middle is then 12 px from it, the radius WCAG 2.5.8 asks,
+    // and as far from the next bar, which it stops short of by a gap as wide as the name's.
     expect(CUT_LEAST / 2 + 4).toBeGreaterThanOrEqual(12)
+    expect(CUT_LEAST / 2 + CUT_GAP).toBeGreaterThanOrEqual(12)
     expect(BAR_LEAST).toBe(3)
     const visit = (from: number, to: number) => ({ from, to })
     // Inside the 100 minutes from 0: as long as it is, at least 3 px.
     expect(barPlace(visit(10, 30), [], 0, 100)).toEqual({ style: { left: '10%', width: '20%', minWidth: 3 }, cut: null })
     // Its last minute in view: drawn from the left edge, square there.
     expect(barPlace(visit(-20, 1), [], 0, 100)).toEqual({ style: { left: '0%', width: '1%', minWidth: '16px' }, cut: 'left' })
-    // The next visit on its bay 3 minutes in, another later: no further than 2 px short of the nearer, and never
+    // The next visit on its bay 3 minutes in, another later: no further than 4 px short of the nearer, and never
     // narrower than any bar.
     const left = visit(-20, 1)
-    expect(barPlace(left, [left, visit(3, 20), visit(30, 50)], 0, 100).style.minWidth).toBe('clamp(3px, calc(3% - 2px), 16px)')
-    expect(barPlace(left, [visit(30, 50), visit(3, 20), left], 0, 100).style.minWidth).toBe('clamp(3px, calc(3% - 2px), 16px)')
+    expect(barPlace(left, [left, visit(3, 20), visit(30, 50)], 0, 100).style.minWidth).toBe('clamp(3px, calc(3% - 4px), 16px)')
+    expect(barPlace(left, [visit(30, 50), visit(3, 20), left], 0, 100).style.minWidth).toBe('clamp(3px, calc(3% - 4px), 16px)')
     // Its first minute in view at the right edge: drawn back from that edge, short of the bar that ends last before it.
     const right = visit(99, 120)
-    expect(barPlace(right, [visit(40, 60), visit(70, 96), right], 0, 100)).toEqual({ style: { right: 0, width: '1%', minWidth: 'clamp(3px, calc(4% - 2px), 16px)' }, cut: 'right' })
-    expect(barPlace(right, [right, visit(70, 96), visit(40, 60)], 0, 100).style.minWidth).toBe('clamp(3px, calc(4% - 2px), 16px)')
+    expect(barPlace(right, [visit(40, 60), visit(70, 96), right], 0, 100)).toEqual({ style: { right: 0, width: '1%', minWidth: 'clamp(3px, calc(4% - 4px), 16px)' }, cut: 'right' })
+    expect(barPlace(right, [right, visit(70, 96), visit(40, 60)], 0, 100).style.minWidth).toBe('clamp(3px, calc(4% - 4px), 16px)')
     // Across the whole chart, or within it: no edge cuts it.
     expect(barPlace(visit(-5, 105), [], 0, 100).cut).toBeNull()
     expect(barPlace(visit(0, 100), [], 0, 100).cut).toBeNull()
