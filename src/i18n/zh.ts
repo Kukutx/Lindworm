@@ -58,6 +58,7 @@ export const zh: Record<string, string> = {
   // 快捷键
   'Keyboard shortcuts': '键盘快捷键',
   'Keyboard shortcuts (?)': '键盘快捷键（?）',
+  'More tools': '更多工具',
   Pan: '平移',
   Zoom: '缩放',
   'Turn the scene': '旋转场景',

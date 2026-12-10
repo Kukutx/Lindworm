@@ -1,7 +1,8 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { Ellipsis, Moon, Play, Square, Sun } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { config, has } from '../../app/config'
+import { usePopover } from '../../hooks/usePopover'
 import { languages, t } from '../../i18n'
 import { useLang, useStore } from '../../store/useStore'
 import { cx } from './cx'
@@ -20,56 +21,18 @@ function Line({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /**
- * The phone's "More" menu: what the desktop top bar shows and a phone's has no
- * room for. Who is signed in, the clock and its speed, theme, language, and the
- * tour, which the phone's camera controls leave out.
+ * The "More" menu: what a wide desktop top bar shows and a phone's, or a
+ * narrow window's, has no room for. Who is signed in, the clock and its speed,
+ * theme, language, and the tour, which the phone's camera controls leave out.
+ * `desk`: in a narrow desktop window's top bar, sized as its other buttons.
  */
-/** `desk`: in a narrow desktop window's top bar, sized as its other buttons. */
 export function MoreMenu({ desk = false }: { desk?: boolean }) {
   useLang()
-  const [open, setOpen] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
-  const trigger = useRef<HTMLButtonElement>(null)
-  const panel = useRef<HTMLDivElement>(null)
-
-  // Closed from inside, the focus goes back to its button rather than to the page.
-  const close = () => {
-    const back = !!ref.current?.contains(document.activeElement)
-    setOpen(false)
-    if (back) trigger.current?.focus()
-  }
-
-  useEffect(() => {
-    if (!open) return
-    // Open, Tab goes through the menu first; Esc puts the focus back on its button.
-    panel.current?.focus()
-    const outside = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false)
-    }
-    // Esc closes the menu first, rather than also clearing the selection behind it.
-    const key = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
-      e.stopPropagation()
-      close()
-    }
-    window.addEventListener('pointerdown', outside)
-    window.addEventListener('keydown', key, true)
-    return () => {
-      window.removeEventListener('pointerdown', outside)
-      window.removeEventListener('keydown', key, true)
-    }
-  }, [open])
+  const { open, setOpen, close, root, trigger, panel, onBlur } = usePopover()
 
   return (
     // The menu is placed against the top bar, not this button.
-    <div
-      ref={ref}
-      className="shrink-0"
-      // Tabbing on past its last item closes it, as Esc would; it is not left open behind the focus.
-      onBlur={(e) => {
-        if (open && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false)
-      }}
-    >
+    <div ref={root} className="shrink-0" onBlur={onBlur}>
       <button
         ref={trigger}
         className={cx('grid place-items-center text-ink-2 hover:bg-tile', desk ? 'h-8 w-8 rounded-lg' : 'h-[44px] w-[44px] rounded-[12px]', open && 'bg-tile')}
