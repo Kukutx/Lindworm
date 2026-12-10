@@ -245,6 +245,25 @@ describe('the phone sheet', () => {
     expect(section.filter((c) => c.endsWith('max-w-[640px]'))).toHaveLength(1)
   })
 
+  it("lines up the top bar's row and the KPI strip with it on a wide screen, so the layout is not a phone's stretched", async () => {
+    const { draw, show } = await fresh(true)
+    const { PhoneSheet } = await import('./PhoneSheet')
+    const { TopBar } = await import('./TopBar')
+    const { KpiCards } = await import('./KpiCards')
+    show({ tab: 'docks', selection: null })
+    const classes = (html: string, tag: RegExp) => html.match(tag)![1].split(' ')
+    const [, from, width] = draw(PhoneSheet).match(/<section class="sheet [^"]*@min-\[(\d+)px\]:max-w-\[(\d+)px\]/)!.map(Number)
+    // The bar spans the screen; its row is the sheet's width from where the sheet is, centred, and its menus span the row.
+    const header = classes(draw(TopBar), /<header class="([^"]*)"/)
+    const row = classes(draw(TopBar), /<header[^>]*><div class="([^"]*)"/)
+    expect(header).toContain('inset-x-0')
+    expect(header.some((c) => /^(px|flex|gap)/.test(c))).toBe(false)
+    expect(row).toEqual(expect.arrayContaining(['relative', 'mx-auto', 'flex', 'px-[6px]', `@min-[${from}px]:max-w-[${width}px]`]))
+    // The strip keeps the 8 px it has from a phone's edges inside that width.
+    const strip = classes(draw(KpiCards), /<div data-kpi="true" class="([^"]*)"/)
+    expect(strip).toEqual(expect.arrayContaining(['phone:inset-x-[8px]', `phone:@min-[${from}px]:mx-auto`, `phone:@min-[${from}px]:max-w-[${width - 16}px]`]))
+  })
+
   it('has a handle a finger can take: 36 px, and 8 more above the sheet', async () => {
     const { draw } = await fresh(true)
     const { PhoneSheet } = await import('./PhoneSheet')
