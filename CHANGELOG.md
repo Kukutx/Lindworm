@@ -95,7 +95,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   cards as wide as they are drawn, long customer names included.
 - An embed collapsed to 0 × 0 and shown again draws its scene again instead of staying blank; one opened while
   hidden (display:none or a 0 × 0 frame) shows the site, network, hall or pick its link asks for once it is shown,
-  and "Back to the yard" from a hall opened that way shows the yard.
+  and "Back to the yard" from a hall opened that way shows the yard. An embed hidden and shown again keeps the
+  view the reader had set, and a pick asked for while hidden opens as close as one made in view.
 - In the desktop network view the site cards keep clear of the network map, open or closed, and move as the map
   opens or closes.
 - On a phone, a keyboard that resizes the page (an Android app's web view) no longer moves the view the reader had
