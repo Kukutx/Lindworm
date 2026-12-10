@@ -18,7 +18,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   44 px.
 - On a touch screen that gets the desktop layout (a tablet on its side), the camera controls, the top bar's
   buttons, search, the site picker, the operations tabs and rows, the notifications and the hall banner are 44 px;
-  the clock's speed, the theme and the language move into the More menu there.
+  the clock's speed, the theme and the language move into the More menu there. A card's head buttons, its actions
+  and links, Step inside, the network map button and the operations tabs keep their size and take taps in a 44 px
+  box around them, so a card's head keeps its room; the network card's site rows are 44 px tall.
+- `getState().sites[].docksInUse`, and `docksInUse` on each site of MCP `get_yard_overview`: the bays with a truck
+  docked or reversing in, the count the interface shows as "Truck bays … in use". `docksBusy` is unchanged; it also
+  counts bays booked for a truck still on its way.
 
 ### Changed
 
@@ -43,8 +48,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   cards, the tracker, the camera controls and the operations panel; on a phone it is fitted above the open sheet.
 - "More tools" shows each tool's key at the right of its line, and the keyboard shortcut list names Q, E and H
   as the buttons do. The More menu labels the simulation speed; on a phone on its side the clock stands beside who
-  is signed in, so the menu fits. The phone sheet is at most 640 px wide, centred.
-- A list or card with more below shows a soft shadow at its foot instead of fading its last row out.
+  is signed in, so the menu fits. The phone sheet takes the full width until a 640 px sheet leaves 48 px of map
+  either side (from 736 px); wider, it is 640 px, centred.
+- A list or card with more below shows a short, soft shadow at its foot (8 px, fading out) instead of fading its
+  last row out; there is none where less than a row shows above it, as on a phone on its side.
 - Esc in the search box first clears it, then leaves. Search results mark their kind with an icon and name the
   site at the right of every row.
 - Site names and cards on the map are no longer Tab stops; the site menu and keys 1–5 reach every site, and
@@ -84,6 +91,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   of being cut, and the KPI says "On time" where "On-time delivery" would take two lines.
 - MCP `list_trucks` with status `docked` lists trucks reversing into their bay too, as `trucksDocked` counts them.
 - The example configuration translated "Trucks on site"; it translates "Docked trucks".
+- The network view keeps the site cards clear of the KPI cards on windows narrower than 1120 px, and allows for
+  cards as wide as they are drawn, long customer names included.
+- An embed collapsed to 0 × 0 and shown again draws its scene again instead of staying blank.
+- On a phone, a keyboard that resizes the page (an Android app's web view) no longer moves the view the reader had
+  set when the search field is focused.
+- Following a truck inside a building ends when it drives out of its door.
+- Stepping from one building straight into another (host API, MCP), "Back to the yard" goes to the second site.
 
 
 ## [0.1.4] - 2026-12-10

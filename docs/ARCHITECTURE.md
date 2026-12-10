@@ -318,8 +318,8 @@ outside React: UI code nudges the goal values (`flyTo`, `zoomBy`, `rotateBy`, `p
   height), and the controls too below about 500 px (`CONTROLS_BELOW`, `useMakeWay()`); the strip then runs
   from the top bar. Where a column of camera controls does not fit, they stand in a row above the sheet, or
   make way. The sheet follows the finger while it is dragged (past an 8 px slop, vertical moves only) and is
-  at most 640 px wide, centred. A touch screen that gets the desktop layout (a tablet on its side) gets
-  44 px targets through the `touch:` variant, and the clock's speed, the theme and the language move into
+  as wide as the screen until 640 px leaves 48 px of map either side (from 736 px), then 640 px, centred. A touch screen that gets the desktop layout (a tablet on its side) gets
+  44 px targets through the `touch:` variant; controls that would crowd a card if drawn at 44 px (a card's head buttons, its actions and links, the map button, the operations tabs) keep their mouse size and take taps in an invisible 44 px box (`hit-area`, `src/index.css`), and the clock's speed, the theme and the language move into
   the More menu there.
 - **Configuration and features.** `src/app/config.ts` settles the settings once at start-up from four
   layers: defaults, build-time variables, the deployment's `waretrack.config.json` (or
@@ -510,7 +510,7 @@ operation tools are the same `OPERATION_TOOLS` the view offers. `npm run build:m
 Tests are Vitest suites in a Node environment (`vitest.config.ts`, which includes `src/**/*.test.ts`,
 `server/**/*.test.ts` and `sdk/**/*.test.ts`); the logic under test has no DOM in it, and the few tests that
 need a `window` stub one. The simulation modules are singletons, so tests that need a clean world reset the
-module registry and import them afresh. There are 41 test files with 313 tests:
+module registry and import them afresh. There are 48 test files with 384 tests:
 
 | File | Covers |
 | --- | --- |
@@ -557,7 +557,7 @@ module registry and import them afresh. There are 41 test files with 313 tests:
 | `src/components/warehouse/details.test.ts` | The cards' wording: what each count counts, a forklift at its charger, the charge buttons' hints, the Follow icon, wrapping sublines, the pinned head |
 | `src/sim/wording.test.ts` | The counting vocabulary: docked, inbound, in use, pallets moved, speeds, weights and distances, the low-stock line for plural names |
 | `src/sim/view.test.ts` | Site roll-ups: a forklift on its way back to charge is not working |
-| `src/hooks/markRunsOn.test.ts` | A card marked while rows run on below its pinned actions, and let go when it goes |
+| `src/hooks/markRunsOn.test.ts` | A card marked while rows run on below its pinned actions, not while less than a row (`SHADE_ROOM`) shows under its head, and let go when it goes |
 | `src/scene/camera.test.ts` | Centring where the panels leave room, the view held inside a hall (the room left of the panel on a desktop, above the sheet on a phone), which site is in view, the phone's home and network views; turning about the framed point, the entry view in the same share of the room, the network view fitted clear of the panels with cards and pills as wide as the page draws them (the KPI column, long names), the least move that clears them, the side doors' apron, no shift without a right-hand card, a goal that is not a number not taken |
 | `src/scene/SceneHtml.test.ts` | HTML in the scene drawn only through `SceneHtml`, once the canvas has connected its events |
 | `src/scene/declutter.test.ts` | Labels that would cover each other lifted clear, the lowest kept on its anchor |
