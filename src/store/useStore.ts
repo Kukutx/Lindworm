@@ -145,7 +145,7 @@ function flyFramed(x: number, z: number, zoom?: number, az?: number) {
 }
 
 /**
- * A pick made inside on a phone before the hall knew where it stands (a link opened
+ * A pick made inside before the hall knew where it stands (a link opened
  * there, or a reload): framed by `framePlaced()` once the hall puts it on the floor,
  * which it does in its first frames. One still unplaced after that (a truck still on
  * the road) is let go, so the view does not jump to it when it turns up much later.
@@ -247,15 +247,20 @@ export const useStore = create<UIState>((set, get) => ({
       // Something in this building is looked at from where we stand; anything else means stepping out.
       if (site === inside) {
         set({ selection: ref, follow: false })
-        // On a phone the pick is brought into view above the sheet that opens on it, as soon as the
-        // hall knows where it stands. On a desktop it is looked at from where we stand.
-        if (fly && onPhone()) {
+        // The pick is brought into view as soon as the hall knows where it stands, as in the yard:
+        // clear of the panels, or on a phone above the sheet that opens on it.
+        if (fly) {
           const spot = indoorSpots.get(spotKey(ref))
-          if (spot) {
+          if (!spot) unplaced = { key: spotKey(ref), frames: 0 }
+          else if (onPhone()) {
             lift = sheetLift()
             const [dx, dz] = liftAt(lift)
             flyTo(INDOOR.x + spot.x + dx, INDOOR.z + spot.z + dz)
-          } else unplaced = { key: spotKey(ref), frames: 0 }
+          } else {
+            const [dx, dz] = panelShift(undefined, true)
+            flyTo(INDOOR.x + spot.x + dx, INDOOR.z + spot.z + dz)
+            lift = 0
+          }
         }
         return
       }

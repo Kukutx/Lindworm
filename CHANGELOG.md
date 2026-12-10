@@ -18,8 +18,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   as its tab's panel.
 - A bay, a truck at its door, a forklift or a charger picked inside a hall gets the yard's corner brackets and
   name pill, which follow it as it moves. A forklift out of sight among the racks shows through them as a
-  faint box, and "Centre on this" goes to the pick, not the middle of the hall. On a phone the pick is
-  brought into view above the sheet, also when a link opens on it.
+  faint box, and "Centre on this" goes to the pick, not the middle of the hall. A pick from a list, the
+  scene or a link is brought into view as in the yard: clear of the panels, on a phone above the sheet.
 
 ### Changed
 
@@ -34,6 +34,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Labels drawn in the scene (site cards, name pills) could lie over the panels, menus and zoom buttons
+  beside them; they now stay under them.
 - At 360 px a site's five tabs in the sheet fit (the network's, longer, still scroll), and below 380 px a
   card's head gives its picture's room to the driver and plate.
 - A link to the timeline on a deployment that turns the timeline off showed it anyway; it shows the docks.

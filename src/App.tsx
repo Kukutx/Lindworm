@@ -210,7 +210,8 @@ export default function App() {
     <MotionConfig reducedMotion="user">
     {/* Clipped, not hidden: focus on something out of view, such as the collapsed sheet's rows, cannot scroll the whole app. */}
     <div className="relative h-full w-full overflow-clip bg-app">
-      <div className="absolute inset-0 transition-opacity duration-700" style={{ opacity: ready ? 1 : 0 }}>
+      {/* Its own layer: the scene's labels and pills stay under the panels and menus, whatever their z-index. */}
+      <div className="isolate absolute inset-0 transition-opacity duration-700" style={{ opacity: ready ? 1 : 0 }}>
         <SceneGuard>
           <WarehouseScene />
         </SceneGuard>

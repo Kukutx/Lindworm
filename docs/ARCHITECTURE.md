@@ -270,6 +270,8 @@ outside React: UI code nudges the goal values (`flyTo`, `zoomBy`, `rotateBy`, `p
   theme is a second set of values under `:root[data-theme='dark']`; `App.tsx` sets the attribute from the
   store. The scene follows through `src/scene/theme.ts`: the models keep their colours and only the lighting
   changes.
+- **Layers.** The scene's element in `App.tsx` is `isolate`d, so the labels drei's `Html` draws in it
+  (site cards, name pills, whatever their z-index) stay under every panel and menu of the interface.
 - **Scaling.** The interface is laid out for a 1440 px wide window. A wider window scales it up, to 1.5 at
   most and only as far as its height leaves the panels room (`desktopRoom()`); a narrower one never scales it down (`src/hooks/useUiScale.ts`): below about 1360 px the panels restack
   through container queries instead. The operations panel and the shipment tracker publish the room they
@@ -369,8 +371,9 @@ warehouse is far larger than the vehicles in it, and the interior shows that: ha
   spot. A forklift, which
   works among the racks, also shows through them as a faint box: a shell drawn only where something stands
   in front of it (depth test reversed), which marks the stencil, and its outline drawn only there, so a
-  forklift in plain view shows neither. On a phone a pick made before the hall has placed it (a link, a
-  reload) is framed by `framePlaced()` once it has a spot, or let go after 30 frames.
+  forklift in plain view shows neither. A pick is brought into view at its spot, as in the yard (clear of
+  the panels, on a phone above the sheet); one made before the hall has placed it (a link, a reload) is
+  framed by `framePlaced()` once it has a spot, or let go after 30 frames.
 - **What is illustrative.** The yard simulation does not model the hall. Which truck a forklift serves, and
   whether it is charging, come from `world`; the trips it makes between that truck's door and a rack aisle
   are generated in `IndoorForklift` and do not correspond to reported pallet movements.
@@ -491,7 +494,7 @@ module registry and import them afresh. There are 41 test files with 313 tests:
 | `server/static.test.ts` | Static-file resolution: real files, the app-shell fallback, and that no path escapes the served folder. Response headers: `nosniff`, the referrer policy, and `frame-ancestors`, including a bad list failing closed |
 | `src/scene/quality.test.ts` | The rendering tiers and the governor: the pixel-ratio cap per tier, the latest visibility change; it leaves a smooth view alone, steps down within seconds when frames are slow, ignores pauses and its own hitches, climbs back one tier at a time, respects its ceiling, and backs off after a step up that does not hold |
 | `src/scene/capability.test.ts` | Detecting WebGL2 without throwing |
-| `src/store/useStore.test.ts` | "Try again" leaves the building the scene failed in; the view and the phone sheet: lifting what is in view above the open sheet and back, across layout flips, in and out of a hall; centring on a pick inside; a pick placed late framed once, or let go; notices that pass and that stay |
+| `src/store/useStore.test.ts` | "Try again" leaves the building the scene failed in; the view and the phone sheet: lifting what is in view above the open sheet and back, across layout flips, in and out of a hall; picks and centring inside, on a phone and a desktop; a pick placed late framed once, or let go; notices that pass and that stay |
 | `src/app/startup.test.ts` | A start-up that fails still shows the view |
 | `src/app/motion.test.ts` | Lights and pins hold still when the system asks for less motion |
 | `server/http.test.ts` | The reference server over HTTP: commands from programs and its own pages, cross-site refusals, the byte cap, an unreadable file answered without a crash, the SDK's cross-origin header on the resolved path, the bind address and `CORS_ORIGIN` |

@@ -239,24 +239,33 @@ describe('the view and the phone sheet', () => {
     near(at(), { x: INDOOR.x + 10, z: INDOOR.z - 4 })
   })
 
-  it('inside a hall on a desktop, centring goes to the pick where the hall says it stands, else to the hall', async () => {
-    const { useStore, INDOOR, world, indoorSpots, panelShift, at, near } = await setUp(1440, 900)
+  it('inside a hall on a desktop, a pick and centring go to the pick where the hall says it stands, else to the hall', async () => {
+    const { useStore, INDOOR, cam, world, indoorSpots, panelShift, at, near } = await setUp(1440, 900)
+    const { framePlaced } = await import('./useStore')
     useStore.getState().enterSite('WH-01')
     await vi.advanceTimersByTimeAsync(300)
-    const hall = at()
     const [forklift, other] = world.forklifts.filter((f) => f.siteId === 'WH-01')
     indoorSpots.set(`forklift:${forklift.id}`, { x: 10, z: -4 })
-    // Picked, it is looked at from where we stand.
+    // Picked, it is brought into view clear of the panel, as in the yard.
     useStore.getState().select({ kind: 'forklift', id: forklift.id })
-    near(at(), hall)
     const [dx, dz] = panelShift(undefined, true)
+    near(at(), { x: INDOOR.x + 10 + dx, z: INDOOR.z - 4 + dz })
+    // Moved away by the reader, centring brings it back.
+    cam.gx += 5
     useStore.getState().focusSelection()
     near(at(), { x: INDOOR.x + 10 + dx, z: INDOOR.z - 4 + dz })
-    // One the hall has not placed: the hall.
+    // One the hall has not placed: centring goes to the hall; picking it leaves the view until it is placed.
     indoorSpots.delete(`forklift:${other.id}`)
     useStore.getState().select({ kind: 'forklift', id: other.id })
+    near(at(), { x: INDOOR.x + 10 + dx, z: INDOOR.z - 4 + dz })
     useStore.getState().focusSelection()
     near(at(), { x: INDOOR.x + dx, z: INDOOR.z + 3 + dz })
+    // A link's pick, made before the hall placed it, is framed once it is.
+    useStore.getState().select({ kind: 'forklift', id: other.id })
+    indoorSpots.set(`forklift:${other.id}`, { x: -20, z: 6 })
+    framePlaced()
+    near(at(), { x: INDOOR.x - 20 + dx, z: INDOOR.z + 6 + dz })
+    indoorSpots.clear()
   })
 
   it('on a phone, a pick made inside before the hall placed it (a link opened there) is framed once it is placed', async () => {
