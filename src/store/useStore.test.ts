@@ -260,7 +260,7 @@ describe('the view and the phone sheet', () => {
   })
 
   it('on a phone, a pick made inside before the hall placed it (a link opened there) is framed once it is placed', async () => {
-    const { useStore, INDOOR, cam, world, indoorSpots, panelShift, at, near } = await setUp(390, 844)
+    const { useStore, INDOOR, cam, world, indoorSpots, liftAt, sheetLift, at, near } = await setUp(390, 844)
     const { framePlaced } = await import('./useStore')
     useStore.getState().enterSite('WH-01')
     await vi.advanceTimersByTimeAsync(300)
@@ -271,7 +271,10 @@ describe('the view and the phone sheet', () => {
     near(at(), hall)
     indoorSpots.set(`forklift:${forklift.id}`, { x: 10, z: -4 })
     framePlaced()
-    const [dx, dz] = panelShift(undefined, true)
+    // As centring would, for the sheet as it is: collapsed, then lifted once as it opens.
+    near(at(), { x: INDOOR.x + 10, z: INDOOR.z - 4 })
+    useStore.getState().setSheet(true)
+    const [dx, dz] = liftAt(sheetLift())
     near(at(), { x: INDOOR.x + 10 + dx, z: INDOOR.z - 4 + dz })
     // Only once: moved by the reader after that, the view is left alone.
     cam.gx += 5
@@ -287,6 +290,31 @@ describe('the view and the phone sheet', () => {
     indoorSpots.set(`forklift:${other.id}`, { x: -20, z: 6 })
     framePlaced()
     near(at(), there)
+    indoorSpots.clear()
+  })
+
+  it('on a phone, a pick the hall does not place in its first frames (a truck on the road) is let go', async () => {
+    const { useStore, INDOOR, world, indoorSpots, at, near } = await setUp(390, 844)
+    const { framePlaced } = await import('./useStore')
+    useStore.getState().enterSite('WH-01')
+    await vi.advanceTimersByTimeAsync(300)
+    const [forklift] = world.forklifts.filter((f) => f.siteId === 'WH-01')
+    const key = `forklift:${forklift.id}`
+    // Placed in the 30th frame: framed.
+    useStore.getState().select({ kind: 'forklift', id: forklift.id })
+    for (let i = 0; i < 29; i++) framePlaced()
+    indoorSpots.set(key, { x: 10, z: -4 })
+    framePlaced()
+    near(at(), { x: INDOOR.x + 10, z: INDOOR.z - 4 })
+    // Not by then: when it turns up, the view stays where the reader has it.
+    indoorSpots.clear()
+    useStore.getState().select(null)
+    useStore.getState().select({ kind: 'forklift', id: forklift.id })
+    for (let i = 0; i < 30; i++) framePlaced()
+    const before = at()
+    indoorSpots.set(key, { x: -20, z: 6 })
+    framePlaced()
+    near(at(), before)
     indoorSpots.clear()
   })
 

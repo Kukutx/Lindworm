@@ -5,7 +5,7 @@ import { getLang, isLang, setLang as applyLang, type Lang } from '../i18n'
 import { SITES, SITE_ORDER, hasSite } from '../data/sites'
 import { HOME_AZIMUTH, INDOOR, cam, flyTo, liftAt, overviewFrame, panelShift, sheetLift, siteFrame } from '../scene/camera'
 import { HALLS } from '../scene/interior/plan'
-import { indoorSpots, spotKey, type Spot } from '../scene/interior/spots'
+import { indoorSpots, spotKey } from '../scene/interior/spots'
 import type { Quality } from '../scene/quality'
 import { isMoving, poseOf, siteOf, type Pose } from '../sim/view'
 import { world } from '../sim/world'
@@ -144,28 +144,26 @@ function flyFramed(x: number, z: number, zoom?: number, az?: number) {
   settleLift()
 }
 
-/** On a phone, brings a pick inside the hall into view above the sheet that opens on it. */
-function frameIndoors(spot: Spot) {
-  lift = sheetLift()
-  const [dx, dz] = liftAt(lift)
-  flyTo(INDOOR.x + spot.x + dx, INDOOR.z + spot.z + dz)
-}
-
 /**
  * A pick made inside on a phone before the hall knew where it stands (a link opened
- * there, or a reload): framed by `framePlaced()` once the hall puts it on the floor.
+ * there, or a reload): framed by `framePlaced()` once the hall puts it on the floor,
+ * which it does in its first frames. One still unplaced after that (a truck still on
+ * the road) is let go, so the view does not jump to it when it turns up much later.
  */
-let unplaced: string | null = null
+let unplaced: { key: string; frames: number } | null = null
+const PLACED_WITHIN = 30
 
-/** Run by the hall each frame: frames the pick that was waiting for its place, once it has one. */
+/** Run by the hall each frame: frames the pick that was waiting for its place, once it has one, as centring would. */
 export function framePlaced() {
   if (!unplaced) return
-  const spot = indoorSpots.get(unplaced)
-  if (!spot) return
-  const { selection, inside } = useStore.getState()
-  const still = inside && selection && spotKey(selection) === unplaced
+  if (!indoorSpots.has(unplaced.key)) {
+    if (++unplaced.frames >= PLACED_WITHIN) unplaced = null
+    return
+  }
+  const { selection, inside, focusSelection } = useStore.getState()
+  const still = inside && selection && spotKey(selection) === unplaced.key
   unplaced = null
-  if (still) frameIndoors(spot)
+  if (still) focusSelection()
 }
 
 /** Where the yard camera was when a building was entered, to return to on the way out. */
@@ -253,8 +251,11 @@ export const useStore = create<UIState>((set, get) => ({
         // hall knows where it stands. On a desktop it is looked at from where we stand.
         if (fly && onPhone()) {
           const spot = indoorSpots.get(spotKey(ref))
-          if (spot) frameIndoors(spot)
-          else unplaced = spotKey(ref)
+          if (spot) {
+            lift = sheetLift()
+            const [dx, dz] = liftAt(lift)
+            flyTo(INDOOR.x + spot.x + dx, INDOOR.z + spot.z + dz)
+          } else unplaced = { key: spotKey(ref), frames: 0 }
         }
         return
       }

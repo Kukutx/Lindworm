@@ -2,7 +2,7 @@ import { MotionConfig } from 'framer-motion'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { config, has } from './app/config'
 import { TOP_BAR, inPhoneLayout } from './app/layout'
-import { formatView, parseView, trySelect } from './app/urlState'
+import { formatView, linkedPick, parseView } from './app/urlState'
 import { CameraControls } from './components/ui/CameraControls'
 import { DetailPanel } from './components/ui/DetailPanel'
 import { KpiCards } from './components/ui/KpiCards'
@@ -142,17 +142,11 @@ function useViewInUrl() {
     if (view.inside) s.enterSite(view.inside)
     if (view.tour) s.setTour(true)
 
-    // A linked selection waits until it can be made (see trySelect); until then the URL is left as it came.
-    let pending = view.select ?? null
+    // A linked selection waits until it can be made; until then the URL is left as it came.
+    const pick = linkedPick(view.select ?? null, (ref) => !!window.WareTrack?.select(ref))
     let written = location.search
     return useStore.subscribe((state) => {
-      if (pending) {
-        // Cleared first: making the pick changes the store, which calls back here at once.
-        const wanted = pending
-        pending = null
-        pending = trySelect(wanted, state, (ref) => !!window.WareTrack?.select(ref))
-        return
-      }
+      if (pick(state)) return
       const next = formatView({ site: state.activeSite, network: state.overview, select: state.selection ?? undefined, tab: state.tab, lens: state.projection, inside: state.inside ?? undefined }, location.search)
       if (next === written) return
       written = next

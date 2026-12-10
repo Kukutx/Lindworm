@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatView, parseView, trySelect } from './urlState'
+import { formatView, linkedPick, parseView, trySelect } from './urlState'
 
 describe('view in the URL', () => {
   it('reads every parameter it knows', () => {
@@ -54,5 +54,23 @@ describe('a linked selection', () => {
   it('one the world does not hold yet is tried again for a while, then given up', () => {
     expect(trySelect(truck, { veil: false, tick: 39 }, () => false)).toBe(truck)
     expect(trySelect(truck, { veil: false, tick: 40 }, () => false)).toBeNull()
+  })
+
+  it('is made once, though making it changes the store, which asks again at once', () => {
+    let made = 0
+    const asked: boolean[] = []
+    const pick = linkedPick(truck, () => {
+      made++
+      // The store's listeners run inside the pick: here, this one again.
+      asked.push(pick({ veil: false, tick: 1 }))
+      return true
+    })
+    expect(pick({ veil: true, tick: 0 })).toBe(true)
+    expect(pick({ veil: false, tick: 1 })).toBe(true)
+    expect(made).toBe(1)
+    // Asked again while it was being made, and after: the URL is the listener's again.
+    expect(asked).toEqual([false])
+    expect(pick({ veil: false, tick: 2 })).toBe(false)
+    expect(linkedPick(null, () => true)({ veil: false, tick: 0 })).toBe(false)
   })
 })

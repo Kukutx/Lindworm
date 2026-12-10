@@ -29,18 +29,39 @@ function edgeGeometry(w: number, h: number, d: number) {
   return edges
 }
 
-const GROW = 0.12
-
-/** A shell a little larger than the box, so it never meets the thing inside; its foot stays where the box's is. */
-function shellGeometry(w: number, h: number, d: number) {
-  return new THREE.BoxGeometry(w + GROW * 2, h + GROW, d + GROW * 2).translate(0, GROW / 2, 0)
+/** A box `grow` larger than the frame on every side but its foot, so it never meets the thing inside. */
+function shellGeometry(w: number, h: number, d: number, grow: number) {
+  return new THREE.BoxGeometry(w + grow * 2, h + grow, d + grow * 2).translate(0, grow / 2, 0)
 }
 
 const cornerMat = new THREE.LineBasicMaterial({ color: '#4d7dff', transparent: true, opacity: 0.95 })
 const edgeMat = new THREE.LineBasicMaterial({ color: '#7fa2ff', transparent: true, opacity: 0.28 })
-// Drawn only where something stands in front (the depth test reversed): what hides the pick shows it faintly.
-const hiddenFill = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.5, depthWrite: false, depthFunc: THREE.GreaterDepth })
-const hiddenEdge = new THREE.LineBasicMaterial({ color: '#4d7dff', transparent: true, opacity: 0.9, depthWrite: false, depthFunc: THREE.GreaterDepth })
+// A pick seen through what hides it: the shell's faces are drawn only where something stands in front of
+// them (the depth test reversed), and mark those pixels in the stencil; its outline, a little inside it, is
+// drawn on the marked pixels alone. So nothing crosses the pick where it is in plain view, back edges included.
+const hiddenFill = new THREE.MeshBasicMaterial({
+  color: '#ffffff',
+  transparent: true,
+  opacity: 0.5,
+  depthWrite: false,
+  depthFunc: THREE.GreaterDepth,
+  stencilWrite: true,
+  stencilRef: 1,
+  stencilFunc: THREE.AlwaysStencilFunc,
+  stencilZPass: THREE.ReplaceStencilOp,
+})
+const hiddenEdge = new THREE.LineBasicMaterial({
+  color: '#4d7dff',
+  transparent: true,
+  opacity: 0.9,
+  depthWrite: false,
+  depthTest: false,
+  stencilWrite: true,
+  stencilRef: 1,
+  stencilFunc: THREE.EqualStencilFunc,
+})
+const FILL_GROW = 0.12
+const EDGE_GROW = 0.08
 const at: Pose = { x: 0, y: 0, z: 0, heading: 0, w: 1, h: 1, d: 1 }
 
 export type Size = readonly [w: number, h: number, d: number]
@@ -70,8 +91,14 @@ export function Marker({
   const [w, h, d] = size
   const corners = useMemo(() => bracketGeometry(w, h, d), [w, h, d])
   const edges = useMemo(() => edgeGeometry(w, h, d), [w, h, d])
-  const shell = useMemo(() => (through ? shellGeometry(w, h, d) : null), [through, w, h, d])
-  const shellEdges = useMemo(() => (shell ? new THREE.EdgesGeometry(shell) : null), [shell])
+  const shell = useMemo(() => (through ? shellGeometry(w, h, d, FILL_GROW) : null), [through, w, h, d])
+  const shellEdges = useMemo(() => {
+    if (!through) return null
+    const inner = shellGeometry(w, h, d, EDGE_GROW)
+    const lines = new THREE.EdgesGeometry(inner)
+    inner.dispose()
+    return lines
+  }, [through, w, h, d])
   useEffect(() => () => (corners.dispose(), edges.dispose()), [corners, edges])
   useEffect(() => () => (shell?.dispose(), shellEdges?.dispose()), [shell, shellEdges])
 
@@ -92,8 +119,9 @@ export function Marker({
         <lineSegments geometry={edges} material={edgeMat} />
         {shell && shellEdges && (
           <>
-            <mesh geometry={shell} material={hiddenFill} />
-            <lineSegments geometry={shellEdges} material={hiddenEdge} />
+            {/* the faces first: they mark where the outline may go */}
+            <mesh geometry={shell} material={hiddenFill} renderOrder={1} />
+            <lineSegments geometry={shellEdges} material={hiddenEdge} renderOrder={2} />
           </>
         )}
       </group>

@@ -12,7 +12,8 @@ import { indoorSpots, spotKey } from './spots'
 const PICKED: Partial<Record<EntityKind, { size: Size; ahead?: number; through?: boolean }>> = {
   dock: { size: [DOOR.width + 0.6, DOOR.height + 0.9, 0.9] },
   truck: { size: [3.0, 4.0, 9.3] },
-  forklift: { size: [1.6, 2.6, 3.4], ahead: 0.45, through: true },
+  // Round the load on its forks too (carried 1.84 m ahead, 0.67 m to its front): the shell must hold it.
+  forklift: { size: [1.6, 2.6, 3.8], ahead: 0.65, through: true },
   charger: { size: [0.9, 1.75, 1.05] },
 }
 

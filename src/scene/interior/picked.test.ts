@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import type { Pose } from '../../sim/view'
 import { pickedSize, placePicked, showsThrough } from './picked'
+import { FORK_REACH, FORK_TRAVEL, palletGeo } from '../models'
 import { indoorSpots } from './spots'
 
 const out = (): Pose => ({ x: NaN, y: NaN, z: NaN, heading: NaN, w: 0, h: 0, d: 0 })
@@ -22,11 +23,20 @@ describe('a pick marked inside the hall', () => {
     expect(placePicked({ kind: 'pallet', id: 'P-1' }, out())).toBe(false)
   })
 
-  it('frames a forklift round its body, ahead of where it stands, as the yard does', () => {
+  it('frames a forklift round its body and the load on its forks, ahead of where it stands', () => {
     indoorSpots.set('forklift:FL-02', { x: 10, z: -4, heading: Math.PI / 2 })
     const at = out()
     placePicked({ kind: 'forklift', id: 'FL-02' }, at)
-    expect(at.x).toBeCloseTo(10.45)
+    expect(at.x).toBeCloseTo(10.65)
+    // Its back where the yard's frame has it, its front past a carried pallet.
+    const [w, h, d] = pickedSize('forklift')!
+    expect(0.65 - d / 2).toBeCloseTo(0.45 - 3.4 / 2)
+    const load = palletGeo('cardboard:0')
+    load.computeBoundingBox()
+    const { min, max } = load.boundingBox!
+    expect(0.65 + d / 2).toBeGreaterThan(FORK_REACH + max.z)
+    expect(w / 2).toBeGreaterThan(Math.max(max.x, -min.x))
+    expect(h).toBeGreaterThan(0.11 + FORK_TRAVEL + max.y)
     expect(at.z).toBeCloseTo(-4)
     expect(at.y).toBe(0)
     expect(at.heading).toBeCloseTo(Math.PI / 2)
