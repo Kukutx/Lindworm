@@ -85,6 +85,7 @@ export function KpiCards() {
       data-kpi
       aria-hidden={makeWay || undefined}
       className={cx(
+        // A column below KPI_COLUMN_BELOW (layout.ts), which the short-window rule there counts on.
         'absolute top-[77px] left-[31px] z-10 flex gap-[10px] transition-[opacity,visibility] duration-200 @max-[1120px]:flex-col @max-[1120px]:gap-[8px] phone:inset-x-[8px] phone:top-[64px] phone:flex-row phone:gap-[6px]',
         makeWay && 'invisible opacity-0',
       )}

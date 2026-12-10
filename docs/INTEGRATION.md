@@ -644,9 +644,9 @@ Camera and navigation shortcuts work under every preset. `M`, `T` and `I` follow
 `interior` features, so under `compact` and `none` the first two do nothing. `?` opens a card that lists the
 shortcuts the deployment offers; it is part of the interface layer, so it is not shown under `none`.
 
-The size of the frame picks the layout, whatever the preset. A frame narrower than 760 px, or narrower than
-1024 px on a touch screen or when shorter than 500 px, gets the phone layout: the selection opens in a sheet
-across the foot of the view. A wider frame, such as a 480 px tall strip across a page, gets the desktop
+The size of the frame picks the layout, whatever the preset. A frame narrower than 760 px, narrower than
+1024 px on a touch screen, or narrower than 1120 px and shorter than about 500 px, gets the phone layout: the
+selection opens in a sheet across the foot of the view. A wider frame, such as a 480 px tall strip across a page, gets the desktop
 layout, with the selection in a card at the side.
 
 #### What the URL can and cannot do

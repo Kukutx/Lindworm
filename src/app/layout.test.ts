@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { PHONE_QUERY, PHONE_SHEET, PHONE_TOP, PHONE_TOP_SHORT, SHORT_BELOW, STRIP_BELOW, inPhoneLayout, isPhoneLayout, mediaQuery, phoneLift, uiScale } from './layout'
+import banner from '../components/ui/InsideBanner.tsx?raw'
+import kpis from '../components/ui/KpiCards.tsx?raw'
+import { KPI_COLUMN_BELOW, PHONE_QUERY, PHONE_SHEET, PHONE_TOP, PHONE_TOP_SHORT, SHORT_BELOW, STRIP_BELOW, inPhoneLayout, isPhoneLayout, mediaQuery, phoneLift, uiScale } from './layout'
 
 describe('the two layouts', () => {
   afterEach(() => vi.unstubAllGlobals())
@@ -26,15 +28,23 @@ describe('the two layouts', () => {
     // A tablet on its side and a touch laptop are wide enough for the desktop.
     expect(isPhoneLayout(1024, true)).toBe(false)
     expect(isPhoneLayout(1180, true)).toBe(false)
-    // A window too short and narrow for the desktop's panels: a phone on its side, a small embed.
+    // A window too short and narrow for the desktop's panels: a phone on its side, a small embed, a window
+    // whose KPI cards stand in a column that would meet the bottom panels.
     expect(isPhoneLayout(800, false, 450)).toBe(true)
-    expect(isPhoneLayout(1023.9, false, 499)).toBe(true)
-    expect(isPhoneLayout(800, false, 500)).toBe(false)
+    expect(isPhoneLayout(1024, false, 480)).toBe(true)
+    expect(isPhoneLayout(1119.9, false, SHORT_BELOW - 1)).toBe(true)
+    expect(isPhoneLayout(800, false, SHORT_BELOW)).toBe(false)
     expect(isPhoneLayout(844, true, 390)).toBe(true)
     // A wide, short strip (an embed 480 px tall) keeps the desktop's side card rather than a sheet across it.
-    expect(isPhoneLayout(1024, false, 480)).toBe(false)
+    expect(isPhoneLayout(KPI_COLUMN_BELOW, false, 480)).toBe(false)
     expect(isPhoneLayout(1280, false, 450)).toBe(false)
-    expect(PHONE_QUERY).toBe('(max-width: 759.98px), (pointer: coarse) and (max-width: 1023.98px), (max-height: 499.98px) and (max-width: 1023.98px)')
+    expect(PHONE_QUERY).toBe('(max-width: 759.98px), (pointer: coarse) and (max-width: 1023.98px), (max-height: 502.98px) and (max-width: 1119.98px)')
+  })
+
+  it('count on the KPI column and the hall banner where the panels draw them', () => {
+    expect(kpis).toContain(`@max-[${KPI_COLUMN_BELOW}px]:flex-col`)
+    expect(banner).toContain('bottom-[157px]')
+    expect(banner).toContain(' h-[38px] ')
   })
 
   it('follow the media query the styles follow, and the width rule without one', () => {

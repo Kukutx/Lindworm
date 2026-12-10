@@ -276,8 +276,9 @@ outside React: UI code nudges the goal values (`flyTo`, `zoomBy`, `rotateBy`, `p
   take at the foot (`--ops-room`, `--tracker-room`, `src/hooks/useRoomAbove.ts`), so the detail card and the
   camera controls above them stop there and scroll or fold.
 - **Phones and tablets.** Windows narrower than 760 px, touch screens narrower than 1024 px (a tablet
-  held upright, a phone on its side) and windows both shorter than 500 px and narrower than 1024 px (a small
-  embed) get a layout of their own, unscaled (`src/app/layout.ts`). One media query decides it (`PHONE_QUERY`), read by
+  held upright, a phone on its side) and windows both shorter than about 500 px and narrower than 1120 px (a
+  small embed; below that width the desktop's KPI cards stand in a column, which such a window has no height
+  for) get a layout of their own, unscaled (`src/app/layout.ts`). One media query decides it (`PHONE_QUERY`), read by
   the styles and by the code alike (`inPhoneLayout()`), so the two never disagree. The root element carries
   `data-layout="phone"`, and the panels style it with the `phone:` variant (`src/index.css`), plus a few
   phone-only components:
@@ -286,7 +287,7 @@ outside React: UI code nudges the goal values (`flyTo`, `zoomBy`, `rotateBy`, `p
   tracker in place of their desktop panels. Whether the sheet is open is the store's `sheet` flag; the
   camera lifts a selection into the strip between the KPI row and the open sheet (`panelShift` in
   `src/scene/camera.ts`). While the sheet is open on a short screen, the KPI row makes way where the camera
-  controls would run into it (`STRIP_BELOW`, about 640 px of height), and the controls too below 500 px
+  controls would run into it (`STRIP_BELOW`, about 640 px of height), and the controls too below about 500 px
   (`useMakeWay()`); the strip then runs from the top bar.
 - **Configuration and features.** `src/app/config.ts` settles the settings once at start-up from four
   layers: defaults, build-time variables, the deployment's `waretrack.config.json` (or

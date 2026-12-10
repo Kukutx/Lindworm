@@ -11,9 +11,9 @@ export function markRunsOn(rows: HTMLElement | null) {
   const scroller = rows?.parentElement
   if (!rows || !scroller) return
   const mark = () => {
-    // The action row stands as far below the rows as the scroller's bottom padding (`--foot-pad`).
-    const pad = parseFloat(getComputedStyle(scroller).paddingBottom) || 0
-    const below = rows.offsetTop + rows.offsetHeight + pad - scroller.scrollTop - scroller.clientHeight
+    // Rows, not the scroller's end: under a card without an action row the scroller's bottom padding
+    // is empty, and an action row's own padding already covers it (its negative margin, index.css).
+    const below = rows.offsetTop + rows.offsetHeight - scroller.scrollTop - scroller.clientHeight
     scroller.toggleAttribute('data-more', below > 1)
   }
   const watch = new ResizeObserver(mark)

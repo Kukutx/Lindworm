@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { Map as MapIcon, X } from 'lucide-react'
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { CARRIERS } from '../../data/catalog'
 import { t } from '../../i18n'
 import { BLOCK_HX, BLOCK_HZ, COLS, LAYOUTS, ROWS, SITES, SITE_BLOCKS, SITE_ORDER, blockCentre } from '../../data/sites'
@@ -19,15 +19,18 @@ const CARD = H + 22 + 14
 /**
  * Whether the open map fits between the KPI cards (or the top bar) and its place
  * above the tracker. On a short window it would cover them, so it is not offered.
+ * Null until measured, which is before the first paint: the map is then drawn
+ * where it fits without an entrance, and never drawn where it does not only to animate away.
  */
 function useFits(anchor: RefObject<HTMLDivElement | null>) {
-  const [fits, setFits] = useState(true)
-  useEffect(() => {
+  const [fits, setFits] = useState<boolean | null>(null)
+  useLayoutEffect(() => {
     const root = anchor.current?.parentElement
     if (!root) return
     const kpi = root.querySelector<HTMLElement>('[data-kpi]')
-    // A resize observer also reports at once.
-    const watch = new ResizeObserver(() => setFits(root.clientHeight - FOOT - CARD >= (kpi ? kpi.offsetTop + kpi.offsetHeight : 64) + 8))
+    const measure = () => setFits(root.clientHeight - FOOT - CARD >= (kpi ? kpi.offsetTop + kpi.offsetHeight : 64) + 8)
+    measure()
+    const watch = new ResizeObserver(measure)
     watch.observe(root)
     if (kpi) watch.observe(kpi)
     return () => watch.disconnect()
@@ -87,7 +90,8 @@ export function MiniMap() {
 
   return (
     <div ref={anchor} className="pointer-events-auto absolute bottom-[157px] left-[31px] z-10">
-      <AnimatePresence mode="wait" initial={false}>
+      {/* Made anew once measured, so what fits then is drawn without an entrance. */}
+      <AnimatePresence key={fits === null ? 'unmeasured' : 'measured'} mode="wait" initial={false}>
         {!fits ? null : open ? (
           <motion.div
             key="map"

@@ -3,7 +3,7 @@
  * narrower than `PHONE_BELOW` px (a phone, half of a laptop's screen, where the
  * desktop's panels would cover the map), for touch screens narrower than
  * `TOUCH_BELOW` (a tablet held upright, a phone on its side) and for windows
- * both shorter than `SHORT_BELOW` and narrower than `TOUCH_BELOW` (a small
+ * both shorter than `SHORT_BELOW` and narrower than `KPI_COLUMN_BELOW` (a small
  * embed; a wide, short strip keeps the desktop's side card); everything else
  * shows the interface designed at 1440 px, never scaled down (wider windows
  * scale it up), its panels restacking through container queries. The root
@@ -12,9 +12,15 @@
  */
 export const PHONE_BELOW = 760
 export const TOUCH_BELOW = 1024
-export const SHORT_BELOW = 500
+/** Below this width the desktop's KPI cards stand in a column (KpiCards), its foot 300 px down. */
+export const KPI_COLUMN_BELOW = 1120
+/**
+ * A desktop window this short has no room between that column and what stands on the bottom panels,
+ * the hall's banner (InsideBanner: 157 px up, 38 px tall), with an 8 px gap.
+ */
+export const SHORT_BELOW = 300 + 8 + 157 + 38
 /** The same choice as a media query, for following rotation and resizing. */
-export const PHONE_QUERY = `(max-width: ${PHONE_BELOW - 0.02}px), (pointer: coarse) and (max-width: ${TOUCH_BELOW - 0.02}px), (max-height: ${SHORT_BELOW - 0.02}px) and (max-width: ${TOUCH_BELOW - 0.02}px)`
+export const PHONE_QUERY = `(max-width: ${PHONE_BELOW - 0.02}px), (pointer: coarse) and (max-width: ${TOUCH_BELOW - 0.02}px), (max-height: ${SHORT_BELOW - 0.02}px) and (max-width: ${KPI_COLUMN_BELOW - 0.02}px)`
 
 let lists: { from: typeof matchMedia; byText: Map<string, MediaQueryList> } | null = null
 
@@ -31,7 +37,8 @@ export function mediaQuery(text: string): MediaQueryList | null {
 export const touchScreen = () => mediaQuery('(pointer: coarse)')?.matches ?? false
 
 /** Whether a window this wide, and this tall, gets the phone layout. */
-export const isPhoneLayout = (width: number, touch = touchScreen(), height = Infinity) => width < PHONE_BELOW || ((touch || height < SHORT_BELOW) && width < TOUCH_BELOW)
+export const isPhoneLayout = (width: number, touch = touchScreen(), height = Infinity) =>
+  width < PHONE_BELOW || (touch && width < TOUCH_BELOW) || (height < SHORT_BELOW && width < KPI_COLUMN_BELOW)
 
 /**
  * Whether the page is in the phone layout now. Read from the media query its

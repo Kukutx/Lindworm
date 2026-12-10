@@ -15,10 +15,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - The phone layout is used by windows narrower than 760 px (was 600 px), by touch screens narrower than
-  1024 px and by windows both shorter than 500 px and narrower than 1024 px, so a landscape phone, a tablet
+  1024 px and by windows both shorter than about 500 px and narrower than 1120 px, so a landscape phone, a tablet
   held upright, a window on half a laptop screen and a small embed get it too; a wide, short strip keeps the
   desktop's side card. While the sheet is open on a short phone, the KPI strip makes way for the map (below
-  about 640 px of height), and below 500 px the camera controls too. The desktop layout is never shrunk
+  about 640 px of height), and below about 500 px the camera controls too. The desktop layout is never shrunk
   below its own size: below 1440 px the top bar shows the user's name on pointing at the picture (screen
   readers still read it), below 1300 px it moves the clock's speed, the theme, the language and who is signed
   in into a "More" menu, and below 930 px it shows the logo without its name. Below 1120 px the KPI cards

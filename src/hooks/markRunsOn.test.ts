@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { markRunsOn } from './markRunsOn'
 
-// A scroller 300 px tall with `pad` px of bottom padding, holding rows `tall` px tall from 13 px down.
-function card(tall: number, pad: number) {
+// A scroller 300 px tall holding rows `tall` px tall from 13 px down. An action row's negative margin
+// takes the scroller's bottom padding back, so with one the rows' foot is the scroller's end; without,
+// the empty padding follows the rows.
+function card(tall: number) {
   const marks = new Set<string>()
   const listeners: (() => void)[] = []
   const scroller = {
@@ -15,7 +17,6 @@ function card(tall: number, pad: number) {
   }
   const rows = { offsetTop: 13, offsetHeight: tall, parentElement: scroller }
   let observed: (() => void) | null = null
-  vi.stubGlobal('getComputedStyle', () => ({ paddingBottom: `${pad}px` }))
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -40,29 +41,36 @@ describe('a card marked while its rows run on under its pinned action row', () =
   afterEach(() => vi.unstubAllGlobals())
 
   it('is marked while rows lie below what it shows, and not once scrolled to the end', () => {
-    const c = card(600, 10)
+    const c = card(600)
     c.measured()
     expect(c.more()).toBe(true)
-    // The end: rows end at 613, the padding under them at 623 = 323 + 300.
+    // The end with an action row: the rows' foot, 613 = 313 + 300.
+    c.scrollTo(313)
+    expect(c.more()).toBe(false)
+    c.scrollTo(310)
+    expect(c.more()).toBe(true)
+    // Without one, scrolled on into the empty padding under the rows.
     c.scrollTo(323)
     expect(c.more()).toBe(false)
-    c.scrollTo(320)
-    expect(c.more()).toBe(true)
   })
 
-  it('counts the padding the action row covers on the desktop card, none in the sheet', () => {
-    // Rows end 4 px above the visible foot: with 10 px of padding below them, the row is still pinned.
-    const desk = card(283, 10)
-    desk.measured()
-    expect(desk.more()).toBe(true)
-    desk.unmark()
-    const sheet = card(283, 0)
-    sheet.measured()
-    expect(sheet.more()).toBe(false)
+  it('is not marked when it all fits, to the pixel, or when only empty padding lies below', () => {
+    // A site card as tall as the panel it opens in: rows from 13 to 300.
+    const fits = card(287)
+    fits.measured()
+    expect(fits.more()).toBe(false)
+    fits.unmark()
+    const over = card(288)
+    over.measured()
+    expect(over.more()).toBe(false)
+    over.unmark()
+    const cut = card(290)
+    cut.measured()
+    expect(cut.more()).toBe(true)
   })
 
   it('lets go of the card, its mark and its listeners when the card goes', () => {
-    const c = card(600, 10)
+    const c = card(600)
     c.measured()
     c.unmark()
     expect(c.more()).toBe(false)
