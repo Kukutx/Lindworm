@@ -142,7 +142,7 @@ Field notes:
 | `TruckState.flow` | `inbound` trucks are unloaded at the site, `outbound` trucks are loaded |
 | `TruckState.held` | Held at the gate by an operator |
 | `TruckState.etaMinutes` | Optional, while `enroute`: minutes until the gate. The client uses it to place a truck along its approach |
-| `ForkliftState.status` | `charging`, `working` or `resting` (stood down by an operator) |
+| `ForkliftState.status` | `charging`, `working` or `resting` (sent by an operator to charge until full) |
 | `ForkliftState.truckId` | The truck it serves while `working`, otherwise `null`. The client treats this as the assignment |
 | `ForkliftState.siteId` | Optional: the site it works at. The view knows its own layout and does not need it; a one-site `get_yard_overview` uses it to list that site's idle forklifts, and without it leaves idle forklifts out |
 | `SiteState.onTime` | On-time delivery over the last 30 days, percent. The contract carries no trends: the change shown beside a KPI is what the view saw move |
@@ -275,7 +275,7 @@ backend should match:
 | `dock.setClosed` | Closes a bay to new bookings, or reopens it. A truck already assigned still finishes | never |
 | `truck.setHeld` | Holds a truck at the gate until released | the truck has passed the gate |
 | `truck.departNow` | Sends a docked truck away with what it has: the remaining pallets are dropped from the visit | the truck is not docked, or has nothing left to do |
-| `forklift.setResting` | Stands a forklift down to recharge (its truck is handed to another), or puts it back on call | never |
+| `forklift.setResting` | Sends a forklift to charge until full, taking no new jobs meanwhile (its truck is handed to another), or puts it back on call | never |
 
 Asking for a state that already holds, such as closing a closed bay, is accepted and changes nothing, so a
 retried command is harmless. `truck.departNow` is the exception by nature: once it has been carried out a
@@ -899,6 +899,8 @@ interface StateSummary {
   view: { site: SiteId; network: boolean; inside: SiteId | null; selection: EntityRef | null; graphics: 'ok' | 'lost' | 'failed' }
   sites: { id; name; kind; fillPercent; stock; capacity; docksBusy; docksTotal; trucksOnSite; trucksInbound; alerts }[]
                          // trucksOnSite: reversing into or at a bay; trucksInbound: on the road or at the gate; never both
+                         // docksBusy: bays a truck is booked on or at (also counting trucks still inbound); the
+                         // interface's "Truck bays … in use" counts the bays with a truck docked, that is trucksOnSite
   docks: { id; site; label; closed; truck }[]
   trucks: { id; site; dock; carrier; flow; status; held; palletsDone; palletsTotal; minutesLeft }[]
   forklifts: { id; site; status; battery; truck; resting }[]
@@ -951,7 +953,7 @@ An abbreviated example:
   ],
   "forklifts": [{ "id": "FL-07", "site": "WH-03", "status": "toDrop", "battery": 76, "truck": "TRK-2148", "resting": false }],
   "alerts": [
-    { "id": "low:WH-01:helmet", "code": "stock.low", "severity": "warning", "text": "Safety Helmet is running low at WH-01 · 212 units", "ref": { "kind": "site", "id": "WH-01" }, "since": "09:40" }
+    { "id": "low:WH-01:helmet", "code": "stock.low", "severity": "warning", "text": "Safety Helmet stock is low at WH-01 · 212 units", "ref": { "kind": "site", "id": "WH-01" }, "since": "09:40" }
   ]
 }
 ```
@@ -1176,7 +1178,7 @@ The tools (`VIEW_TOOLS` in `src/embed/tools.ts` and `OPERATION_TOOLS` in `src/pr
 | `set_dock_closed` | `dock_id`, `closed` | operation | Closes a bay to new trucks, or reopens it |
 | `set_truck_held` | `truck_id`, `held` | operation | Holds an inbound truck at the gate, or releases it |
 | `depart_truck_now` | `truck_id` | operation | Sends a part-worked truck away with what it has |
-| `set_forklift_resting` | `forklift_id`, `resting` | operation | Stands a forklift down to recharge, or puts it back on call |
+| `set_forklift_resting` | `forklift_id`, `resting` | operation | Sends a forklift to charge until full (no new jobs meanwhile), or puts it back on call |
 
 `kind` is one of `site`, `truck`, `forklift`, `pallet`, `dock`, `charger`, `container`; `site` is one of
 `WH-01` to `WH-05`. `find` searches sites, trucks, docks, forklifts, pallets and containers; it is the same
@@ -1325,12 +1327,12 @@ printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | node dist-mcp/m
 | Tool | Arguments | Effect | What it does |
 | --- | --- | --- | --- |
 | `get_yard_overview` | optional `site` | read | A summary of the backend's snapshot: the clock; each site's fill, stock, on-time figure, low-stock products, trucks docked (at a bay or reversing into one) and inbound (on the road or at the gate), closed bays; every truck, dock and forklift (with `site`, that site's only); the eight latest events |
-| `list_trucks` | optional `site`, optional `status` (`enroute`, `gate`, `docking`, `docked`) | read | The trucks, filtered |
+| `list_trucks` | optional `site`, optional `status` (`enroute`, `gate`, `docking`, `docked`) | read | The trucks, filtered; `docked` also lists trucks reversing into their bay (status `docking`), as `trucksDocked` counts them |
 | `find_free_docks` | optional `site` | read | The ids of bays that are open and have no truck on them or booked for them |
 | `set_dock_closed` | `dock_id`, `closed` | operation | Closes a bay to new trucks, or reopens it |
 | `set_truck_held` | `truck_id`, `held` | operation | Holds an inbound truck at the gate, or releases it |
 | `depart_truck_now` | `truck_id` | operation | Sends a part-worked truck away with what it has |
-| `set_forklift_resting` | `forklift_id`, `resting` | operation | Stands a forklift down to recharge, or puts it back on call |
+| `set_forklift_resting` | `forklift_id`, `resting` | operation | Sends a forklift to charge until full (no new jobs meanwhile), or puts it back on call |
 
 The four operation tools are the same definitions the view offers (`OPERATION_TOOLS` in
 `src/protocol/tools.ts`). The read tools are different from the view's, because they summarise a backend

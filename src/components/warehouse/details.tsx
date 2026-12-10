@@ -18,7 +18,6 @@ import {
   dockTruck,
   fmtInt,
   forkliftActivity,
-  forkliftSpeedKmh,
   forkliftStatus,
   palletsMoved,
   productCategory,
@@ -419,7 +418,7 @@ export function ForkliftDetail({ forklift: f }: { forklift: Forklift }) {
       </Meter>
       <Row label={t('Carrying')}>{f.carrying ? t('1 pallet') : t('Empty')}</Row>
       <Row label={t('Moves today')}>{f.movesToday}</Row>
-      <Row label={t('Speed')}>{speedText(Number(forkliftSpeedKmh(f)))}</Row>
+      <Row label={t('Speed')}>{speedText(f.speed * 3.5)}</Row>
       <Row label={t('Charger')}>{charger ? <Link to={{ kind: 'charger', id: charger.id }}>{charger.label}</Link> : '—'}</Row>
       <Row label={t('Site')}>{SITES[f.siteId].name}</Row>
       {/* Full, on its charger or on its way back to it, a rest would end at once: nothing to offer. */}

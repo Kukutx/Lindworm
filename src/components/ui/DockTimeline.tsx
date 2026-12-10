@@ -30,11 +30,14 @@ export function DockTimeline({ docks, legend = true }: { docks: Dock[]; legend?:
   // The visit that is over whose details are open under its bay, by its bar's key: one at a time.
   const [open, setOpen] = useState<string | null>(null)
   const bars = useRef(new Map<string, HTMLButtonElement>())
+  // The bay whose visit is open, and the chart, to give the focus back to that bay if the details go away.
+  const openBay = useRef<string | null>(null)
+  const chart = useRef<HTMLDivElement>(null)
   // The details' element id: a bay's own id has spaces and colons, which an id reference cannot hold.
   const detailsId = `${useId()}visit`
   /** Closes the details from the keyboard, back on the bar that opened them, before Esc clears the selection. */
   const escape = (e: KeyboardEvent) => {
-    if (e.key !== 'Escape' || !open) return
+    if (e.key !== 'Escape' || !open || !drawn) return
     e.stopPropagation()
     bars.current.get(open)?.focus()
     setOpen(null)
@@ -43,6 +46,17 @@ export function DockTimeline({ docks, legend = true }: { docks: Dock[]; legend?:
   const several = new Set(docks.map((d) => d.siteId)).size > 1
   const t0 = now - BACK
   const pct = (minute: number) => `${(Math.max(0, Math.min(SPAN, minute - t0)) / SPAN) * 100}%`
+  const rows = docks.map((dock) => barsFor(dock, now).filter((b) => b.to > t0 && b.from < t0 + SPAN))
+  const drawn = visitDrawn(open, rows)
+  // The visit can leave the window, or its site the list, while its details are open: they close, and a focus they
+  // held goes to its bay's name instead of the page.
+  useEffect(() => {
+    if (open === null || drawn) return
+    setOpen(null)
+    if (document.activeElement && document.activeElement !== document.body) return
+    const bay = openBay.current
+    if (bay) for (const el of chart.current?.querySelectorAll<HTMLButtonElement>('[data-bay]') ?? []) if (el.dataset.bay === bay) el.focus()
+  }, [open, drawn])
   const width = (from: number, to: number) => `${((Math.min(t0 + SPAN, to) - Math.max(t0, from)) / SPAN) * 100}%`
 
   // Grid lines on the half hour.
@@ -51,7 +65,7 @@ export function DockTimeline({ docks, legend = true }: { docks: Dock[]; legend?:
 
   return (
     <>
-      <div className="relative shrink-0 pb-[2px]" style={{ paddingLeft: LABEL_W }}>
+      <div ref={chart} className="relative shrink-0 pb-[2px]" style={{ paddingLeft: LABEL_W }}>
         <div className="absolute inset-y-0 right-0" style={{ left: LABEL_W }}>
           {ticks.map((m) => (
             <span key={m} className="absolute inset-y-0 border-l border-line" style={{ left: pct(m) }} />
@@ -81,7 +95,7 @@ export function DockTimeline({ docks, legend = true }: { docks: Dock[]; legend?:
           const on = selection?.kind === 'dock' && selection.id === dock.id
           // Bays of several sites share labels, so each site's rows get its code above them.
           const head = several && docks[i - 1]?.siteId !== dock.siteId
-          const shown = barsFor(dock, now).filter((b) => b.to > t0 && b.from < t0 + SPAN)
+          const shown = rows[i]
           const details = shown.find((b) => b.key === open && b.kind === 'past')
           return (
             <Fragment key={dock.id}>
@@ -95,6 +109,7 @@ export function DockTimeline({ docks, legend = true }: { docks: Dock[]; legend?:
               {/* On a phone a row is a finger's height, and so are its bars' and its name's targets. */}
               <div className="relative flex items-center border-b border-line last:border-b-0 phone:!h-[44px]" style={{ height: ROW_H }}>
                 <button
+                  data-bay={dock.id}
                   className={cx('tnum absolute truncate text-left text-[10.5px] font-bold phone:h-full phone:text-[11.5px]', on ? 'text-brand-ink' : dock.closed ? 'text-mute line-through' : 'text-ink')}
                   style={{ left: -LABEL_W, width: LABEL_W - 4 }}
                   onClick={() => select({ kind: 'dock', id: dock.id })}
@@ -118,7 +133,11 @@ export function DockTimeline({ docks, legend = true }: { docks: Dock[]; legend?:
                       aria-label={b.title}
                       aria-expanded={past ? open === b.key : undefined}
                       aria-controls={past && open === b.key ? detailsId : undefined}
-                      onClick={() => (past ? setOpen(open === b.key ? null : b.key) : select(b.ref))}
+                      onClick={() => {
+                        if (!past) return select(b.ref)
+                        openBay.current = dock.id
+                        setOpen(open === b.key ? null : b.key)
+                      }}
                       onKeyDown={escape}
                       onPointerEnter={() => setHover(b.ref)}
                       onPointerLeave={() => setHover(null)}
@@ -174,6 +193,11 @@ export function DockTimeline({ docks, legend = true }: { docks: Dock[]; legend?:
       {legend && <TimelineKey className="mt-[8px] text-[11px]" />}
     </>
   )
+}
+
+/** Whether the visit whose details are open is drawn on one of the rows (a past visit, inside the window). */
+export function visitDrawn(open: string | null, rows: readonly (readonly Bar[])[]): boolean {
+  return open !== null && rows.some((row) => row.some((b) => b.key === open && b.kind === 'past'))
 }
 
 /**

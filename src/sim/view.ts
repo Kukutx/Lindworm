@@ -62,7 +62,8 @@ export function siteStats(id: SiteId) {
   // Not on site yet: on the road or at the gate. A truck reversing into its bay is on site.
   const onTheWay = trucks.filter((t) => t.phase === 'enroute' || t.phase === 'gate').length
   const busy = docks.filter((d) => d.truckId).length
-  const working = forklifts.filter((f) => f.state !== 'charging').length
+  // Charging, or on the way back to charge ("Returning"), is not working.
+  const working = forklifts.filter((f) => f.state !== 'charging' && f.state !== 'toCharger').length
   const lead = forklifts.find((f) => f.state !== 'charging' && f.truckId) ?? forklifts[0]
   return {
     site,

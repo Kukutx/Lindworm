@@ -54,8 +54,8 @@ export const OPERATION_TOOLS: ToolSpec[] = [
   },
   {
     name: 'set_forklift_resting',
-    description: 'Stand a forklift down to recharge (another one takes over its truck), or put a rested forklift back on call.',
-    input_schema: obj({ forklift_id: { type: 'string', description: 'Forklift id, for example "FL-07".' }, resting: { type: 'boolean', description: 'true stands it down, false puts it back on call.' } }, ['forklift_id', 'resting']),
+    description: 'Send a forklift to charge until full, taking no new jobs meanwhile (another one takes over its truck), or put a resting forklift back on call.',
+    input_schema: obj({ forklift_id: { type: 'string', description: 'Forklift id, for example "FL-07".' }, resting: { type: 'boolean', description: 'true sends it to charge until full, false puts it back on call.' } }, ['forklift_id', 'resting']),
     effect: 'operation',
   },
 ]

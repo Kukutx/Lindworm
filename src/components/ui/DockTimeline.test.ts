@@ -30,6 +30,19 @@ describe('effects that scroll', () => {
 })
 
 describe("a timeline's visits", () => {
+  it('keeps the details open only while their visit is drawn, as a visit that is over', async () => {
+    const { visitDrawn } = await import('./DockTimeline')
+    type Row = Parameters<typeof visitDrawn>[1][number]
+    const bar = (key: string, kind: string) => ({ key, kind }) as unknown as Row[number]
+    expect(visitDrawn(null, [[bar('a', 'past')]])).toBe(false)
+    expect(visitDrawn('a', [[bar('a', 'past')]])).toBe(true)
+    expect(visitDrawn('b', [[bar('a', 'past')], [bar('b', 'past')]])).toBe(true)
+    // Aged out of the window, or its site no longer listed: no row draws it.
+    expect(visitDrawn('a', [[], [bar('b', 'past')]])).toBe(false)
+    // The same key as a bar that is not a visit that is over.
+    expect(visitDrawn('a', [[bar('a', 'live')]])).toBe(false)
+  })
+
   let ctx: Awaited<ReturnType<typeof fresh>>
   beforeEach(async () => {
     ctx = await fresh()

@@ -59,7 +59,7 @@ Each of these is covered below in brief and in [docs/INTEGRATION.md](docs/INTEGR
   trucks backed up to the doors and forklifts working between them. A pick there is marked as in the yard,
   and a forklift out of sight among the racks shows through them as a faint box.
 - **Act as the operator.** Close or reopen a bay, hold a truck at the gate and release it, send a part-worked
-  truck away, stand a forklift down to recharge. A button stays busy until the owner of the state has
+  truck away, send a forklift to charge until full. A button stays busy until the owner of the state has
   answered; a refusal is shown as a message that says why, and an accepted action appears in the scene and in
   the activity feed.
 - **See what needs attention.** Alerts are derived from the state of the world (held trucks, stalled bays,

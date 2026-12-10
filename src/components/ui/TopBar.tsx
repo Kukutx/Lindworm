@@ -114,10 +114,11 @@ function PhoneBar() {
         </>
       ) : (
         <>
-          <span className="grid h-[44px] w-[36px] shrink-0 place-items-center @max-[360px]:w-[32px]">
+          {/* Below 340 px the mark gives its room to the site's line ("78% full · 1 docked" at 125 % text); the name stays for screen readers. */}
+          <span className="grid h-[44px] w-[36px] shrink-0 place-items-center @max-[360px]:w-[32px] @max-[339px]:hidden" aria-hidden="true">
             <Logo size={26} />
-            <span className="sr-only">{config.brand.name}</span>
           </span>
+          <span className="sr-only">{config.brand.name}</span>
           <SiteSelector phone />
           {has('search') && (
             <BarButton ref={searchButton} label={t('Search')} onClick={() => setSearching(true)}>
