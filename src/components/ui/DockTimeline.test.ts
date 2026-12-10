@@ -172,6 +172,8 @@ describe("a timeline's visits", () => {
     const html = () => renderToStaticMarkup(createElement(VisitDetails, { id: 'v', dock, bar, onClose: () => {}, onKeyDown: () => {} }))
     const draw = () => html().replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
     const text = draw()
+    // The carrier's dot, rimmed on the dark theme (index.css).
+    expect(html()).toMatch(new RegExp(`<span class="carrier-dot [^"]*" style="--dot:${bar.color}"`))
     expect(text).toContain(`${visit.truckId} · `)
     expect(text).toMatch(new RegExp(`\\d\\d:\\d\\d–\\d\\d:\\d\\d · ${visit.pallets}/${visit.total} pallets (un)?loaded`))
     expect(html()).toContain('aria-label="Close"')

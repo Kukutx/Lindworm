@@ -111,6 +111,17 @@ describe('the top bar', () => {
 })
 
 describe('the dark theme', () => {
+  it("draws the lists' carrier dots with the rim it gives them (index.css)", async () => {
+    const { draw, show } = await fresh()
+    const { OpsPanel } = await import('./OpsPanel')
+    for (const tab of ['trucks', 'docks'] as const) {
+      show({ tab })
+      const dots = draw(OpsPanel).match(/<span class="[^"]*rounded-full[^"]*" style="[^"]*"/g) ?? []
+      expect(dots.length, tab).toBeGreaterThan(0)
+      for (const dot of dots) expect(dot, tab).toMatch(/^<span class="carrier-dot [^"]*" style="--dot:#[0-9a-f]{6}"/)
+    }
+  })
+
   it('hatches a booked bar with light stripes, which show on its dark panel whatever the carrier\'s colour', () => {
     expect(css).toMatch(/\.timeline-bar--booked \{[^}]*color-mix\(in srgb, var\(--bar\) 62%, var\(--hatch\)\)/)
     const dark = css.slice(css.indexOf(":root[data-theme='dark'] {"))
