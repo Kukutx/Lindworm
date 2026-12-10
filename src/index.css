@@ -284,13 +284,13 @@ body {
     outline-offset: -1px;
   }
 
-  /* A carrier's colour as a dot (`--dot`). On the dark theme a dark carrier's dot would sink into the card, so every
-     dot has a rim of its own colour lightened toward the theme's text: the colour stays, and the dot reads. */
+  /* A carrier's colour as a dot (`--dot`). On the dark theme a dark carrier's dot would sink into the card: there it
+     takes `--dot-dark`, its colour lightened only as far as it takes to show (dotStyle, contrast.ts). */
   .carrier-dot {
     background: var(--dot);
   }
   :root[data-theme='dark'] .carrier-dot {
-    box-shadow: 0 0 0 1px color-mix(in srgb, var(--dot) 45%, var(--color-ink));
+    background: var(--dot-dark, var(--dot));
   }
 
   /* A truck's time on a bay. Booked visits are hatched: expected, not yet real. */

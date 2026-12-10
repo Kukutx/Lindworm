@@ -7,7 +7,7 @@ import { fmtTime, visitText } from '../../sim/view'
 import { findTruck, world } from '../../sim/world'
 import { useStore } from '../../store/useStore'
 import type { Dock } from '../../types'
-import { textOn } from './contrast'
+import { dotStyle, textOn } from './contrast'
 import { cx } from './cx'
 import { barPlace, barsFor, visitDrawn, type Bar } from './timeline'
 
@@ -245,7 +245,7 @@ export function VisitDetails({ id, className, dock, bar, onClose, onKeyDown }: {
       className={cx('relative z-[2] my-[4px] flex items-center gap-[9px] rounded-[10px] border border-line-2 bg-(--pop) py-[6px] pr-[4px] pl-[10px] shadow-seg phone:my-[6px] phone:py-[4px]', className)}
       style={{ marginLeft: -LABEL_W }}
     >
-      <span className="carrier-dot h-[8px] w-[8px] shrink-0 rounded-full" style={{ '--dot': bar.color } as React.CSSProperties} aria-hidden />
+      <span className="carrier-dot h-[8px] w-[8px] shrink-0 rounded-full" style={dotStyle(bar.color)} aria-hidden />
       <span className="min-w-0 flex-1 leading-[1.35]">
         <span className="tnum block truncate text-[11px] font-semibold text-ink phone:text-[12px]">
           {visit.truckId} · {CARRIERS[visit.carrier].name}

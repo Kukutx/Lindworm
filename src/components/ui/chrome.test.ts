@@ -154,14 +154,14 @@ describe('the top bar', () => {
 })
 
 describe('the dark theme', () => {
-  it("draws the lists' carrier dots with the rim it gives them (index.css)", async () => {
+  it("draws the lists' carrier dots with the colour it gives them (dotStyle, index.css)", async () => {
     const { draw, show } = await fresh()
     const { OpsPanel } = await import('./OpsPanel')
     for (const tab of ['trucks', 'docks'] as const) {
       show({ tab })
       const dots = draw(OpsPanel).match(/<span class="[^"]*rounded-full[^"]*" style="[^"]*"/g) ?? []
       expect(dots.length, tab).toBeGreaterThan(0)
-      for (const dot of dots) expect(dot, tab).toMatch(/^<span class="carrier-dot [^"]*" style="--dot:#[0-9a-f]{6}"/)
+      for (const dot of dots) expect(dot, tab).toMatch(/^<span class="carrier-dot [^"]*" style="--dot:#[0-9a-f]{6};--dot-dark:#[0-9a-f]{6}"/)
     }
   })
 
