@@ -58,7 +58,6 @@ function Progress({ value, text }: { value: number; text: string }) {
   )
 }
 
-
 const minutes = (tr: Truck) => t('{n} min', { n: truckMinutesLeft(tr) })
 
 /** The rows of one tab. */

@@ -23,16 +23,14 @@ export function useOps() {
     docks: sites.flatMap((x) => x.docks),
     forklifts: sites.flatMap((x) => x.forklifts),
     trucks: sites.flatMap((x) => x.trucks),
-    // Bays in use, as the site card's "Truck bays" counts them: a truck docked at each.
-    docked: sites.reduce((n, x) => n + x.docked, 0),
-    working: sites.reduce((n, x) => n + x.working, 0),
     place: overview ? t('{n} sites', { n: sites.length }) : sites[0].site.name,
   }
-  const tabs: { key: OpsTab; label: string; count: string }[] = [
-    { key: 'docks', label: t('Docks'), count: `${s.docked}/${s.docks.length}` },
-    { key: 'forklifts', label: t('Forklifts'), count: `${s.working}/${s.forklifts.length}` },
-    { key: 'trucks', label: t('Trucks'), count: String(s.trucks.length) },
-    ...(has('timeline') ? [{ key: 'timeline' as const, label: t('Timeline'), count: '' }] : []),
+  // Each tab's count is the length of its list (opsTabs.ts).
+  const tabs: { key: OpsTab; label: string }[] = [
+    { key: 'docks', label: t('Docks') },
+    { key: 'forklifts', label: t('Forklifts') },
+    { key: 'trucks', label: t('Trucks') },
+    ...(has('timeline') ? [{ key: 'timeline' as const, label: t('Timeline') }] : []),
   ]
   const trucks = [...s.trucks].sort((a, b) => ORDER[a.phase] - ORDER[b.phase] || a.id.localeCompare(b.id))
   const tab = tabs.some((x) => x.key === asked) ? asked : tabs[0].key
