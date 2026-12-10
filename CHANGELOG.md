@@ -12,7 +12,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Every number, weight, distance, percentage and time is written as the reader's language writes it: "7,200 kg"
   and "96.4%" in English, "7.200 kg" and "96,4 %" for a language whose `locale` is `de-DE`. A language added
   without a locale, or with one the browser has no data for, gets English figures.
-- The site card's stock reads "1,411 / 1,800 pallets" and the operations lists' progress "2/6 pallets"; the
+- The site card's stock reads "1,411 / 1,800 pallets" (on a narrow phone the unit goes to the next line whole) and
+  the operations lists' progress "2/6 pallets" (on a phone, whose cell has no room for the word, "2/6"); the
   operations tabs' numbers count the rows of their lists; an empty Trucks list says "No trucks right now", and a
   charger whose forklift is full says "Charged" instead of "Docked".
 - On the timeline a truck reversing onto its bay is drawn on the bay, as the counts call it docked, until its
