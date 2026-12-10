@@ -134,6 +134,20 @@ describe('the view and the phone sheet', () => {
     expect(at().z).not.toBeCloseTo(yard.z)
   })
 
+  it('steps out of a hall with the sheet open and nothing picked straight into the yard it collapses onto', async () => {
+    const { useStore, at, near } = await setUp(390, 844)
+    const yard = at()
+    useStore.getState().setSheet(true)
+    useStore.getState().enterSite('WH-01')
+    await vi.advanceTimersByTimeAsync(300)
+    // Opened again inside, then out: the sheet collapses on the way, and the yard is not lifted first.
+    useStore.getState().exitSite()
+    await vi.advanceTimersByTimeAsync(300)
+    near(at(), yard)
+    useStore.getState().setSheet(false)
+    near(at(), yard)
+  })
+
   it('frames the network above the sheet that is open, and drops it when the sheet collapses', async () => {
     const { useStore, cam, liftAt, sheetLift, at, near } = await setUp(390, 844)
     const { overviewFrame } = await import('../scene/camera')

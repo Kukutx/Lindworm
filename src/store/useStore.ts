@@ -145,8 +145,8 @@ function flyFramed(x: number, z: number, zoom?: number, az?: number) {
 /** Where the yard camera was when a building was entered, to return to on the way out. */
 let outdoors: { x: number; z: number; zoom: number; az: number; lift: number } | null = null
 
-/** Puts the camera back out in the yard. */
-function leaveHall() {
+/** Puts the camera back out in the yard; `bare` when nothing stays picked, so a phone's sheet collapses on the way out. */
+function leaveHall(bare = false) {
   cam.bounds = null
   if (!outdoors) return
   cam.gx = outdoors.x
@@ -155,8 +155,13 @@ function leaveHall() {
   cam.gaz = outdoors.az
   lift = outdoors.lift
   outdoors = null
-  // Stepping in collapsed the sheet: the yard comes back down with it.
-  settleLift()
+  // The yard comes back with the lift the sheet will have: none if it collapsed inside or collapses now.
+  if (bare) {
+    const [ax, az] = liftAt(lift)
+    cam.gx -= ax
+    cam.gz -= az
+    lift = 0
+  } else settleLift()
   cam.x = cam.gx
   cam.z = cam.gz
   cam.zoom = cam.gzoom
@@ -329,14 +334,14 @@ export const useStore = create<UIState>((set, get) => ({
     if (!get().inside || get().veil) return
     set({ veil: true })
     setTimeout(() => {
-      leaveHall()
+      leaveHall(true)
       set({ inside: null, selection: null, hover: null, follow: false, veil: false })
     }, 240)
   },
 
   recoverScene: () => {
     if (get().inside) {
-      leaveHall()
+      leaveHall(true)
       set({ inside: null, selection: null, hover: null, follow: false })
     }
     set({ graphics: 'ok', veil: false })
