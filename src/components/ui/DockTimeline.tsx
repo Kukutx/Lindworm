@@ -9,7 +9,7 @@ import { useStore } from '../../store/useStore'
 import type { Dock } from '../../types'
 import { textOn } from './contrast'
 import { cx } from './cx'
-import { barsFor, type Bar } from './timeline'
+import { barPlace, barsFor, visitDrawn, type Bar } from './timeline'
 
 /** Minutes shown either side of now. */
 const BACK = 70
@@ -22,25 +22,6 @@ const HEAD_H = 15
 const ROW = 'border-b border-line [grid-area:1/1/2/2] phone:!h-[44px]'
 /** Drawn on the row: centred above its line, or the line's whole height on a phone. */
 const ON_ROW = 'absolute top-0 my-auto [grid-area:1/1/2/2] phone:h-auto'
-/** The least width, in px, of a bar the chart's edge cuts: its end shows, and the keyboard's ring has a bar to go round. */
-export const CUT_LEAST = 12
-
-/**
- * Where a visit from `from` to `to` (clock minutes) is drawn on a chart of the `span` minutes from `t0`, as CSS, and
- * which edge of the chart cuts it. A bar inside the chart runs from its start to its end, at least 3 px wide. One the
- * edge cuts runs off it, its corners there square, and is at least `CUT_LEAST` px wide, as a calendar draws a short
- * event, so that it is not a sliver; it stops 2 px short of the row's bar beside it (`beside`: the next bar's start
- * or the one before's end), if that is nearer.
- */
-export function barPlace(from: number, to: number, t0: number, span: number, beside?: number) {
-  const share = (minutes: number) => (Math.max(0, Math.min(span, minutes)) / span) * 100
-  const width = `${((Math.min(t0 + span, to) - Math.max(t0, from)) / span) * 100}%`
-  const cut: 'left' | 'right' | null = from < t0 && to < t0 + span ? 'left' : to > t0 + span && from > t0 ? 'right' : null
-  const room = beside === undefined ? null : cut === 'left' ? share(beside - t0) : share(t0 + span - beside)
-  const least = cut ? (room === null ? `${CUT_LEAST}px` : `min(${CUT_LEAST}px, calc(${room}% - 2px))`) : 3
-  const style = cut === 'right' ? { right: 0, width, minWidth: least } : { left: `${share(from - t0)}%`, width, minWidth: least }
-  return { style, cut }
-}
 
 /**
  * The bays of a site against the clock: who was on each, who is there now and
@@ -238,11 +219,6 @@ export function DockTimeline({ docks, legend = true }: { docks: Dock[]; legend?:
       {legend && <TimelineKey className="mt-[8px] text-[11px]" />}
     </>
   )
-}
-
-/** Whether the visit whose details are open is drawn on one of the rows (a past visit, inside the window). */
-export function visitDrawn(open: string | null, rows: readonly (readonly Bar[])[]): boolean {
-  return open !== null && rows.some((row) => row.some((b) => b.key === open && b.kind === 'past'))
 }
 
 /**

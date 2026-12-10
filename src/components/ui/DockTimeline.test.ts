@@ -31,7 +31,7 @@ describe('effects that scroll', () => {
 
 describe("a timeline's bars", () => {
   it('run from start to end, and one the chart cuts runs off its edge at least 12 px wide, short of the bar beside it', async () => {
-    const { barPlace, CUT_LEAST } = await import('./DockTimeline')
+    const { barPlace, CUT_LEAST } = await import('./timeline')
     expect(CUT_LEAST).toBe(12)
     // Inside the 100 minutes from 0: as long as it is, at least 3 px.
     expect(barPlace(10, 30, 0, 100)).toEqual({ style: { left: '10%', width: '20%', minWidth: 3 }, cut: null })
@@ -49,7 +49,7 @@ describe("a timeline's bars", () => {
 
 describe("a timeline's visits", () => {
   it('keeps the details open only while their visit is drawn, as a visit that is over', async () => {
-    const { visitDrawn } = await import('./DockTimeline')
+    const { visitDrawn } = await import('./timeline')
     type Row = Parameters<typeof visitDrawn>[1][number]
     const bar = (key: string, kind: string) => ({ key, kind }) as unknown as Row[number]
     expect(visitDrawn(null, [[bar('a', 'past')]])).toBe(false)
