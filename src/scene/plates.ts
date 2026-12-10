@@ -48,6 +48,9 @@ function plateCopy(id: SiteId, card: boolean) {
   return plate
 }
 
+/** Whether the page's fonts are still coming in: plates measured now may be drawn another size once they are. */
+export const fontsLoading = () => typeof document !== 'undefined' && document.fonts?.status === 'loading'
+
 /**
  * How large the sites' plates are drawn: their live cards (`card`), as a desktop's network view shows
  * them, or their name pills. Measured from copies laid out out of sight with the plates' own styles

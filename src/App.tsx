@@ -139,8 +139,9 @@ function useViewInUrl() {
     if (view.tab) s.setTab(view.tab)
     if (view.network) s.goOverview()
     else if (view.site) s.goToSite(view.site)
-    // The opening view is set for the desktop; a phone frames the first site its own way.
-    else if (inPhoneLayout()) s.goToSite(s.activeSite)
+    // The opening view is set for the desktop with its right-hand card; a phone, or a desktop without the card,
+    // frames the first site its own way.
+    else if (inPhoneLayout() || !has('detail')) s.goToSite(s.activeSite)
     if (view.inside) s.enterSite(view.inside, true)
     if (view.tour) s.setTour(true)
 
@@ -210,9 +211,12 @@ export default function App() {
     if (!strip || typeof ResizeObserver === 'undefined') return
     const measure = () => {
       if (!measureStrip(strip.getBoundingClientRect().bottom)) return
-      // The strip's own query is read again on the next beat, and the view takes the lift it now asks for.
-      useStore.getState().settleSheet()
-      useStore.getState().bump()
+      // The strip's own query is read again on the next beat, and the view takes the lift it now asks for; the
+      // network is framed again for the room under the strip.
+      const s = useStore.getState()
+      if (s.overview) s.refitNetwork()
+      else s.settleSheet()
+      s.bump()
     }
     const watch = new ResizeObserver(measure)
     watch.observe(strip)
