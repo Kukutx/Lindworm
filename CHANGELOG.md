@@ -7,12 +7,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-10
+
 ### Added
 
 - Keyboard: the site menu opens on the site in view, the arrows, Home and End move through it without panning
   the camera, and Esc or Tab past its end closes it and gives the focus back; the notifications now do the
-  same, opening on their first row. The tab strips of the operations panel, the phone's sheet and the notifications are one Tab stop
-  each, moved through with the arrow keys, and screen readers hear each list as its tab's panel.
+  same, opening on their first row. The tab strips of the operations panel, the phone's sheet and the
+  notifications are one Tab stop each, moved through with the arrow keys, and screen readers hear each list
+  as its tab's panel.
 - A bay, a truck at its door, a forklift or a charger picked inside a hall gets the yard's corner brackets and
   name pill, which follow it as it moves. A forklift out of sight among the racks shows through them as a
   faint box, and "Centre on this" goes to the pick, not the middle of the hall. On a phone the pick is
