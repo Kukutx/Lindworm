@@ -910,6 +910,24 @@ describe('framing what is picked, or in view, for the room the panels leave', ()
     expect(cam.gaz).toBeCloseTo(HOME_AZIMUTH)
   })
 
+  it('a language switched while hidden leaves the network to the show, at the heading it has', async () => {
+    const { useStore, cam, overviewFrame, rotateBy, at, near } = await setUp(1280, 720)
+    const { viewWaits } = await import('./useStore')
+    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const sites = SITE_ORDER.map((id) => SITES[id])
+    useStore.getState().goOverview()
+    rotateBy(0.3)
+    const az = cam.gaz
+    vi.stubGlobal('window', { innerWidth: 0, innerHeight: 0 })
+    useStore.getState().setLang('zh')
+    expect(viewWaits()).toBe(false)
+    vi.stubGlobal('window', { innerWidth: 1280, innerHeight: 720 })
+    useStore.getState().reframe()
+    expect(cam.gaz).toBeCloseTo(az)
+    near(at(), overviewFrame(sites, false, null, false, az))
+    useStore.getState().setLang('en')
+  })
+
   it("on a phone, frames the network again for where the KPI strip's foot is measured", async () => {
     const { useStore, overviewFrame, at, near } = await setUp(312, 675)
     const { SITES, SITE_ORDER } = await import('../data/sites')
@@ -954,7 +972,7 @@ describe('the network measured with the fonts it is drawn in', () => {
     let sizes = own
     vi.resetModules()
     vi.doMock('../scene/plates', async (original) => ({ ...(await original<typeof import('../scene/plates')>()), plateSizes: () => sizes }))
-    const { useStore } = await import('./useStore')
+    const { useStore, viewWaits } = await import('./useStore')
     const { cam, overviewFrame, deskHold } = await import('../scene/camera')
     const { SITES, SITE_ORDER } = await import('../data/sites')
     const sites = SITE_ORDER.map((id) => SITES[id])
@@ -989,5 +1007,22 @@ describe('the network measured with the fonts it is drawn in', () => {
     await Promise.resolve()
     await Promise.resolve()
     near(moved)
+
+    // Hidden when they come: left to the show, which frames it as it is drawn then.
+    sizes = own
+    fonts.status = 'loading'
+    fonts.ready = new Promise<void>((resolve) => (arrive = resolve))
+    useStore.getState().goToSite('WH-01')
+    useStore.getState().goOverview()
+    vi.stubGlobal('window', { innerWidth: 0, innerHeight: 0 })
+    sizes = wider
+    fonts.status = 'loaded'
+    arrive()
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(viewWaits()).toBe(false)
+    vi.stubGlobal('window', { innerWidth: 1280, innerHeight: 600 })
+    useStore.getState().reframe()
+    near(framed)
   })
 })

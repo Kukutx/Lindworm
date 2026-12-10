@@ -228,7 +228,7 @@ function frameNetwork(turned = false) {
   fitted = { x: cam.gx, z: cam.gz, zoom: cam.gzoom, az: cam.gaz, early }
   // Measured with the fonts still on their way: once they are in, measured and framed again, unless the view has been moved by then.
   if (early) void document.fonts.ready.then(() => {
-    if (fitted?.early && asFitted() && useStore.getState().overview && !cam.bounds) frameNetwork(true)
+    if (fitted?.early && asFitted()) useStore.getState().refitNetwork()
   })
 }
 
@@ -553,6 +553,8 @@ export const useStore = create<UIState>((set, get) => ({
   settleSheet: () => settle(),
 
   refitNetwork: () => {
+    // A window with no size is framed again, as it is drawn then, once it has one (`reframe`).
+    if (noRoom()) return
     if (get().overview && !get().inside && !cam.follow) frameNetwork(true)
   },
 
