@@ -184,6 +184,13 @@ const BAR_FOOT = 56
 export const PHONE_TOP_SHORT = BAR_FOOT + 8
 /** On a phone: the sheet's height when open, as a share of the screen. */
 export const PHONE_SHEET = 0.56
+/** How much taller than the window the panels' layer is, and how far up it starts: the top bar's room, where it is not drawn (App.tsx). */
+const lifted = (on: (feature: Feature) => boolean = has) => (on('topbar') ? 0 : TOP_BAR)
+/**
+ * On a phone: the open sheet's height as CSS, with `plus` px over it, for what stands on the sheet: its share of
+ * the screen, taken of the panels' layer less the room it has over the window.
+ */
+export const phoneSheetCss = (plus = 0, on: (feature: Feature) => boolean = has) => `calc(${PHONE_SHEET} * (100% - ${lifted(on)}px) + ${plus}px)`
 /** On a phone: the camera controls' card, in px: three 44 px buttons and a rule, 146 long and 48 across, 8 from the edge (CameraControls, toolbar.ts). */
 export const PHONE_CONTROLS_CARD = { long: 146, across: 48, edge: 8 }
 /** On a phone: the camera controls' height and their gap above the open sheet, in px. */
@@ -221,11 +228,18 @@ export function measureStrip(foot: number) {
   return true
 }
 
-/** On a phone: where the strip between the top panels and the sheet starts, in px. */
-export const phoneTop = (height = Infinity) => (height < STRIP_BELOW ? PHONE_TOP_SHORT : stripFoot + 10)
+/** Whether the KPI strip stands at the top of a phone: drawn, and not made way for the open sheet (`height`). */
+const stripShown = (height: number, on: (feature: Feature) => boolean) => on('kpi') && !(height < STRIP_BELOW)
 
-/** On a phone: the foot of what stands at the top, in px: the KPI strip as measured, or the top bar where the strip makes way. */
-export const phoneTopFoot = (height = Infinity) => (height < STRIP_BELOW ? BAR_FOOT : stripFoot)
+/**
+ * On a phone: the foot of what stands at the top, in px: the KPI strip as measured, or the top bar where the strip
+ * makes way or is not drawn; with neither, the top of the screen.
+ */
+export const phoneTopFoot = (height = Infinity, on: (feature: Feature) => boolean = has) =>
+  stripShown(height, on) ? stripFoot : on('topbar') ? BAR_FOOT : 0
+
+/** On a phone: where the strip between the top panels and the sheet starts, in px: 10 under the KPI strip, else 8 down. */
+export const phoneTop = (height = Infinity, on: (feature: Feature) => boolean = has) => phoneTopFoot(height, on) + (stripShown(height, on) ? 10 : 8)
 
 /**
  * On a phone, where the camera controls stand, in px from the top left, as PhoneControls places them: at the
@@ -236,8 +250,9 @@ export const phoneTopFoot = (height = Infinity) => (height < STRIP_BELOW ? BAR_F
 export function phoneControls(width: number, height: number, open: boolean, on: (feature: Feature) => boolean = has) {
   if (!on('controls') || (open && height < CONTROLS_BELOW)) return null
   const foot = (open ? height * (1 - PHONE_SHEET) : height - PHONE_PEEK) - 10
-  // PhoneControls measures from the strip's designed foot, not the measured one.
-  const room = foot - (on('kpi') && !(open && height < STRIP_BELOW) ? PHONE_TOP : PHONE_TOP_SHORT)
+  // PhoneControls measures from the strip's designed foot, not the measured one, in the panels' layer, which
+  // starts the top bar's room higher where it is not drawn.
+  const room = foot - (on('kpi') && !(open && height < STRIP_BELOW) ? PHONE_TOP : PHONE_TOP_SHORT) + lifted(on)
   const right = width - PHONE_CONTROLS_CARD.edge
   if (room >= PHONE_CONTROLS_CARD.long) return { left: right - PHONE_CONTROLS_CARD.across, right, top: foot - PHONE_CONTROLS_CARD.long, bottom: foot }
   if (room >= PHONE_CONTROLS_CARD.across) return { left: right - PHONE_CONTROLS_CARD.long, right, top: foot - PHONE_CONTROLS_CARD.across, bottom: foot }

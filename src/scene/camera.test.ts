@@ -607,6 +607,39 @@ describe('the network view beside the panels', () => {
     }
   })
 
+  it('on a phone without the KPI strip, or without the top bar too, frames the network in the room they leave', async () => {
+    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const { overviewFrame } = await import('./camera')
+    const { config, resolveConfig } = await import('../app/config')
+    const was = { ...config.features }
+    try {
+      // What stands at the top: the top bar (its foot at 56 px), or nothing.
+      for (const [search, foot] of [
+        ['?features=-kpi', 56],
+        ['?ui=compact', 0],
+      ] as const) {
+        Object.assign(config.features, resolveConfig({}, {}, search).features)
+        for (const [w, h] of [
+          [312, 675],
+          [360, 640],
+        ]) {
+          vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
+          const pills = await pillsAt(overviewFrame(SITE_ORDER.map((id) => SITES[id]), true, PILLS.own), w, h, true)
+          const where = `${search} at ${w}x${h}`
+          for (const p of pills) {
+            expect(p.pill.top, `${p.id} ${where}: under the top`).toBeGreaterThanOrEqual(foot + 4 - 0.05)
+            expect(p.sheet, `${p.id} ${where}: under the sheet`).toBeLessThanOrEqual(0.05)
+            expect(p.controls, `${p.id} ${where}: under the camera controls`).toBeLessThanOrEqual(0.05)
+          }
+          // Up into the room the strip, its foot at 118 px, would have taken.
+          expect(Math.min(...pills.map((p) => p.pill.top)), where).toBeLessThan(118)
+        }
+      }
+    } finally {
+      Object.assign(config.features, was)
+    }
+  })
+
   it('on a phone, keeps pills capped at three fifths of the screen whole, and lets longer ones run off rather than shrink the network away', async () => {
     const { SITES, SITE_ORDER } = await import('../data/sites')
     const { overviewFrame, ZOOM_MIN } = await import('./camera')

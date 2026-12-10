@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { Camera, DoorOpen, Ellipsis, House, Keyboard, LogOut, Maximize, Minimize, Minus, Play, Plus, RotateCcw, RotateCw, Square } from 'lucide-react'
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { has } from '../../app/config'
-import { PHONE_PEEK, PHONE_SHEET, PHONE_TOP, PHONE_TOP_SHORT, touchScreen } from '../../app/layout'
+import { PHONE_PEEK, PHONE_TOP, PHONE_TOP_SHORT, phoneSheetCss, touchScreen } from '../../app/layout'
 import { useMakeWay, usePhone } from '../../hooks/usePhone'
 import { usePopover } from '../../hooks/usePopover'
 import { useUiScale } from '../../hooks/useUiScale'
@@ -96,7 +96,7 @@ function PhoneControls() {
   const fit = phoneToolsFit(useHeight(place))
   const hidden = makeWay || fit === 'none'
   const row = fit === 'row'
-  const bottom = sheet ? `calc(${PHONE_SHEET * 100}% + 10px)` : PHONE_PEEK + 10
+  const bottom = sheet ? phoneSheetCss(10) : PHONE_PEEK + 10
   return (
     <>
       <div ref={place} aria-hidden className="pointer-events-none invisible absolute right-0 w-0" style={{ top: has('kpi') && !stripAway ? PHONE_TOP : PHONE_TOP_SHORT, bottom }} />

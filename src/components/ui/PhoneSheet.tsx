@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
 import { has } from '../../app/config'
-import { PHONE_PEEK, PHONE_SHEET } from '../../app/layout'
+import { PHONE_PEEK, phoneSheetCss } from '../../app/layout'
 import { t } from '../../i18n'
 import { fmtInt } from '../../sim/view'
 import { useStore, type OpsTab } from '../../store/useStore'
@@ -185,7 +185,7 @@ export function PhoneSheet() {
       // As wide as the screen until 640 px leaves at least 48 px of map either side (a tablet, a wide phone on its
       // side); then 640 px, centred, as bottom sheets are on a wider screen. Narrower, the slivers would only look cut.
       className="sheet pointer-events-auto absolute inset-x-0 bottom-0 z-20 mx-auto flex flex-col rounded-t-[20px] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] @min-[736px]:max-w-[640px]"
-      style={{ height: `${PHONE_SHEET * 100}%`, transform: rest(open) }}
+      style={{ height: phoneSheetCss(), transform: rest(open) }}
       onPointerDown={startSwipe}
       onClickCapture={swallow}
       onClick={tapClosed}

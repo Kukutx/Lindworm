@@ -9,7 +9,7 @@ import tracker from '../components/ui/ShipmentTracker.tsx?raw'
 import topBar from '../components/ui/TopBar.tsx?raw'
 import { resolveConfig, type Feature } from './config'
 import { PHONE_TOOLS as TOOLBAR_PHONE, TOOL, TOUCH_BUTTON } from '../components/ui/toolbar'
-import { CONTROLS_BELOW, DESK_SIZES, KPI_COLUMN_BELOW, OPS_ON_TRACKER_BELOW, PHONE_PEEK, PHONE_SHEET, PHONE_CONTROLS_CARD, PHONE_TOP, PHONE_TOP_SHORT, STRIP_BELOW, STRIP_QUERY, TOP_BAR, TRACKER_UNDER_BELOW, desktopRoom, inPhoneLayout, isPhoneLayout, measureStrip, mediaQuery, phoneControls, phoneLift, phoneQuery, phoneTop, noRoom, resizeFollower, takesText, uiScale } from './layout'
+import { CONTROLS_BELOW, DESK_SIZES, KPI_COLUMN_BELOW, OPS_ON_TRACKER_BELOW, PHONE_PEEK, PHONE_SHEET, PHONE_CONTROLS_CARD, PHONE_TOP, PHONE_TOP_SHORT, STRIP_BELOW, STRIP_QUERY, TOP_BAR, TRACKER_UNDER_BELOW, desktopRoom, inPhoneLayout, isPhoneLayout, measureStrip, mediaQuery, phoneControls, phoneLift, phoneQuery, phoneTop, phoneTopFoot, noRoom, resizeFollower, takesText, uiScale } from './layout'
 
 /** What a preset draws. */
 const drawn = (search: string) => {
@@ -132,6 +132,21 @@ describe('the two layouts', () => {
     // Below CONTROLS_BELOW they make way beside the open sheet; not drawn, nowhere.
     expect(phoneControls(390, CONTROLS_BELOW - 1, true)).toBeNull()
     expect(phoneControls(390, 844, false, drawn('?features=-controls'))).toBeNull()
+    // Without the top bar the KPI strip stands 58 px higher, and so does the room PhoneControls measures under it:
+    // at 360 x 640, from 70 px down to 10 px above the open sheet (271.6 px), room for a column.
+    expect(phoneControls(360, 640, true, drawn('?features=-topbar'))).toEqual({ left: 304, right: 352, top: 640 * (1 - PHONE_SHEET) - 10 - 146, bottom: 640 * (1 - PHONE_SHEET) - 10 })
+  })
+
+  it("on a phone, start the room under the top from what is drawn there: the KPI strip, the top bar, or neither", () => {
+    // The strip's foot at 118 px with its labels on one line, the top bar's at 56; 10 px under the strip, 8 under the rest.
+    expect([phoneTopFoot(), phoneTop()]).toEqual([118, 128])
+    expect([phoneTopFoot(Infinity, drawn('?features=-kpi')), phoneTop(Infinity, drawn('?features=-kpi'))]).toEqual([56, 64])
+    expect([phoneTopFoot(Infinity, compact), phoneTop(Infinity, compact)]).toEqual([0, 8])
+    // The strip making way for the open sheet on a short screen leaves the top bar, or nothing.
+    expect([phoneTopFoot(STRIP_BELOW - 1), phoneTop(STRIP_BELOW - 1)]).toEqual([56, 64])
+    expect(phoneTopFoot(STRIP_BELOW - 1, drawn('?features=-topbar'))).toBe(0)
+    // A selection is lifted into the middle of that room.
+    expect(675 / 2 - phoneLift(675, 0)).toBeCloseTo((128 + 675 * (1 - PHONE_SHEET)) / 2)
   })
 
   it('count only the panels a deployment draws', () => {

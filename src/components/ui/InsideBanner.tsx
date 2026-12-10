@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion'
 import { ArrowLeft } from 'lucide-react'
 import { has } from '../../app/config'
-import { PHONE_PEEK, PHONE_SHEET } from '../../app/layout'
+import { PHONE_PEEK, phoneSheetCss } from '../../app/layout'
 import { SITES } from '../../data/sites'
 import { usePhone } from '../../hooks/usePhone'
 import { t } from '../../i18n'
@@ -31,7 +31,7 @@ export function InsideBanner() {
         'card pointer-events-auto absolute bottom-[157px] left-[31px] z-10 flex h-[38px] touch:h-[52px] items-center gap-[9px] !rounded-[12px] pr-[13px] pl-[5px] phone:h-[52px] phone:max-w-[calc(100%-72px)] phone:!rounded-[14px] phone:pl-[4px] phone:transition-[bottom] phone:duration-300',
         has('operations') ? 'max-w-[calc(100%-495px)]' : 'max-w-[calc(100%-449px)]',
       )}
-      style={phone ? { left: 8, bottom: sheet ? `calc(${PHONE_SHEET * 100}% + 10px)` : PHONE_PEEK + 10 } : undefined}
+      style={phone ? { left: 8, bottom: sheet ? phoneSheetCss(10) : PHONE_PEEK + 10 } : undefined}
     >
       <button className="flex h-[28px] touch:h-[44px] touch:rounded-[11px] shrink-0 items-center gap-[6px] rounded-[8px] bg-brand px-[10px] text-[11.5px] font-semibold text-white transition-colors hover:bg-brand-600 phone:h-[44px] phone:rounded-[11px] phone:px-[12px] phone:text-[12.5px]" onClick={exit}>
         <ArrowLeft size={13} strokeWidth={2.5} />
