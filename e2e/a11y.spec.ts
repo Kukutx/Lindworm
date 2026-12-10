@@ -54,6 +54,7 @@ test('the main states have no WCAG A or AA violations', async ({ page }, info) =
     await press(page.getByRole('button', { name: 'More', exact: true }), info)
     await press(page.locator('#more-menu').getByRole('group', { name: 'Theme' }).getByRole('button', { name: 'Dark' }), info)
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    await expect(page.locator('#more-menu')).toBeVisible()
     await audit(page, info, 'phone, dark, menu open', found)
     await page.keyboard.press('Escape')
     await expect(page.locator('#more-menu')).toBeHidden()

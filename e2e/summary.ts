@@ -28,6 +28,8 @@ export default class Summary implements Reporter {
   }
 
   onEnd(result: FullResult) {
+    // Nothing ran (`--list`, or stopped before the first test ended): nothing to sum up.
+    if (!this.rows.size) return
     const secs = (ms: number) => `${Math.round(ms / 1000)} s`
     const lines = ['', `Browser check: ${result.status} in ${secs(result.duration)}`]
     const width = Math.max(0, ...[...this.rows.keys()].map((k) => k.length))
