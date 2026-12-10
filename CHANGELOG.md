@@ -7,6 +7,33 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Keyboard: the site menu opens on the site in view, the arrows, Home and End move through it without panning
+  the camera, and Esc or Tab past its end closes it and gives the focus back; the notifications now do the
+  same. The tab strips of the operations panel, the phone's sheet and the notifications are one Tab stop
+  each, moved through with the arrow keys, and screen readers hear each list as its tab's panel.
+- A bay, a truck at its door, a forklift or a charger picked inside a hall gets the yard's corner brackets and
+  name pill, which follow it as it moves; a truck picked inside on a phone is brought into view above the
+  sheet.
+
+### Changed
+
+- The desktop timeline: bars 18 px tall with 10.5 px text (were 15 px and 9 px), the clock in 10 px and rows
+  of 27 px, so four bays still show whole. A list in the operations panel with more rows than it shows fades
+  its last row out while more lies below.
+- On a forklift already charging, "Send to charger" reads "Charge to full"; one idle and full on its charger
+  is offered no rest.
+- The network card says "tap a site" on a touch screen, and names the region its sites are in.
+- Site names on the network map stand at each block's back corner, clear of the truck dots, with a halo, and
+  the dots have a white ring, so a dark carrier colour shows on the dark theme.
+
+### Fixed
+
+- At 360 px the sheet's five tabs fit, and below 380 px a card's head gives its picture's room to the driver
+  and plate.
+- The phone's home view of WH-02 cut the forklifts on their chargers at the right edge.
+
 ## [0.1.3] - 2026-12-10
 
 ### Added
