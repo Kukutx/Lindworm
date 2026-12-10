@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { SITE_ORDER, SITES } from '../../data/sites'
 import { world } from '../../sim/world'
-import { DOOR, HALLS, RACK, planInterior, stockZones, zoneAt, zoneFill } from './plan'
+import { DOOR, HALLS, RACK, planInterior, rackBlock, stockZones, zoneAt, zoneFill } from './plan'
 
 const planFor = (id: (typeof SITE_ORDER)[number]) =>
   planInterior(
@@ -22,6 +22,14 @@ describe('interior floor plan', () => {
         .map((c) => c.id)
         .sort(),
     )
+  })
+
+  it.each(SITE_ORDER)("%s: the racking's block is where its rows stand (what the view on stepping in keeps clear of the panels)", (id) => {
+    const plan = planFor(id)
+    const block = rackBlock(plan.spec, plan.doors.some((d) => d.wall === 'side'))
+    expect(Math.min(...plan.rows.map((r) => r.x - RACK.depth / 2))).toBeCloseTo(block.x0, 9)
+    expect(Math.max(...plan.rows.map((r) => r.x + RACK.depth / 2))).toBeCloseTo(block.x1, 9)
+    for (const row of plan.rows) expect([row.z0, row.z1]).toEqual([block.z0, block.z1])
   })
 
   it.each(SITE_ORDER)('%s: everything stands inside the hall', (id) => {
