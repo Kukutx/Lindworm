@@ -141,12 +141,15 @@ function LangToggle() {
   const lang = useStore((s) => s.lang)
   const setLang = useStore((s) => s.setLang)
   // Every language the deployment has, built in or added.
-  const options = languages().map((l): [Lang, string] => [l.code, l.label])
+  const options = languages().map((l): [Lang, string, string] => [l.code, l.label, l.locale])
   return (
     <div className="ml-[10px] flex h-[28px] items-center rounded-full bg-seg p-[2px] @max-[1300px]:hidden touch:hidden" role="group" aria-label={t('Language')}>
-      {options.map(([code, label]) => (
+      {options.map(([code, label, locale]) => (
         <button
           key={code}
+          // Which one is on, for a screen reader too; each name in its own language, so it is read in that voice.
+          aria-pressed={lang === code}
+          lang={locale}
           onClick={() => setLang(code)}
           className={cx('h-[24px] rounded-full px-[8px] text-[10.5px] font-semibold transition-colors', lang === code ? 'bg-raised text-brand-ink shadow-seg' : 'text-ink-2 hover:text-ink')}
         >

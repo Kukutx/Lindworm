@@ -102,7 +102,7 @@ export function MenuItems({ onDone, desk = false }: { onDone: () => void; desk?:
           />
         </MenuLine>
         <MenuLine label={t('Language')}>
-          <Segmented label={t('Language')} value={lang} onChange={setLang} options={languages().map((l) => ({ value: l.code, label: l.label }))} />
+          <Segmented label={t('Language')} value={lang} onChange={setLang} options={languages().map((l) => ({ value: l.code, label: l.label, lang: l.locale }))} />
         </MenuLine>
       </div>
       {has('tour') && (

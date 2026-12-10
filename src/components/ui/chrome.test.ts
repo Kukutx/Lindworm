@@ -134,6 +134,23 @@ describe('the top bar', () => {
     expect(low).toContain('backdrop-filter: none')
     expect(css).not.toMatch(/backdrop-blur/)
   })
+
+  it('says which language is on, and writes each language\'s name in that language, in the bar and in the More menu', async () => {
+    const { draw, show } = await fresh()
+    const { TopBar } = await import('./TopBar')
+    const { MenuItems } = await import('./MoreMenu')
+    show({ lang: 'en' })
+    const choices = (html: string) => {
+      const group = html.slice(html.indexOf('aria-label="Language"'))
+      return [...group.matchAll(/<button([^>]*)>(?:<span[^>]*>)?(EN|中)</g)].slice(0, 2).map((m) => ({ label: m[2], pressed: /aria-pressed="(\w+)"/.exec(m[1])?.[1], lang: /\blang="([^"]+)"/.exec(m[1])?.[1] }))
+    }
+    const want = [
+      { label: 'EN', pressed: 'true', lang: 'en' },
+      { label: '中', pressed: 'false', lang: 'zh-CN' },
+    ]
+    expect(choices(draw(TopBar))).toEqual(want)
+    expect(choices(draw(MenuItems, { onDone: () => {}, desk: true }))).toEqual(want)
+  })
 })
 
 describe('the dark theme', () => {
