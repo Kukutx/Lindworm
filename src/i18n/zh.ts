@@ -114,6 +114,8 @@ export const zh: Record<string, string> = {
   'Reset view': '重置视角',
   'Perspective lens — switch to isometric (P)': '透视镜头 — 切换为等距（P）',
   'Isometric lens — switch to perspective (P)': '等距镜头 — 切换为透视（P）',
+  'Switch to isometric (P)': '切换为等距（P）',
+  'Switch to perspective (P)': '切换为透视（P）',
   'Network map': '网络地图',
   'Hide map (M)': '隐藏地图（M）',
   'Network map (M)': '网络地图（M）',

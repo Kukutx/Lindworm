@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { Map as MapIcon, X } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { CARRIERS } from '../../data/catalog'
 import { t } from '../../i18n'
 import { BLOCK_HX, BLOCK_HZ, COLS, LAYOUTS, ROWS, SITES, SITE_BLOCKS, SITE_ORDER, blockCentre } from '../../data/sites'
@@ -12,6 +12,28 @@ import { useLang, useStore } from '../../store/useStore'
 const VIEW = { x: -152, z: -62, w: 304, d: 292 }
 const W = 196
 const H = Math.round((W * VIEW.d) / VIEW.w)
+// Where the map stands, above the tracker, and its card's height open: its head, the map, the padding.
+const FOOT = 157
+const CARD = H + 22 + 14
+
+/**
+ * Whether the open map fits between the KPI cards (or the top bar) and its place
+ * above the tracker. On a short window it would cover them, so it is not offered.
+ */
+function useFits(anchor: RefObject<HTMLDivElement | null>) {
+  const [fits, setFits] = useState(true)
+  useEffect(() => {
+    const root = anchor.current?.parentElement
+    if (!root) return
+    const kpi = root.querySelector<HTMLElement>('[data-kpi]')
+    // A resize observer also reports at once.
+    const watch = new ResizeObserver(() => setFits(root.clientHeight - FOOT - CARD >= (kpi ? kpi.offsetTop + kpi.offsetHeight : 64) + 8))
+    watch.observe(root)
+    if (kpi) watch.observe(kpi)
+    return () => watch.disconnect()
+  }, [anchor])
+  return fits
+}
 
 /**
  * Strategy-game minimap: the five sites, every truck on the move, and the
@@ -26,10 +48,12 @@ export function MiniMap() {
   const svg = useRef<SVGSVGElement>(null)
   const frame = useRef<SVGPolygonElement>(null)
   const dots = useRef<(SVGCircleElement | null)[]>([])
+  const anchor = useRef<HTMLDivElement>(null)
+  const fits = useFits(anchor)
 
   // The camera frame and truck dots move every animation frame, outside React.
   useEffect(() => {
-    if (!open) return
+    if (!open || !fits) return
     let id = 0
     const draw = () => {
       id = requestAnimationFrame(draw)
@@ -49,7 +73,7 @@ export function MiniMap() {
     }
     draw()
     return () => cancelAnimationFrame(id)
-  }, [open])
+  }, [open, fits])
 
   const jump = (e: React.PointerEvent) => {
     const el = svg.current
@@ -62,9 +86,9 @@ export function MiniMap() {
   }
 
   return (
-    <div className="pointer-events-auto absolute bottom-[157px] left-[31px] z-10">
+    <div ref={anchor} className="pointer-events-auto absolute bottom-[157px] left-[31px] z-10">
       <AnimatePresence mode="wait" initial={false}>
-        {open ? (
+        {!fits ? null : open ? (
           <motion.div
             key="map"
             initial={{ opacity: 0, scale: 0.9, y: 8 }}

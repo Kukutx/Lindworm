@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { PHONE_QUERY, PHONE_SHEET, PHONE_TOP, PHONE_TOP_SHORT, inPhoneLayout, isPhoneLayout, mediaQuery, phoneLift, uiScale } from './layout'
+import { PHONE_QUERY, PHONE_SHEET, PHONE_TOP, PHONE_TOP_SHORT, SHORT_BELOW, STRIP_BELOW, inPhoneLayout, isPhoneLayout, mediaQuery, phoneLift, uiScale } from './layout'
 
 describe('the two layouts', () => {
   afterEach(() => vi.unstubAllGlobals())
@@ -26,15 +26,21 @@ describe('the two layouts', () => {
     // A tablet on its side and a touch laptop are wide enough for the desktop.
     expect(isPhoneLayout(1024, true)).toBe(false)
     expect(isPhoneLayout(1180, true)).toBe(false)
-    // A window too short for the desktop's panels, whatever its width: a phone on its side, a small embed.
-    expect(isPhoneLayout(1280, false, 499)).toBe(true)
-    expect(isPhoneLayout(1280, false, 500)).toBe(false)
+    // A window too short and narrow for the desktop's panels: a phone on its side, a small embed.
+    expect(isPhoneLayout(800, false, 450)).toBe(true)
+    expect(isPhoneLayout(1023.9, false, 499)).toBe(true)
+    expect(isPhoneLayout(800, false, 500)).toBe(false)
     expect(isPhoneLayout(844, true, 390)).toBe(true)
-    expect(PHONE_QUERY).toBe('(max-width: 759.98px), (pointer: coarse) and (max-width: 1023.98px), (max-height: 499.98px)')
+    // A wide, short strip (an embed 480 px tall) keeps the desktop's side card rather than a sheet across it.
+    expect(isPhoneLayout(1024, false, 480)).toBe(false)
+    expect(isPhoneLayout(1280, false, 450)).toBe(false)
+    expect(PHONE_QUERY).toBe('(max-width: 759.98px), (pointer: coarse) and (max-width: 1023.98px), (max-height: 499.98px) and (max-width: 1023.98px)')
   })
 
   it('follow the media query the styles follow, and the width rule without one', () => {
-    // No matchMedia (a test, a server): the width.
+    // No matchMedia (a test, a server): the width, and the desktop with no window at all.
+    vi.stubGlobal('window', undefined)
+    expect(inPhoneLayout()).toBe(false)
     vi.stubGlobal('window', { innerWidth: 390 })
     expect(inPhoneLayout()).toBe(true)
     vi.stubGlobal('window', { innerWidth: 1440 })
@@ -65,11 +71,21 @@ describe('the two layouts', () => {
       expect(middle).toBeLessThan(height * (1 - PHONE_SHEET))
     }
     // On a short screen the KPI strip makes way while the sheet is open: the strip runs from the top bar.
-    for (const height of [360, 390, 430]) {
+    for (const height of [360, 390, 430, 548, 600, STRIP_BELOW - 1]) {
       const middle = height / 2 - phoneLift(height)
       expect(middle).toBeCloseTo((PHONE_TOP_SHORT + height * (1 - PHONE_SHEET)) / 2)
     }
     // A screen too short for a strip is not pushed the other way.
     expect(phoneLift(100)).toBe(0)
+  })
+
+  it('make the KPI strip give way only where the camera controls would run into it', () => {
+    // The controls (146 px) stand 10 px above the open sheet; the strip's foot is at 118 px.
+    const controlsTop = (height: number) => height * (1 - PHONE_SHEET) - 10 - 146
+    expect(controlsTop(STRIP_BELOW)).toBeGreaterThanOrEqual(118 + 6)
+    expect(controlsTop(STRIP_BELOW - 1)).toBeLessThan(118 + 6)
+    // A 360 x 640 phone keeps its strip; with the strip gone the controls clear the top bar (56 px) down to SHORT_BELOW.
+    expect(STRIP_BELOW).toBeLessThanOrEqual(640)
+    expect(controlsTop(SHORT_BELOW)).toBeGreaterThanOrEqual(56 + 6)
   })
 })

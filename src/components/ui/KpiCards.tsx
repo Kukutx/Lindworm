@@ -78,13 +78,14 @@ export function KpiCards() {
   const now = totalOf(ids)!
   const change = changeOf(ids)
   const onTheWay = ids.reduce((a, id) => a + siteStats(id).onTheWay, 0)
-  const makeWay = useMakeWay()
+  const makeWay = useMakeWay('strip')
 
   return (
     <div
+      data-kpi
       aria-hidden={makeWay || undefined}
       className={cx(
-        'absolute top-[77px] left-[31px] z-10 flex gap-[10px] transition-[opacity,visibility] duration-200 @max-[1339px]:flex-col @max-[1339px]:gap-[8px] phone:inset-x-[8px] phone:top-[64px] phone:flex-row phone:gap-[6px]',
+        'absolute top-[77px] left-[31px] z-10 flex gap-[10px] transition-[opacity,visibility] duration-200 @max-[1120px]:flex-col @max-[1120px]:gap-[8px] phone:inset-x-[8px] phone:top-[64px] phone:flex-row phone:gap-[6px]',
         makeWay && 'invisible opacity-0',
       )}
     >

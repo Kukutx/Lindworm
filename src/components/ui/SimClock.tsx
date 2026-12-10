@@ -12,9 +12,10 @@ const RATES: SimSpeed[] = [1, 2, 4]
 /**
  * The clock and where its time comes from: the demo simulation (which can be
  * paused or run fast) or a backend (which shows the state of the connection).
- * `menu`: laid out for the phone's More menu, with controls sized for a finger.
+ * `menu`: laid out for the More menu, with controls sized for a finger; `desk`:
+ * the desktop's, where the clock itself stays in the top bar.
  */
-export function SimClock({ menu = false }: { menu?: boolean }) {
+export function SimClock({ menu = false, desk = false }: { menu?: boolean; desk?: boolean }) {
   useTick()
   const speed = useStore((s) => s.speed)
   const setSpeed = useStore((s) => s.setSpeed)
@@ -58,9 +59,11 @@ export function SimClock({ menu = false }: { menu?: boolean }) {
   )
 
   if (menu) {
+    // On a desktop the clock stays in the top bar: the menu holds only its speed.
+    if (desk && live) return null
     return (
-      <div className="flex flex-col items-start gap-[8px]">
-        {pill}
+      <div className="flex flex-col items-start gap-[8px] border-b border-line px-[10px] py-[10px]">
+        {!desk && pill}
         {!live && (
           <div className="w-full">
             <Segmented
@@ -82,7 +85,7 @@ export function SimClock({ menu = false }: { menu?: boolean }) {
     <div className="ml-[14px] flex items-center gap-[6px]">
       {pill}
       {!live && (
-        <div className="flex h-[28px] items-center rounded-full bg-seg p-[2px] @max-[1240px]:hidden" role="group" aria-label={t('Simulation speed')}>
+        <div className="flex h-[28px] items-center rounded-full bg-seg p-[2px] @max-[1300px]:hidden" role="group" aria-label={t('Simulation speed')}>
           <button
             title={paused ? t('Resume (Space)') : t('Pause (Space)')}
             aria-label={paused ? t('Resume') : t('Pause')}

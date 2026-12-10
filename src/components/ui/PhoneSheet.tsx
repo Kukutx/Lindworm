@@ -5,6 +5,7 @@ import { t } from '../../i18n'
 import { useStore, type OpsTab } from '../../store/useStore'
 import { cx } from './cx'
 import { useCardFocus } from '../../hooks/useCardFocus'
+import { markRunsOn } from '../../hooks/markRunsOn'
 import { useDetail } from '../../hooks/useDetail'
 import { useOps } from '../../hooks/useOps'
 import { OpsList } from './OpsPanel'
@@ -37,7 +38,16 @@ export function PhoneSheet() {
   const back = useRef<boolean | null>(null)
   const swiped = useRef(false)
   const card = useRef<HTMLDivElement>(null)
-  useCardFocus(card)
+  useCardFocus(useCallback(() => card.current, []))
+  // The card's box: focused after a search, and marked while it runs on under its pinned action row.
+  const mergeCard = useCallback((el: HTMLDivElement | null) => {
+    card.current = el
+    const unmark = markRunsOn(el)
+    return () => {
+      unmark?.()
+      card.current = null
+    }
+  }, [])
   const pull = useRef<{ x: number; y: number } | null>(null)
 
   // Tabs cut off at an edge fade out there, so the strip reads as one that scrolls.
@@ -203,7 +213,7 @@ export function PhoneSheet() {
         }}
         className={cx(
           // No bottom padding here, but a spacer at the end: a card's action row pinned at the foot then meets the edge.
-          'thin-scroll min-h-0 flex-1 overscroll-contain px-[14px] [--foot-gap:12px]',
+          'thin-scroll relative min-h-0 flex-1 overscroll-contain px-[14px] [--foot-gap:12px]',
           strip ? 'pt-[6px]' : 'pt-[4px]',
           open ? 'overflow-y-auto' : 'touch-none overflow-hidden',
           // Collapsed under the tabs there is nothing to read, so nothing half shows.
@@ -211,7 +221,7 @@ export function PhoneSheet() {
         )}
       >
         {/* Its own box, so its last row ends without a rule above the tracker's. */}
-        <div ref={card} tabIndex={-1} className="outline-none">
+        <div ref={mergeCard} tabIndex={-1} className="outline-none">
           {selected !== null || (onSite && showDetail) ? detail.body : showOps ? <OpsList tab={tab} ops={ops} /> : null}
         </div>
         {has('tracker') && <TrackerSection />}

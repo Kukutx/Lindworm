@@ -1,12 +1,13 @@
 import { motion } from 'framer-motion'
 import { ChevronRight } from 'lucide-react'
-import { useEffect, useRef, type ReactNode, type RefObject } from 'react'
+import { useRef, type ReactNode } from 'react'
 import { CARRIERS } from '../../data/catalog'
 import { t } from '../../i18n'
 import { dockLabel, dockStatus, dockSummary, dockTruck, forkliftActivity, forkliftStatus, truckMinutesLeft, truckStatus, type Status } from '../../sim/view'
 import { useStore, type OpsTab } from '../../store/useStore'
 import type { EntityRef, Truck } from '../../types'
 import { useOps, type Ops } from '../../hooks/useOps'
+import { useRoomAbove } from '../../hooks/useRoomAbove'
 import { DockTimeline, TimelineKey } from './DockTimeline'
 import { DockGlyph } from './icons'
 import { cx } from './cx'
@@ -130,7 +131,7 @@ export function OpsPanel() {
   const tab = useStore((s) => s.tab)
   const setTab = useStore((s) => s.setTab)
   const panel = useRef<HTMLDivElement>(null)
-  useRoomAbove(panel)
+  useRoomAbove(panel, '--ops-room')
 
   return (
     <motion.div
@@ -164,26 +165,4 @@ export function OpsPanel() {
       {tab === 'timeline' && <TimelineKey className="mt-[5px] pl-[2px] text-[10.5px]" />}
     </motion.div>
   )
-}
-
-/**
- * How much of the layout, from its foot, the panel takes with a gap above it,
- * as `--ops-room` on the layout: the detail card above it stops there on a
- * short window and scrolls instead of running under it.
- */
-function useRoomAbove(panel: RefObject<HTMLDivElement | null>) {
-  useEffect(() => {
-    const el = panel.current
-    const root = el?.parentElement
-    if (!el || !root) return
-    const measure = () => root.style.setProperty('--ops-room', `${root.clientHeight - el.offsetTop + 12}px`)
-    const watch = new ResizeObserver(measure)
-    watch.observe(el)
-    watch.observe(root)
-    measure()
-    return () => {
-      watch.disconnect()
-      root.style.removeProperty('--ops-room')
-    }
-  }, [panel])
 }

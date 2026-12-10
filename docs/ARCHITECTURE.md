@@ -272,10 +272,12 @@ outside React: UI code nudges the goal values (`flyTo`, `zoomBy`, `rotateBy`, `p
   changes.
 - **Scaling.** The interface is laid out for a 1440 px wide window. A wider window scales it up, to 1.5 at
   most; a narrower one never scales it down (`src/hooks/useUiScale.ts`): below about 1360 px the panels restack
-  through container queries instead.
+  through container queries instead. The operations panel and the shipment tracker publish the room they
+  take at the foot (`--ops-room`, `--tracker-room`, `src/hooks/useRoomAbove.ts`), so the detail card and the
+  camera controls above them stop there and scroll or fold.
 - **Phones and tablets.** Windows narrower than 760 px, touch screens narrower than 1024 px (a tablet
-  held upright, a phone on its side) and windows shorter than 500 px (a phone on its side, a small embed) get
-  a layout of their own, unscaled (`src/app/layout.ts`). One media query decides it (`PHONE_QUERY`), read by
+  held upright, a phone on its side) and windows both shorter than 500 px and narrower than 1024 px (a small
+  embed) get a layout of their own, unscaled (`src/app/layout.ts`). One media query decides it (`PHONE_QUERY`), read by
   the styles and by the code alike (`inPhoneLayout()`), so the two never disagree. The root element carries
   `data-layout="phone"`, and the panels style it with the `phone:` variant (`src/index.css`), plus a few
   phone-only components:
@@ -283,8 +285,9 @@ outside React: UI code nudges the goal values (`flyTo`, `zoomBy`, `rotateBy`, `p
   the bottom sheet (`PhoneSheet.tsx`), which holds the detail card, the operations lists and the shipment
   tracker in place of their desktop panels. Whether the sheet is open is the store's `sheet` flag; the
   camera lifts a selection into the strip between the KPI row and the open sheet (`panelShift` in
-  `src/scene/camera.ts`). On a screen shorter than 500 px the KPI row and the camera controls make way while
-  the sheet is open (`useMakeWay()`), and the strip runs from the top bar.
+  `src/scene/camera.ts`). While the sheet is open on a short screen, the KPI row makes way where the camera
+  controls would run into it (`STRIP_BELOW`, about 640 px of height), and the controls too below 500 px
+  (`useMakeWay()`); the strip then runs from the top bar.
 - **Configuration and features.** `src/app/config.ts` settles the settings once at start-up from four
   layers: defaults, build-time variables, the deployment's `waretrack.config.json` (or
   `window.WARETRACK_CONFIG`), and the URL. `resolveConfig` is pure, so the precedence rules are tested

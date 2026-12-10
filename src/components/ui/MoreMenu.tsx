@@ -56,9 +56,10 @@ export function MoreMenu({ desk = false }: { desk?: boolean }) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -4, scale: 0.98 }}
             transition={{ duration: 0.16, ease: 'easeOut' }}
-            className="pop absolute top-[calc(100%+6px)] right-[8px] outline-none w-[min(320px,calc(100%_-_16px))] origin-top-right rounded-[16px] p-[4px] shadow-pop"
+            // No taller than the screen below the top bar (a phone on its side): what does not fit scrolls.
+            className="pop thin-scroll absolute top-[calc(100%+6px)] right-[8px] max-h-[calc(100dvh-100%-14px)] w-[min(320px,calc(100%_-_16px))] origin-top-right overflow-y-auto overscroll-contain rounded-[16px] p-[4px] shadow-pop outline-none"
           >
-            <MenuItems onDone={close} />
+            <MenuItems onDone={close} desk={desk} />
           </motion.div>
         )}
       </AnimatePresence>
@@ -67,7 +68,7 @@ export function MoreMenu({ desk = false }: { desk?: boolean }) {
 }
 
 /** What the menu holds; `onDone` closes it after an action that leaves it. */
-export function MenuItems({ onDone }: { onDone: () => void }) {
+export function MenuItems({ onDone, desk = false }: { onDone: () => void; desk?: boolean }) {
   const theme = useStore((s) => s.theme)
   const setTheme = useStore((s) => s.setTheme)
   const lang = useStore((s) => s.lang)
@@ -86,9 +87,7 @@ export function MenuItems({ onDone }: { onDone: () => void }) {
           </span>
         </div>
       )}
-      <div className="border-b border-line px-[10px] py-[10px]">
-        <SimClock menu />
-      </div>
+      <SimClock menu desk={desk} />
       <div className="py-[5px]">
         <Line label={t('Theme')}>
           <Segmented

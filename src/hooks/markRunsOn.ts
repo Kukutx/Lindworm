@@ -1,0 +1,28 @@
+/**
+ * A callback ref for the element that holds a card's rows and its action row
+ * (`.card-foot`, pinned at the foot of the scroller). It marks the scroller,
+ * its parent, `data-more` while the rows run on below what it shows, so that the
+ * action row shows a fade over the rows it covers (index.css); a card without one
+ * shows the fade at its own foot (`.card-end`). Checked as it scrolls and as
+ * either changes size. The scroller must be positioned; the mark is its own, so
+ * cards that take turns never share it.
+ */
+export function markRunsOn(rows: HTMLElement | null) {
+  const scroller = rows?.parentElement
+  if (!rows || !scroller) return
+  const mark = () => {
+    // The action row stands as far below the rows as the scroller's bottom padding (`--foot-pad`).
+    const pad = parseFloat(getComputedStyle(scroller).paddingBottom) || 0
+    const below = rows.offsetTop + rows.offsetHeight + pad - scroller.scrollTop - scroller.clientHeight
+    scroller.toggleAttribute('data-more', below > 1)
+  }
+  const watch = new ResizeObserver(mark)
+  watch.observe(rows)
+  watch.observe(scroller)
+  scroller.addEventListener('scroll', mark, { passive: true })
+  return () => {
+    watch.disconnect()
+    scroller.removeEventListener('scroll', mark)
+    scroller.removeAttribute('data-more')
+  }
+}

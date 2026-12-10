@@ -1,10 +1,12 @@
 import { motion } from 'framer-motion'
 import { Archive as Package, Box, Check, ChevronRight, FileText, Truck as TruckIcon, type LucideIcon } from 'lucide-react'
+import { useRef } from 'react'
 import { CARRIERS } from '../../data/catalog'
 import { SITE_ORDER } from '../../data/sites'
 import { t } from '../../i18n'
 import { dockTruck, fmtClock, primaryTruck, truckMinutesLeft, truckProgress, truckStatus } from '../../sim/view'
 import { findDock, findForklift, findTruck, world } from '../../sim/world'
+import { useRoomAbove } from '../../hooks/useRoomAbove'
 import { useStore, useTick } from '../../store/useStore'
 import type { EntityRef, SiteId, Truck } from '../../types'
 import { TruckGlyph } from './icons'
@@ -106,14 +108,22 @@ function useTracked() {
   return { truck: truckFor(selection, overview ? SITE_ORDER : [active]), overview, selection }
 }
 
+// The right-hand column, the camera controls (37 px wide, 373 px from the edge) and the detail card, starts this far from the right.
+const RIGHT_COLUMN = 410
+/** Whether the tracker, on a narrow window, reaches under the right-hand column. */
+const reachesUnder = (tracker: HTMLElement, layout: HTMLElement) => tracker.offsetLeft + tracker.offsetWidth + 12 > layout.clientWidth - RIGHT_COLUMN
+
 /** Bottom-left: the live milestone rail and the shipment it belongs to. */
 export function ShipmentTracker() {
   const { truck, overview } = useTracked()
   const select = useStore((s) => s.select)
   const progress = truck && truckProgress(truck)
+  const panel = useRef<HTMLDivElement>(null)
+  useRoomAbove(panel, '--tracker-room', reachesUnder)
 
   return (
     <motion.div
+      ref={panel}
       initial={{ opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.55, delay: 0.35, ease: [0.22, 1, 0.36, 1] }}

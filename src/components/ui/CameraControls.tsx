@@ -86,7 +86,7 @@ function PhoneControls() {
   const inside = useStore((s) => s.inside)
   const goHome = useStore((s) => s.goHome)
   const sheet = useStore((s) => s.sheet)
-  const makeWay = useMakeWay()
+  const makeWay = useMakeWay('controls')
   return (
     <motion.div
       initial={{ opacity: 0, x: 10 }}
@@ -125,6 +125,8 @@ const keyboard = typeof matchMedia === 'function' && matchMedia('(any-pointer: f
 interface Tool {
   key: string
   title: string
+  /** Its wording in the More tools menu, where it differs from the button's title: what it does. */
+  label?: string
   icon: ReactNode
   onClick: () => void
   active?: boolean
@@ -174,6 +176,7 @@ function DeskControls() {
       {
         key: 'lens',
         title: perspective ? t('Perspective lens — switch to isometric (P)') : t('Isometric lens — switch to perspective (P)'),
+        label: perspective ? t('Switch to isometric (P)') : t('Switch to perspective (P)'),
         icon: <LensGlyph perspective={perspective} />,
         onClick: toggleProjection,
         active: perspective,
@@ -208,7 +211,7 @@ function DeskControls() {
   return (
     // The column ends above the operations panel; what does not fit goes into a menu at its foot,
     // which opens over the panels beside it.
-    <div ref={place} className="pointer-events-none absolute top-[79px] right-[373px] bottom-(--ops-room,16px) z-20 w-[37px]">
+    <div ref={place} className="pointer-events-none absolute top-[79px] right-[373px] bottom-[max(var(--ops-room,16px),var(--tracker-room,16px))] z-20 w-[37px]">
       <motion.div
         initial={{ opacity: 0, x: 10 }}
         animate={{ opacity: 1, x: 0 }}
@@ -280,7 +283,7 @@ function MoreTools({ tools }: { tools: Tool[] }) {
               {tools.map((tool) => (
                 <button
                   key={tool.key}
-                  aria-pressed={tool.active}
+                  aria-pressed={tool.label ? undefined : tool.active}
                   disabled={tool.disabled}
                   onClick={() => {
                     close()
@@ -288,11 +291,11 @@ function MoreTools({ tools }: { tools: Tool[] }) {
                   }}
                   className={cx(
                     'flex min-h-[36px] w-full items-center gap-[10px] rounded-[9px] px-[8px] py-[6px] text-left text-[12.5px] leading-snug hover:bg-tile active:bg-track disabled:pointer-events-none disabled:opacity-35',
-                    tool.active ? 'font-semibold text-brand-ink' : 'text-ink',
+                    tool.active && !tool.label ? 'font-semibold text-brand-ink' : 'text-ink',
                   )}
                 >
                   <span className="grid w-[18px] shrink-0 place-items-center">{tool.icon}</span>
-                  {tool.title}
+                  {tool.label ?? tool.title}
                 </button>
               ))}
             </motion.div>

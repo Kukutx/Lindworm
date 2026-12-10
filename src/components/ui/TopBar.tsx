@@ -23,7 +23,7 @@ export function TopBar() {
   if (phone) return <PhoneBar />
   return (
     <header className="pointer-events-auto absolute inset-x-0 top-0 z-30 flex h-16 items-center border-b border-edge bg-bar pr-[30px] pl-[48px] @max-[930px]:pr-[16px] @max-[930px]:pl-[20px] shadow-[0_1px_0_rgb(26_40_92/0.04),0_6px_22px_-12px_rgb(31_50_120/0.28)] backdrop-blur-xl">
-      <div className="flex w-[222px] shrink-0 items-center gap-[11px] @max-[1240px]:w-auto @max-[1240px]:pr-[22px] @max-[930px]:pr-[14px]">
+      <div className="flex w-[222px] shrink-0 items-center gap-[11px] @max-[1100px]:w-auto @max-[1100px]:pr-[22px] @max-[930px]:pr-[14px]">
         <Logo size={27} />
         {/* A narrow window keeps the logo; the name gives its room to search. */}
         <span className="truncate text-[19px] font-semibold tracking-[-0.02em] text-ink @max-[930px]:hidden">{config.brand.name}</span>
@@ -35,15 +35,15 @@ export function TopBar() {
         <LangToggle />
         <ThemeToggle />
         {has('notifications') && <Notifications />}
-        {/* Narrower than 1240 px, the clock's speed, the language, the theme and who is signed in move into a menu, as on a phone. */}
-        <div className="ml-[6px] hidden @max-[1240px]:block">
+        {/* Narrower than 1300 px, the clock's speed, the language, the theme and who is signed in move into a menu, as on a phone. */}
+        <div className="ml-[6px] hidden @max-[1300px]:block">
           <MoreMenu desk />
         </div>
         {has('account') && config.user && (
           <>
-            <span className="mx-[14px] h-7 w-px bg-line @max-[1240px]:hidden" />
+            <span className="mx-[14px] h-7 w-px bg-line @max-[1300px]:hidden" />
             {/* Who is signed in, shown, not a menu: there is nothing behind it to open. */}
-            <div className="flex items-center gap-[10px] py-1 pr-1 pl-1 @max-[1240px]:hidden" title={config.user.name}>
+            <div className="flex items-center gap-[10px] py-1 pr-1 pl-1 @max-[1300px]:hidden" title={config.user.name}>
               <Avatar size={36} />
               {/* Without room for it, the name is still read out, and shown on pointing at the picture. */}
               <span className="w-[118px] leading-tight @max-[1440px]:sr-only">
@@ -136,7 +136,7 @@ function LangToggle() {
   // Every language the deployment has, built in or added.
   const options = languages().map((l): [Lang, string] => [l.code, l.label])
   return (
-    <div className="ml-[10px] flex h-[28px] items-center rounded-full bg-seg p-[2px] @max-[1240px]:hidden" role="group" aria-label={t('Language')}>
+    <div className="ml-[10px] flex h-[28px] items-center rounded-full bg-seg p-[2px] @max-[1300px]:hidden" role="group" aria-label={t('Language')}>
       {options.map(([code, label]) => (
         <button
           key={code}
@@ -157,7 +157,7 @@ function ThemeToggle() {
   const dark = theme === 'dark'
   const title = dark ? t('Switch to the light theme') : t('Switch to the dark theme')
   return (
-    <button className="ml-[8px] grid h-8 w-8 place-items-center rounded-lg text-ink-2 hover:bg-tile @max-[1240px]:hidden" title={title} aria-label={title} onClick={() => setTheme(dark ? 'light' : 'dark')}>
+    <button className="ml-[8px] grid h-8 w-8 place-items-center rounded-lg text-ink-2 hover:bg-tile @max-[1300px]:hidden" title={title} aria-label={title} onClick={() => setTheme(dark ? 'light' : 'dark')}>
       {dark ? <Sun size={17} strokeWidth={1.9} /> : <Moon size={17} strokeWidth={1.9} />}
     </button>
   )

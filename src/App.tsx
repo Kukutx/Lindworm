@@ -239,7 +239,7 @@ export default function App() {
           {has('kpi') && <KpiCards />}
           {has('controls') && <CameraControls />}
           {!phone && has('detail') && <DetailPanel />}
-          {has('minimap') && !inside && <MiniMap />}
+          {!phone && has('minimap') && !inside && <MiniMap />}
           {inside && <InsideBanner />}
           {!phone && has('tracker') && <ShipmentTracker />}
           {!phone && has('operations') && <OpsPanel />}

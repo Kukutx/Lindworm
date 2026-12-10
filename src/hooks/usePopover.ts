@@ -37,7 +37,7 @@ export function usePopover() {
     // width counts: a phone's bars and keyboard change the height alone.
     const width = window.innerWidth
     const resized = () => {
-      if (window.innerWidth !== width) setOpen(false)
+      if (window.innerWidth !== width) close()
     }
     window.addEventListener('pointerdown', outside)
     window.addEventListener('keydown', key, true)

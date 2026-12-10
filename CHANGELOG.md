@@ -15,17 +15,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - The phone layout is used by windows narrower than 760 px (was 600 px), by touch screens narrower than
-  1024 px and by windows shorter than 500 px, so a landscape phone, a tablet held upright, a window on half a
-  laptop screen and a small embed get it too. On a screen that short, the KPI strip and the camera controls
-  make way for the map while the sheet is open. The desktop layout is never shrunk below its own size:
-  below 1440 px the top bar shows the user's name on pointing at the picture (screen readers still read it),
-  below 1240 px it moves the clock's speed, the theme, the language and who is signed in into a "More" menu,
-  and below 930 px it shows the logo without its name.
-- The detail card ends above the operations panel, or near the foot of the window without one, and scrolls
-  inside itself, instead of running under the panel on a short window. Its action row (Step inside, Depart
+  1024 px and by windows both shorter than 500 px and narrower than 1024 px, so a landscape phone, a tablet
+  held upright, a window on half a laptop screen and a small embed get it too; a wide, short strip keeps the
+  desktop's side card. While the sheet is open on a short phone, the KPI strip makes way for the map (below
+  about 640 px of height), and below 500 px the camera controls too. The desktop layout is never shrunk
+  below its own size: below 1440 px the top bar shows the user's name on pointing at the picture (screen
+  readers still read it), below 1300 px it moves the clock's speed, the theme, the language and who is signed
+  in into a "More" menu, and below 930 px it shows the logo without its name. Below 1120 px the KPI cards
+  stand in a column, and on a window too short for the network map beside them it is not offered.
+- The detail card ends above the operations panel, and above the shipment tracker where that reaches under
+  it, or near the foot of the window, and scrolls inside itself, instead of running under them on a short
+  window. Its action row (Step inside, Depart
   now, Close bay…) stays in view at its foot, here and in the phone's sheet, with a fade over the rows while
   more of the card lies below.
-- The camera controls end above the operations panel too: on a short window, such as a 1920 × 1080 laptop
+- The camera controls end above the operations panel and the tracker too: on a short window, such as a 1920 × 1080 laptop
   screen at 150 % scaling, the tools that do not fit go into a "More tools" menu at the foot of the column,
   each named in full.
 
