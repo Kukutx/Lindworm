@@ -124,7 +124,14 @@ describe('more below', () => {
     const { OpsPanel } = await import('./OpsPanel')
     expect(draw(OpsPanel)).toMatch(/id="ops-panel"[^>]*>.*<div class="card-end" aria-hidden="true"><\/div><\/div>/)
     expect(css).not.toMatch(/mask-image/)
-    expect(css).toMatch(/\.card-end::before \{[^}]*linear-gradient\(to top, var\(--scroll-shade\), transparent\)/)
+    // Short and soft: 8 px, fading out steeply from its edge, in both themes lighter than the slab it was (0.16, 0.5 at 12 px).
+    const shade = css.slice(css.indexOf('.card-end::before {'))
+    const rule = shade.slice(0, shade.indexOf('}'))
+    expect(rule).toMatch(/height: 8px;/)
+    expect(rule).toMatch(/linear-gradient\(\s*to top,\s*var\(--scroll-shade\),\s*color-mix\(in srgb, var\(--scroll-shade\) 50%, transparent\) 22%,[^;]*transparent\s*\);/)
+    const alpha = (block: string) => Number(/--scroll-shade: rgb\([^/]+\/ ([\d.]+)\);/.exec(block)![1])
+    expect(alpha(css.slice(css.indexOf(':root {')))).toBeLessThanOrEqual(0.1)
+    expect(alpha(css.slice(css.indexOf(":root[data-theme='dark'] {")))).toBeLessThanOrEqual(0.32)
   })
 })
 

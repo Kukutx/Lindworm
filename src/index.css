@@ -80,8 +80,8 @@
   --pill: #ffffff;
   --pill-shadow: 0 1px 2px rgb(26 40 92 / 0.1), 0 6px 16px -4px rgb(31 50 120 / 0.3);
   --scroll-thumb: #d5daea;
-  /* The shadow at a scrolling box's foot while more lies below it. */
-  --scroll-shade: rgb(26 40 92 / 0.16);
+  /* The shadow at a scrolling box's foot while more lies below it: its colour at the edge it falls from. */
+  --scroll-shade: rgb(26 40 92 / 0.1);
   /* The light stripes of a booked bar's hatching, mixed with its colour. */
   --hatch: #fff;
   color-scheme: light;
@@ -131,7 +131,7 @@
   --pill: #232d47;
   --pill-shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 6px 16px -4px rgb(0 0 0 / 0.6);
   --scroll-thumb: #3a4563;
-  --scroll-shade: rgb(0 0 0 / 0.5);
+  --scroll-shade: rgb(0 0 0 / 0.32);
   /* Light on the dark panel too: stripes of the bar's colour over it vanish where the carrier's colour is dark. */
   --hatch: #c9d2ea;
   color-scheme: dark;
@@ -304,9 +304,11 @@ body {
      While more of the card lies below (`data-more` on the scrolling card), it casts a shadow over the rows,
      as an edge they pass under; a card or a list without an action row shows the shadow at its own foot
      (`card-end`). A shadow, not a fade to the card's colour: that greys the last row out, and where the
-     card is cut between two rows it lies over blank space and shows nothing. Where nothing follows the
-     row in its scroller, it also covers the scroller's bottom padding (`--foot-pad`), so no row shows
-     beneath it; `--foot-gap` is the room under its buttons. */
+     card is cut between two rows it lies over blank space and shows nothing. Short and soft, as scrolling
+     lists mark more below in mature apps: 8 px, fading out steeply, so it has no edge of its own and the text
+     under it stays as it is; none where less than a row shows above it (`SHADE_ROOM` in markRunsOn.ts).
+     Where nothing follows the row in its scroller, it also covers the scroller's bottom padding (`--foot-pad`),
+     so no row shows beneath it; `--foot-gap` is the room under its buttons. */
   .card-foot {
     position: sticky;
     bottom: calc(-1 * var(--foot-pad, 0px));
@@ -321,8 +323,15 @@ body {
     position: absolute;
     inset-inline: 0;
     bottom: 100%;
-    height: 12px;
-    background: linear-gradient(to top, var(--scroll-shade), transparent);
+    height: 8px;
+    background: linear-gradient(
+      to top,
+      var(--scroll-shade),
+      color-mix(in srgb, var(--scroll-shade) 50%, transparent) 22%,
+      color-mix(in srgb, var(--scroll-shade) 20%, transparent) 50%,
+      color-mix(in srgb, var(--scroll-shade) 5%, transparent) 78%,
+      transparent
+    );
     opacity: 0;
     transition: opacity 0.2s;
     pointer-events: none;
@@ -339,7 +348,7 @@ body {
   }
   /* A list that scrolls, with a `card-end` after its rows: a row the keyboard reaches is scrolled clear of the shadow. */
   .fade-more {
-    scroll-padding-bottom: 12px;
+    scroll-padding-bottom: 8px;
   }
   [data-more]:has(.card-foot) .card-end {
     display: none;

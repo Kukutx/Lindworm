@@ -47,10 +47,10 @@ import { Bar, Chip, IconButton, Row, Thumb } from '../ui/primitives'
 /* ---------------------------------------------------------------- */
 /*  Shared chrome                                                     */
 /* ---------------------------------------------------------------- */
-// A card's head is pinned at the top while a short card scrolls, so its name and buttons stay in reach. Opaque, as
-// the action row at the foot is, and covering the scroller's top padding too, so no row shows above it. Not on a
-// window under 500 px tall (a phone on its side), where the sheet is so short that a pinned head would leave a row
-// or two to read.
+// A card's head (`data-card-head`) is pinned at the top while a short card scrolls, so its name and buttons stay in
+// reach. Opaque, as the action row at the foot is, and covering the scroller's top padding too, so no row shows above
+// it. Not on a window under 500 px tall (a phone on its side), where the sheet is so short that a pinned head would
+// leave a row or two to read.
 const HEAD =
   'sticky top-0 z-[2] flex items-start gap-[10px] border-b border-line bg-(--pop) pb-[11px] before:absolute before:inset-x-0 before:bottom-full before:h-[14px] before:bg-(--pop) [@media(max-height:499.98px)]:static [@media(max-height:499.98px)]:before:hidden'
 // Two lines where one is too short, as with larger text on a phone: a driver and plate are read whole.
@@ -77,7 +77,7 @@ function Header({ thumb, eyebrow, title, sub, follow, closable = true }: { thumb
   const focus = useStore((s) => s.focusSelection)
   const select = useStore((s) => s.select)
   return (
-    <div className={HEAD}>
+    <div data-card-head className={HEAD}>
       {/* Narrow phones (360 and 375 px are common) give its room to the words beside the buttons: a driver and plate. */}
       <Thumb k={thumb} size={42} className="@max-[380px]:hidden" />
       <div className="min-w-0 flex-1 pt-[1px] leading-none">
@@ -305,7 +305,7 @@ export function NetworkDetail() {
   const working = sum((s) => s.working)
   return (
     <>
-      <div className={HEAD}>
+      <div data-card-head className={HEAD}>
         <span className="grid h-[42px] w-[42px] shrink-0 place-items-center rounded-[11px] bg-[#303a55] text-[11px] font-bold tracking-[0.04em] text-white">ALL</span>
         <div className="min-w-0 flex-1 pt-[1px] leading-none">
           <div className="truncate text-[9.5px] font-bold tracking-[0.07em] text-brand-ink uppercase phone:text-[10.5px]">{t('Network · {n} sites', { n: all.length })}</div>
