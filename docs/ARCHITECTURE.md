@@ -182,7 +182,8 @@ Three more things sit beside `SimDriver` in the same file:
 
 - `QualityRig` applies the rendering tier (a cap on the pixel ratio; `CameraRig` sizes the shadow map from
   the same tier) and, when `quality` is `auto`, feeds every frame's duration to the `Governor` in
-  `src/scene/quality.ts`, which steps the tier down when frames are slow and cautiously back up.
+  `src/scene/quality.ts`, which steps the tier down when frames are slow and cautiously back up. `App.tsx`
+  writes the tier to `data-tier` on the root: on the low tier the panels are solid, without the blur.
 - `useOnScreen` watches the canvas with an `IntersectionObserver`. While no part of it is on screen the
   canvas runs with `frameloop='never'`, so nothing is rendered or stepped. When it comes back after more
   than five seconds, a live source is asked to `resync()`.

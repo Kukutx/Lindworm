@@ -212,6 +212,11 @@ body {
     outline: 1px solid var(--glass-edge);
     outline-offset: -1px;
   }
+  /* On the low rendering tier the cards are solid: blurring a canvas redrawn every frame costs frames. */
+  :root[data-tier='low'] .card {
+    background: var(--color-card);
+    backdrop-filter: none;
+  }
   /* The card's hairline is an outline too; keyboard focus still gets the ring every control has. */
   .card:focus-visible,
   .pop:focus-visible {

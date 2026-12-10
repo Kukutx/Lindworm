@@ -194,6 +194,12 @@ export default function App() {
     if (app) for (const meta of document.querySelectorAll('meta[name="theme-color"]')) meta.setAttribute('content', app)
   }, [theme])
 
+  // The rendering tier, for the styles that cost a slow device frames (index.css).
+  const tier = useStore((s) => s.tier)
+  useEffect(() => {
+    document.documentElement.dataset.tier = tier
+  }, [tier])
+
   useEffect(() => {
     const id = requestAnimationFrame(() => setReady(true))
     return () => cancelAnimationFrame(id)

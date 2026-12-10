@@ -74,6 +74,8 @@ describe('the view inside a hall', () => {
     vi.stubGlobal('window', { innerWidth: 1440, innerHeight: 900 })
     cam.gaz = 0.7
     cam.gzoom = 20
+    // Still easing towards that zoom: the hold follows the goal, so the goal does not creep meanwhile.
+    cam.zoom = 5
     cam.scale = 1
     cam.bounds = { ...hall }
     expect(sheetLift()).toBe(0)

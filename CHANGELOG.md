@@ -38,7 +38,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Labels drawn in the scene (site cards, name pills) could lie over the panels, menus and zoom buttons
   beside them; they now stay under them.
 - In Chrome and Edge the panels drew no blur over what lies behind them: the build kept only Safari's
-  prefixed copy of the rule. They now blur it, as in Safari.
+  prefixed copy of the rule. They now blur it, as in Safari; on the low rendering tier, chosen for a slow
+  device, they are solid instead.
 - At 360 px a site's five tabs in the sheet fit (the network's, longer, still scroll), and below 380 px a
   card's head gives its picture's room to the driver and plate.
 - A link to the timeline on a deployment that turns the timeline off showed it anyway; it shows the docks.
