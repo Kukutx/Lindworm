@@ -29,14 +29,18 @@ describe('the dock timeline', () => {
     ctx = await fresh()
   })
 
-  it("shows a truck's running number on its bar and its full id to screen readers", () => {
+  it("shows a truck's whole id on a bar wide enough for it, else its running number, and the id to screen readers", () => {
     expect(ctx.short('TRK-2051')).toBe('2051')
     expect(ctx.short('NL12')).toBe('12')
     // Ids that are not a prefix and a number stay whole.
     for (const id of ['NOID', '3f2a-9b1c', 'TRK-20-51', '2051']) expect(ctx.short(id)).toBe(id)
     const bars = [...ctx.draw().matchAll(/<button[^>]*aria-label="(TRK-(\d+)) ·[^"]*"[^>]*>([\s\S]*?)<\/button>/g)]
     expect(bars.length).toBeGreaterThan(3)
-    for (const [, , number, inner] of bars) expect(inner.replace(/<[^>]+>/g, '').trim()).toBe(number)
+    // Bare numbers read like years: "TRK-2051" where the bar has room (a container query on the bar), "2051" where not.
+    for (const [, id, number, inner] of bars) {
+      expect(inner).toContain(`<span class="hidden @min-[64px]:inline">${id}</span>`)
+      expect(inner).toContain(`<span class="@min-[64px]:hidden">${number}</span>`)
+    }
   })
 
   it("shows whole ids for a bay's trucks that share a number", () => {

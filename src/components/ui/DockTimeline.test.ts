@@ -1,0 +1,57 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+// The timeline reads the world and its bay history, so each test loads its own, in English.
+async function fresh() {
+  vi.resetModules()
+  const { world } = await import('../../sim/world')
+  const { primeWorld } = await import('../../sim/simulation')
+  const history = await import('../../sim/history')
+  const { setLang } = await import('../../i18n')
+  const { barsFor } = await import('./timeline')
+  const { DockTimeline, VisitDetails } = await import('./DockTimeline')
+  setLang('en')
+  primeWorld()
+  history.seedHistory()
+  return { world, history, barsFor, DockTimeline, VisitDetails }
+}
+
+describe("a timeline's visits", () => {
+  let ctx: Awaited<ReturnType<typeof fresh>>
+  beforeEach(async () => {
+    ctx = await fresh()
+  })
+
+  it('opens the details of a visit that is over from its bar, and a truck still on its way or on the bay itself', () => {
+    const { world, DockTimeline } = ctx
+    const docks = world.docks.filter((d) => d.siteId === world.docks[0].siteId)
+    const html = renderToStaticMarkup(createElement(DockTimeline, { docks }))
+    const bars = [...html.matchAll(/<button[^>]*aria-label="TRK-[^"]*"[^>]*>/g)].map((m) => m[0])
+    const past = bars.filter((b) => b.includes('timeline-bar--past') || /aria-expanded/.test(b))
+    // A button a finger or the keyboard reaches, saying it opens something; the others select their truck.
+    expect(past.length).toBeGreaterThan(0)
+    for (const bar of past) expect(bar).toContain('aria-expanded="false"')
+    expect(bars.some((b) => !b.includes('aria-expanded'))).toBe(true)
+    // Nothing is open until a bar is pressed.
+    expect(html).not.toContain('Show truck')
+  })
+
+  it("says who was on the bay, when and how far the work got, and offers the truck while it is still about", () => {
+    const { world, history, barsFor, VisitDetails } = ctx
+    const dock = world.docks.find((d) => history.visitsOf(d.id).some((v) => v.end !== null))!
+    const bar = barsFor(dock, world.clock).find((b) => b.kind === 'past')!
+    const visit = history.visitsOf(dock.id).find((v) => v.truckId === bar.label && v.start === bar.from)!
+    const html = () => renderToStaticMarkup(createElement(VisitDetails, { id: 'v', dock, bar, onClose: () => {}, onKeyDown: () => {} }))
+    const draw = () => html().replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+    const text = draw()
+    expect(text).toContain(`${visit.truckId} · `)
+    expect(text).toMatch(new RegExp(`\\d\\d:\\d\\d–\\d\\d:\\d\\d · ${visit.pallets}/${visit.total} pallets (un)?loaded`))
+    expect(html()).toContain('aria-label="Close"')
+    // Long gone: nothing to open but the bay, which its row names already.
+    expect(world.trucks.some((t) => t.id === visit.truckId)).toBe(false)
+    expect(text).not.toContain('Show truck')
+    world.trucks.push({ ...world.trucks[0], id: visit.truckId })
+    expect(draw()).toContain('Show truck')
+  })
+})

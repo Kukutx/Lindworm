@@ -3,8 +3,9 @@ import { SITES } from '../data/sites'
 import { t } from '../i18n'
 import type { RejectReason } from '../protocol/contract'
 import type { Alert } from './alerts'
+import type { Visit } from './history'
 import type { Charger, Dock, EntityRef, Forklift, OpsEvent, ProductKey, SiteId, Truck } from '../types'
-import { dockLabel, dockTruck, fmtClock, truckMinutesLeft } from './view'
+import { dockLabel, dockTruck, fmtClock, fmtInt, truckMinutesLeft } from './view'
 import { findCharger, findContainer, findDock, findForklift, findPallet, findTruck, isCharged, world } from './world'
 
 /**
@@ -22,7 +23,34 @@ export interface Status {
 
 export const productName = (key: ProductKey) => t(PRODUCTS[key].name)
 export const productCategory = (key: ProductKey) => t(PRODUCTS[key].category)
-const pallets = (a: number, b: number) => t('{a}/{b} pallets', { a, b })
+
+/* ---------------------------------------------------------------- */
+/*  Counts and units                                                  */
+/* ---------------------------------------------------------------- */
+// Every count names what it counts, in the same words everywhere: trucks are "docked" (at a bay or reversing
+// into one) or "inbound" (on the road or at the gate), bays are "in use" while a truck is docked at them, and a
+// fraction is always followed by what it is a fraction of.
+
+/** A site's trucks, as every short line gives them. */
+export const trucksLine = (docked: number, inbound: number) => t('{a} docked · {b} inbound', { a: docked, b: inbound })
+/** The site switcher's second line: how full the site is and how many trucks are docked. */
+export const siteLine = (pct: number, docked: number) => t('{pct}% full · {n} docked', { pct, n: docked })
+/** Trucks docked at a site, alone: the site's card in the scene. */
+export const dockedCount = (n: number) => t('{n} docked', { n })
+/** How far a truck's work on its bay has got: loaded onto an outbound truck, unloaded from an inbound one. */
+export const palletsMoved = (flow: Truck['flow'], done: number, total: number) =>
+  t(flow === 'outbound' ? '{a}/{b} pallets loaded' : '{a}/{b} pallets unloaded', { a: done, b: total })
+/** Speeds in whole km/h, a vehicle that stands still as "0 km/h". */
+export const speedText = (kmh: number) => t('{n} km/h', { n: Math.round(kmh) })
+/** Weights in kilograms, grouped ("7,200 kg"), whatever their size, so two weights compare at a glance. */
+export const weightText = (kg: number) => t('{n} kg', { n: fmtInt(kg) })
+/** A truck's visit to a bay that is over: when, and how far its work got. */
+export const visitText = (v: Visit) => `${fmtClock(v.start)}–${fmtClock(v.end ?? world.clock)} · ${palletsMoved(v.flow, v.pallets, v.total)}`
+/** Distance a vehicle still has to drive, spelled out so that it does not read as minutes beside a time. */
+export const distanceText = (metres: number) => {
+  const n = Math.max(0, Math.round(metres))
+  return t(n === 1 ? '1 metre to go' : '{n} metres to go', { n })
+}
 
 /* ---------------------------------------------------------------- */
 /*  Trucks                                                            */
@@ -48,7 +76,8 @@ export function truckSummary(tr: Truck) {
   const site = tr.siteId
   switch (tr.phase) {
     case 'working':
-      return `${site} · ${bay} · ${pallets(tr.done, tr.total)}`
+      // Where it is; how far its work has got is the meter under this line.
+      return `${site} · ${bay}`
     case 'gate':
       return tr.held ? t('Waiting for release · {bay}', { bay }) : t('Checking in for {bay} · {site}', { bay, site })
     case 'docking':
@@ -67,10 +96,10 @@ export function truckEta(tr: Truck) {
   return `${fmtClock(world.clock + n)} (${t('{n} min', { n })})`
 }
 
+/** What is on board, against the pallet spaces the truck has, and its weight. */
 export const truckCargo = (tr: Truck) => {
   const onBoard = tr.flow === 'outbound' ? tr.done : tr.total - tr.done
-  const kg = onBoard * 400
-  return `${pallets(onBoard, tr.capacity)} · ${kg >= 1000 ? `${(kg / 1000).toFixed(1)} t` : `${kg} kg`}`
+  return `${t('{a}/{b} pallet spaces', { a: onBoard, b: tr.capacity })} · ${weightText(onBoard * 400)}`
 }
 
 /** The shipment card's figures: how long the truck has to go (beside its state) and where it is. */
@@ -103,7 +132,7 @@ export function dockStatus(d: Dock): Status {
 export function dockSummary(d: Dock) {
   const tr = dockTruck(d)
   if (!tr) return d.closed ? t('Closed to new trucks') : t('No truck assigned')
-  if (tr.phase === 'working') return `${tr.id} · ${pallets(tr.done, tr.total)}`
+  if (tr.phase === 'working') return `${tr.id} · ${palletsMoved(tr.flow, tr.done, tr.total)}`
   if (tr.phase === 'docking') return t('{truck} is reversing in', { truck: tr.id })
   return t('{truck} due in {n} min', { truck: tr.id, n: truckMinutesLeft(tr) })
 }
@@ -118,7 +147,12 @@ export function forkliftStatus(f: Forklift, long = false): Status {
 }
 
 export function forkliftActivity(f: Forklift) {
-  if (f.state === 'charging') return f.resting ? t('Stood down · charging') : isCharged(f) ? t('Idle at bay') : t('Charging at bay')
+  if (f.state === 'charging') {
+    const charger = findCharger(f.chargerId)?.label ?? '—'
+    // Sent to charge by an operator: it takes no work until full, then goes back on call by itself.
+    if (f.resting) return t('Charging at {charger} · no jobs until full', { charger })
+    return t(isCharged(f) ? 'Idle at {charger}' : 'Charging at {charger}', { charger })
+  }
   if (f.state === 'toCharger') return t('Returning to {charger}', { charger: findCharger(f.chargerId)?.label ?? '' })
   const tr = f.truckId ? findTruck(f.truckId) : undefined
   if (!tr) return t('Awaiting task')
@@ -200,19 +234,24 @@ export function eventText(e: OpsEvent): string {
     case 'truck.released':
       return t('{truck} released from the {site} gate', p)
     case 'truck.early':
-      return t('{truck} cleared to leave early · {done}/{total} pallets', p)
+      return t('{truck} cleared to leave early · {done}/{total} pallets moved', p)
     case 'stock.low':
-      return t('{product} is running low at {site} · {units} units', { ...p, product: isProduct(p.product) ? productName(p.product) : p.product })
+      return lowStock(p)
     case 'dock.closed':
       return t('{dock} · {site} closed to new trucks', p)
     case 'dock.reopened':
       return t('{dock} · {site} reopened', p)
     case 'forklift.rest':
-      return t('{forklift} stood down to recharge · {site}', p)
+      return t('{forklift} sent to charge until full · {site}', p)
     case 'forklift.recall':
       return t('{forklift} back on call · {site}', p)
   }
 }
+
+// The product is the stock's, not the sentence's subject, so a plural name ("Nitrile Gloves") reads as well as a
+// singular one.
+const lowStock = (p: Record<string, string | number>) =>
+  t('{product} stock is low at {site} · {units} units', { ...p, product: isProduct(p.product) ? productName(p.product) : p.product })
 
 /** Why the world's owner said no to an operator action. */
 export function rejectText(reason: RejectReason): string {
@@ -247,7 +286,7 @@ export function alertText(a: Alert): string {
     case 'forklift.battery':
       return t('{forklift} is down to {battery}% battery · {site}', p)
     case 'stock.low':
-      return t('{product} is running low at {site} · {units} units', { ...p, product: isProduct(p.product) ? productName(p.product) : p.product })
+      return lowStock(p)
     case 'site.full':
       return t('{site} is {pct}% full', p)
     case 'custom':

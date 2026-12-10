@@ -71,6 +71,14 @@ describe('translations', () => {
     expect(Object.entries(zh).filter(([, value]) => ascii.test(value) || value.includes('...'))).toEqual([])
   })
 
+  it('spaces Latin letters, numbers and placeholders apart from Chinese characters', () => {
+    // A placeholder may be filled with a Latin name ("LED Panel 60×60") or a Chinese one: a space or a full-width
+    // mark beside it reads right either way, where "的LED 面板 60×60库存偏低" did not.
+    const han = '[\\u4e00-\\u9fff]'
+    const tight = new RegExp(`${han}[A-Za-z0-9{}]|[A-Za-z0-9{}]${han}`)
+    expect(Object.entries(zh).filter(([, value]) => tight.test(value))).toEqual([])
+  })
+
   it('has no entry that nothing uses', () => {
     const used = new Set([...usedKeys().keys(), ...dataKeys])
     expect(Object.keys(zh).filter((key) => !used.has(key))).toEqual([])
