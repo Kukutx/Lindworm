@@ -3,7 +3,8 @@ import { CONTROLS_BELOW, KPI_COLUMN_BELOW, OPS_ON_TRACKER_BELOW, PHONE_CONTROLS_
 import { SITES, SITE_ORDER, TRUCK } from '../data/sites'
 import type { EntityRef, SiteId } from '../types'
 import { declutter } from './declutter'
-import { HALLS, type HallSpec } from './interior/plan'
+import type { HallSpec } from './interior/plan'
+import type { PlateSize } from './plates'
 
 /** Isometric rig constants. Elevation is fixed so the scene can never flip. */
 export const ELEVATION = (33 * Math.PI) / 180
@@ -100,81 +101,132 @@ function deskBox(w = window.innerWidth, h = window.innerHeight): Box {
 }
 
 /**
+ * On a desktop, the panels that stand in a corner of that box, as far as the deployment draws them, each
+ * with 8 px to keep clear: the KPI cards where they stand in a column (KpiCards: 31 px in, 212 px wide,
+ * their foot 300 px down), and the operations panel (OpsPanel: 430 px wide and 26 px in from the right; on
+ * the tracker below `OPS_ON_TRACKER_BELOW`, else at the foot; up to 202 px tall).
+ */
+function deskPanels(w = window.innerWidth, h = window.innerHeight): Box[] {
+  const ui = uiScale(w, undefined, h)
+  const panels: Box[] = []
+  if (has('kpi') && w / ui < KPI_COLUMN_BELOW) panels.push({ left: 0, right: (31 + 212 + 8) * ui, top: 0, bottom: (300 - (has('topbar') ? 0 : TOP_BAR) + 8) * ui })
+  if (has('operations')) panels.push({ left: w - (26 + 430 + 8) * ui, right: w, top: h - ((w / ui < OPS_ON_TRACKER_BELOW ? 157 : 26) + 202 + 8) * ui, bottom: h })
+  return panels
+}
+
+/**
+ * The least move (across and down the screen, in px) that brings every box in `boxes` within `room` and off
+ * every one of `panels`, and how much of them it leaves over the panels (px²): none if any move clears them
+ * all, else the least there is. A box lies over a panel for an open range of moves either way, so the least
+ * move clear of them all is where the edges of those ranges, or no move at all, meet; how much lies over
+ * them changes slope only there and where a box is wholly over a panel. Where the boxes do not fit in
+ * `room`, they are centred on it that way.
+ */
+export function leastMove(boxes: readonly Box[], room: Box, panels: readonly Box[]) {
+  const lo = { x: room.left - Math.min(...boxes.map((b) => b.left)), y: room.top - Math.min(...boxes.map((b) => b.top)) }
+  const hi = { x: room.right - Math.max(...boxes.map((b) => b.right)), y: room.bottom - Math.max(...boxes.map((b) => b.bottom)) }
+  const ends = (least: number, most: number, at: number[]) =>
+    least > most ? [(least + most) / 2] : [Math.max(least, Math.min(most, 0)), least, most, ...at.filter((v) => v > least && v < most)]
+  const pairs = boxes.flatMap((b) => panels.map((p) => ({ b, p })))
+  const xs = ends(lo.x, hi.x, pairs.flatMap(({ b, p }) => [p.left - b.right, p.right - b.left, p.left - b.left, p.right - b.right]))
+  const ys = ends(lo.y, hi.y, pairs.flatMap(({ b, p }) => [p.top - b.bottom, p.bottom - b.top, p.top - b.top, p.bottom - b.bottom]))
+  const overAt = (x: number, y: number) => {
+    let sum = 0
+    for (const { b, p } of pairs) {
+      const across = Math.min(b.right + x, p.right) - Math.max(b.left + x, p.left)
+      const down = Math.min(b.bottom + y, p.bottom) - Math.max(b.top + y, p.top)
+      if (across > 1e-6 && down > 1e-6) sum += across * down
+    }
+    return sum
+  }
+  let best = { x: 0, y: 0, over: Infinity }
+  for (const x of xs)
+    for (const y of ys) {
+      const over = overAt(x, y)
+      if (over < best.over || (over === best.over && x * x + y * y < best.x * best.x + best.y * best.y)) best = { x, y, over }
+    }
+  return best
+}
+
+/** Without a page to measure them on (a test), a site's plate is taken as about as large as the sites' own names draw it. */
+const PLATE = { card: { w: 175, h: 55 }, pill: { w: 185, h: 30 } }
+
+/**
  * Where the network overview looks from, and how close. A phone has no side
  * panels: there it is framed from where the sites' names are, as close as
- * leaves the names room (they stand above their anchors, about 200 px wide),
- * however many sites there are and wherever they stand, above the sheet when
- * it is `open`. A desktop keeps the view as set, zoomed out and moved only as
- * far as brings the sites' cards clear of its panels, as on a short window.
+ * leaves the names room (they stand above their anchors, as wide as `plates`,
+ * their pills, are measured), however many sites there are and wherever they
+ * stand, above the sheet when it is `open`. A desktop keeps the view as set,
+ * zoomed out and moved only as far as brings the sites' cards (`plates`, as
+ * measured) clear of its panels, as on a short window.
  */
-export function overviewFrame(sites: readonly { origin: readonly number[]; labelAt: readonly number[] }[], open = false) {
+export function overviewFrame(sites: readonly { origin: readonly number[]; labelAt: readonly number[] }[], open = false, plates?: readonly PlateSize[] | null) {
   const names = sites.map((s) => [s.origin[0] + s.labelAt[0], s.origin[1] + s.labelAt[2], s.labelAt[1]])
   const w = window.innerWidth
   const h = window.innerHeight
   if (!names.length) return { x: OVERVIEW.x, z: OVERVIEW.z, zoom: overviewZoom(), az: HOME_AZIMUTH }
   const fs = frameScale(w, h)
-  // One or two sites are not zoomed in on so far that the view stops being the network's. Above the open
-  // sheet the strip is short: the names get the room their pills take (up to some 170 px wide, 39 px over
-  // their anchors with the tail), not the collapsed view's more generous margin.
-  if (inPhoneLayout()) return fitIn(names, HOME_AZIMUTH, phoneBox(open), open ? { across: 170, up: 48 } : { across: 200, up: 80 }, 20, 0.9 * OVERVIEW_LEAVE * fs)
+  if (inPhoneLayout()) {
+    // One or two sites are not zoomed in on so far that the view stops being the network's. The names get the
+    // room the widest of their pills takes, and over their anchors 39 px with the tail: above the open sheet,
+    // where the strip is short, no less than 170 px, and the collapsed view a margin of 200. Names as wide as
+    // the screen cannot all fit, whatever the zoom: they never take more than three fifths of its width,
+    // which would leave the network too small to read.
+    const room = phoneBox(open)
+    const widest = Math.min(Math.max(0, ...names.map((_, i) => plates?.[i]?.w ?? PLATE.pill.w)), 0.6 * (room.right - room.left))
+    return fitIn(names, HOME_AZIMUTH, room, open ? { across: Math.max(170, widest), up: 48 } : { across: Math.max(200, widest), up: 80 }, 20, 0.9 * OVERVIEW_LEAVE * fs)
+  }
   const ui = uiScale(w, undefined, h)
   const box = deskBox()
+  const panels = deskPanels()
   const { across, down } = alongScreen(names, HOME_AZIMUTH)
   const set = alongScreen([[OVERVIEW.x, OVERVIEW.z, 0]], HOME_AZIMUTH)
   // How near the viewer each anchor is, along the line of sight: the perspective lens shows a nearer one larger.
   const near = names.map(([x, z, y]) => (x * Math.sin(HOME_AZIMUTH) + z * Math.cos(HOME_AZIMUTH)) * Math.cos(ELEVATION) + y * Math.sin(ELEVATION))
-  // A site's card stands 8 px over its anchor, centred, some 160 px wide and 55 px tall (index.css), and is
-  // lifted clear of the cards below it (declutter, as Overlays does): where they all stand, at a zoom and
-  // with the middle of the view at `mid` (across and down the screen, in metres).
-  const [cw, ch] = [160 * ui, 55 * ui]
-  const extent = (px: number, mid: { across: number; down: number }) => {
+  const sizes = names.map((_, i) => plates?.[i] ?? PLATE.card)
+  // A site's card stands 8 px over its anchor, centred, and is lifted clear of the cards below it (declutter,
+  // as Overlays does): where each stands, from its top as lifted down to its anchor, at a zoom and with the
+  // middle of the view at `mid` (across and down the screen, in metres).
+  const place = (px: number, mid: { across: number; down: number }) => {
     // The lens's distance from the middle, as the rig sets it, and the middle's own nearness.
     const distance = h / (2 * px * Math.tan((FOV * Math.PI) / 360))
     const middle = (mid.down / Math.sin(ELEVATION)) * Math.cos(ELEVATION)
     const cards: Box[] = across.map((a, i) => {
       const k = cam.perspective ? distance / (distance - (near[i] - middle)) : 1
       const [x, y] = [w / 2 + (a - mid.across) * px * k, h / 2 + (down[i] - mid.down) * px * k - 8 * ui]
+      const [cw, ch] = [sizes[i].w * ui, sizes[i].h * ui]
       return { left: x - cw / 2, right: x + cw / 2, top: y - ch, bottom: y }
     })
     const lifts = declutter(cards)
-    return {
-      cards,
-      left: Math.min(...cards.map((c) => c.left)),
-      right: Math.max(...cards.map((c) => c.right)),
-      top: Math.min(...cards.map((c, i) => c.top - lifts[i])),
-      bottom: Math.max(...cards.map((c) => c.bottom)) + 8 * ui,
-    }
+    return cards.map((c, i) => ({ ...c, top: c.top - lifts[i], bottom: c.bottom + 8 * ui }))
   }
+  // The view as set, zoomed out only as far as the cards need to fit beside the panels, then moved the least
+  // that brings them clear of the panels. Cards drawn closer together are lifted further, and moving changes
+  // what the lens enlarges: a few tries, each a step out or a move.
   const mid = { across: set.across[0], down: set.down[0] }
-  // The view as set, zoomed out only as far as the cards need to fit beside the panels, then moved only as
-  // far as brings them clear of the panels: up or down, and across, where a card low enough to reach the
-  // operations panel (430 px wide, 26 px in; on the tracker below 1360 px, else at the foot; up to 202 px
-  // tall) keeps left of that too. Cards drawn closer together are lifted further, and moving changes what
-  // the lens enlarges: a few tries.
   let px = Math.min(w / 400, (h * 0.74) / 250)
-  const opsTop = h - ((w / ui < OPS_ON_TRACKER_BELOW ? 157 : 26) + 202) * ui
-  for (let i = 0; i < 12; i++) {
-    const e = extent(px, mid)
+  for (let i = 0; i < 40; i++) {
+    const cards = place(px, mid)
+    const e = { left: Math.min(...cards.map((c) => c.left)), right: Math.max(...cards.map((c) => c.right)), top: Math.min(...cards.map((c) => c.top)), bottom: Math.max(...cards.map((c) => c.bottom)) }
     const fit = Math.min(1, (box.right - box.left) / (e.right - e.left), (box.bottom - box.top) / (e.bottom - e.top))
-    if (fit < 1 && px > ZOOM_MIN * fs) {
+    const further = px > ZOOM_MIN * fs
+    if (fit < 1 && further) {
       px = Math.max(ZOOM_MIN * fs, px * fit * 0.995)
       continue
     }
-    const dy = into(e.top, e.bottom, box.top, box.bottom)
-    const limits = e.cards.map((c) => (has('operations') && c.bottom + 8 * ui + dy > opsTop ? Math.min(box.right, w - 456 * ui) : box.right))
-    const most = Math.min(...e.cards.map((c, j) => limits[j] - c.right))
-    const least = Math.max(...e.cards.map((c) => box.left - c.left))
-    const dx = least > most ? (least + most) / 2 : Math.max(least, Math.min(most, 0))
-    if (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01) break
-    mid.across -= dx / px
-    mid.down -= dy / px
+    // No move clears every panel: a step further out, and as far out as the view goes, the least left over them.
+    const { x, y, over } = leastMove(cards, box, panels)
+    if (over > 0 && further) {
+      px = Math.max(ZOOM_MIN * fs, px * 0.94)
+      continue
+    }
+    if (Math.abs(x) < 0.01 && Math.abs(y) < 0.01) break
+    mid.across -= x / px
+    mid.down -= y / px
   }
   const move = onGround(mid.across - set.across[0], mid.down - set.down[0], HOME_AZIMUTH)
   return { x: OVERVIEW.x + move.x, z: OVERVIEW.z + move.z, zoom: px / fs, az: HOME_AZIMUTH }
 }
-
-/** How far to move a span from `lo` to `hi` so that it lies within `min` to `max`, or is centred on them if it is wider. */
-const into = (lo: number, hi: number, min: number, max: number) => (hi - lo > max - min ? (min + max - lo - hi) / 2 : lo < min ? min - lo : hi > max ? max - hi : 0)
 
 interface Framed {
   origin: readonly number[]
@@ -286,9 +338,6 @@ export function hallFrame(spec: HallSpec) {
   return { x: INDOOR.x, z: INDOOR.z + 3, zoom: design * share, az: HOME_AZIMUTH }
 }
 
-/** A hall's entry view, by its site's building style. */
-export const hallFrameOf = (style: keyof typeof HALLS) => hallFrame(HALLS[style])
-
 /**
  * Camera state lives outside React: the rig eases the live values toward the
  * goals every frame, and UI code just nudges the goals.
@@ -320,6 +369,19 @@ export const cam = {
   corners: new Float32Array(8),
   /** While indoors: the rectangle the view may pan within, and the furthest it may zoom out. */
   bounds: null as { x0: number; x1: number; z0: number; z1: number; zoomMin: number } | null,
+}
+
+/** The last goal the rig took that was all numbers. */
+const taken = { gx: cam.gx, gz: cam.gz, gzoom: cam.gzoom, gaz: cam.gaz, hold: cam.hold }
+
+/**
+ * Run by the rig each frame before it eases: a goal that is not a number (one worked out for a window
+ * with no size) is not taken, and the last one that was stays; a camera gone astray starts again from it.
+ */
+export function keepFinite() {
+  if ([cam.gx, cam.gz, cam.gzoom, cam.gaz, cam.hold.side, cam.hold.up].every(Number.isFinite)) Object.assign(taken, { gx: cam.gx, gz: cam.gz, gzoom: cam.gzoom, gaz: cam.gaz, hold: cam.hold })
+  else Object.assign(cam, taken)
+  if (![cam.x, cam.z, cam.zoom, cam.az].every(Number.isFinite)) Object.assign(cam, { x: cam.gx, z: cam.gz, zoom: cam.gzoom, az: cam.gaz })
 }
 
 /**

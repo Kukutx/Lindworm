@@ -102,6 +102,23 @@ describe('the view inside a hall', () => {
   })
 })
 
+describe('a goal that is not a number', () => {
+  it('is not taken: the last one that was stays, and a camera gone astray starts again from it', async () => {
+    const { keepFinite } = await import('./camera')
+    Object.assign(cam, { x: 1, z: 2, zoom: 10, az: 0.5, gx: 3, gz: 4, gzoom: 12, gaz: 0.6, hold: { side: 5, up: 6 } })
+    keepFinite()
+    // Worked out for a window with no size: a hold divided by a scale of 0.
+    Object.assign(cam, { gx: NaN, gz: NaN, hold: { side: NaN, up: Infinity } })
+    keepFinite()
+    expect(cam).toMatchObject({ gx: 3, gz: 4, gzoom: 12, gaz: 0.6, hold: { side: 5, up: 6 }, x: 1, z: 2 })
+    cam.x = NaN
+    cam.zoom = NaN
+    keepFinite()
+    expect(cam).toMatchObject({ x: 3, z: 4, zoom: 12, az: 0.6 })
+    cam.hold = NO_HOLD
+  })
+})
+
 describe('which site is in view', () => {
   afterEach(() => vi.unstubAllGlobals())
 
@@ -260,7 +277,15 @@ describe('home and network views on a phone', () => {
     vi.stubGlobal('window', { innerWidth: 1440, innerHeight: 900 })
     const s = SITES['WH-01']
     expect(siteFrame(s, [])).toEqual({ x: s.origin[0] + s.focus[0], z: s.origin[1] + s.focus[1], zoom: s.zoom, az: HOME_AZIMUTH + (s.turn ?? 0) })
-    expect(overviewFrame(SITE_ORDER.map((id) => SITES[id]))).toMatchObject({ x: OVERVIEW.x, z: OVERVIEW.z, az: HOME_AZIMUTH })
+    // The site cards as the page draws them with the sites' own names (see below).
+    const cards = [160.9, 140.4, 175.7, 192.1, 195.1].map((w) => ({ w, h: 55.3 }))
+    expect(
+      overviewFrame(
+        SITE_ORDER.map((id) => SITES[id]),
+        false,
+        cards,
+      ),
+    ).toMatchObject({ x: OVERVIEW.x, z: OVERVIEW.z, az: HOME_AZIMUTH })
   })
 })
 
@@ -352,43 +377,99 @@ describe('the network view beside the panels', () => {
     return [w / 2 + (sx - w / 2) * k, h / 2 + (sy - h / 2) * k]
   }
 
-  it('on a desktop keeps the view as set where the cards fit, and on a short window brings them clear of the KPI cards and the right-hand column', async () => {
+  // The site cards as the page draws them (measured at 1440 x 900 with Inter loaded, in px of the 1440 layout):
+  // with the sites' own names, and with long customer names a deployment's config gives them.
+  const CARDS = {
+    own: [160.9, 140.4, 175.7, 192.1, 195.1].map((w) => ({ w, h: 55.3 })),
+    long: [275.3, 250.3, 334.8, 261.4, 236.7].map((w) => ({ w, h: 55.3 })),
+  }
+  // The desktop's panels as the page draws them, in px of the 1440 layout: the top bar; the KPI cards (77 px
+  // down, 69 tall, 212 wide, from 31 px in: in a row 10 apart, or a column 8 apart below 1120 px); the camera
+  // controls and the card from 410 px from the right edge, 79 px down; the tracker (31 px in, 26 px up, 121
+  // tall); the operations panel (26 px in from the right, 430 wide, up to 202 tall, its foot 26 px up, or
+  // 157 px on the tracker below 1360 px).
+  const panelsOf = (w: number, h: number, ui: number) => {
+    const L = w / ui
+    const H = h / ui
+    const kpi = L < 1120 ? [0, 1, 2].map((i) => [31, 243, 77 + i * 77, 146 + i * 77]) : [0, 1, 2].map((i) => [31 + i * 222, 243 + i * 222, 77, 146])
+    const opsFoot = L < 1360 ? 157 : 26
+    const named: [string, number[]][] = [
+      ['top bar', [0, L, 0, 64]],
+      ...kpi.map((k, i): [string, number[]] => [`KPI card ${i + 1}`, k]),
+      ['camera controls and card', [L - 410, L, 79, H - 147]],
+      ['tracker', [31, 31 + Math.min(860, L - 62), H - 147, H - 26]],
+      ['operations panel', [L - 456, L - 26, H - opsFoot - 202, H - opsFoot]],
+    ]
+    return named.map(([name, [l, r, t, b]]) => ({ name, left: l * ui, right: r * ui, top: t * ui, bottom: b * ui }))
+  }
+
+  it('on a desktop keeps every site card clear of the panels, as wide as it is drawn, and the view as set where they fit', async () => {
     const { SITES, SITE_ORDER } = await import('../data/sites')
     const { OVERVIEW, overviewFrame } = await import('./camera')
     const sites = SITE_ORDER.map((id) => SITES[id])
-    vi.stubGlobal('window', { innerWidth: 1440, innerHeight: 900 })
-    expect(overviewFrame(sites)).toMatchObject({ x: OVERVIEW.x, z: OVERVIEW.z, zoom: 900 * 0.74 / 250 })
-    for (const [w, h] of [
-      [1280, 600],
-      [1280, 720],
-      [1440, 900],
-      [1920, 1080],
-    ]) {
+    for (const [w, h, names] of [
+      [1000, 900, 'own'],
+      [1100, 700, 'own'],
+      [1280, 600, 'own'],
+      [1280, 720, 'own'],
+      [1440, 900, 'own'],
+      [1920, 1080, 'own'],
+      [1000, 900, 'long'],
+      [1280, 720, 'long'],
+      [1440, 900, 'long'],
+    ] as const) {
       vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
-      const f = overviewFrame(sites)
+      const plates = CARDS[names]
+      const f = overviewFrame(sites, false, plates)
       const ui = uiScale(w, false, h)
-      // Each card, some 160 px wide and 55 px tall, 8 px over its anchor as the perspective lens shows it,
-      // lifted clear of those below it as drawn.
-      const cards = sites.map((s) => {
+      // Each card 8 px over its anchor as the perspective lens shows it, lifted clear of those below it as drawn.
+      const cards = sites.map((s, i) => {
         const [sx, sy] = throughLens(f, [s.origin[0] + s.labelAt[0], s.origin[1] + s.labelAt[2], s.labelAt[1]], w, h)
-        return { id: s.id, left: sx - 80 * ui, right: sx + 80 * ui, top: sy - 63 * ui, bottom: sy - 8 * ui }
+        const [cw, ch] = [plates[i].w * ui, plates[i].h * ui]
+        return { id: s.id, left: sx - cw / 2, right: sx + cw / 2, top: sy - 8 * ui - ch, bottom: sy - 8 * ui }
       })
       const lifts = declutter(cards)
-      cards.forEach((c, i) => {
-        const where = `${c.id} at ${w}x${h}`
-        // Below the KPI cards (146 px), above the tracker (147 px up) and left of the column of the camera
-        // controls and the card (410 px in), to a twentieth of a pixel (the move is found in a few tries).
-        expect(c.top - lifts[i], where).toBeGreaterThanOrEqual(154 * ui - 0.05)
-        expect(c.bottom + 8 * ui, where).toBeLessThanOrEqual(h - 155 * ui + 0.05)
-        expect(c.right, where).toBeLessThanOrEqual(w - 410 * ui + 0.05)
-        // One low enough to reach the operations panel (on the tracker below 1360 px, at the foot wider) keeps left of it.
-        const opsTop = h - ((w / ui < 1360 ? 157 : 26) + 202) * ui
-        if (c.bottom + 8 * ui > opsTop) expect(c.right, where).toBeLessThanOrEqual(w - 456 * ui + 0.05)
-      })
+      for (const [i, c] of cards.entries()) {
+        const where = `${c.id} (${names} names) at ${w}x${h}`
+        const card = { left: c.left, right: c.right, top: c.top - lifts[i], bottom: c.bottom + 8 * ui }
+        expect(card.left, where).toBeGreaterThanOrEqual(0)
+        expect(card.right, where).toBeLessThanOrEqual(w)
+        for (const p of panelsOf(w, h, ui)) {
+          const over = Math.min(card.right, p.right) - Math.max(card.left, p.left) > 0.05 && Math.min(card.bottom, p.bottom) - Math.max(card.top, p.top) > 0.05
+          expect(over, `${where}: under the ${p.name}`).toBe(false)
+        }
+      }
     }
+    // Where they fit, the view as set.
+    vi.stubGlobal('window', { innerWidth: 1440, innerHeight: 900 })
+    expect(overviewFrame(sites, false, CARDS.own)).toMatchObject({ x: OVERVIEW.x, z: OVERVIEW.z, zoom: (900 * 0.74) / 250 })
   })
 
-  it('on a phone with the sheet open, frames every name above it and left of the camera controls', async () => {
+  it('finds the least move that clears the panels, and the least left over them where none does', async () => {
+    const { leastMove } = await import('./camera')
+    const room = { left: 0, right: 1000, top: 0, bottom: 800 }
+    // A column of cards in the top left corner, as the KPI column stands there.
+    const column = { left: 0, right: 250, top: 0, bottom: 300 }
+    const box = { left: 100, right: 300, top: 200, bottom: 260 }
+    // Clear of it 100 px down, or 150 px across: down.
+    expect(leastMove([box], room, [column])).toEqual({ x: 0, y: 100, over: 0 })
+    // Clear already: no move.
+    expect(leastMove([{ ...box, left: 400, right: 600 }], room, [column])).toEqual({ x: 0, y: 0, over: 0 })
+    // Two boxes, one blocked below by the room's foot: the move is across.
+    const low = { left: 100, right: 300, top: 700, bottom: 790 }
+    expect(leastMove([box, low], room, [column])).toEqual({ x: 150, y: 0, over: 0 })
+    // A box that cannot clear it: as far from it as the room allows, 20 px across and 10 down, 230 x 190 px left over it.
+    const wide = { left: 0, right: 980, top: 100, bottom: 790 }
+    expect(leastMove([wide], room, [column])).toEqual({ x: 20, y: 10, over: 230 * 190 })
+  })
+
+  // The sites' name pills as a phone draws them (measured at 390 x 844, touch padding): their own names, and long ones.
+  const PILLS = {
+    own: [137.4, 138.3, 169.8, 184.2, 187].map((w) => ({ w, h: 30 })),
+    long: [258.4, 236.3, 312.2, 247.2, 224.2].map((w) => ({ w, h: 30 })),
+  }
+
+  it('on a phone, open or collapsed, frames every name pill whole, as wide as it is drawn, above the sheet and left of the camera controls', async () => {
     const { SITES, SITE_ORDER } = await import('../data/sites')
     const { overviewFrame } = await import('./camera')
     const { phoneTop } = await import('../app/layout')
@@ -398,20 +479,36 @@ describe('the network view beside the panels', () => {
       [312, 675],
     ]) {
       vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
-      const f = overviewFrame(
-        SITE_ORDER.map((id) => SITES[id]),
-        true,
-      )
-      for (const id of SITE_ORDER) {
-        const s = SITES[id]
-        const [sx, sy] = onScreen(f, [s.origin[0] + s.labelAt[0], s.origin[1] + s.labelAt[2], s.labelAt[1]], w, h)
-        const where = `${id} at ${w}x${h}`
-        // A name's pill, up to some 170 px wide and 39 px tall over its anchor with its tail.
-        expect(sx, where).toBeGreaterThanOrEqual(85 - 1e-6)
-        expect(sx, where).toBeLessThanOrEqual(w - PHONE_CONTROLS_WIDE - 85 + 1e-6)
-        expect(sy, where).toBeGreaterThanOrEqual(phoneTop(h) + 39)
-        expect(sy, where).toBeLessThanOrEqual(h * 0.44)
+      for (const open of [false, true]) {
+        const f = overviewFrame(
+          SITE_ORDER.map((id) => SITES[id]),
+          open,
+          PILLS.own,
+        )
+        for (const [i, id] of SITE_ORDER.entries()) {
+          const s = SITES[id]
+          const [sx, sy] = onScreen(f, [s.origin[0] + s.labelAt[0], s.origin[1] + s.labelAt[2], s.labelAt[1]], w, h)
+          const where = `${id} at ${w}x${h}${open ? ', sheet open' : ''}`
+          const half = PILLS.own[i].w / 2
+          expect(sx - half, where).toBeGreaterThanOrEqual(-1e-6)
+          expect(sx + half, where).toBeLessThanOrEqual((open ? w - PHONE_CONTROLS_WIDE : w) + 1e-6)
+          // The pill 37 px tall over its anchor with its tail, under the top panels; above the sheet.
+          expect(sy, where).toBeGreaterThanOrEqual(phoneTop(open ? h : Infinity) + 37)
+          expect(sy, where).toBeLessThanOrEqual(open ? h * 0.44 : h - PHONE_PEEK)
+        }
       }
     }
+  })
+
+  it('on a phone, does not take names as wide as the screen so far out that the network is too small to read', async () => {
+    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const { overviewFrame, ZOOM_MIN } = await import('./camera')
+    vi.stubGlobal('window', { innerWidth: 390, innerHeight: 844 })
+    const sites = SITE_ORDER.map((id) => SITES[id])
+    const own = overviewFrame(sites, false, PILLS.own)
+    const long = overviewFrame(sites, false, PILLS.long)
+    // Out a little further for them, not to the least zoom there is.
+    expect(long.zoom).toBeLessThan(own.zoom)
+    expect(long.zoom).toBeGreaterThan(ZOOM_MIN * 1.5)
   })
 })

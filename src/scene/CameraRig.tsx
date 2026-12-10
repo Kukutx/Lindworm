@@ -1,11 +1,9 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { poseOf, type Pose } from '../sim/view'
 import { reducedMotion } from '../app/motion'
-import { useStore } from '../store/useStore'
-import { ELEVATION, FOV, INDOOR, OVERVIEW_LEAVE, ZOOM_MAX, ZOOM_MIN, cam, frameScale, holdAt, holdInHall, panBy, siteInView, zoomBy } from './camera'
-import { indoorSpots, spotKey } from './interior/spots'
+import { trackFollow, useStore } from '../store/useStore'
+import { ELEVATION, FOV, OVERVIEW_LEAVE, ZOOM_MAX, ZOOM_MIN, cam, frameScale, holdInHall, keepFinite, panBy, siteInView, zoomBy } from './camera'
 import { registerCanvas, syncCursor } from './interaction'
 import { TIERS } from './quality'
 import { LOOKS } from './theme'
@@ -13,7 +11,6 @@ import { LOOKS } from './theme'
 /** How far back the orthographic camera sits; any distance gives the same picture. */
 const ORTHO_DISTANCE = 420
 const HALF_FOV_TAN = Math.tan((FOV * Math.PI) / 360)
-const pose: Pose = { x: 0, y: 0, z: 0, heading: 0, w: 1, h: 1, d: 1 }
 const LIGHT_DIR = new THREE.Vector3(-0.62, 1.0, 0.3).normalize()
 const LIGHT_RIGHT = new THREE.Vector3(0, 1, 0).cross(LIGHT_DIR).normalize()
 const LIGHT_UP = LIGHT_DIR.clone().cross(LIGHT_RIGHT).normalize()
@@ -156,21 +153,14 @@ export function CameraRig() {
   }, [gl])
 
   useFrame(({ camera, size, scene }, dtRaw) => {
+    // A canvas with no size (an embed collapsed to nothing) shows nothing: the view waits as it is.
+    if (size.width < 1 || size.height < 1) return
     const dt = Math.min(dtRaw, 0.1)
     cam.scale = frameScale(size.width, size.height)
 
-    if (cam.follow) {
-      // In the yard where the world has it; inside a hall where the hall has it, while it shows it.
-      const spot = cam.bounds && indoorSpots.get(spotKey(cam.follow))
-      const found = cam.bounds ? !!spot : poseOf(cam.follow, pose)
-      if (found) {
-        // Where a pick is framed: clear of the panels, or above the sheet while it is open.
-        const [dx, dz] = holdAt(cam.hold)
-        cam.gx = (spot ? INDOOR.x + spot.x : pose.x) + dx
-        cam.gz = (spot ? INDOOR.z + spot.z : pose.z) + dz
-      }
-    }
+    trackFollow()
     holdInHall()
+    keepFinite()
     // With reduced motion the camera cuts to where it is going instead of gliding there.
     const cut = reducedMotion()
     const k = cut ? 1 : 1 - Math.exp(-dt * 4.2)
