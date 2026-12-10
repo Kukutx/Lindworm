@@ -69,22 +69,31 @@ export function barsFor(dock: Dock, now: number): Bar[] {
   return bars
 }
 
-/** The least width, in px, of a bar the chart's edge cuts: its end shows, and the keyboard's ring has a bar to go round. */
-export const CUT_LEAST = 12
+/**
+ * The least width, in px, of a bar the chart's edge cuts: its end shows, and the circle of 24 px round its middle
+ * (WCAG 2.5.8) clears its bay's name, which ends 4 px before the chart.
+ */
+export const CUT_LEAST = 16
+
+/** The least width, in px, of any bar: a short visit is still seen, and the keyboard's ring has a bar to go round. */
+export const BAR_LEAST = 3
+
+type Span = Pick<Bar, 'from' | 'to'>
 
 /**
  * Where a visit from `from` to `to` (clock minutes) is drawn on a chart of the `span` minutes from `t0`, as CSS, and
- * which edge of the chart cuts it. A bar inside the chart runs from its start to its end, at least 3 px wide. One the
- * edge cuts runs off it, its corners there square, and is at least `CUT_LEAST` px wide, as a calendar draws a short
- * event, so that it is not a sliver; it stops 2 px short of the row's bar beside it (`beside`: the next bar's start
- * or the one before's end), if that is nearer.
+ * which edge of the chart cuts it. A bar inside the chart runs from its start to its end, at least `BAR_LEAST` px wide.
+ * One the edge cuts runs off it, its corners there square, and is at least `CUT_LEAST` px wide, as a calendar draws a
+ * short event, so that it is not a sliver. It stops 2 px short of the bar beside it on its `row` (at the left edge the
+ * next to start, at the right the last to end before it), if that is nearer, but is never narrower than any bar.
  */
-export function barPlace(from: number, to: number, t0: number, span: number, beside?: number) {
+export function barPlace({ from, to }: Span, row: readonly Span[], t0: number, span: number) {
   const share = (minutes: number) => (Math.max(0, Math.min(span, minutes)) / span) * 100
   const width = `${((Math.min(t0 + span, to) - Math.max(t0, from)) / span) * 100}%`
   const cut: 'left' | 'right' | null = from < t0 && to < t0 + span ? 'left' : to > t0 + span && from > t0 ? 'right' : null
-  const room = beside === undefined ? null : cut === 'left' ? share(beside - t0) : share(t0 + span - beside)
-  const least = cut ? (room === null ? `${CUT_LEAST}px` : `min(${CUT_LEAST}px, calc(${room}% - 2px))`) : 3
+  const beside = cut === 'left' ? Math.min(...row.filter((o) => o.from > from).map((o) => o.from)) : Math.max(...row.filter((o) => o.to < to).map((o) => o.to))
+  const room = !Number.isFinite(beside) ? null : cut === 'left' ? share(beside - t0) : share(t0 + span - beside)
+  const least = !cut ? BAR_LEAST : room === null ? `${CUT_LEAST}px` : `clamp(${BAR_LEAST}px, calc(${room}% - 2px), ${CUT_LEAST}px)`
   const style = cut === 'right' ? { right: 0, width, minWidth: least } : { left: `${share(from - t0)}%`, width, minWidth: least }
   return { style, cut }
 }

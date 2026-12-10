@@ -120,10 +120,7 @@ export function DockTimeline({ docks, legend = true }: { docks: Dock[]; legend?:
             // open their truck, whose card has them.
             const past = b.kind === 'past'
             const booked = b.kind === 'booked'
-            // Cut by the chart's edge, the bar is drawn at least a few px wide, short of the row's bar beside it.
-            const after = shown.filter((o) => o.from > b.from).map((o) => o.from)
-            const before = shown.filter((o) => o.to < b.to).map((o) => o.to)
-            const { style, cut } = barPlace(b.from, b.to, t0, SPAN, b.from < t0 ? (after.length ? Math.min(...after) : undefined) : before.length ? Math.max(...before) : undefined)
+            const { style, cut } = barPlace(b, shown, t0, SPAN)
             // Square where it runs off the chart.
             const square = cut === 'left' ? 'rounded-l-none phone:rounded-l-none' : cut === 'right' ? 'rounded-r-none phone:rounded-r-none' : null
             return (
@@ -135,6 +132,7 @@ export function DockTimeline({ docks, legend = true }: { docks: Dock[]; legend?:
                 }}
                 title={b.title}
                 aria-label={b.title}
+                data-cut={cut ?? undefined}
                 aria-expanded={past ? open === b.key : undefined}
                 aria-controls={past && open === b.key ? detailsId : undefined}
                 onClick={() => {
