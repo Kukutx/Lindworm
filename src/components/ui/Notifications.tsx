@@ -128,7 +128,7 @@ export function Notifications({ phone = false }: { phone?: boolean }) {
               role="tabpanel"
               aria-labelledby={`notifications-tab-${tab}`}
               onKeyDown={(e) => moveFocus(e, 'button')}
-              className={cx('thin-scroll overflow-y-auto', phone ? 'max-h-[min(440px,calc(100dvh_-_150px))]' : 'max-h-[292px]')}
+              className={cx('thin-scroll inset-focus overflow-y-auto', phone ? 'max-h-[min(440px,calc(100dvh_-_150px))]' : 'max-h-[292px]')}
             >
               {tab === 'alerts' &&
                 (alerts.length ? (

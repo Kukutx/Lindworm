@@ -219,6 +219,11 @@ body {
     outline-offset: 2px;
   }
 
+  /* Rows of a scrolling list: the list cuts off what is outside it, so their ring is drawn inside. */
+  .inset-focus :focus-visible {
+    outline-offset: -2px;
+  }
+
   /* Dropdowns and menus: opaque. A blur inside the top bar's own blur does not work, so nothing behind may show. */
   .pop {
     background: var(--pop);
