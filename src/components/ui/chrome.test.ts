@@ -76,6 +76,32 @@ describe('the menus and the shortcut list', () => {
     expect([named('Q'), named('E'), named('H')]).toEqual(['Rotate left', 'Rotate right', 'Reset view'])
   })
 
+  it('offers the keyboard shortcuts while a mouse or trackpad is there, following a 2-in-1 as it changes', async () => {
+    let fine = true
+    vi.resetModules()
+    vi.stubGlobal('matchMedia', (text: string) => ({
+      get matches() {
+        return text === '(any-pointer: fine)' && fine
+      },
+      addEventListener() {},
+      removeEventListener() {},
+    }))
+    try {
+      const { primeWorld } = await import('../../sim/simulation')
+      const { CameraControls } = await import('./CameraControls')
+      primeWorld()
+      const draw = () => renderToStaticMarkup(createElement(CameraControls))
+      expect(draw()).toContain('aria-label="Keyboard shortcuts (?)"')
+      // Its keyboard taken off, the same page: the tool goes, and comes back with it.
+      fine = false
+      expect(draw()).not.toContain('Keyboard shortcuts')
+      fine = true
+      expect(draw()).toContain('aria-label="Keyboard shortcuts (?)"')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('label the clock\'s speed in the desktop\'s More menu, as the theme and the language are', async () => {
     const { draw } = await fresh()
     const { MenuItems } = await import('./MoreMenu')
