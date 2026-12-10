@@ -9,7 +9,7 @@ import tracker from '../components/ui/ShipmentTracker.tsx?raw'
 import topBar from '../components/ui/TopBar.tsx?raw'
 import { resolveConfig, type Feature } from './config'
 import { PHONE_TOOLS as TOOLBAR_PHONE, TOOL, TOUCH_BUTTON } from '../components/ui/toolbar'
-import { CONTROLS_BELOW, DESK_SIZES, KPI_COLUMN_BELOW, OPS_ON_TRACKER_BELOW, PHONE_PEEK, PHONE_SHEET, PHONE_TOOLS, PHONE_TOP, PHONE_TOP_SHORT, STRIP_BELOW, STRIP_QUERY, TOP_BAR, TRACKER_UNDER_BELOW, desktopRoom, inPhoneLayout, isPhoneLayout, measureStrip, mediaQuery, phoneControls, phoneLift, phoneQuery, phoneTop, noRoom, resizeFollower, takesText, uiScale } from './layout'
+import { CONTROLS_BELOW, DESK_SIZES, KPI_COLUMN_BELOW, OPS_ON_TRACKER_BELOW, PHONE_PEEK, PHONE_SHEET, PHONE_CONTROLS_CARD, PHONE_TOP, PHONE_TOP_SHORT, STRIP_BELOW, STRIP_QUERY, TOP_BAR, TRACKER_UNDER_BELOW, desktopRoom, inPhoneLayout, isPhoneLayout, measureStrip, mediaQuery, phoneControls, phoneLift, phoneQuery, phoneTop, noRoom, resizeFollower, takesText, uiScale } from './layout'
 
 /** What a preset draws. */
 const drawn = (search: string) => {
@@ -118,8 +118,8 @@ describe('the two layouts', () => {
     expect(ops).toContain('touch:max-h-[176px]')
     expect(banner).toContain('touch:h-[52px]')
     // The phone's controls: the same card as toolbar.ts sizes, long as a column and across as a row.
-    expect(PHONE_TOOLS.long).toBe(TOOLBAR_PHONE.column)
-    expect(PHONE_TOOLS.across).toBe(TOOLBAR_PHONE.row)
+    expect(PHONE_CONTROLS_CARD.long).toBe(TOOLBAR_PHONE.column)
+    expect(PHONE_CONTROLS_CARD.across).toBe(TOOLBAR_PHONE.row)
   })
 
   it("place the phone's camera controls as PhoneControls does: a column, a row, or none", () => {

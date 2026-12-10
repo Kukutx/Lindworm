@@ -185,11 +185,11 @@ export const PHONE_TOP_SHORT = BAR_FOOT + 8
 /** On a phone: the sheet's height when open, as a share of the screen. */
 export const PHONE_SHEET = 0.56
 /** On a phone: the camera controls' card, in px: three 44 px buttons and a rule, 146 long and 48 across, 8 from the edge (CameraControls, toolbar.ts). */
-export const PHONE_TOOLS = { long: 146, across: 48, edge: 8 }
+export const PHONE_CONTROLS_CARD = { long: 146, across: 48, edge: 8 }
 /** On a phone: the camera controls' height and their gap above the open sheet, in px. */
-const PHONE_CONTROLS = PHONE_TOOLS.long + 10
+const PHONE_CONTROLS = PHONE_CONTROLS_CARD.long + 10
 /** On a phone: the width the camera controls take at the right edge (48 px, 8 from the edge). */
-export const PHONE_CONTROLS_WIDE = PHONE_TOOLS.across + PHONE_TOOLS.edge
+export const PHONE_CONTROLS_WIDE = PHONE_CONTROLS_CARD.across + PHONE_CONTROLS_CARD.edge
 
 /**
  * On a phone: the KPI strip's foot, in px. 118 with its labels on one line; the page measures it
@@ -238,9 +238,9 @@ export function phoneControls(width: number, height: number, open: boolean, on: 
   const foot = (open ? height * (1 - PHONE_SHEET) : height - PHONE_PEEK) - 10
   // PhoneControls measures from the strip's designed foot, not the measured one.
   const room = foot - (on('kpi') && !(open && height < STRIP_BELOW) ? PHONE_TOP : PHONE_TOP_SHORT)
-  const right = width - PHONE_TOOLS.edge
-  if (room >= PHONE_TOOLS.long) return { left: right - PHONE_TOOLS.across, right, top: foot - PHONE_TOOLS.long, bottom: foot }
-  if (room >= PHONE_TOOLS.across) return { left: right - PHONE_TOOLS.long, right, top: foot - PHONE_TOOLS.across, bottom: foot }
+  const right = width - PHONE_CONTROLS_CARD.edge
+  if (room >= PHONE_CONTROLS_CARD.long) return { left: right - PHONE_CONTROLS_CARD.across, right, top: foot - PHONE_CONTROLS_CARD.long, bottom: foot }
+  if (room >= PHONE_CONTROLS_CARD.across) return { left: right - PHONE_CONTROLS_CARD.long, right, top: foot - PHONE_CONTROLS_CARD.across, bottom: foot }
   return null
 }
 
