@@ -373,3 +373,50 @@ describe('the two layouts', () => {
     expect(phoneLift(844, 52)).toBe(phoneLift(844))
   })
 })
+
+describe('the pointer, as React state', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.doUnmock('react')
+    vi.resetModules()
+  })
+
+  it.each([
+    ['useFinePointer', '(any-pointer: fine)'],
+    ['useTouchScreen', '(pointer: coarse)'],
+  ] as const)('%s follows %s as it changes, and stops when the component goes', async (hook, query) => {
+    // A 2-in-1 whose keyboard comes off: the query's answer changes, and its list says so.
+    let matches = true
+    const listeners = new Map<string, Set<() => void>>()
+    vi.stubGlobal('matchMedia', (text: string) => ({
+      get matches() {
+        return text === query && matches
+      },
+      addEventListener: (_: string, f: () => void) => listeners.set(text, (listeners.get(text) ?? new Set()).add(f)),
+      removeEventListener: (_: string, f: () => void) => listeners.get(text)?.delete(f),
+    }))
+    // What the hook hands React: how to subscribe, and how to read.
+    let subscribe: (changed: () => void) => () => void = () => () => {}
+    let read = () => false
+    vi.resetModules()
+    vi.doMock('react', async (importOriginal) => ({
+      ...(await importOriginal<typeof import('react')>()),
+      useSyncExternalStore: (s: typeof subscribe, get: typeof read) => {
+        subscribe = s
+        read = get
+        return get()
+      },
+    }))
+    const layout = await import('./layout')
+    expect(layout[hook]()).toBe(true)
+    const changed = vi.fn()
+    const stop = subscribe(changed)
+    expect(listeners.get(query)?.size).toBe(1)
+    matches = false
+    for (const f of listeners.get(query)!) f()
+    expect(changed).toHaveBeenCalledTimes(1)
+    expect(read()).toBe(false)
+    stop()
+    expect(listeners.get(query)?.size).toBe(0)
+  })
+})
