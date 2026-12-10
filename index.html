@@ -4,12 +4,33 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#eef1fa" />
+    <!-- The page colour (--color-app) of each theme for a phone browser's own bar; the app keeps it in step. -->
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#eef1fa" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d1220" />
     <meta name="description" content="A live 3D view of warehouse operations: sites, dock bays, trucks, forklifts and stock." />
     <title>WareTrack — Warehouse Operations</title>
+    <script>
+      // The theme before the first paint, chosen as the app chooses it (the link's, the reader's, the
+      // system's), so a dark page does not show light while it loads; a phone browser's bar takes that
+      // theme's colour from the metas above. A theme set in the config file follows once that has arrived.
+      // If a CSP blocks this script, the app sets the theme itself later.
+      ;(function () {
+        var theme = new URLSearchParams(location.search).get('theme')
+        try {
+          if (theme !== 'light' && theme !== 'dark') theme = localStorage.getItem('waretrack.theme')
+        } catch (e) {}
+        if (theme !== 'light' && theme !== 'dark') theme = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+        document.documentElement.dataset.theme = theme
+        var metas = document.querySelectorAll('meta[name="theme-color"]')
+        var colour = null
+        for (var i = 0; i < metas.length; i++) if (metas[i].getAttribute('media') === '(prefers-color-scheme: ' + theme + ')') colour = metas[i].getAttribute('content')
+        if (colour) for (var j = 0; j < metas.length; j++) metas[j].setAttribute('content', colour)
+      })()
+    </script>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- Shown until the app replaces it: the page in its theme and a thin moving bar, no brand. -->
+    <div id="root"><div class="boot"><span class="boot-bar" role="progressbar" aria-label="Loading"></span></div></div>
     <noscript>This view needs JavaScript and WebGL to draw the yard.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>

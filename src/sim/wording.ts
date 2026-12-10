@@ -13,6 +13,7 @@ import { findCharger, findContainer, findDock, findForklift, findPallet, findTru
  * so all translation — lives in one place.
  */
 
+// Blue is work going ahead, green is done or ready, amber asks someone to act, red is stopped.
 export type Tone = 'green' | 'blue' | 'amber' | 'grey' | 'red'
 export interface Status {
   label: string
@@ -32,7 +33,7 @@ export function truckStatus(tr: Truck): Status {
       if (tr.done >= tr.total) return { label: tr.flow === 'outbound' ? t('Loaded') : t('Unloaded'), tone: 'green' }
       return { label: tr.flow === 'outbound' ? t('Loading') : t('Unloading'), tone: 'green' }
     case 'gate':
-      return { label: tr.held ? t('Held at gate') : t('At gate'), tone: 'amber' }
+      return tr.held ? { label: t('Held at gate'), tone: 'amber' } : { label: t('At gate'), tone: 'blue' }
     case 'docking':
       return { label: t('Docking'), tone: 'blue' }
     case 'departing':
@@ -72,12 +73,12 @@ export const truckCargo = (tr: Truck) => {
   return `${pallets(onBoard, tr.capacity)} · ${kg >= 1000 ? `${(kg / 1000).toFixed(1)} t` : `${kg} kg`}`
 }
 
-/** Bottom line of the shipment card: where the truck is and how long it has to go. */
-export function truckProgressLine(tr: Truck) {
+/** The shipment card's figures: how long the truck has to go (beside its state) and where it is. */
+export function truckProgress(tr: Truck): { when: string; where: string } {
   const n = truckMinutesLeft(tr)
-  if (tr.phase === 'working') return `${tr.siteId} · ${dockLabel(tr)} · ${tr.done >= tr.total ? t('ready') : t('{n} min left', { n })}`
-  if (tr.phase === 'departing') return t('Left {site} · {time}', { site: tr.siteId, time: fmtClock(world.clock) })
-  return t('Arriving {time} · {n} min', { time: fmtClock(world.clock + n), n })
+  if (tr.phase === 'working') return { when: tr.done >= tr.total ? t('ready') : t('{n} min left', { n }), where: `${tr.siteId} · ${dockLabel(tr)}` }
+  if (tr.phase === 'departing') return { when: '', where: t('Left {site} · {time}', { site: tr.siteId, time: fmtClock(world.clock) }) }
+  return { when: t('{n} min', { n }), where: t('Arriving {time}', { time: fmtClock(world.clock + n) }) }
 }
 
 /* ---------------------------------------------------------------- */
@@ -94,7 +95,8 @@ export function dockStatus(d: Dock): Status {
   const tr = dockTruck(d)
   if (!tr) return { label: t('Available'), tone: 'grey' }
   if (tr.phase === 'working') return truckStatus(tr)
-  if (tr.phase === 'docking') return { label: t('Arriving'), tone: 'blue' }
+  // The truck's own word for this phase, so the bay and the truck say the same.
+  if (tr.phase === 'docking') return { label: t('Docking'), tone: 'blue' }
   return { label: t('Booked'), tone: 'blue' }
 }
 
@@ -108,7 +110,7 @@ export function dockSummary(d: Dock) {
 
 /** `long` gives the fuller wording used on the forklift's own card and label. */
 export function forkliftStatus(f: Forklift, long = false): Status {
-  if (f.state === 'charging') return f.battery >= 99.5 ? { label: t('Idle'), tone: 'grey' } : { label: t('Charging'), tone: 'amber' }
+  if (f.state === 'charging') return f.battery >= 99.5 ? { label: t('Idle'), tone: 'grey' } : { label: t('Charging'), tone: 'blue' }
   if (f.state === 'toCharger') return { label: t('Returning'), tone: 'blue' }
   const tr = f.truckId ? findTruck(f.truckId) : undefined
   const unloading = tr?.flow === 'inbound'
@@ -126,7 +128,7 @@ export function forkliftActivity(f: Forklift) {
 export function chargerStatus(c: Charger): Status {
   const f = findForklift(c.forkliftId)
   if (!f || f.state !== 'charging') return { label: t('Free'), tone: 'grey' }
-  return f.battery >= 99.5 ? { label: t('Docked'), tone: 'green' } : { label: t('Charging'), tone: 'amber' }
+  return f.battery >= 99.5 ? { label: t('Docked'), tone: 'green' } : { label: t('Charging'), tone: 'blue' }
 }
 
 /**
@@ -222,7 +224,9 @@ export function rejectText(reason: RejectReason): string {
     case 'forbidden':
       return t('You are not allowed to do that here')
     case 'network':
-      return t('Could not reach the backend — nothing was changed')
+      // No answer the contract knows: no link, no answer in time, or an error status. The command may still have
+      // been carried out, and sending it again does no harm (see applyCommand).
+      return t('The backend did not confirm this — if nothing changes, try again')
     default:
       return t('The request was not understood')
   }

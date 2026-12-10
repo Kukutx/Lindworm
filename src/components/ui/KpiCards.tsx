@@ -47,16 +47,17 @@ function Kpi({ icon, label, value, change, sub, index }: { icon: ReactNode; labe
       initial={{ opacity: 0, y: -10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5, delay: 0.15 + index * 0.08, ease: [0.22, 1, 0.36, 1] }}
-      className="card pointer-events-auto flex h-[69px] w-[212px] items-center gap-[11px] px-[12px]"
+      // On a phone: one of three in a strip, the label over the value, no icon, change or second line.
+      className="card pointer-events-auto flex h-[69px] w-[212px] items-center gap-[11px] px-[12px] @max-[600px]:h-auto @max-[600px]:w-auto @max-[600px]:min-w-0 @max-[600px]:flex-1 @max-[600px]:items-stretch @max-[600px]:!rounded-[14px] @max-[600px]:px-[9px] @max-[600px]:py-[8px]"
     >
-      <span className="grid h-[40px] w-[40px] shrink-0 place-items-center rounded-[11px] bg-brand-50">{icon}</span>
-      <span className="min-w-0 leading-none">
-        <span className="block text-[11.5px] font-medium text-ink-2">{label}</span>
-        <span className="mt-[5px] flex items-center gap-[8px]">
-          <span className="tnum text-[21px] font-bold tracking-[-0.02em] text-ink">{value}</span>
-          {change}
+      <span className="grid h-[40px] w-[40px] shrink-0 place-items-center rounded-[11px] bg-brand-50 @max-[600px]:hidden">{icon}</span>
+      <span className="min-w-0 leading-none @max-[600px]:flex @max-[600px]:w-full @max-[600px]:flex-col @max-[600px]:justify-between @max-[600px]:gap-[5px]">
+        <span className="block text-[11.5px] font-medium text-ink-2 @max-[600px]:text-[11px] @max-[600px]:leading-[1.2]">{label}</span>
+        <span className="mt-[5px] flex items-center gap-[8px] @max-[600px]:mt-0">
+          <span className="tnum text-[21px] font-bold tracking-[-0.02em] text-ink @max-[600px]:text-[18px] @max-[600px]:leading-[1.1]">{value}</span>
+          <span className="contents @max-[600px]:hidden">{change}</span>
         </span>
-        <span className="tnum mt-[5px] block truncate text-[10.5px] text-mute">{sub}</span>
+        <span className="tnum mt-[5px] block truncate text-[10.5px] text-mute @max-[600px]:hidden">{sub}</span>
       </span>
     </motion.div>
   )
@@ -75,10 +76,10 @@ export function KpiCards() {
   const scope = overview ? t('{n} sites', { n: SITE_ORDER.length }) : active
   const now = totalOf(ids)!
   const change = changeOf(ids)
-  const arriving = ids.reduce((a, id) => a + siteStats(id).arriving, 0)
+  const onTheWay = ids.reduce((a, id) => a + siteStats(id).onTheWay, 0)
 
   return (
-    <div className="absolute top-[77px] left-[31px] z-10 flex gap-[10px] @max-[1339px]:flex-col @max-[1339px]:gap-[8px]">
+    <div className="absolute top-[77px] left-[31px] z-10 flex gap-[10px] @max-[1339px]:flex-col @max-[1339px]:gap-[8px] @max-[600px]:inset-x-[8px] @max-[600px]:top-[64px] @max-[600px]:flex-row @max-[600px]:gap-[6px]">
       <Kpi
         index={0}
         icon={<CubeGlyph />}
@@ -93,7 +94,7 @@ export function KpiCards() {
         label={t('Trucks on site')}
         value={String(now.onSite)}
         change={change && <Change by={change.onSite} text={fmtChange(change.onSite)} since={change.since} />}
-        sub={t('{n} inbound · {scope}', { n: arriving, scope })}
+        sub={t('{n} on the way · {scope}', { n: onTheWay, scope })}
       />
       <Kpi
         index={2}

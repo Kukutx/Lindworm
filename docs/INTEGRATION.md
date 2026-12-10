@@ -319,7 +319,8 @@ In the interface a rejection is shown as a short message that says why; nothing 
 ### Events
 
 An activity-feed entry is a code and its parameters. `tone` is `green`, `blue` or `amber` and colours the
-entry's marker.
+entry's marker, as the view uses them: `blue` for work going ahead (a truck at the gate), `green` for work done
+or something ready again, `amber` for what asks someone to act (a hold, low stock).
 
 | Code | Parameters |
 | --- | --- |
@@ -422,9 +423,13 @@ What an implementation must do:
   take a snapshot. It should call `onLink(false)` when the connection drops, and reconnect by itself.
 - `snapshot` resolves with the full state or rejects. A rejection marks the link offline, and the source asks
   again while the link stays up. It should not take forever: give it a timeout.
-- `send` resolves with the backend's `CommandResult` whenever the backend answered, including a rejection. It
-  rejects only when the backend could not be reached; the source turns that into
-  `{ ok: false, reason: 'network' }`.
+- `send` resolves with the backend's `CommandResult` whenever the backend answered with one, including a
+  rejection. It rejects when no such answer came: the backend could not be reached, did not answer in time, or
+  answered with another status (a proxy's 502, say); the source turns that into `{ ok: false, reason: 'network' }`.
+  Such a command may still have been carried out, so the view asks the operator to try again only if nothing
+  changes. A backend should make that harmless, as the reference backend does: a command for the state that
+  already holds is accepted and changes nothing, and `truck.departNow` for a truck already sent off is refused
+  with `invalid_state`.
 
 A sketch of a WebSocket feed (not part of the repository, and untested):
 
@@ -885,11 +890,12 @@ interface StateSummary {
   theme: 'light' | 'dark'
   view: { site: SiteId; network: boolean; inside: SiteId | null; selection: EntityRef | null; graphics: 'ok' | 'lost' | 'failed' }
   sites: { id; name; kind; fillPercent; stock; capacity; docksBusy; docksTotal; trucksOnSite; trucksInbound; alerts }[]
+                         // trucksOnSite: reversing into or at a bay; trucksInbound: on the road or at the gate; never both
   docks: { id; site; label; closed; truck }[]
   trucks: { id; site; dock; carrier; flow; status; held; palletsDone; palletsTotal; minutesLeft }[]
   forklifts: { id; site; status; battery; truck; resting }[]
   alerts: { id; code; severity; text; ref; since }[]
-  startup: { finished: boolean; config: 'none' | 'loaded' | 'unreadable' }  // see below
+  startup: { finished: boolean; config: 'none' | 'loaded' | 'unreadable'; skipped: string[] }  // see below
 }
 ```
 
@@ -912,8 +918,9 @@ Notes on the values:
   scene. A host can use it to tell its user why the picture is not there.
 - `startup.config` is `none` without a config file, `loaded`, or `unreadable` when the file is there but
   could not be used, so the view runs on its defaults (see [Configuration](#configuration)).
-  `startup.finished` is false when start-up stopped part way. The view shows both as a notice that stays
-  until dismissed; a host that hides the view's own interface (`ui: 'none'`) should show them itself.
+  `startup.finished` is false when start-up stopped part way. `startup.skipped` lists the extension modules
+  from the config that could not be loaded, as the config names them. The view shows each as a notice that
+  stays until dismissed; a host that hides the view's own interface (`ui: 'none'`) should show them itself.
 
 An abbreviated example:
 
@@ -1309,7 +1316,7 @@ printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | node dist-mcp/m
 
 | Tool | Arguments | Effect | What it does |
 | --- | --- | --- | --- |
-| `get_yard_overview` | optional `site` | read | A summary of the backend's snapshot: the clock; each site's fill, stock, on-time figure, low-stock products, trucks docked and inbound, closed bays; every truck, dock and forklift (with `site`, that site's only); the eight latest events |
+| `get_yard_overview` | optional `site` | read | A summary of the backend's snapshot: the clock; each site's fill, stock, on-time figure, low-stock products, trucks docked (at a bay or reversing into one) and inbound (on the road or at the gate), closed bays; every truck, dock and forklift (with `site`, that site's only); the eight latest events |
 | `list_trucks` | optional `site`, optional `status` (`enroute`, `gate`, `docking`, `docked`) | read | The trucks, filtered |
 | `find_free_docks` | optional `site` | read | The ids of bays that are open and have no truck on them or booked for them |
 | `set_dock_closed` | `dock_id`, `closed` | operation | Closes a bay to new trucks, or reopens it |

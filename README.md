@@ -370,7 +370,7 @@ docs/             architecture, integration, extending, performance, OpenAPI des
 
 ## Status
 
-Version 0.1.1; see [CHANGELOG.md](CHANGELOG.md). The view works end to end in demo mode and against the
+Version 0.1.2; see [CHANGELOG.md](CHANGELOG.md). The view works end to end in demo mode and against the
 reference backend. What it is not, yet:
 
 - The reference backend is a simulation. It has no authentication, no persistence and no real data.
@@ -385,8 +385,9 @@ reference backend. What it is not, yet:
 - The client assumes one simulated minute per five real seconds between clock messages
   (`SECONDS_PER_SIM_MINUTE` in `src/sim/world.ts`).
 - There is no history replay and no authentication or roles. The user shown in the top bar is a label from
-  the configuration, and read-only mode is a setting of the view, not a permission. The mobile layout is
-  basic.
+  the configuration, and read-only mode is a setting of the view, not a permission.
+- The phone layout has been checked in a desktop browser's phone emulation (390 and 312 px wide), not yet
+  on a real phone; the browser's own bars and the on-screen keyboard are untested there.
 - There is exactly one world per page, so one view per iframe. Two views on one host page are two iframes.
 - The MCP server is covered by unit tests and has been driven over stdio against the reference backend. It
   has not yet been tried inside Claude Desktop, Claude Code or Codex.
@@ -395,6 +396,12 @@ reference backend. What it is not, yet:
   were merged and the rendering tiers were added; it has not been re-measured since, and nothing has been
   measured on other hardware. The figures and how to measure on your own machine (`?stats`, `__wt.bench()`)
   are in [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
+- At WH-01's default camera angle the lamps over its front doors sit just under the eave of its pitched roof
+  and show only a sliver (the other four sites' lamps are in full view); the bay labels carry the same
+  status. Beside the door a lamp would be hidden by the next bay's trailer, so they stay where they are until
+  a place that stays clear is found.
+- The browser console shows a deprecation warning for `THREE.Clock` on every load. It comes from
+  @react-three/fiber, which still uses it in 9.8.2, not from this code.
 
 ## Contributing
 

@@ -24,6 +24,7 @@ export interface StateSummary {
   language: Lang
   theme: Theme
   view: { site: SiteId; network: boolean; inside: SiteId | null; selection: EntityRef | null; graphics: 'ok' | 'lost' | 'failed' }
+  /** `trucksOnSite` are reversing into or at a bay; `trucksInbound` are on the road or at the gate. No truck is in both. */
   sites: { id: SiteId; name: string; kind: string; fillPercent: number; stock: number; capacity: number; docksBusy: number; docksTotal: number; trucksOnSite: number; trucksInbound: number; alerts: number }[]
   docks: { id: string; site: SiteId; label: string; closed: boolean; truck: string | null }[]
   /** `status` is enroute | gate | docking | working | departing. */
@@ -33,9 +34,10 @@ export interface StateSummary {
   /**
    * How start-up went. `config` is `unreadable` when the deployment's config
    * file is there but could not be used, so the view runs on its defaults;
-   * `finished` is false when start-up stopped part way.
+   * `finished` is false when start-up stopped part way; `skipped` lists the
+   * extension modules from the config that could not be loaded.
    */
-  startup: { finished: boolean; config: 'none' | 'loaded' | 'unreadable' }
+  startup: { finished: boolean; config: 'none' | 'loaded' | 'unreadable'; skipped: string[] }
 }
 
 export interface BridgeEvents {

@@ -64,6 +64,12 @@ describe('translations', () => {
     expect(broken).toEqual([])
   })
 
+  it('sets Chinese with full-width punctuation beside Chinese characters', () => {
+    const han = '[\\u4e00-\\u9fff]'
+    const ascii = new RegExp(`${han}\\s*[:;!?,()]|[:;!?,()]\\s*${han}`)
+    expect(Object.entries(zh).filter(([, value]) => ascii.test(value) || value.includes('...'))).toEqual([])
+  })
+
   it('has no entry that nothing uses', () => {
     const used = new Set([...usedKeys().keys(), ...dataKeys])
     expect(Object.keys(zh).filter((key) => !used.has(key))).toEqual([])

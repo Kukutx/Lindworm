@@ -2,13 +2,15 @@ import { motion } from 'framer-motion'
 import { Camera, DoorOpen, House, LogOut, Maximize, Minimize, Minus, Play, Plus, RotateCcw, RotateCw, Square } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { has } from '../../app/config'
+import { PHONE_PEEK, PHONE_SHEET } from '../../app/layout'
+import { usePhone } from '../../hooks/usePhone'
 import { t } from '../../i18n'
 import { rotateBy, zoomBy } from '../../scene/camera'
 import { captureScene } from '../../scene/capture'
 import { useLang, useStore } from '../../store/useStore'
 import { cx } from './cx'
 
-function Btn({ title, onClick, active, disabled, children }: { title: string; onClick: () => void; active?: boolean; disabled?: boolean; children: ReactNode }) {
+function Btn({ title, onClick, active, disabled, big, children }: { title: string; onClick: () => void; active?: boolean; disabled?: boolean; big?: boolean; children: ReactNode }) {
   return (
     <button
       title={title}
@@ -16,7 +18,7 @@ function Btn({ title, onClick, active, disabled, children }: { title: string; on
       aria-pressed={active}
       disabled={disabled}
       onClick={onClick}
-      className={cx('grid h-[31px] w-full place-items-center rounded-[9px] hover:bg-seg active:bg-track disabled:pointer-events-none disabled:opacity-35', active ? 'text-brand-ink' : 'text-ink')}
+      className={cx('grid w-full place-items-center hover:bg-seg active:bg-track disabled:pointer-events-none disabled:opacity-35', big ? 'h-[44px] rounded-[11px]' : 'h-[31px] rounded-[9px]', active ? 'text-brand-ink' : 'text-ink')}
     >
       {children}
     </button>
@@ -69,9 +71,43 @@ function saveScreenshot(name: string) {
   return true
 }
 
+/**
+ * On a phone: only zoom and the home view, sized for a finger, at the right
+ * edge just above the bottom sheet. Turning is a two-finger twist there.
+ */
+function PhoneControls() {
+  const inside = useStore((s) => s.inside)
+  const goHome = useStore((s) => s.goHome)
+  const sheet = useStore((s) => s.sheet)
+  return (
+    <motion.div
+      initial={{ opacity: 0, x: 10 }}
+      animate={{ opacity: 1, x: 0 }}
+      transition={{ duration: 0.5, delay: 0.3, ease: [0.22, 1, 0.36, 1] }}
+      className="card pointer-events-auto absolute right-[8px] z-10 flex w-[48px] flex-col gap-[1px] !rounded-[14px] p-[2px] transition-[bottom] duration-300 ease-out"
+      style={{ bottom: sheet ? `calc(${PHONE_SHEET * 100}% + 10px)` : PHONE_PEEK + 10 }}
+    >
+      <Btn big title={t('Zoom in')} onClick={() => zoomBy(1.3)}>
+        <Plus size={19} strokeWidth={2.1} />
+      </Btn>
+      <Btn big title={t('Zoom out')} onClick={() => zoomBy(1 / 1.3)}>
+        <Minus size={19} strokeWidth={2.1} />
+      </Btn>
+      <Rule />
+      <Btn big title={t('Reset view')} onClick={() => (inside ? useStore.getState().focusSelection() : goHome())}>
+        <House size={17} strokeWidth={2.1} />
+      </Btn>
+    </motion.div>
+  )
+}
+
 /** Camera and view tools: zoom, turn, home, lens; step inside a building; tour, still, full screen. */
 export function CameraControls() {
   useLang()
+  return usePhone() ? <PhoneControls /> : <DeskControls />
+}
+
+function DeskControls() {
   const goHome = useStore((s) => s.goHome)
   const projection = useStore((s) => s.projection)
   const toggleProjection = useStore((s) => s.toggleProjection)

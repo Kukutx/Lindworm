@@ -1,6 +1,7 @@
 import { MotionConfig } from 'framer-motion'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { config, has } from './app/config'
+import { isPhoneWidth } from './app/layout'
 import { formatView, parseView } from './app/urlState'
 import { CameraControls } from './components/ui/CameraControls'
 import { DetailPanel } from './components/ui/DetailPanel'
@@ -9,6 +10,7 @@ import { InsideBanner } from './components/ui/InsideBanner'
 import { MiniMap } from './components/ui/MiniMap'
 import { OpsPanel } from './components/ui/OpsPanel'
 import { PerfStats } from './components/ui/PerfStats'
+import { PhoneSheet } from './components/ui/PhoneSheet'
 import { SceneGuard } from './components/ui/SceneGuard'
 import { ShipmentTracker } from './components/ui/ShipmentTracker'
 import { ShortcutsHelp } from './components/ui/ShortcutsHelp'
@@ -16,6 +18,7 @@ import { Toasts } from './components/ui/Toasts'
 import { TopBar } from './components/ui/TopBar'
 import { SITE_ORDER } from './data/sites'
 import { installBridge } from './embed/bridge'
+import { usePhone } from './hooks/usePhone'
 import { useTour } from './hooks/useTour'
 import { useUiScale } from './hooks/useUiScale'
 import { panBy, rotateBy, zoomBy } from './scene/camera'
@@ -137,6 +140,8 @@ function useViewInUrl() {
     if (view.tab) s.setTab(view.tab)
     if (view.network) s.goOverview()
     else if (view.site) s.goToSite(view.site)
+    // The opening view is set for the desktop; a phone frames the first site its own way.
+    else if (isPhoneWidth(window.innerWidth)) s.goToSite(s.activeSite)
     if (view.inside) s.enterSite(view.inside)
     if (view.tour) s.setTour(true)
 
@@ -161,12 +166,23 @@ function useViewInUrl() {
 
 export default function App() {
   const scale = useUiScale()
+  const phone = usePhone()
   const [ready, setReady] = useState(false)
   useShortcuts()
   useTour()
   // The bridge first: opening on a linked selection goes through it.
   useEffect(() => installBridge(), [])
   useViewInUrl()
+
+  // Across the phone width the panels move: what is selected, or the hall, is framed again for the new ones.
+  const wasPhone = useRef(phone)
+  useEffect(() => {
+    if (wasPhone.current === phone) return
+    wasPhone.current = phone
+    const { selection, inside, focusSelection, settleSheet } = useStore.getState()
+    if (selection || inside) focusSelection()
+    else settleSheet()
+  }, [phone])
 
   // World-space pills live inside the canvas layer; hand them the same scale.
   useEffect(() => {
@@ -176,6 +192,10 @@ export default function App() {
   const theme = useStore((s) => s.theme)
   useEffect(() => {
     document.documentElement.dataset.theme = theme
+    // A phone browser's own bar takes the page's colour, in either theme.
+    const app = getComputedStyle(document.documentElement).getPropertyValue('--color-app').trim()
+    // Both of index.html's tags, whichever the system's own scheme picks.
+    if (app) for (const meta of document.querySelectorAll('meta[name="theme-color"]')) meta.setAttribute('content', app)
   }, [theme])
 
   useEffect(() => {
@@ -192,7 +212,8 @@ export default function App() {
   return (
     // Panels slide and fade in unless the system asks for less motion.
     <MotionConfig reducedMotion="user">
-    <div className="relative h-full w-full overflow-hidden bg-app">
+    {/* Clipped, not hidden: focus on something out of view, such as the collapsed sheet's rows, cannot scroll the whole app. */}
+    <div className="relative h-full w-full overflow-clip bg-app">
       <div className="absolute inset-0 transition-opacity duration-700" style={{ opacity: ready ? 1 : 0 }}>
         <SceneGuard>
           <WarehouseScene />
@@ -201,17 +222,24 @@ export default function App() {
       {/* Drawn across the scene while it changes between the yard and a building. */}
       <div className="pointer-events-none absolute inset-0 bg-app transition-opacity duration-200" style={{ opacity: veil ? 1 : 0 }} />
       {/* The interface is laid out for 1440 px and scaled to the window; below
-          that width the panels restack through container queries. */}
+          that width the panels restack through container queries. A phone has
+          a layout of its own, unscaled, and only as tall as the page: 100vh is
+          measured with the browser's bar hidden, so its foot would sit under the bar. */}
       {anything && (
-        <div className="@container pointer-events-none absolute left-0 origin-top-left" style={{ top: -lift * scale, width: `${100 / scale}vw`, height: `calc(${100 / scale}vh + ${lift}px)`, zoom: scale }}>
+        <div
+          className="@container pointer-events-none absolute left-0 origin-top-left"
+          style={phone ? { top: -lift, width: '100%', height: `calc(100% + ${lift}px)` } : { top: -lift * scale, width: `${100 / scale}vw`, height: `calc(${100 / scale}vh + ${lift}px)`, zoom: scale }}
+        >
           {has('topbar') && <TopBar />}
           {has('kpi') && <KpiCards />}
           {has('controls') && <CameraControls />}
-          {has('detail') && <DetailPanel />}
+          {!phone && has('detail') && <DetailPanel />}
           {has('minimap') && !inside && <MiniMap />}
           {inside && <InsideBanner />}
-          {has('tracker') && <ShipmentTracker />}
-          {has('operations') && <OpsPanel />}
+          {!phone && has('tracker') && <ShipmentTracker />}
+          {!phone && has('operations') && <OpsPanel />}
+          {/* The detail card, the operations panel and the tracker, in one sheet. */}
+          {phone && <PhoneSheet />}
           <Toasts />
           <ShortcutsHelp />
           {config.stats && <PerfStats />}

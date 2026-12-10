@@ -1,0 +1,215 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
+import { has } from '../../app/config'
+import { PHONE_PEEK, PHONE_SHEET } from '../../app/layout'
+import { t } from '../../i18n'
+import { useStore, type OpsTab } from '../../store/useStore'
+import { cx } from './cx'
+import { useDetail } from '../../hooks/useDetail'
+import { useOps } from '../../hooks/useOps'
+import { OpsList } from './OpsPanel'
+import { followSelection, pulledClosed, swipeTo, tapTab } from './sheet'
+import { TrackerSection } from './ShipmentTracker'
+
+type Section = 'site' | OpsTab
+
+/**
+ * The phone's bottom sheet, which holds what the desktop shows in the detail
+ * card, the operations panel and the shipment tracker, so the scene stays in
+ * view. Collapsed, it shows its tabs (or the head of what is selected); open,
+ * a little over half the screen, scrolling inside. The handle or a swipe
+ * opens and collapses it; a selection opens it on its details.
+ */
+export function PhoneSheet() {
+  const detail = useDetail()
+  const ops = useOps()
+  const open = useStore((s) => s.sheet)
+  const setSheet = useStore((s) => s.setSheet)
+  const overview = useStore((s) => s.overview)
+  const tab = useStore((s) => s.tab)
+  const setTab = useStore((s) => s.setTab)
+  const showDetail = has('detail')
+  const showOps = has('operations')
+  // The Site tab rather than one of the lists; it is the only one without the lists.
+  const [onSite, setOnSite] = useState(!showOps)
+  const head = useRef<HTMLDivElement>(null)
+  const body = useRef<HTMLDivElement>(null)
+  const back = useRef<boolean | null>(null)
+  const swiped = useRef(false)
+  const pull = useRef<{ x: number; y: number } | null>(null)
+
+  // Tabs cut off at an edge fade out there, so the strip reads as one that scrolls.
+  const tablist = useRef<HTMLDivElement>(null)
+  const [fade, setFade] = useState({ left: false, right: false })
+  const measure = useCallback(() => {
+    const el = tablist.current
+    const left = !!el && el.scrollLeft > 1
+    const right = !!el && el.scrollLeft + el.clientWidth < el.scrollWidth - 1
+    setFade((f) => (f.left === left && f.right === right ? f : { left, right }))
+  }, [])
+  // Measured again when the tabs' words or counts change, not on every tick.
+  const words = [overview, ...(has('operations') ? ops.tabs.map((x) => `${x.label}${x.count}`) : [])].join('|')
+  useLayoutEffect(measure, [measure, words, detail.selected])
+  useEffect(() => {
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [measure])
+
+  const selected = showDetail && detail.selected ? detail.key : null
+  // Each pick, the same thing again included, opens the sheet on it.
+  const selection = useStore((s) => s.selection)
+  useEffect(() => {
+    const next = followSelection({ open: useStore.getState().sheet, back: back.current }, selected !== null)
+    back.current = next.back
+    useStore.getState().setSheet(next.open)
+  }, [selected, selection])
+
+  // Stepping in or out is to look at the hall or the yard, so the sheet makes way.
+  const inside = useStore((s) => s.inside)
+  const entered = useRef(inside)
+  useEffect(() => {
+    if (entered.current === inside) return
+    entered.current = inside
+    // Unless the same step picked something at another site, whose details open instead.
+    if (!useStore.getState().selection) useStore.getState().setSheet(false)
+  }, [inside])
+
+  // Whatever it shows next starts at the top.
+  const current: Section = onSite ? 'site' : tab
+  useEffect(() => {
+    // Except where the keyboard just put the focus.
+    const focused = document.activeElement
+    if (focused && body.current?.contains(focused) && focused.matches(':focus-visible')) return
+    body.current?.scrollTo({ top: 0 })
+  }, [open, selected, current])
+
+  if (!showDetail && !showOps && !has('tracker')) return null
+
+  const tabs: { key: Section; label: string; count: string }[] = [
+    ...(showDetail ? [{ key: 'site' as const, label: overview ? t('Network') : t('Site'), count: '' }] : []),
+    ...(showOps ? ops.tabs : []),
+  ]
+  const strip = selected === null && tabs.length > 1
+  const choose = (key: Section) => {
+    setSheet(tapTab(open, key === current))
+    setOnSite(key === 'site')
+    if (key !== 'site') setTab(key)
+  }
+
+  // A swipe on the head, or anywhere on the sheet while it is collapsed; an open sheet's body scrolls instead.
+  const startSwipe = (e: PointerEvent) => {
+    swiped.current = false
+    if (open && !head.current?.contains(e.target as Node)) return
+    const from = e.clientY
+    const done = () => {
+      window.removeEventListener('pointerup', end)
+      window.removeEventListener('pointercancel', done)
+    }
+    const end = (up: globalThis.PointerEvent) => {
+      done()
+      const to = swipeTo(up.clientY - from)
+      if (to === null) return
+      // The click that ends a swipe is not also a tap on what it ended on.
+      swiped.current = true
+      setTimeout(() => (swiped.current = false), 0)
+      useStore.getState().setSheet(to)
+    }
+    window.addEventListener('pointerup', end)
+    window.addEventListener('pointercancel', done)
+  }
+  const swallow = (e: MouseEvent) => {
+    if (!swiped.current) return
+    e.stopPropagation()
+    e.preventDefault()
+  }
+  // A tap on the collapsed sheet, other than on one of its buttons, opens it.
+  const tapClosed = (e: MouseEvent) => {
+    if (!open && !(e.target as Element).closest('button')) setSheet(true)
+  }
+
+  return (
+    <section
+      className="sheet pointer-events-auto absolute inset-x-0 bottom-0 z-20 flex flex-col rounded-t-[20px] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+      style={{ height: `${PHONE_SHEET * 100}%`, transform: open ? 'translateY(0)' : `translateY(calc(100% - ${PHONE_PEEK}px))` }}
+      onPointerDown={startSwipe}
+      onClickCapture={swallow}
+      onClick={tapClosed}
+    >
+      <div ref={head} className="shrink-0">
+        <button
+          data-sheet-handle
+          className="flex h-[28px] w-full touch-none items-center justify-center"
+          aria-expanded={open}
+          aria-controls="sheet-body"
+          aria-label={open ? t('Show less') : t('Show more')}
+          onClick={() => setSheet(!open)}
+        >
+          <span className="h-[5px] w-[38px] rounded-full bg-track" />
+        </button>
+        {strip && (
+          // Scrolls sideways when the tabs are wider than the screen; up and down is the sheet's swipe.
+          <div className="border-b border-line">
+          <div
+            ref={tablist}
+            role="tablist"
+            onScroll={measure}
+            className="no-scrollbar flex touch-pan-x overflow-x-auto px-[6px]"
+            style={{ maskImage: fade.left || fade.right ? `linear-gradient(to right, ${fade.left ? 'transparent, #000 36px' : '#000'}, ${fade.right ? '#000 calc(100% - 36px), transparent' : '#000'})` : undefined }}
+          >
+            {tabs.map((item) => {
+              const on = item.key === current
+              return (
+                <button
+                  key={item.key}
+                  role="tab"
+                  aria-selected={on}
+                  aria-controls="sheet-body"
+                  onClick={(e) => {
+                    choose(item.key)
+                    // One cut off at the edge comes fully into view.
+                    e.currentTarget.scrollIntoView({ inline: 'nearest', block: 'nearest' })
+                  }}
+                  className={cx('relative flex h-[44px] min-w-[48px] shrink-0 grow items-center justify-center gap-[5px] px-[9px] text-[12.5px] font-semibold whitespace-nowrap transition-colors', on ? 'text-ink' : 'text-ink-2')}
+                >
+                  {item.label}
+                  {/* The narrowest screens keep the names whole and leave the counts to the lists. */}
+                  {item.count && <span className={cx('tnum text-[11px] font-semibold @max-[360px]:hidden', on ? 'text-brand-ink' : 'text-mute')}>{item.count}</span>}
+                  {on && <span className="absolute inset-x-[8px] bottom-0 h-[2.5px] rounded-full bg-brand" />}
+                </button>
+              )
+            })}
+          </div>
+          </div>
+        )}
+      </div>
+      <div
+        id="sheet-body"
+        ref={body}
+        // Tabbing into the collapsed sheet opens it on what took the focus; a tap on the head's buttons does not.
+        onFocus={(e) => {
+          if (!open && e.target.matches(':focus-visible')) setSheet(true)
+        }}
+        // Pulled down from the top of what it shows, the open sheet collapses.
+        onTouchStart={(e) => {
+          pull.current = open && e.currentTarget.scrollTop <= 0 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null
+        }}
+        onTouchEnd={(e) => {
+          const from = pull.current
+          pull.current = null
+          const to = e.changedTouches[0]
+          if (from && e.currentTarget.scrollTop <= 0 && pulledClosed(to.clientY - from.y, to.clientX - from.x)) setSheet(false)
+        }}
+        className={cx(
+          'thin-scroll min-h-0 flex-1 overscroll-contain px-[14px] pb-[18px]',
+          strip ? 'pt-[6px]' : 'pt-[4px]',
+          open ? 'overflow-y-auto' : 'touch-none overflow-hidden',
+          // Collapsed under the tabs there is nothing to read, so nothing half shows.
+          !open && strip && 'invisible',
+        )}
+      >
+        {/* Its own box, so its last row ends without a rule above the tracker's. */}
+        <div>{selected !== null || (onSite && showDetail) ? detail.body : showOps ? <OpsList tab={tab} ops={ops} /> : null}</div>
+        {has('tracker') && <TrackerSection />}
+      </div>
+    </section>
+  )
+}

@@ -56,8 +56,11 @@ export function siteStats(id: SiteId) {
   const docks = world.docks.filter((d) => d.siteId === id)
   const trucks = world.trucks.filter((t) => t.siteId === id && t.phase !== 'scheduled')
   const forklifts = world.forklifts.filter((f) => f.siteId === id)
-  const docked = trucks.filter((t) => t.phase === 'working').length
-  const arriving = trucks.filter((t) => t.phase === 'enroute' || t.phase === 'gate' || t.phase === 'docking').length
+  // At a bay or reversing into one: on site, as the KPI and programs count it. With `onTheWay`, every truck but those
+  // driving away.
+  const docked = trucks.filter((t) => t.phase === 'working' || t.phase === 'docking').length
+  // Not on site yet: on the road or at the gate. A truck reversing into its bay is on site.
+  const onTheWay = trucks.filter((t) => t.phase === 'enroute' || t.phase === 'gate').length
   const busy = docks.filter((d) => d.truckId).length
   const working = forklifts.filter((f) => f.state !== 'charging').length
   const lead = forklifts.find((f) => f.state !== 'charging' && f.truckId) ?? forklifts[0]
@@ -67,19 +70,18 @@ export function siteStats(id: SiteId) {
     trucks,
     forklifts,
     docked,
-    arriving,
+    onTheWay,
     busy,
     working,
     lead,
     staged: world.pallets.filter((p) => p.siteId === id && p.pin).length,
     pct: Math.round((site.stock / site.capacity) * 100),
-    onSite: trucks.filter((t) => t.phase === 'working' || t.phase === 'docking').length,
   }
 }
 
-/** The truck whose shipment the tracker shows when nothing is selected. */
-export function primaryTruck(id: SiteId) {
-  const trucks = world.trucks.filter((t) => t.siteId === id && t.phase !== 'scheduled')
+/** The truck whose shipment the tracker shows when nothing is selected, among these sites' trucks. */
+export function primaryTruck(ids: readonly SiteId[]) {
+  const trucks = world.trucks.filter((t) => ids.includes(t.siteId) && t.phase !== 'scheduled')
   return (
     trucks.find((t) => t.phase === 'working' && t.done < t.total) ??
     trucks.find((t) => t.phase === 'working') ??

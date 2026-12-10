@@ -10,8 +10,9 @@ const isId = (value: unknown): value is string => typeof value === 'string'
  * own world in the demo, the server's world in the reference backend. A real
  * backend would implement the same four commands against its own records.
  *
- * Asking for the state that already holds is accepted and changes nothing, so
- * a command that is sent twice does no harm.
+ * Asking for the state that already holds is accepted and changes nothing, and
+ * a truck already sent off cannot be sent off again (`invalid_state`), so a
+ * command that is sent twice does no harm.
  */
 export function applyCommand(c: Command): CommandResult {
   // The shape is checked before anything is looked up: a request with a missing or wrong-typed field is malformed, not about something that is gone.

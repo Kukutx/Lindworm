@@ -4,7 +4,8 @@
  */
 export const zh: Record<string, string> = {
   // 顶栏
-  'Search sites, trucks, forklifts, pallets, shipments…': '搜索站点、卡车、叉车、托盘、运单…',
+  'Search sites, trucks…': '搜索站点、卡车…',
+  'Search sites, trucks, forklifts, pallets and shipments': '搜索站点、卡车、叉车、托盘和运单',
   'No results for “{q}”': '没有与“{q}”匹配的结果',
   'Network overview': '全网总览',
   'Zoom out to all {n} sites': '缩小查看全部 {n} 个站点',
@@ -41,6 +42,19 @@ export const zh: Record<string, string> = {
   'Switch to the light theme': '切换到浅色主题',
   'Switch to the dark theme': '切换到深色主题',
 
+  // 手机布局
+  More: '更多',
+  'Close search': '关闭搜索',
+  Theme: '主题',
+  Light: '浅色',
+  Dark: '深色',
+  'Tour every site': '自动巡视各站点',
+  'Stop the tour': '停止巡视',
+  Inside: '室内',
+  Network: '全网',
+  'Show more': '展开',
+  'Show less': '收起',
+
   // 快捷键
   'Keyboard shortcuts': '键盘快捷键',
   Pan: '平移',
@@ -70,7 +84,7 @@ export const zh: Record<string, string> = {
   // 操作被拒绝
   'That is no longer on site': '该对象已不在场内',
   'Not possible right now — its status has changed': '当前无法执行 — 状态已发生变化',
-  'Could not reach the backend — nothing was changed': '无法连接后端 — 未做任何更改',
+  'The backend did not confirm this — if nothing changes, try again': '后端没有确认 — 如果没有变化，请再试一次',
   'The request was not understood': '请求无法识别',
   'That did not work — please try again': '操作未成功，请重试',
   'You are not allowed to do that here': '当前没有执行该操作的权限',
@@ -80,7 +94,7 @@ export const zh: Record<string, string> = {
   'Trucks on site': '在场卡车',
   'On-time delivery': '准时交付率',
   'pallets · {scope}': '托盘 · {scope}',
-  '{n} inbound · {scope}': '在途 {n} 辆 · {scope}',
+  '{n} on the way · {scope}': '在途 {n} 辆 · {scope}',
   'last 30 days · {scope}': '近 30 天 · {scope}',
   '{n} sites': '{n} 个站点',
   'Change since {time}': '自 {time} 以来的变化',
@@ -116,6 +130,8 @@ export const zh: Record<string, string> = {
   'The scene is not ready yet': '场景尚未就绪',
   'The settings file could not be read, so the defaults are shown': '配置文件无法读取，当前显示的是默认设置',
   'Start-up did not finish; some settings may be missing': '启动未完成，部分设置可能未生效',
+  'An extension could not be loaded and was skipped': '有 1 个扩展未能加载，已跳过',
+  '{n} extensions could not be loaded and were skipped': '有 {n} 个扩展未能加载，已跳过',
   'Full screen': '全屏',
   'Leave full screen': '退出全屏',
 
@@ -128,8 +144,8 @@ export const zh: Record<string, string> = {
   'Needs attention': '需要关注',
   'Action needed': '需要处理',
   'Status unknown': '状态未知',
-  '{a} docked · {b} arriving · {c} staged': '靠泊 {a} · 到达中 {b} · 备货 {c}',
-  '{a} docked · {b} arriving · {c} forklifts out': '靠泊 {a} · 到达中 {b} · 作业叉车 {c}',
+  '{a} docked · {b} inbound · {c} staged': '靠泊 {a} · 在途 {b} · 备货 {c}',
+  '{a} docked · {b} inbound · {c} forklifts out': '靠泊 {a} · 在途 {b} · 作业叉车 {c}',
   'Truck bays': '装卸车位',
   '/ {n} busy': '/ {n} 占用',
   'Outbound today': '今日出库',
@@ -191,7 +207,7 @@ export const zh: Record<string, string> = {
   ready: '已就绪',
   '{n} min left': '剩余 {n} 分钟',
   'Left {site} · {time}': '已离开 {site} · {time}',
-  'Arriving {time} · {n} min': '预计 {time} 到达 · {n} 分钟',
+  'Arriving {time}': '预计 {time} 到达',
 
   // 叉车
   'Forklift · {site}': '叉车 · {site}',
@@ -241,7 +257,6 @@ export const zh: Record<string, string> = {
   'Takes effect once this truck leaves': '当前车辆离开后生效',
   Closed: '已关闭',
   Available: '空闲',
-  Arriving: '到达中',
   Booked: '已预约',
   'Closed to new trucks': '已停止接收新车',
   'No truck assigned': '未分配车辆',
@@ -271,6 +286,7 @@ export const zh: Record<string, string> = {
   // 运单追踪
   'Shipment Tracking': '运单追踪',
   'No active shipments at this site': '该站点暂无进行中的运单',
+  'No active shipments': '暂无进行中的运单',
   'Order Confirmed': '订单确认',
   Picked: '已拣货',
   'In Transit': '运输中',
@@ -299,7 +315,6 @@ export const zh: Record<string, string> = {
   Docks: '车位',
   Forklifts: '叉车',
   Trucks: '卡车',
-  docking: '靠泊中',
   'To {site}': '前往 {site}',
   'From {site}': '离开 {site}',
   'No trucks on site right now': '当前没有在场卡车',

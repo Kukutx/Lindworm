@@ -219,6 +219,9 @@ describe('what a deployment can add with a script', () => {
     })
     expect(asked).toEqual(['./rules.js', './missing.js', './empty.js'])
     expect(loaded).toHaveLength(1)
+    // What was skipped is kept for getState().startup and the notice, as the config names it.
+    const { startupState } = await import('./startup')
+    expect(startupState.skipped).toEqual(['./missing.js', './empty.js'])
     runExtensions(loaded)
     expect(catalog.CARRIERS.yto?.name).toBe('YTO')
     expect(error).toHaveBeenCalledTimes(2)
@@ -256,6 +259,8 @@ describe('what a deployment can add with a script', () => {
       await vi.advanceTimersByTimeAsync(10_000)
       expect(done).toBe(true)
       expect(await loading).toEqual([first, last])
+      const { startupState } = await import('./startup')
+      expect(startupState.skipped).toEqual(['./hangs1.js', './hangs2.js', './hangs3.js'])
       errors.mockRestore()
     } finally {
       vi.useRealTimers()

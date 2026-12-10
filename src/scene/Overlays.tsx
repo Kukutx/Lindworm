@@ -1,8 +1,9 @@
 import { Html } from '@react-three/drei'
-import { useFrame } from '@react-three/fiber'
+import { addAfterEffect, useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { reducedMotion, swing } from '../app/motion'
+import { usePhone } from '../hooks/usePhone'
 import { SITES, SITE_ORDER } from '../data/sites'
 import { t } from '../i18n'
 import { labelOf, poseOf, siteStats, type Pose } from '../sim/view'
@@ -10,6 +11,7 @@ import { findDock, findTruck } from '../sim/world'
 import { useStore, useTick } from '../store/useStore'
 import type { EntityRef, PathLeg } from '../types'
 import { cam } from './camera'
+import { declutter, type Box } from './declutter'
 import { glowTexture } from './materials'
 import { pinGeo } from './models'
 
@@ -262,6 +264,45 @@ function Route({ truckId }: { truckId: string }) {
 /* ---------------------------------------------------------------- */
 /*  Site name plates when zoomed out                                  */
 /* ---------------------------------------------------------------- */
+/** The z-index range of the site plates' Html, highest first. */
+const PLATE_LAYERS: [number, number] = [20, 0]
+
+/**
+ * Sites drawn close together on a short window would cover each other's plates: lifts the farther ones clear.
+ * Each is measured where it sits, less the lift it already has; one not shown (behind the camera) is left out.
+ */
+function liftPlates(plates: Map<string, HTMLElement>) {
+  const shown: HTMLElement[] = []
+  const boxes: Box[] = []
+  for (const el of plates.values()) {
+    const r = el.getBoundingClientRect()
+    if (!r.width) {
+      setLift(el, 0)
+      continue
+    }
+    const lift = Number(el.dataset.lift ?? 0)
+    shown.push(el)
+    boxes.push({ left: r.left, right: r.right, top: r.top + lift, bottom: r.bottom + lift })
+  }
+  declutter(boxes).forEach((lift, i) => setLift(shown[i], lift))
+  // The lower plates stay put and are drawn over the lines of those lifted above them.
+  boxes
+    .map((_, i) => i)
+    .sort((a, b) => boxes[b].bottom - boxes[a].bottom)
+    .forEach((i, rank) => {
+      const wrap = shown[i].closest<HTMLElement>('.site-plate')
+      const z = String(PLATE_LAYERS[0] - rank)
+      if (wrap && wrap.style.zIndex !== z) wrap.style.zIndex = z
+    })
+}
+
+function setLift(el: HTMLElement, lift: number) {
+  const px = String(Math.round(lift))
+  if (el.dataset.lift === px) return
+  el.dataset.lift = px
+  el.style.setProperty('--lift', `${px}px`)
+}
+
 function SiteLabels() {
   useTick()
   // 0 = hidden (close in), 1 = name pill, 2 = live status card (network view)
@@ -269,10 +310,19 @@ function SiteLabels() {
   const active = useStore((s) => s.activeSite)
   const overview = useStore((s) => s.overview)
   const goToSite = useStore((s) => s.goToSite)
+  const plates = useRef(new Map<string, HTMLElement>())
+  const phone = usePhone()
   useFrame(() => {
-    const want = cam.zoom < 6.2 ? 2 : cam.zoom < 10.5 ? 1 : 0
+    // A phone has the network's figures in its sheet, and no room for five cards over the map: names only.
+    const want = cam.zoom < 6.2 && !phone ? 2 : cam.zoom < 10.5 ? 1 : 0
     if (want !== mode) setMode(want)
   })
+  // After each frame is drawn, when every plate's Html has been placed for it.
+  useEffect(() => addAfterEffect(() => liftPlates(plates.current)), [])
+  const plate = (id: string) => (el: HTMLElement | null) => {
+    if (el) plates.current.set(id, el)
+    else plates.current.delete(id)
+  }
   if (!mode) return null
   return (
     <>
@@ -281,9 +331,9 @@ function SiteLabels() {
         const on = !overview && id === active
         const stats = mode === 2 ? siteStats(id) : null
         return (
-          <Html key={id} position={[s.origin[0] + s.labelAt[0], s.labelAt[1], s.origin[1] + s.labelAt[2]]} zIndexRange={[20, 0]}>
+          <Html key={id} position={[s.origin[0] + s.labelAt[0], s.labelAt[1], s.origin[1] + s.labelAt[2]]} zIndexRange={PLATE_LAYERS} wrapperClass="site-plate">
             {stats ? (
-              <button className="site-card" onClick={() => goToSite(id)}>
+              <button ref={plate(id)} className="site-card" onClick={() => goToSite(id)}>
                 <span className="site-card__head">
                   <i style={{ background: s.accent }}>{id}</i>
                   <b>{s.name}</b>
@@ -294,11 +344,11 @@ function SiteLabels() {
                 <span className="site-card__meta">
                   <span>{t('{pct}% full', { pct: stats.pct })}</span>
                   <span>{t('{a}/{b} docked', { a: stats.docked, b: stats.docks.length })}</span>
-                  {stats.arriving > 0 && <em>{t('{n} inbound', { n: stats.arriving })}</em>}
+                  {stats.onTheWay > 0 && <em>{t('{n} inbound', { n: stats.onTheWay })}</em>}
                 </span>
               </button>
             ) : (
-              <button className={`world-pill world-pill--site ${on ? 'world-pill--on' : ''}`} onClick={() => goToSite(id)}>
+              <button ref={plate(id)} className={`world-pill world-pill--site ${on ? 'world-pill--on' : ''}`} onClick={() => goToSite(id)}>
                 <b>{id}</b>
                 <span>{s.name}</span>
               </button>

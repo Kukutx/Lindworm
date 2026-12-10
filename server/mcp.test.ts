@@ -96,6 +96,14 @@ describe('MCP server', () => {
     const guessed = JSON.parse((await call('get_yard_overview', { site: 'WH-02' })).content[0].text)
     expect(guessed.forklifts.every((f: { truck: string | null }) => f.truck && one.trucks.some((t: { id: string }) => t.id === f.truck))).toBe(true)
 
+    // Inbound means on the road or at the gate: a truck reversing into its bay counts as docked, once.
+    const reversing: Backend = { ...ctx.backend, snapshot: async () => { const s = await ctx.backend.snapshot(); for (const t of s.trucks) if (t.siteId === 'WH-02') t.status = 'docking'; return s } }
+    server = createMcpServer(reversing)
+    const parked = JSON.parse((await call('get_yard_overview', { site: 'WH-02' })).content[0].text)
+    expect(parked.trucks.length).toBeGreaterThan(0)
+    expect(parked.sites[0]).toMatchObject({ trucksDocked: parked.trucks.length, trucksInbound: 0 })
+    server = createMcpServer(ctx.backend)
+
     const docked = JSON.parse((await call('list_trucks', { status: 'docked' })).content[0].text)
     expect(docked.length).toBeGreaterThan(0)
     expect(docked.every((t: { status: string }) => t.status === 'docked')).toBe(true)
@@ -154,6 +162,9 @@ describe('backend over HTTP', () => {
       const limited = httpBackend('http://yard.test/api/v1', (async () => new Response(JSON.stringify({ ok: false, reason: 'invalid' }), { status })) as typeof fetch)
       expect(await limited.command({ type: 'truck.departNow', truckId: 'TRK-1' })).toEqual({ ok: false, reason: 'invalid' })
     }
+
+    const refused = httpBackend('http://yard-server:8787/api/v1', (async () => new Response(JSON.stringify({ ok: false, reason: 'forbidden' }), { status: 403 })) as typeof fetch)
+    await expect(refused.snapshot()).rejects.toThrow('add "yard-server:8787" to its ALLOWED_HOSTS')
 
     const broken = httpBackend('http://yard.test/api/v1', (async () => new Response('oops', { status: 502 })) as typeof fetch)
     await expect(broken.snapshot()).rejects.toThrow('502')

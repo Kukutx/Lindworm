@@ -1,8 +1,9 @@
 import { motion } from 'framer-motion'
 import { Archive as Package, Box, Check, ChevronRight, FileText, Truck as TruckIcon, type LucideIcon } from 'lucide-react'
 import { CARRIERS } from '../../data/catalog'
+import { SITE_ORDER } from '../../data/sites'
 import { t } from '../../i18n'
-import { dockTruck, fmtClock, primaryTruck, truckMinutesLeft, truckProgressLine, truckStatus } from '../../sim/view'
+import { dockTruck, fmtClock, primaryTruck, truckMinutesLeft, truckProgress, truckStatus } from '../../sim/view'
 import { findDock, findForklift, findTruck, world } from '../../sim/world'
 import { useStore, useTick } from '../../store/useStore'
 import type { EntityRef, SiteId, Truck } from '../../types'
@@ -64,7 +65,7 @@ function stepsFor(tr: Truck): Step[] {
   ]
 }
 
-function truckFor(selection: EntityRef | null, site: SiteId): Truck | undefined {
+function truckFor(selection: EntityRef | null, sites: readonly SiteId[]): Truck | undefined {
   if (selection?.kind === 'truck') return findTruck(selection.id)
   if (selection?.kind === 'forklift') {
     const f = findForklift(selection.id)
@@ -76,7 +77,7 @@ function truckFor(selection: EntityRef | null, site: SiteId): Truck | undefined 
     const tr = d ? dockTruck(d) : undefined
     if (tr) return tr
   }
-  return primaryTruck(site)
+  return primaryTruck(sites)
 }
 
 function Node({ step }: { step: Step }) {
@@ -96,13 +97,20 @@ function Node({ step }: { step: Step }) {
   )
 }
 
-/** Bottom-left: the live milestone rail and the shipment it belongs to. */
-export function ShipmentTracker() {
+/** The truck whose shipment is followed: the selection's, or the busiest one in view. */
+function useTracked() {
   useTick()
   const selection = useStore((s) => s.selection)
   const active = useStore((s) => s.activeSite)
+  const overview = useStore((s) => s.overview)
+  return { truck: truckFor(selection, overview ? SITE_ORDER : [active]), overview, selection }
+}
+
+/** Bottom-left: the live milestone rail and the shipment it belongs to. */
+export function ShipmentTracker() {
+  const { truck, overview } = useTracked()
   const select = useStore((s) => s.select)
-  const truck = truckFor(selection, active)
+  const progress = truck && truckProgress(truck)
 
   return (
     <motion.div
@@ -121,10 +129,10 @@ export function ShipmentTracker() {
             </span>
           )}
         </div>
-        {truck ? <Rail steps={stepsFor(truck)} /> : <div className="grid flex-1 place-items-center text-[11.5px] text-mute">{t('No active shipments at this site')}</div>}
+        {truck ? <Rail steps={stepsFor(truck)} /> : <div className="grid flex-1 place-items-center text-[11.5px] text-mute">{overview ? t('No active shipments') : t('No active shipments at this site')}</div>}
       </div>
 
-      {truck && (
+      {truck && progress && (
         <button
           className="flex w-[256px] shrink-0 items-center gap-[10px] rounded-[12px] bg-brand-50 px-[12px] text-left transition-colors hover:bg-brand-100 @max-[930px]:hidden"
           onClick={() => select({ kind: 'truck', id: truck.id })}
@@ -133,10 +141,13 @@ export function ShipmentTracker() {
           <span className="min-w-0 flex-1 leading-none">
             <span className="block text-[12.5px] font-bold text-ink">#{truck.shipmentId}</span>
             <span className="mt-[5px] block truncate text-[11px] text-ink-2">{t('To: {dest}', { dest: world.shipments[truck.shipmentId]?.destination ?? '' })}</span>
-            <Chip tone={truckStatus(truck).tone} className="mt-[6px] h-[18px] !px-[7px] text-[10.5px]">
-              {truckStatus(truck).label}
-            </Chip>
-            <span className="tnum mt-[6px] block truncate text-[11px] text-ink-2">{truckProgressLine(truck)}</span>
+            <span className="mt-[6px] flex items-center gap-[6px]">
+              <Chip tone={truckStatus(truck).tone} className="h-[18px] shrink-0 !px-[7px] text-[10.5px]">
+                {truckStatus(truck).label}
+              </Chip>
+              {progress.when && <span className="tnum truncate text-[11px] text-ink-2">{progress.when}</span>}
+            </span>
+            <span className="tnum mt-[6px] block truncate text-[11px] text-ink-2">{progress.where}</span>
           </span>
           <ChevronRight size={15} strokeWidth={2.3} className="shrink-0 text-ink-2" />
         </button>
@@ -163,5 +174,64 @@ function Rail({ steps }: { steps: Step[] }) {
         </div>
       ))}
     </div>
+  )
+}
+
+/**
+ * The tracker in the phone's sheet: the same milestones, one under another,
+ * and the shipment's truck one tap away unless it is the one already open.
+ */
+export function TrackerSection() {
+  const { truck, overview, selection } = useTracked()
+  const select = useStore((s) => s.select)
+  const progress = truck && truckProgress(truck)
+  const open = selection?.kind === 'truck' && selection.id === truck?.id
+  return (
+    <section className="mt-[14px] border-t border-line pt-[12px]" aria-label={t('Shipment Tracking')}>
+      <div className="flex h-[24px] items-center gap-[9px]">
+        <TruckGlyph />
+        <span className="text-[14px] font-bold tracking-[-0.01em] text-ink">{t('Shipment Tracking')}</span>
+        {truck && <span className="tnum ml-auto truncate text-[11.5px] text-ink-2">#{truck.shipmentId}</span>}
+      </div>
+      {!truck || !progress ? (
+        <div className="grid h-[56px] place-items-center text-[12.5px] text-mute">{overview ? t('No active shipments') : t('No active shipments at this site')}</div>
+      ) : (
+        <>
+          {!open && (
+            <button className="mt-[10px] flex min-h-[56px] w-full items-center gap-[10px] rounded-[12px] bg-brand-50 px-[10px] py-[6px] text-left active:bg-brand-100" onClick={() => select({ kind: 'truck', id: truck.id })}>
+              <Thumb k={`truck:${truck.carrier}`} size={44} pad={0} className="!bg-transparent" />
+              <span className="min-w-0 flex-1 leading-none">
+                <span className="tnum block truncate text-[12.5px] font-bold text-ink">
+                  {truck.id} · {CARRIERS[truck.carrier].name}
+                </span>
+                <span className="mt-[5px] block truncate text-[11.5px] text-ink-2">{t('To: {dest}', { dest: world.shipments[truck.shipmentId]?.destination ?? '' })}</span>
+                <span className="mt-[5px] flex items-center gap-[6px]">
+                  <Chip tone={truckStatus(truck).tone} className="h-[20px] shrink-0 !px-[7px] text-[11px]">
+                    {truckStatus(truck).label}
+                  </Chip>
+                  {progress.when && <span className="tnum truncate text-[11.5px] text-ink-2">{progress.when}</span>}
+                </span>
+              </span>
+              <ChevronRight size={16} strokeWidth={2.3} className="shrink-0 text-ink-2" />
+            </button>
+          )}
+          <ol className="mt-[8px]">
+            {stepsFor(truck).map((step, i) => (
+              <li key={i} className="relative flex h-[38px] items-center gap-[12px]">
+                {i > 0 && (
+                  // From the step above to this one; filled once this step is reached.
+                  <span className={cx('absolute top-[-19px] left-[14px] h-[38px] w-[2.5px] -translate-x-1/2 rounded-full', step.state === 'pending' ? 'bg-track' : 'bg-brand')} />
+                )}
+                <span className="grid w-[30px] shrink-0 place-items-center">
+                  <Node step={step} />
+                </span>
+                <span className={cx('tnum min-w-0 flex-1 truncate text-[12.5px] font-medium', step.state === 'pending' ? 'text-ink-2' : 'text-ink')}>{step.label}</span>
+                <span className="tnum shrink-0 text-[11.5px] text-mute">{step.time}</span>
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
+    </section>
   )
 }

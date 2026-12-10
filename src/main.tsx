@@ -102,5 +102,7 @@ whenReady(booted, start).then((finished) => {
   // one looking at it, and may have opened it in a tab they have not looked at yet.
   if (startupState.config === 'unreadable') useStore.getState().toast(t('The settings file could not be read, so the defaults are shown'), 'red', true)
   else if (!finished) useStore.getState().toast(t('Start-up did not finish; some settings may be missing'), 'red', true)
+  else if (startupState.skipped.length === 1) useStore.getState().toast(t('An extension could not be loaded and was skipped'), 'red', true)
+  else if (startupState.skipped.length > 1) useStore.getState().toast(t('{n} extensions could not be loaded and were skipped', { n: startupState.skipped.length }), 'red', true)
 })
 fonts.then(repaintDecals).catch(() => {})

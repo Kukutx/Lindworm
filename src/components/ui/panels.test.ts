@@ -20,6 +20,92 @@ describe('what the panels claim', () => {
     ctx = await fresh()
   })
 
+  it('counts a truck reversing into its bay on site, not also on the way', async () => {
+    const { KpiCards } = await import('./KpiCards')
+    const { world, useStore, draw } = ctx
+    const truck = world.trucks.find((t) => t.siteId === useStore.getState().activeSite && (t.phase === 'enroute' || t.phase === 'gate'))!
+    const count = (html: string) => {
+      const text = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+      return { onSite: Number(text.match(/Trucks on site (\d+)/)![1]), onTheWay: Number(text.match(/(\d+) on the way/)![1]) }
+    }
+    const before = count(draw(KpiCards))
+    truck.phase = 'docking'
+    expect(count(draw(KpiCards))).toEqual({ onSite: before.onSite + 1, onTheWay: before.onTheWay - 1 })
+
+    // The overview's "inbound", its own and each site's, adds up to the network's "on the way".
+    const { NetworkDetail } = await import('../warehouse/details')
+    Object.assign(useStore.getInitialState(), { overview: true })
+    const network = draw(NetworkDetail)
+    const perSite = [...network.matchAll(/\d+\/\d+ docked · (\d+) inbound/g)].map((m) => Number(m[1]))
+    const onTheWay = count(draw(KpiCards)).onTheWay
+    expect(perSite).toHaveLength(5)
+    expect(perSite.reduce((a, b) => a + b, 0)).toBe(onTheWay)
+    expect(Number(network.match(/\d+ docked · (\d+) inbound · \d+ forklifts out/)![1])).toBe(onTheWay)
+    // And its "docked", the truck reversing in included, is the network's "on site": no truck is left out.
+    expect(Number(network.match(/(\d+) docked · \d+ inbound · \d+ forklifts out/)![1])).toBe(count(draw(KpiCards)).onSite)
+    // So is the top bar's.
+    const { TopBar } = await import('./TopBar')
+    expect(Number(draw(TopBar).match(/\d+ sites · (\d+) docked/)![1])).toBe(count(draw(KpiCards)).onSite)
+  })
+
+  it('lists every site in the network overview, not the last one opened', async () => {
+    const { OpsPanel } = await import('./OpsPanel')
+    const { ShipmentTracker } = await import('./ShipmentTracker')
+    const { world, useStore, draw } = ctx
+    // Drawing on the server reads the store's initial state, so that is the state these draws see.
+    const show = (state: { overview?: boolean; tab?: 'docks' | 'timeline' }) => Object.assign(useStore.getInitialState(), state)
+    const active = useStore.getState().activeSite
+    // The site last opened has nothing going on; the others do.
+    for (const tr of world.trucks) if (tr.siteId === active) tr.phase = 'scheduled'
+    show({ tab: 'docks' })
+
+    expect(draw(ShipmentTracker)).toContain('No active shipments at this site')
+    expect(draw(OpsPanel)).toContain(world.sites[active].name)
+
+    show({ overview: true })
+    const panel = draw(OpsPanel)
+    expect(panel).toContain('5 sites')
+    expect(panel).not.toContain(world.sites[active].name)
+    expect(panel).toContain(`/${world.docks.length}<`)
+    for (const id of new Set(world.docks.map((d) => d.siteId))) expect(panel).toContain(`>${id}<`)
+    expect(draw(ShipmentTracker)).not.toContain('No active shipments')
+
+    // The timeline names each site once above its bays, which share labels across sites.
+    show({ tab: 'timeline' })
+    const heads = draw(OpsPanel).match(/absolute bottom-0[^>]*>WH-\d+</g) ?? []
+    expect(heads).toHaveLength(new Set(world.docks.map((d) => d.siteId)).size)
+    show({ overview: false })
+    expect(draw(OpsPanel).match(/absolute bottom-0[^>]*>WH-\d+</g)).toBeNull()
+  })
+
+  it('gives a truck reversing in the same word on its bay as on itself, and does not repeat it', async () => {
+    const { dockStatus, truckStatus } = await import('../../sim/view')
+    const { OpsPanel } = await import('./OpsPanel')
+    const { world, useStore, draw } = ctx
+    const dock = world.docks.find((d) => d.siteId === useStore.getState().activeSite && d.truckId)!
+    const truck = world.trucks.find((t) => t.id === dock.truckId)!
+    truck.phase = 'docking'
+    expect(dockStatus(dock).label).toBe(truckStatus(truck).label)
+    for (const tab of ['docks', 'trucks'] as const) {
+      Object.assign(useStore.getInitialState(), { tab })
+      const html = draw(OpsPanel)
+      expect(html.split(truckStatus(truck).label).length - 1).toBe(1)
+      expect(html.toLowerCase().split('docking').length - 1).toBe(1)
+    }
+  })
+
+  it('keeps the minutes left whole on the shipment card, beside the state', async () => {
+    const { ShipmentTracker } = await import('./ShipmentTracker')
+    const { truckMinutesLeft } = await import('../../sim/view')
+    const { world, draw } = ctx
+    const truck = world.trucks.find((t) => t.phase === 'working' && t.done < t.total)!
+    const html = draw(ShipmentTracker)
+    const left = `${truckMinutesLeft(truck)} min left`
+    // Its own element, not the tail of a line that is cut off.
+    expect(html).toMatch(new RegExp(`<span class="[^"]*">${left}</span>`))
+    expect(html).toContain(`>${truck.siteId} · `)
+  })
+
   it('calls the built-in simulation a demo, and only a backend live', async () => {
     const { SimClock } = await import('./SimClock')
     const demo = ctx.draw(SimClock)
@@ -98,6 +184,22 @@ describe('search results', () => {
 
 describe('site status', () => {
   beforeEach(() => vi.resetModules())
+
+  it('keeps amber for what asks someone to act; work going ahead is blue', async () => {
+    const { world } = await import('../../sim/world')
+    const { truckStatus, forkliftStatus, chargerStatus } = await import('../../sim/view')
+    const truck = { ...world.trucks[0], phase: 'gate' as const, held: false }
+    expect(truckStatus(truck)).toEqual({ label: 'At gate', tone: 'blue' })
+    expect(truckStatus({ ...truck, held: true })).toEqual({ label: 'Held at gate', tone: 'amber' })
+    const forklift = world.forklifts[0]
+    const charger = world.chargers.find((c) => c.forkliftId === forklift.id)!
+    Object.assign(forklift, { state: 'charging', battery: 60 })
+    expect(forkliftStatus(forklift)).toEqual({ label: 'Charging', tone: 'blue' })
+    expect(chargerStatus(charger)).toEqual({ label: 'Charging', tone: 'blue' })
+    forklift.battery = 100
+    expect(forkliftStatus(forklift).tone).toBe('grey')
+    expect(chargerStatus(charger)).toEqual({ label: 'Docked', tone: 'green' })
+  })
 
   it('comes from the site’s own alerts and the link, not a constant', async () => {
     const { world } = await import('../../sim/world')

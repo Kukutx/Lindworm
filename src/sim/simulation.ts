@@ -110,7 +110,7 @@ function stepTruck(t: Truck, dtRaw: number) {
       if (advance(t, dt, true)) {
         t.phase = 'gate'
         t.timer = 2.4
-        if (!follow) logEvent('truck.gate', { truck: t.id, site: t.siteId }, 'amber', { kind: 'truck', id: t.id })
+        if (!follow) logEvent('truck.gate', { truck: t.id, site: t.siteId }, 'blue', { kind: 'truck', id: t.id })
       }
       break
     case 'gate':

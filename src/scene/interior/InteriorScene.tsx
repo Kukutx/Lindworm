@@ -4,11 +4,12 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { PRODUCTS } from '../../data/catalog'
 import { t } from '../../i18n'
-import { dockStatus, dockTruck, fmtInt, forkliftStatus, productName, truckStatus } from '../../sim/view'
+import { dockStatus, dockTruck, fmtInt, forkliftStatus, productName, truckStatus, type Tone } from '../../sim/view'
 import { world } from '../../sim/world'
 import { useStore, useTick } from '../../store/useStore'
 import type { Dock, Forklift as ForkliftData, PalletLook, ProductKey, SiteId, Truck } from '../../types'
 import { INDOOR, cam } from '../camera'
+import { indoorSpots, spotKey } from './spots'
 import { pointCursor } from '../interaction'
 import { Kit } from '../kit'
 import { C, decalMat, mats, tagDecal, trailerDecal } from '../materials'
@@ -17,7 +18,8 @@ import { DOOR, RACK, SERVICE, STAGING, planInterior, stockZones, zoneAt, zoneFil
 
 const WALL = { h: 1.3, t: 0.36, color: '#dde2ee' }
 const LOAD_COLOR: Record<PalletLook, string> = { cardboard: C.tan, blue: '#3f6cf0', white: '#f1f2f6' }
-const LIGHT = { working: '#22c55e', arriving: '#f59e0b', closed: '#ef4444', idle: '#9aa2b6' }
+// A bay's lamp indoors takes the tone of its status, as the lamp over the same door outside does.
+const LIGHT: Record<Tone, string> = { green: '#22c55e', blue: '#3b82f6', amber: '#f59e0b', red: '#ef4444', grey: '#9aa2b6' }
 const REAR = BOX.z - BOX.d / 2
 
 /* ---------------------------------------------------------------- */
@@ -212,6 +214,12 @@ const holdMat = new THREE.MeshStandardMaterial({ color: '#39415a', roughness: 1 
 const short = (label: string) => label.replace(/^(\w)\w*\s*/, '$1')
 
 function DoorUnit({ door, dock, setLabel }: { door: Door; dock: Dock; setLabel: SetLabel }) {
+  // A bay picked indoors is framed at its door.
+  useEffect(() => {
+    const key = spotKey({ kind: 'dock', id: dock.id })
+    indoorSpots.set(key, { x: door.x, z: door.z })
+    return () => void indoorSpots.delete(key)
+  }, [door, dock.id])
   const shutter = useRef<THREE.Mesh>(null)
   const light = useRef<THREE.MeshBasicMaterial>(null)
   const truck = useRef<THREE.Group>(null)
@@ -235,7 +243,7 @@ function DoorUnit({ door, dock, setLabel }: { door: Door; dock: Dock; setLabel: 
       shutter.current.scale.y = s
       shutter.current.position.y = DOOR.height - (DOOR.height * s) / 2
     }
-    light.current?.color.set(dock.closed ? LIGHT.closed : working ? LIGHT.working : tr && (tr.phase === 'docking' || tr.phase === 'gate') ? LIGHT.arriving : LIGHT.idle)
+    light.current?.color.set(LIGHT[dockStatus(dock).tone])
 
     const g = truck.current
     if (!g) return
@@ -268,7 +276,7 @@ function DoorUnit({ door, dock, setLabel }: { door: Door; dock: Dock; setLabel: 
       <group position={[door.x, 0, door.z]} rotation-y={turn} {...pickDock}>
         <mesh ref={shutter} geometry={shutterGeo} material={M.shutter} position={[0, DOOR.height / 2, 0]} castShadow />
         <mesh geometry={lightGeo} position={[1.15, DOOR.height + 0.3, -0.3]}>
-          <meshBasicMaterial ref={light} color={LIGHT.idle} toneMapped={false} />
+          <meshBasicMaterial ref={light} color={LIGHT.grey} toneMapped={false} />
         </mesh>
         <mesh geometry={tagGeo} material={decalMat(tagDecal(short(dock.label)))} position={[-0.5, DOOR.height + 0.32, -0.25]} rotation-y={Math.PI} />
         {/* generous target so the doorway itself is easy to point at */}
@@ -316,6 +324,9 @@ function IndoorForklift({ data, index, plan, setLabel }: { data: ForkliftData; i
   const select = useStore((s) => s.select)
   const M = mats()
   const { width: W } = plan.spec
+  // Where it is, for framing it when picked; gone with it.
+  const spot = spotKey({ kind: 'forklift', id: data.id })
+  useEffect(() => () => void indoorSpots.delete(spot), [spot])
 
   const rig = useRef<{ x: number; z: number; heading: number; lift: number; carrying: boolean; path: Point[]; face: number | null; wait: number; job: string | null; leg: 'out' | 'back' | 'park' | 'parked'; trips: number } | null>(null)
 
@@ -449,6 +460,7 @@ function IndoorForklift({ data, index, plan, setLabel }: { data: ForkliftData; i
     g.position.set(r.x, 0, r.z)
     g.rotation.y = r.heading
     whereabouts.set(data.id, r)
+    indoorSpots.set(spot, r)
     forks.current.position.y = r.lift * FORK_TRAVEL
     load.current.visible = r.carrying
   })

@@ -39,7 +39,7 @@ const READ_TOOLS: ToolSpec[] = [
   {
     name: 'get_yard_overview',
     description:
-      'Read the current state of the logistics yard from the backend: the clock, each site (fill, low stock, trucks docked and inbound, closed bays), every truck (site, dock, carrier, status, pallets done, ETA), dock and forklift, and the latest events. Call this before answering questions about the yard or sending a command. Pass a site to narrow it down.',
+      'Read the current state of the logistics yard from the backend: the clock, each site (fill, low stock, trucks docked or reversing into a bay and trucks inbound, closed bays), every truck (site, dock, carrier, status, pallets done, ETA), dock and forklift, and the latest events. Call this before answering questions about the yard or sending a command. Pass a site to narrow it down.',
     input_schema: { type: 'object', properties: { site: { type: 'string', enum: SITES, description: 'Only this site.' } }, additionalProperties: false },
     effect: 'read',
   },
@@ -149,12 +149,22 @@ export function createMcpServer(backend: Backend, options: McpOptions = {}) {
   return { handle, tools }
 }
 
+const hostOf = (url: string) => {
+  try {
+    return new URL(url).host
+  } catch {
+    return url
+  }
+}
+
 /** The backend over HTTP, as the contract describes it. */
 export function httpBackend(base: string, fetcher: typeof fetch = fetch): Backend {
   const root = base.replace(/\/$/, '')
   return {
     async snapshot() {
       const res = await fetcher(`${root}/snapshot`)
+      // The reference server refuses a host name it was not told about; say which, and where it goes.
+      if (res.status === 403) throw new Error(`snapshot answered 403: a WareTrack server answers so to a host name it does not know, so add ${JSON.stringify(hostOf(root))} to its ALLOWED_HOSTS (or --allowed-hosts)`)
       if (!res.ok) throw new Error(`snapshot answered ${res.status}`)
       return (await res.json()) as Snapshot
     },

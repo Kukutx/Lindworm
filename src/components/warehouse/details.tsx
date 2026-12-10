@@ -48,13 +48,14 @@ function Header({ thumb, eyebrow, title, sub, follow, closable = true }: { thumb
   const select = useStore((s) => s.select)
   return (
     <div className="flex items-start gap-[10px] border-b border-line pb-[11px]">
-      <Thumb k={thumb} size={42} />
+      {/* The narrowest phones give its room to the words beside the buttons. */}
+      <Thumb k={thumb} size={42} className="@max-[360px]:hidden" />
       <div className="min-w-0 flex-1 pt-[1px] leading-none">
-        <div className="truncate text-[9.5px] font-bold tracking-[0.07em] text-brand-ink uppercase">{eyebrow}</div>
+        <div className="truncate text-[9.5px] font-bold tracking-[0.07em] text-brand-ink uppercase @max-[600px]:text-[10.5px]">{eyebrow}</div>
         <div className="mt-[4px] truncate text-[15px] font-bold tracking-[-0.01em] text-ink">{title}</div>
-        <div className="tnum mt-[4px] truncate text-[11px] text-mute">{sub}</div>
+        <div className="tnum mt-[4px] truncate text-[11px] text-mute @max-[600px]:text-[11.5px]">{sub}</div>
       </div>
-      <div className="flex gap-[5px]">
+      <div className="flex gap-[5px] @max-[600px]:gap-[6px]">
         <IconButton title={t('Centre on this')} onClick={focus}>
           <FocusGlyph size={14} />
         </IconButton>
@@ -100,7 +101,7 @@ function Actions({ children, hint }: { children: ReactNode; hint?: string }) {
   return (
     <div className="flex items-center gap-[9px] pt-[9px] pb-[2px]">
       {children}
-      {hint && <span className="min-w-0 flex-1 truncate text-[10.5px] text-mute">{hint}</span>}
+      {hint && <span className="min-w-0 flex-1 truncate text-[10.5px] text-mute @max-[600px]:text-[11.5px]">{hint}</span>}
     </div>
   )
 }
@@ -127,7 +128,7 @@ function Action({ children, onClick, primary }: { children: ReactNode; onClick: 
         })
       }}
       className={cx(
-        'flex h-[27px] shrink-0 items-center gap-[6px] rounded-[8px] px-[11px] text-[11.5px] font-semibold transition-colors disabled:cursor-default disabled:opacity-60',
+        'flex h-[27px] shrink-0 items-center gap-[6px] rounded-[8px] px-[11px] text-[11.5px] font-semibold transition-colors disabled:cursor-default disabled:opacity-60 @max-[600px]:h-[44px] @max-[600px]:rounded-[11px] @max-[600px]:px-[14px] @max-[600px]:text-[12.5px]',
         primary ? 'bg-brand text-white hover:bg-brand-600' : 'border border-line-2 bg-card text-ink hover:bg-tile',
       )}
     >
@@ -141,7 +142,8 @@ function Action({ children, onClick, primary }: { children: ReactNode; onClick: 
 function Link({ to, children }: { to: EntityRef; children: ReactNode }) {
   const select = useStore((s) => s.select)
   return (
-    <button className="font-semibold text-brand-ink hover:underline" onClick={() => select(to)}>
+    // On a phone, padded for a finger without moving the text around it.
+    <button className="font-semibold text-brand-ink hover:underline @max-[600px]:-mx-[6px] @max-[600px]:px-[6px] @max-[600px]:py-[10px]" onClick={() => select(to)}>
       {children}
     </button>
   )
@@ -153,7 +155,7 @@ function Link({ to, children }: { to: EntityRef; children: ReactNode }) {
 function Tile({ label, children, bar, tone }: { label: string; children: ReactNode; bar?: number; tone?: 'blue' | 'green' }) {
   return (
     <div className="rounded-[11px] bg-tile px-[9px] pt-[8px] pb-[8px]">
-      <div className="text-[10px] text-mute">{label}</div>
+      <div className="text-[10px] text-mute @max-[600px]:text-[11px]">{label}</div>
       <div className="tnum mt-[3px] flex items-baseline gap-[4px] text-[14px] leading-none font-bold text-ink">{children}</div>
       {bar !== undefined && <Bar value={bar} tone={tone} className="mt-[7px]" />}
     </div>
@@ -170,7 +172,7 @@ function EnterButton({ id }: { id: SiteId }) {
     <button
       onClick={() => (here ? exit() : enter(id))}
       className={cx(
-        'mt-[9px] flex h-[30px] w-full items-center justify-center gap-[7px] rounded-[9px] text-[11.5px] font-semibold transition-colors',
+        'mt-[9px] flex h-[30px] w-full items-center justify-center gap-[7px] rounded-[9px] text-[11.5px] font-semibold transition-colors @max-[600px]:mt-[12px] @max-[600px]:h-[44px] @max-[600px]:rounded-[11px] @max-[600px]:text-[12.5px]',
         here ? 'border border-line-2 bg-card text-ink hover:bg-tile' : 'bg-brand text-white hover:bg-brand-600',
       )}
     >
@@ -192,7 +194,7 @@ export function SiteDetail({ id }: { id: SiteId }) {
         sub={site.address}
         closable={false}
       />
-      <StatusLine status={siteStatus(computeAlerts(), id)}>{t('{a} docked · {b} arriving · {c} staged', { a: s.docked, b: s.arriving, c: s.staged })}</StatusLine>
+      <StatusLine status={siteStatus(computeAlerts(), id)}>{t('{a} docked · {b} inbound · {c} staged', { a: s.docked, b: s.onTheWay, c: s.staged })}</StatusLine>
       <div className="grid grid-cols-2 gap-[7px]">
         <Tile label={t('Stock on hand')} bar={site.stock / site.capacity}>
           {fmtInt(site.stock)}
@@ -214,13 +216,13 @@ export function SiteDetail({ id }: { id: SiteId }) {
 
       <div className="mt-[11px] flex items-baseline justify-between pb-[3px]">
         <span className="text-[11.5px] font-bold text-ink">{t('Inventory')}</span>
-        <span className="text-[10px] text-mute">{t('units')}</span>
+        <span className="text-[10px] text-mute @max-[600px]:text-[11px]">{t('units')}</span>
       </div>
       {site.inventory.map((item) => (
-        <div key={item.product} className="flex h-[30px] items-center gap-[9px] border-b border-line last:border-b-0">
+        <div key={item.product} className="flex h-[30px] items-center gap-[9px] border-b border-line last:border-b-0 @max-[600px]:h-[38px]">
           <Thumb k={`icon:${PRODUCTS[item.product].icon}`} size={22} pad={0} className="!rounded-[6px] !bg-transparent" />
-          <span className="flex-1 truncate text-[11.5px] text-ink-2">{productName(item.product)}</span>
-          <span className="tnum text-[11.5px] font-bold text-ink">{fmtInt(item.units)}</span>
+          <span className="flex-1 truncate text-[11.5px] text-ink-2 @max-[600px]:text-[12.5px]">{productName(item.product)}</span>
+          <span className="tnum text-[11.5px] font-bold text-ink @max-[600px]:text-[12.5px]">{fmtInt(item.units)}</span>
           <Chip tone={item.status === 'In Stock' ? 'green' : 'amber'} className="w-[58px] !px-0 text-[10.5px]">
             {t(item.status)}
           </Chip>
@@ -229,14 +231,14 @@ export function SiteDetail({ id }: { id: SiteId }) {
 
       <div className="mt-[9px] flex items-baseline justify-between pb-[2px]">
         <span className="text-[11.5px] font-bold text-ink">{t('Forklift fleet')}</span>
-        <span className="tnum text-[10px] text-mute">{t('{a}/{b} working', { a: s.working, b: s.forklifts.length })}</span>
+        <span className="tnum text-[10px] text-mute @max-[600px]:text-[11px]">{t('{a}/{b} working', { a: s.working, b: s.forklifts.length })}</span>
       </div>
       {lead && (
-        <div className="flex h-[24px] items-center gap-[8px]">
-          <span className="w-[38px] text-[11.5px] font-bold text-ink">{lead.id}</span>
-          <span className="flex-1 truncate text-[10.5px] text-ink-2">{forkliftActivity(lead)}</span>
+        <div className="flex h-[24px] items-center gap-[8px] @max-[600px]:h-[34px]">
+          <span className="w-[38px] text-[11.5px] font-bold text-ink @max-[600px]:w-[42px] @max-[600px]:text-[12.5px]">{lead.id}</span>
+          <span className="flex-1 truncate text-[10.5px] text-ink-2 @max-[600px]:text-[11.5px]">{forkliftActivity(lead)}</span>
           <Bar value={lead.battery / 100} tone="green" className="w-[40px]" />
-          <span className="tnum w-[26px] text-right text-[10.5px] text-ink-2">{Math.round(lead.battery)}%</span>
+          <span className="tnum w-[26px] text-right text-[10.5px] text-ink-2 @max-[600px]:w-[32px] @max-[600px]:text-[11.5px]">{Math.round(lead.battery)}%</span>
         </div>
       )}
       {has('interior') && <EnterButton id={id} />}
@@ -260,13 +262,13 @@ export function NetworkDetail() {
       <div className="flex items-start gap-[10px] border-b border-line pb-[11px]">
         <span className="grid h-[42px] w-[42px] shrink-0 place-items-center rounded-[11px] bg-[#303a55] text-[11px] font-bold tracking-[0.04em] text-white">ALL</span>
         <div className="min-w-0 flex-1 pt-[1px] leading-none">
-          <div className="truncate text-[9.5px] font-bold tracking-[0.07em] text-brand-ink uppercase">{t('Network · {n} sites', { n: all.length })}</div>
+          <div className="truncate text-[9.5px] font-bold tracking-[0.07em] text-brand-ink uppercase @max-[600px]:text-[10.5px]">{t('Network · {n} sites', { n: all.length })}</div>
           <div className="mt-[4px] truncate text-[15px] font-bold tracking-[-0.01em] text-ink">{t('Network overview')}</div>
           <div className="mt-[4px] truncate text-[11px] text-mute">{t('Northern New Jersey · click a site to open it')}</div>
         </div>
       </div>
       <StatusLine status={siteStatus(computeAlerts())}>
-        {t('{a} docked · {b} arriving · {c} forklifts out', { a: sum((s) => s.docked), b: sum((s) => s.arriving), c: sum((s) => s.working) })}
+        {t('{a} docked · {b} inbound · {c} forklifts out', { a: sum((s) => s.docked), b: sum((s) => s.onTheWay), c: sum((s) => s.working) })}
       </StatusLine>
       <div className="grid grid-cols-2 gap-[7px]">
         <Tile label={t('Stock on hand')} bar={stock / capacity}>
@@ -280,22 +282,22 @@ export function NetworkDetail() {
       </div>
       <div className="mt-[11px] flex items-baseline justify-between pb-[3px]">
         <span className="text-[11.5px] font-bold text-ink">{t('Sites')}</span>
-        <span className="text-[10px] text-mute">{t('fill · docks')}</span>
+        <span className="text-[10px] text-mute @max-[600px]:text-[11px]">{t('fill · docks')}</span>
       </div>
       {all.map((s) => (
         <button
           key={s.site.id}
-          className="flex h-[38px] w-full items-center gap-[9px] rounded-[9px] border-b border-line px-[4px] text-left last:border-b-0 hover:bg-hover"
+          className="flex h-[38px] w-full items-center gap-[9px] rounded-[9px] border-b border-line px-[4px] text-left last:border-b-0 hover:bg-hover @max-[600px]:h-[50px]"
           onClick={() => goToSite(s.site.id)}
           onPointerEnter={() => setHover({ kind: 'site', id: s.site.id })}
           onPointerLeave={() => setHover(null)}
         >
-          <span className="grid h-[22px] w-[36px] shrink-0 place-items-center rounded-[7px] text-[9.5px] font-bold text-white" style={{ background: s.site.accent }}>
+          <span className="grid h-[22px] min-w-[36px] shrink-0 place-items-center rounded-[7px] px-[3px] text-[9.5px] font-bold whitespace-nowrap text-white @max-[600px]:h-[24px] @max-[600px]:min-w-[42px] @max-[600px]:text-[10.5px]" style={{ background: s.site.accent }}>
             {s.site.id}
           </span>
           <span className="min-w-0 flex-1 leading-none">
-            <span className="block truncate text-[11.5px] font-semibold text-ink">{s.site.name}</span>
-            <span className="tnum mt-[3px] block truncate text-[10px] text-mute">{t('{a}/{b} docked · {n} inbound', { a: s.docked, b: s.docks.length, n: s.arriving })}</span>
+            <span className="block truncate text-[11.5px] font-semibold text-ink @max-[600px]:text-[12.5px]">{s.site.name}</span>
+            <span className="tnum mt-[3px] block truncate text-[10px] text-mute @max-[600px]:mt-[4px] @max-[600px]:text-[11px]">{t('{a}/{b} docked · {n} inbound', { a: s.docked, b: s.docks.length, n: s.onTheWay })}</span>
           </span>
           <Bar value={s.pct / 100} className="w-[54px]" />
           <span className="tnum w-[30px] text-right text-[11px] font-semibold text-ink">{s.pct}%</span>

@@ -7,6 +7,74 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-10
+
+### Added
+
+- A layout for phones (windows narrower than 600 px), which are no longer shown a shrunken desktop. The top
+  bar keeps the logo, the site picker, search, notifications and a "More" menu holding the clock with pause
+  and speed, the theme, the language, the tour and who is signed in. The KPIs are one row of three cards,
+  the camera controls are zoom and reset, and the detail card, the operations lists and the shipment
+  tracker share a bottom sheet: collapsed it shows its tabs, a tap or a swipe opens it, and a selection
+  opens it on its details while the camera keeps the selection in view above it. Each site opens framed on
+  its building and the trucks at its bays, and the network view fills the screen with the sites' names clear
+  of each other, their figures in the sheet. Opening the sheet moves the view up so that what was in view
+  stays above it, and collapsing it moves the view back. Stepping into or out of a building collapses the
+  sheet, and a bay or forklift picked inside is brought into view above it; a pull down from the top of the
+  sheet's content collapses it, and tabs cut off at the edge fade out. With a keyboard, Esc closes the
+  search and the More menu back to their buttons, tabbing out of the More menu closes it, and tabbing into
+  the collapsed sheet opens it.
+
+### Changed
+
+- A truck reversing into its bay is on site, not inbound, for programs too: `StateSummary.sites[].trucksInbound`
+  no longer counts it (it was also in `trucksOnSite`), and in `get_yard_overview` it moves from `trucksInbound`
+  to `trucksDocked`, which now means at a bay or reversing into one.
+
+### Fixed
+
+- A truck reversing into its bay is counted on site, not also on its way: the KPI card's second line now
+  reads "N on the way" (on the road or at the gate), and "inbound" counts the same trucks everywhere: the
+  site picker, the overview's site list, the site labels in the scene and the site and network cards, whose
+  "arriving" also counted trucks reversing in. "Docked" counts a truck reversing into its bay, as "on site"
+  does, so each truck on its way or at a bay is in one of the two.
+- The network overview's top bar counted only the trucks working at a bay; its "docked" now agrees with
+  "Trucks on site".
+- The network overview no longer shows the last opened site in the operations panel and the shipment
+  tracker: the panel lists the bays, forklifts and trucks of every site, the timeline names each site above
+  its bays, and the tracker follows the network's most active shipment.
+- A truck reversing into its bay reads "Docking" on the bay as on the truck (the bay said "Arriving"), and
+  the lists' last column keeps to times and progress instead of repeating "docking" or "leaving".
+- The shipment card no longer cuts off the minutes left: they sit beside the truck's state, and the line
+  below says where the truck is or when it arrives.
+- A site code no longer breaks over two lines in the site picker and the overview's site list: the badge
+  grows with a longer code, and the picker is wide enough for every built-in site's name.
+- A page in the dark theme no longer shows light while it loads: the theme is set before the first paint
+  (from the link, the reader's choice or the system), a thin bar shows that it is loading, and a phone
+  browser's own bar takes the page's colour in either theme.
+- The search field's hint fits the bar ("Search sites, trucks…") instead of breaking off mid-word, and a
+  screen reader names the field with everything it finds rather than reading "/".
+- Menus and the search list in the top bar are opaque: the text of the cards behind no longer shows through.
+- A button drawn as a card, such as the network map's, shows the keyboard focus ring like every control.
+- An extension module that could not be loaded is said on screen until dismissed and listed in
+  `getState().startup.skipped`, not only on the console.
+- `ALLOWED_HOSTS` entries that could never match a name (`*.*.example.com`, `..example.com`, `*example.com`,
+  `*.10.0.0.1`) or would match another than written (`@x`) are reported and left out.
+- The MCP server says which host name to add to `ALLOWED_HOSTS` when the backend refuses its snapshot with 403.
+- Tests no longer print Node's localStorage warning once per file.
+- The label over a selected bay, truck or site is written in full white on the brand colour, which reads at
+  4.5:1 or better in both themes (it was 4.4:1 and 4.0:1).
+- Amber is kept for what asks someone to act (a hold, low stock, a site that needs attention). A truck
+  checking in at the gate, a forklift on charge and a charging charger are work going ahead, and are blue,
+  as is a charger's lamp, which breathes like a dock lamp. Inside a site, a bay's lamp takes the colour of
+  the lamp over the same door outside (it was amber for a truck at the gate or reversing in).
+- In the network overview a site's card no longer covers another's on a smaller window: the farther card
+  is lifted clear, with a line down to its site that passes behind the cards below.
+- An action the backend did not confirm (no connection, no answer within 10 s, or an error status) no longer
+  says "nothing was changed", which a slow backend could make untrue: it says "The backend did not confirm
+  this — if nothing changes, try again". Sending it again does no harm: a command for the state that already
+  holds changes nothing, and a truck already sent off is not sent off twice.
+
 ## [0.1.1] - 2026-12-09
 
 ### Security

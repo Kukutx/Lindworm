@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
   title: WareTrack reference API
-  version: 0.1.1
+  version: 0.1.2
   summary: The contract between the WareTrack 3D view and a logistics backend.
   description: |
     The HTTP face of the contract in `src/protocol/contract.ts` (`API_VERSION = 'v1'`), as served by the
