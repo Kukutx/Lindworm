@@ -1,5 +1,6 @@
 import type { Pose } from '../../sim/view'
-import type { EntityKind, EntityRef } from '../../types'
+import { findTruck, world } from '../../sim/world'
+import type { EntityKind, EntityRef, Truck } from '../../types'
 import type { Size } from '../Marker'
 import { DOOR } from './plan'
 import { indoorSpots, spotKey } from './spots'
@@ -19,6 +20,20 @@ const PICKED: Partial<Record<EntityKind, { size: Size; ahead?: number; through?:
 
 /** The frame round a pick of this kind indoors; null for what the hall does not show. */
 export const pickedSize = (kind: EntityKind): Size | null => PICKED[kind]?.size ?? null
+
+/** Whether the hall draws a truck: backed up to its door, reversing in or being worked (DoorUnit, InteriorScene). */
+export const atDoor = (t: Truck) => t.phase === 'working' || (t.phase === 'docking' && t.leg === 2)
+
+/**
+ * Whether its site's hall shows a pick: its bays, forklifts and chargers always, a truck only while it is at
+ * the door it is booked at. One on the road or at the gate is out in the yard.
+ */
+export function shownInHall(ref: EntityRef) {
+  if (!pickedSize(ref.kind)) return false
+  if (ref.kind !== 'truck') return true
+  const t = findTruck(ref.id)
+  return !!t && atDoor(t) && world.docks.some((d) => d.id === t.dockId && d.truckId === t.id)
+}
 
 /** Whether a pick of this kind shows through the racks that hide it. */
 export const showsThrough = (kind: EntityKind) => !!PICKED[kind]?.through

@@ -4,8 +4,8 @@ import * as THREE from 'three'
 import { reducedMotion } from '../app/motion'
 import { noRoom } from '../app/layout'
 import { trackFollow, useStore, viewWaits } from '../store/useStore'
-import { ELEVATION, FOV, OVERVIEW_LEAVE, ZOOM_MAX, ZOOM_MIN, cam, frameScale, holdInHall, keepFinite, panBy, siteInView, zoomBy } from './camera'
-import { registerCanvas, syncCursor } from './interaction'
+import { ELEVATION, FOV, OVERVIEW_LEAVE, ZOOM_MAX, ZOOM_MIN, cam, frameScale, holdInHall, keepFinite, siteInView } from './camera'
+import { registerCanvas, steer } from './interaction'
 import { TIERS } from './quality'
 import { LOOKS } from './theme'
 
@@ -26,7 +26,8 @@ const ray = new THREE.Vector3()
 
 /**
  * Strategy-game camera: drag pans, wheel zooms, right-drag (or shift-drag)
- * turns the scene about the vertical axis. Elevation never changes, so the
+ * turns the scene about the vertical axis, through the point in the middle of
+ * the room the panels leave (`cam.hold`). Elevation never changes, so the
  * view cannot flip. Two lenses share the same framing: a narrow perspective
  * (buildings recede slightly, as in a miniature) and a true isometric.
  */
@@ -58,99 +59,8 @@ export function CameraRig() {
   }, [shadowMap])
 
   useEffect(() => {
-    const el = gl.domElement
-    registerCanvas(el)
-    let drag: { x: number; y: number; rotate: boolean; moved: number } | null = null
-    // Fingers on the glass: one pans, two pinch to zoom and twist to turn.
-    const touches = new Map<number, { x: number; y: number }>()
-    let pinch: { distance: number; angle: number } | null = null
-    const span = () => {
-      const [a, b] = [...touches.values()]
-      return { distance: Math.hypot(b.x - a.x, b.y - a.y), angle: Math.atan2(b.y - a.y, b.x - a.x) }
-    }
-    const grab = () => {
-      if (cam.dragging) return
-      cam.dragging = true
-      // taking the wheel ends any follow
-      if (cam.follow) useStore.getState().toggleFollow()
-      useStore.getState().setHover(null)
-      syncCursor()
-    }
-
-    const down = (e: PointerEvent) => {
-      if (e.pointerType === 'touch') {
-        touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
-        if (touches.size === 2) {
-          pinch = span()
-          drag = null
-          grab()
-          return
-        }
-      }
-      if (e.button !== 0 && e.button !== 2) return
-      drag = { x: e.clientX, y: e.clientY, rotate: e.button === 2 || e.shiftKey, moved: 0 }
-    }
-    const move = (e: PointerEvent) => {
-      if (touches.has(e.pointerId)) {
-        touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
-        if (pinch && touches.size === 2) {
-          const now = span()
-          if (pinch.distance > 0) zoomBy(now.distance / pinch.distance)
-          let turn = now.angle - pinch.angle
-          if (turn > Math.PI) turn -= Math.PI * 2
-          if (turn < -Math.PI) turn += Math.PI * 2
-          cam.az = cam.gaz = cam.az - turn
-          pinch = now
-          return
-        }
-      }
-      if (!drag) return
-      const dx = e.clientX - drag.x
-      const dy = e.clientY - drag.y
-      drag.x = e.clientX
-      drag.y = e.clientY
-      drag.moved += Math.abs(dx) + Math.abs(dy)
-      if (drag.moved < 5) return
-      grab()
-      if (drag.rotate) cam.az = cam.gaz = cam.az - dx * 0.006
-      else panBy(dx, dy)
-    }
-    const up = (e: PointerEvent) => {
-      touches.delete(e.pointerId)
-      pinch = null
-      drag = null
-      // Lifting one of two fingers leaves the other to carry on panning.
-      const rest = [...touches.values()][0]
-      if (rest) {
-        drag = { x: rest.x, y: rest.y, rotate: false, moved: 5 }
-        return
-      }
-      if (cam.dragging) {
-        cam.dragging = false
-        cam.dragEndedAt = performance.now()
-        syncCursor()
-      }
-    }
-    const wheel = (e: WheelEvent) => {
-      e.preventDefault()
-      zoomBy(Math.exp(-e.deltaY * 0.0011))
-    }
-    const menu = (e: Event) => e.preventDefault()
-
-    el.addEventListener('pointerdown', down)
-    window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', up)
-    window.addEventListener('pointercancel', up)
-    el.addEventListener('wheel', wheel, { passive: false })
-    el.addEventListener('contextmenu', menu)
-    return () => {
-      el.removeEventListener('pointerdown', down)
-      window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', up)
-      window.removeEventListener('pointercancel', up)
-      el.removeEventListener('wheel', wheel)
-      el.removeEventListener('contextmenu', menu)
-    }
+    registerCanvas(gl.domElement)
+    return steer(gl.domElement)
   }, [gl])
 
   useFrame(({ camera, size, scene }, dtRaw) => {

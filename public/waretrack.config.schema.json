@@ -256,7 +256,7 @@
           },
           "locale": {
             "type": "string",
-            "description": "BCP 47 tag, for example ja-JP."
+            "description": "BCP 47 tag, for example ja-JP: set on the document, and the locale numbers and times are written in. Defaults to the language's code."
           },
           "messages": {
             "type": "object",

@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { SITE_ORDER } from '../data/sites'
 import { reducedMotion } from '../app/motion'
-import { cam } from '../scene/camera'
+import { rotateBy } from '../scene/camera'
 import { useStore } from '../store/useStore'
 
 /** Seconds spent on each stop. */
@@ -37,8 +37,8 @@ export function useTour() {
       frame = requestAnimationFrame(loop)
       const dt = Math.min(0.1, (now - last) / 1000)
       last = now
-      // The slow turn is decoration; the visits are the point.
-      if (!reducedMotion()) cam.gaz += DRIFT * dt
+      // The slow turn is decoration; the visits are the point. About the middle of the room the panels leave, as the buttons turn it.
+      if (!reducedMotion()) rotateBy(DRIFT * dt)
       dwell += dt
       if (dwell >= DWELL) {
         dwell = 0

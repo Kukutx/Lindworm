@@ -1,5 +1,5 @@
 import { has } from '../app/config'
-import { CONTROLS_BELOW, KPI_COLUMN_BELOW, OPS_ON_TRACKER_BELOW, PHONE_CONTROLS_WIDE, PHONE_PEEK, PHONE_SHEET, TOP_BAR, inPhoneLayout, phoneLift, phoneTop, uiScale } from '../app/layout'
+import { CONTROLS_BELOW, KPI_COLUMN_BELOW, OPS_ON_TRACKER_BELOW, PHONE_CONTROLS_WIDE, PHONE_PEEK, PHONE_SHEET, TOP_BAR, deskSizes, inPhoneLayout, phoneControls, phoneLift, phoneTop, phoneTopFoot, touchScreen, uiScale } from '../app/layout'
 import { SITES, SITE_ORDER, TRUCK } from '../data/sites'
 import type { EntityRef, SiteId } from '../types'
 import { declutter } from './declutter'
@@ -88,14 +88,15 @@ export function phoneBox(open: boolean): Box {
 
 /**
  * On a desktop, the part of the window its panels leave over the scene, as far as the deployment
- * draws them: left of the right-hand column (the camera controls and the card, 410 px from the edge),
- * under the KPI cards where they stand in a row (else the top bar) and above the shipment tracker.
+ * draws them: left of the right-hand column (the camera controls and the card, 410 px from the edge;
+ * 423 on a touch screen, whose controls are 50 px wide), under the KPI cards where they stand in a row
+ * (else the top bar) and above the shipment tracker.
  */
 function deskBox(w = window.innerWidth, h = window.innerHeight): Box {
   const ui = uiScale(w, undefined, h)
   const row = has('kpi') && w / ui >= KPI_COLUMN_BELOW
   const top = (row ? 146 : 64) - (has('topbar') ? 0 : TOP_BAR) + 8
-  const right = has('detail') || has('controls') ? 410 : 16
+  const right = has('controls') ? (touchScreen() ? 423 : 410) : has('detail') ? 410 : 16
   const bottom = has('tracker') ? 26 + 121 + 8 : 16
   return { left: 16 * ui, right: w - right * ui, top: top * ui, bottom: h - bottom * ui }
 }
@@ -104,7 +105,8 @@ function deskBox(w = window.innerWidth, h = window.innerHeight): Box {
  * On a desktop, the panels that stand in a corner of that box, as far as the deployment draws them, each
  * with 8 px to keep clear: the KPI cards where they stand in a column (KpiCards: 31 px in, 212 px wide,
  * their foot 300 px down); the operations panel (OpsPanel: 430 px wide and 26 px in from the right; on
- * the tracker below `OPS_ON_TRACKER_BELOW`, else at the foot; up to 202 px tall); and the network map
+ * the tracker below `OPS_ON_TRACKER_BELOW`, else at the foot; up to 202 px tall, 266 on a touch screen,
+ * `DESK_SIZES`); and the network map
  * (MiniMap: 31 px in, its foot 157 px up), 210 by 224 px when `mapOpen`, else its 36 px button, drawn
  * where the open map would fit 8 px under the KPI cards or the top bar.
  */
@@ -114,7 +116,7 @@ function deskPanels(w = window.innerWidth, h = window.innerHeight, mapOpen = fal
   const column = has('kpi') && w / ui < KPI_COLUMN_BELOW
   const panels: Box[] = []
   if (column) panels.push({ left: 0, right: (31 + 212 + 8) * ui, top: 0, bottom: (300 - up + 8) * ui })
-  if (has('operations')) panels.push({ left: w - (26 + 430 + 8) * ui, right: w, top: h - ((w / ui < OPS_ON_TRACKER_BELOW ? 157 : 26) + 202 + 8) * ui, bottom: h })
+  if (has('operations')) panels.push({ left: w - (26 + 430 + 8) * ui, right: w, top: h - ((w / ui < OPS_ON_TRACKER_BELOW ? 157 : 26) + deskSizes().ops + 8) * ui, bottom: h })
   const foot = h / ui - 157
   if (has('minimap') && foot - 224 >= (has('kpi') ? (column ? 300 : 146) : 64) - up + 8) {
     const [mw, mh] = mapOpen ? [210, 224] : [36, 36]
@@ -160,56 +162,55 @@ export function leastMove(boxes: readonly Box[], room: Box, panels: readonly Box
 /** Without a page to measure them on (a test), a site's plate is taken as about as large as the sites' own names draw it. */
 const PLATE = { card: { w: 175, h: 55 }, pill: { w: 185, h: 30 } }
 
+/** On a phone, the px a site's name pill keeps clear of what stands at the top, the sheet, the screen's sides and the camera controls. */
+const PILL_ROOM = 4
+
 /**
- * Where the network overview looks from, and how close. A phone has no side
- * panels: there it is framed from where the sites' names are, as close as
- * leaves the names room (they stand above their anchors, as wide as `plates`,
- * their pills, are measured), however many sites there are and wherever they
- * stand, above the sheet when it is `open`. A desktop keeps the view as set,
- * zoomed out and moved only as far as brings the sites' cards (`plates`, as
- * measured) clear of its panels, as on a short window, and of the network
- * map where it is open (`mapOpen`).
+ * Where the network overview looks from, and how close, at a heading (`az`: the home heading, or the one
+ * the view has when it is framed again). The sites' plates, as large as `plates` are measured (their live
+ * cards on a desktop, their name pills on a phone), stand over their anchors and are lifted clear of one
+ * another as the page draws them (declutter). A phone has no side panels: there the view is set from where
+ * the sites' names are, as close as leaves the names room, however many sites there are and wherever they
+ * stand, above the sheet when it is `open`. A desktop keeps the view as set. Either is then zoomed out and
+ * moved only as far as brings the plates clear of its panels: on a desktop the KPI cards, the tracker, the
+ * camera controls, the operations panel and the network map where it is open (`mapOpen`); on a phone what
+ * stands at the top (the KPI strip, or the top bar where it makes way), the sheet and the camera controls.
  */
-export function overviewFrame(sites: readonly { origin: readonly number[]; labelAt: readonly number[] }[], open = false, plates?: readonly PlateSize[] | null, mapOpen = false) {
+export function overviewFrame(sites: readonly { origin: readonly number[]; labelAt: readonly number[] }[], open = false, plates?: readonly PlateSize[] | null, mapOpen = false, az = HOME_AZIMUTH) {
   const names = sites.map((s) => [s.origin[0] + s.labelAt[0], s.origin[1] + s.labelAt[2], s.labelAt[1]])
   const w = window.innerWidth
   const h = window.innerHeight
-  if (!names.length) return { x: OVERVIEW.x, z: OVERVIEW.z, zoom: overviewZoom(), az: HOME_AZIMUTH }
+  if (!names.length) return { x: OVERVIEW.x, z: OVERVIEW.z, zoom: overviewZoom(), az }
   const fs = frameScale(w, h)
-  if (inPhoneLayout()) {
-    // One or two sites are not zoomed in on so far that the view stops being the network's. The names get the
-    // room the widest of their pills takes, and over their anchors 39 px with the tail: above the open sheet,
-    // where the strip is short, no less than 170 px, and the collapsed view a margin of 200. Names as wide as
-    // the screen cannot all fit, whatever the zoom: they never take more than three fifths of its width,
-    // which would leave the network too small to read.
-    const room = phoneBox(open)
-    const widest = Math.min(Math.max(0, ...names.map((_, i) => plates?.[i]?.w ?? PLATE.pill.w)), 0.6 * (room.right - room.left))
-    return fitIn(names, HOME_AZIMUTH, room, open ? { across: Math.max(170, widest), up: 48 } : { across: Math.max(200, widest), up: 80 }, 20, 0.9 * OVERVIEW_LEAVE * fs)
-  }
-  const ui = uiScale(w, undefined, h)
-  const box = deskBox()
-  const panels = deskPanels(w, h, mapOpen)
-  const { across, down } = alongScreen(names, HOME_AZIMUTH)
-  const set = alongScreen([[OVERVIEW.x, OVERVIEW.z, 0]], HOME_AZIMUTH)
+  const phone = inPhoneLayout()
+  const ui = phone ? 1 : uiScale(w, undefined, h)
+  const { across, down } = alongScreen(names, az)
   // How near the viewer each anchor is, along the line of sight: the perspective lens shows a nearer one larger.
-  const near = names.map(([x, z, y]) => (x * Math.sin(HOME_AZIMUTH) + z * Math.cos(HOME_AZIMUTH)) * Math.cos(ELEVATION) + y * Math.sin(ELEVATION))
-  const sizes = names.map((_, i) => plates?.[i] ?? PLATE.card)
-  // A site's card stands 8 px over its anchor, centred, and is lifted clear of the cards below it (declutter,
-  // as Overlays does): where each stands, from its top as lifted down to its anchor, at a zoom and with the
-  // middle of the view at `mid` (across and down the screen, in metres).
-  const place = (px: number, mid: { across: number; down: number }) => {
+  const near = names.map(([x, z, y]) => (x * Math.sin(az) + z * Math.cos(az)) * Math.cos(ELEVATION) + y * Math.sin(ELEVATION))
+  // A phone's pill stands 7 px over its anchor (index.css), a desktop's card 8 px, scaled with the interface.
+  const over = phone ? 7 : 8 * ui
+  const sizes = names.map((_, i) => plates?.[i] ?? (phone ? PLATE.pill : PLATE.card))
+  // Each plate centred over its anchor and lifted clear of those below it (declutter, as Overlays does): where
+  // each stands at a zoom and with the middle of the view at `mid` (across and down the screen, in metres), from
+  // its top as lifted down to its anchor on a desktop; on a phone down to the pill's foot unlifted, so a lifted
+  // pill's line to its site is kept clear too, but not its tail and anchor (they may run under the sheet).
+  const place = (px: number, mid: { across: number; down: number }, wide = (i: number) => sizes[i].w) => {
     // The lens's distance from the middle, as the rig sets it, and the middle's own nearness.
     const distance = h / (2 * px * Math.tan((FOV * Math.PI) / 360))
     const middle = (mid.down / Math.sin(ELEVATION)) * Math.cos(ELEVATION)
     const cards: Box[] = across.map((a, i) => {
       const k = cam.perspective ? distance / (distance - (near[i] - middle)) : 1
-      const [x, y] = [w / 2 + (a - mid.across) * px * k, h / 2 + (down[i] - mid.down) * px * k - 8 * ui]
-      const [cw, ch] = [sizes[i].w * ui, sizes[i].h * ui]
+      const [x, y] = [w / 2 + (a - mid.across) * px * k, h / 2 + (down[i] - mid.down) * px * k - over]
+      const [cw, ch] = [wide(i) * ui, sizes[i].h * ui]
       return { left: x - cw / 2, right: x + cw / 2, top: y - ch, bottom: y }
     })
     const lifts = declutter(cards)
-    return cards.map((c, i) => ({ ...c, top: c.top - lifts[i], bottom: c.bottom + 8 * ui }))
+    return cards.map((c, i) => ({ ...c, top: c.top - lifts[i], bottom: c.bottom + (phone ? 0 : over) }))
   }
+  if (phone) return phoneNetwork(names, az, open, sizes, place)
+  const box = deskBox()
+  const panels = deskPanels(w, h, mapOpen)
+  const set = alongScreen([[OVERVIEW.x, OVERVIEW.z, 0]], az)
   // The view as set, zoomed out only as far as the cards need to fit beside the panels, then moved the least
   // that brings them clear of the panels. Cards drawn closer together are lifted further, and moving changes
   // what the lens enlarges: a few tries, each a step out or a move.
@@ -217,7 +218,7 @@ export function overviewFrame(sites: readonly { origin: readonly number[]; label
   let px = Math.min(w / 400, (h * 0.74) / 250)
   for (let i = 0; i < 40; i++) {
     const cards = place(px, mid)
-    const e = { left: Math.min(...cards.map((c) => c.left)), right: Math.max(...cards.map((c) => c.right)), top: Math.min(...cards.map((c) => c.top)), bottom: Math.max(...cards.map((c) => c.bottom)) }
+    const e = extent(cards)
     const fit = Math.min(1, (box.right - box.left) / (e.right - e.left), (box.bottom - box.top) / (e.bottom - e.top))
     const further = px > ZOOM_MIN * fs
     if (fit < 1 && further) {
@@ -234,8 +235,83 @@ export function overviewFrame(sites: readonly { origin: readonly number[]; label
     mid.across -= x / px
     mid.down -= y / px
   }
-  const move = onGround(mid.across - set.across[0], mid.down - set.down[0], HOME_AZIMUTH)
-  return { x: OVERVIEW.x + move.x, z: OVERVIEW.z + move.z, zoom: px / fs, az: HOME_AZIMUTH }
+  const move = onGround(mid.across - set.across[0], mid.down - set.down[0], az)
+  return { x: OVERVIEW.x + move.x, z: OVERVIEW.z + move.z, zoom: px / fs, az }
+}
+
+/** The box round `boxes`. */
+const extent = (boxes: readonly Box[]): Box => ({
+  left: Math.min(...boxes.map((b) => b.left)),
+  right: Math.max(...boxes.map((b) => b.right)),
+  top: Math.min(...boxes.map((b) => b.top)),
+  bottom: Math.max(...boxes.map((b) => b.bottom)),
+})
+
+/** How much of `boxes` (px²) lies outside `room` or under one of `panels`. */
+function hiddenOf(boxes: readonly Box[], room: Box, panels: readonly Box[]) {
+  const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top))
+  let sum = 0
+  for (const b of boxes) {
+    sum += (b.right - b.left) * (b.bottom - b.top) - overlap(b, room)
+    for (const p of panels) sum += overlap(b, p)
+  }
+  return sum
+}
+
+/**
+ * The network on a phone. First set from where the names' anchors are: as close as leaves the widest pill
+ * room, and over the anchors 39 px with the tail; above the open sheet, where the strip is short, no less than
+ * 170 px across, and the collapsed view a margin of 200; one or two sites not zoomed in on so far that the view
+ * stops being the network's; names as wide as the screen, which cannot all fit whatever the zoom, taken as no
+ * more than three fifths of it, which would leave the network too small to read. Then the pills, each as wide as
+ * drawn (up to those three fifths), lifted clear of one another, are moved the least that brings them clear of the top
+ * panels, the sheet and the camera controls; where they cannot all clear (five pills stacked on a short strip),
+ * what is left over is shared between the top and the foot. Zoomed out, by no more than a third, only where
+ * that hides less of them.
+ */
+function phoneNetwork(
+  names: number[][],
+  az: number,
+  open: boolean,
+  sizes: readonly PlateSize[],
+  place: (px: number, mid: { across: number; down: number }, wide?: (i: number) => number) => Box[],
+) {
+  const w = window.innerWidth
+  const h = window.innerHeight
+  const fs = frameScale(w, h)
+  const box = phoneBox(open)
+  const widest = Math.min(Math.max(0, ...sizes.map((s) => s.w)), 0.6 * (box.right - box.left))
+  const start = fitIn(names, az, box, open ? { across: Math.max(170, widest), up: 48 } : { across: Math.max(200, widest), up: 80 }, 20, 0.9 * OVERVIEW_LEAVE * fs)
+  const room = { left: PILL_ROOM, right: w - PILL_ROOM, top: phoneTopFoot(open ? h : Infinity) + PILL_ROOM, bottom: (open ? h * (1 - PHONE_SHEET) : h - PHONE_PEEK) - PILL_ROOM }
+  const controls = phoneControls(w, h, open)
+  const panels = controls ? [{ left: controls.left - PILL_ROOM, right: controls.right, top: controls.top - PILL_ROOM, bottom: controls.bottom + PILL_ROOM }] : []
+  // Names wider than three fifths of the screen are taken as that wide here too: drawn wider, they run off it
+  // rather than shrink the network (the page caps a pill's width where it can).
+  const wide = (i: number) => Math.min(sizes[i].w, 0.6 * w)
+  const set = alongScreen([[start.x, start.z, 0]], az)
+  const px0 = start.zoom * fs
+  // At a zoom, the least move (a few tries: moving changes what the lens enlarges) and what it leaves hidden.
+  const settle = (px: number) => {
+    const mid = { across: set.across[0], down: set.down[0] }
+    let pills = place(px, mid, wide)
+    for (let i = 0; i < 4; i++) {
+      const { x, y } = leastMove(pills, room, panels)
+      if (Math.abs(x) < 0.01 && Math.abs(y) < 0.01) break
+      mid.across -= x / px
+      mid.down -= y / px
+      pills = place(px, mid, wide)
+    }
+    return { px, mid, hidden: hiddenOf(pills, room, panels) }
+  }
+  // Out a step at a time while that hides less, by more than a sliver: a smaller network only for a clear gain.
+  let best = settle(px0)
+  const least = Math.max(ZOOM_MIN * fs, (2 / 3) * px0)
+  for (let px = px0 * 0.96; best.hidden > 0 && px >= least; px *= 0.96) {
+    const next = settle(px)
+    if (next.hidden < best.hidden - 40) best = next
+  }
+  const { x, z } = onGround(best.mid.across, best.mid.down, az)
+  return { x, z, zoom: best.px / fs, az }
 }
 
 interface Framed {
@@ -254,15 +330,21 @@ interface Framed {
 const ON_CHARGER = { side: 0.6, back: -0.3, front: 2.5 + 2.26, height: 2.45 }
 
 /**
- * A site's home view. The desktop's is set by hand, leaving room for its side
- * panels; a phone frames the building, the trucks at its bays and the forklifts
+ * A site's home view. The desktop's is set by hand, leaving room for the
+ * right-hand card; where none is drawn (`ui=none`, `features=-detail`), what it
+ * shows in the middle of the room beside the card stands in the middle of the
+ * view. A phone frames the building, the trucks at its bays and the forklifts
  * on their chargers, wherever they are, and comes no closer than the desktop does.
  */
 export function siteFrame(site: Framed, bays: readonly { x: number; z: number; heading: number }[], chargers: readonly { x: number; z: number }[] = []) {
   const az = HOME_AZIMUTH + (site.turn ?? 0)
   const w = window.innerWidth
   const h = window.innerHeight
-  if (!inPhoneLayout()) return { x: site.origin[0] + site.focus[0], z: site.origin[1] + site.focus[1], zoom: site.zoom, az }
+  if (!inPhoneLayout()) {
+    const [ax, az0] = holdAt(cardHold(w, h), site.zoom, az)
+    const [bx, bz] = holdAt(deskHold(w, h), site.zoom, az)
+    return { x: site.origin[0] + site.focus[0] + bx - ax, z: site.origin[1] + site.focus[1] + bz - az0, zoom: site.zoom, az }
+  }
   const { c, s } = site.bounds
   const points: number[][] = []
   for (const dx of [-1, 1]) for (const dz of [-1, 1]) for (const y of [0, c[1] + s[1] / 2]) points.push([site.origin[0] + c[0] + (dx * s[0]) / 2, site.origin[1] + c[2] + (dz * s[2]) / 2, y])
@@ -294,12 +376,15 @@ export function holdAt(hold: Hold, zoom = cam.gzoom, az = cam.gaz): [number, num
   return [Math.cos(az) * side + Math.sin(az) * up, -Math.sin(az) * side + Math.cos(az) * up]
 }
 
+/** The hold of a desktop with the right-hand card: what is framed stands 170 px of the 1440 design left of the screen's middle. */
+const cardHold = (w: number, h: number): Hold => ({ side: (170 * uiScale(w, undefined, h)) / frameScale(w, h), up: 0 })
+
 /**
  * A desktop's: what is framed stands left of the right-hand card, where one is drawn.
  * The scale comes from the window: a link's pick lands before the first frame sets `cam.scale`.
  */
 export function deskHold(w = window.innerWidth, h = window.innerHeight): Hold {
-  return { side: has('detail') ? (170 * uiScale(w, undefined, h)) / frameScale(w, h) : 0, up: 0 }
+  return has('detail') ? cardHold(w, h) : NO_HOLD
 }
 
 /**
@@ -455,6 +540,23 @@ export const rotateBy = (angle: number) => {
   const [bx, bz] = holdAt(cam.hold)
   cam.gx += bx - ax
   cam.gz += bz - az
+}
+
+/**
+ * Turns the view at once, as a drag or a twist does, by `angle` from the heading it shows: the live view and
+ * the goal both, about the middle of the room the panels leave, as `rotateBy` turns the goal (the rig eases
+ * that point, so it stays where it is).
+ */
+export function turnBy(angle: number) {
+  const to = cam.az + angle
+  const [lx, lz] = holdAt(cam.hold, cam.gzoom, cam.az)
+  const [gx, gz] = holdAt(cam.hold, cam.gzoom, cam.gaz)
+  const [nx, nz] = holdAt(cam.hold, cam.gzoom, to)
+  cam.x += nx - lx
+  cam.z += nz - lz
+  cam.gx += nx - gx
+  cam.gz += nz - gz
+  cam.az = cam.gaz = to
 }
 
 /** Drag-pan by a screen-space delta in CSS pixels. */

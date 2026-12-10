@@ -25,6 +25,17 @@ describe('the detail cards', () => {
     ctx = await fresh()
   })
 
+  it('on a window under 500 px tall, tightens the head, the status line and the action row, so the meter shows whole', () => {
+    // At 844 x 390 the truck's "3/6 pallets unloaded" lay half under the action row: 16 px more room above it.
+    const { world, draw, TruckDetail } = ctx
+    const truck = world.trucks.find((t) => t.phase === 'working' && t.done > 0 && t.done < t.total)!
+    const html = draw(TruckDetail, { truck })
+    const short = '[@media(max-height:499.98px)]:'
+    expect(html).toMatch(/data-card-head[^>]*class="[^"]*\[@media\(max-height:499\.98px\)\]:pb-\[8px\]/)
+    expect(html).toContain(`pt-[11px] pb-[9px] ${short}pt-[8px] ${short}pb-[6px]`)
+    expect(html).toContain(`card-foot flex items-center gap-[9px] pt-[9px] ${short}pt-[6px]`)
+  })
+
   it("says what a forklift's rest will do before it is pressed, not only after", () => {
     const { world, draw, text, ForkliftDetail } = ctx
     const f = world.forklifts[0]

@@ -62,6 +62,74 @@ describe("a timeline's visits", () => {
     expect(html).not.toContain('Show truck')
   })
 
+  it("puts a visit's details right after its bar for the keyboard, before the row's later bars", async () => {
+    // The open visit is the timeline's own state: drawn on the server, it is handed to it through useState.
+    let open = ''
+    vi.doMock('react', async (importOriginal) => {
+      const react = await importOriginal<typeof import('react')>()
+      return { ...react, useState: <T,>() => [open as T, () => {}] as const }
+    })
+    try {
+      const { world, barsFor, DockTimeline } = await fresh()
+      const docks = world.docks.filter((d) => d.siteId === world.docks[0].siteId)
+      // A visit that is over with a later bar on its row, inside the chart's window (70 minutes back, 30 ahead).
+      let later = ''
+      for (const dock of docks) {
+        const row = barsFor(dock, world.clock).filter((b) => b.to > world.clock - 70 && b.from < world.clock + 30)
+        const i = row.findIndex((b, j) => b.kind === 'past' && j < row.length - 1)
+        if (i >= 0 && !open) [open, later] = [row[i].key, row[i + 1].title]
+      }
+      expect(open).not.toBe('')
+      const html = renderToStaticMarkup(createElement(DockTimeline, { docks }))
+      const bar = html.indexOf('aria-expanded="true"')
+      const details = html.indexOf('role="group"')
+      expect(bar).toBeGreaterThan(0)
+      expect(details).toBeGreaterThan(bar)
+      expect(html.indexOf(`aria-label="${later}"`)).toBeGreaterThan(details)
+      // Between the bar and its details, nothing the keyboard stops at.
+      expect(html.slice(bar, details).match(/<button/g)).toBeNull()
+    } finally {
+      vi.doUnmock('react')
+      vi.resetModules()
+    }
+  })
+
+  it('keeps every bar where it was in the page as a visit\'s details open, so a focused bar keeps the focus', async () => {
+    // A bar that moved to another parent would be a new element, and the focus on it would go to the page.
+    let open = ''
+    vi.doMock('react', async (importOriginal) => {
+      const react = await importOriginal<typeof import('react')>()
+      return { ...react, useState: <T,>() => [open as T, () => {}] as const }
+    })
+    try {
+      const { world, barsFor, DockTimeline } = await fresh()
+      const docks = world.docks.filter((d) => d.siteId === world.docks[0].siteId)
+      const draw = () => renderToStaticMarkup(createElement(DockTimeline, { docks }))
+      const closed = draw()
+      // Every visit that is over with a later bar on its row, the last row's too.
+      const keys = docks.flatMap((dock) => {
+        const row = barsFor(dock, world.clock).filter((b) => b.to > world.clock - 70 && b.from < world.clock + 30)
+        return row.filter((b, j) => b.kind === 'past' && j < row.length - 1).map((b) => b.key)
+      })
+      expect(keys.length).toBeGreaterThan(1)
+      for (const key of keys) {
+        open = key
+        const opened = draw()
+        expect(opened).toContain('role="group"')
+        // Without the details and the open bar's own marks (expanded, its ring), the page is the same as closed.
+        const same = opened
+          .replace(/<div[^>]*role="group"[^>]*>[\s\S]*?<\/div>/, '')
+          .replace(/aria-expanded="true" aria-controls="[^"]*"/, 'aria-expanded="false"')
+          .replace(' ring-2 ring-brand ring-offset-1 ring-offset-card', '')
+        // The last row draws its line while its details are open under it.
+        expect(same.replace(/ (border-b-0|bottom-0|bottom-\[1px\])/g, '')).toBe(closed.replace(/ (border-b-0|bottom-0|bottom-\[1px\])/g, ''))
+      }
+    } finally {
+      vi.doUnmock('react')
+      vi.resetModules()
+    }
+  })
+
   it("says who was on the bay, when and how far the work got, and offers the truck while it is still about", () => {
     const { world, history, barsFor, VisitDetails } = ctx
     const dock = world.docks.find((d) => history.visitsOf(d.id).some((v) => v.end !== null))!

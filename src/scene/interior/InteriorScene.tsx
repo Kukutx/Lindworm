@@ -8,7 +8,7 @@ import { world } from '../../sim/world'
 import { framePlaced, useStore, useTick } from '../../store/useStore'
 import type { Dock, Forklift as ForkliftData, PalletLook, ProductKey, SiteId, Truck } from '../../types'
 import { INDOOR, cam } from '../camera'
-import { pickedSize, placePicked, showsThrough } from './picked'
+import { atDoor, pickedSize, placePicked, showsThrough } from './picked'
 import { indoorSpots, spotKey, type Spot } from './spots'
 import { pointCursor } from '../interaction'
 import { Kit } from '../kit'
@@ -33,6 +33,8 @@ interface Label {
   z: number
   title: string
   sub: string
+  /** The title is a name, perhaps long (a product's), not a short code: it gives way in the pill, the rest stays whole. */
+  named?: boolean
   /** What it names, when that can be picked: its pill gives way to the pick's own. */
   key?: string
 }
@@ -188,7 +190,7 @@ function Stock({ plan, setLabel }: { plan: InteriorPlan; setLabel: SetLabel }) {
     if (!slot || !item) return null
     const row = plan.rows[slot.row]
     const height = RACK.first + plan.spec.levels * RACK.level
-    return { x: row.x, y: height + 0.5, z: slot.z, title: productName(item.product as ProductKey), sub: `${t('{n} units', { n: fmtInt(item.units) })} · ${t(item.status)}` }
+    return { x: row.x, y: height + 0.5, z: slot.z, title: productName(item.product as ProductKey), sub: `${t('{n} units', { n: fmtInt(item.units) })} · ${t(item.status)}`, named: true }
   }
 
   return (
@@ -260,7 +262,7 @@ function DoorUnit({ door, dock, setLabel }: { door: Door; dock: Dock; setLabel: 
 
     const g = truck.current
     if (!g) return
-    g.visible = working || reversing
+    g.visible = !!tr && atDoor(tr)
     const key = g.visible ? spotKey({ kind: 'truck', id: tr!.id }) : null
     if (truckKey.current && truckKey.current !== key) indoorSpots.delete(truckKey.current)
     truckKey.current = key
@@ -523,7 +525,7 @@ function HoverPill({ label }: { label: Label }) {
   return (
     <group position={[label.x, label.y, label.z]}>
       <SceneHtml zIndexRange={[40, 0]} style={{ pointerEvents: 'none' }}>
-        <div className="world-pill">
+        <div className={label.named ? 'world-pill world-pill--name' : 'world-pill'}>
           <b>{label.title}</b>
           <span>{label.sub}</span>
         </div>

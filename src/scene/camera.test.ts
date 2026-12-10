@@ -317,6 +317,80 @@ describe('turning the view', () => {
     rotateBy(-Math.PI / 4)
     expect(cam.gx).toBeCloseTo(x + holdAt(deskHold(), 20, 0.4 + Math.PI / 4)[0])
   })
+
+  it('turns at once, as a drag or a twist does, about the same point, the live view and the goal both', async () => {
+    const { turnBy } = await import('./camera')
+    vi.stubGlobal('window', { innerWidth: 760, innerHeight: 900 })
+    // Mid-glide: the live view still on its way to the goal.
+    Object.assign(cam, { x: 4, z: -3, az: 0.35, gx: 10, gz: 5, gzoom: 20, gaz: 0.4, hold: deskHold() })
+    // The point each holds in the middle of the room, as the rig eases it.
+    const held = (x: number, z: number, az: number) => {
+      const [dx, dz] = holdAt(cam.hold, cam.gzoom, az)
+      return [x - dx, z - dz]
+    }
+    const live = held(cam.x, cam.z, cam.az)
+    const goal = held(cam.gx, cam.gz, cam.gaz)
+    turnBy(0.2)
+    expect(cam.az).toBeCloseTo(0.55)
+    expect(cam.gaz).toBeCloseTo(0.55)
+    for (const [a, b] of [
+      [held(cam.x, cam.z, cam.az), live],
+      [held(cam.gx, cam.gz, cam.gaz), goal],
+    ]) {
+      expect(a[0]).toBeCloseTo(b[0])
+      expect(a[1]).toBeCloseTo(b[1])
+    }
+  })
+
+  it('is what a right-drag and a two-finger twist turn the view with: the same point stays in the middle', async () => {
+    const { steer } = await import('./interaction')
+    vi.stubGlobal('window', Object.assign(new EventTarget(), { innerWidth: 760, innerHeight: 900 }))
+    const canvas = new EventTarget() as HTMLElement
+    const pointer = (type: string, at: { x: number; y: number; id?: number; button?: number; finger?: boolean }) =>
+      Object.assign(new Event(type), { pointerType: at.finger ? 'touch' : 'mouse', pointerId: at.id ?? 1, button: at.button ?? 0, shiftKey: false, clientX: at.x, clientY: at.y })
+    const held = () => {
+      const [dx, dz] = holdAt(cam.hold, cam.gzoom, cam.gaz)
+      return [cam.gx - dx, cam.gz - dz]
+    }
+    const gestures = {
+      // 50 px to the right with the right button held.
+      'right-drag': () => {
+        canvas.dispatchEvent(pointer('pointerdown', { x: 300, y: 400, button: 2 }))
+        window.dispatchEvent(pointer('pointermove', { x: 350, y: 400, button: 2 }))
+        window.dispatchEvent(pointer('pointerup', { x: 350, y: 400, button: 2 }))
+      },
+      // Two fingers 100 px apart, the second going 0.3 rad round the first.
+      twist: () => {
+        canvas.dispatchEvent(pointer('pointerdown', { x: 300, y: 400, id: 1, finger: true }))
+        canvas.dispatchEvent(pointer('pointerdown', { x: 400, y: 400, id: 2, finger: true }))
+        window.dispatchEvent(pointer('pointermove', { x: 300 + 100 * Math.cos(0.3), y: 400 + 100 * Math.sin(0.3), id: 2, finger: true }))
+        window.dispatchEvent(pointer('pointerup', { x: 300, y: 400, id: 2, finger: true }))
+        window.dispatchEvent(pointer('pointerup', { x: 300, y: 400, id: 1, finger: true }))
+      },
+    }
+    const stop = steer(canvas)
+    try {
+      for (const [name, gesture] of Object.entries(gestures)) {
+        Object.assign(cam, { x: 10, z: 5, az: 0.4, gx: 10, gz: 5, gzoom: 20, gaz: 0.4, hold: deskHold(), follow: null, dragging: false })
+        const [x, z] = held()
+        gesture()
+        expect(cam.gaz, name).toBeCloseTo(0.1)
+        expect(cam.az, name).toBeCloseTo(0.1)
+        expect(held()[0], name).toBeCloseTo(x)
+        expect(held()[1], name).toBeCloseTo(z)
+        expect(cam.dragging, name).toBe(false)
+      }
+    } finally {
+      stop()
+    }
+  })
+
+  it('is what the tour turns the view with', async () => {
+    // A text check: the turn is one line in a loop that a React effect and the frame clock run.
+    const tour = (await import('../hooks/useTour.ts?raw')).default
+    expect(tour).toContain('rotateBy(DRIFT * dt)')
+    expect(tour).not.toMatch(/cam\.gaz \+=/)
+  })
 })
 
 describe('the view on stepping into a hall', () => {
@@ -453,6 +527,44 @@ describe('the network view beside the panels', () => {
     expect(overviewFrame(sites, false, CARDS.own)).toMatchObject({ x: OVERVIEW.x, z: OVERVIEW.z, zoom: (900 * 0.74) / 250 })
   })
 
+  it("on a touch screen's desktop, keeps every site card clear of its larger controls and operations panel", async () => {
+    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const { overviewFrame } = await import('./camera')
+    const { DESK_SIZES, phoneQuery } = await import('../app/layout')
+    const sites = SITE_ORDER.map((id) => SITES[id])
+    // A finger the main pointer; the window wide and tall enough for the desktop layout.
+    vi.stubGlobal('matchMedia', (text: string) => ({ matches: text === '(pointer: coarse)' ? true : text === phoneQuery() ? false : false, addEventListener() {}, removeEventListener() {} }))
+    // Where the cards come to stand beside the column or over the panel's head.
+    for (const [w, h] of [
+      [1100, 700],
+      [1180, 800],
+      [1280, 800],
+      [1440, 760],
+    ]) {
+      vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
+      const f = overviewFrame(sites, false, CARDS.own)
+      const ui = uiScale(w, true, h)
+      const cards = sites.map((s, i) => {
+        const [sx, sy] = throughLens(f, [s.origin[0] + s.labelAt[0], s.origin[1] + s.labelAt[2], s.labelAt[1]], w, h)
+        const [cw, ch] = [CARDS.own[i].w * ui, CARDS.own[i].h * ui]
+        return { id: s.id, left: sx - cw / 2, right: sx + cw / 2, top: sy - 8 * ui - ch, bottom: sy - 8 * ui }
+      })
+      const lifts = declutter(cards)
+      const L = w / ui
+      const opsFoot = L < 1360 ? 157 : 26
+      // The operations panel at its tallest on a touch screen, and the 50 px camera column, 423 px from the right.
+      const ops = { left: (L - 456) * ui, right: w, top: h - (opsFoot + DESK_SIZES.touch.ops) * ui, bottom: h }
+      const column = { left: (L - 423) * ui, right: w, top: 0, bottom: h }
+      for (const [i, c] of cards.entries()) {
+        const card = { left: c.left, right: c.right, top: c.top - lifts[i], bottom: c.bottom + 8 * ui }
+        for (const [name, p] of [['operations panel', ops], ['camera column', column]] as const) {
+          const over = Math.min(card.right, p.right) - Math.max(card.left, p.left) > 0.05 && Math.min(card.bottom, p.bottom) - Math.max(card.top, p.top) > 0.05
+          expect(over, `${c.id} at ${w}x${h}: under the ${name}`).toBe(false)
+        }
+      }
+    }
+  })
+
   it('finds the least move that clears the panels, and the least left over them where none does', async () => {
     const { leastMove } = await import('./camera')
     const room = { left: 0, right: 1000, top: 0, bottom: 800 }
@@ -477,34 +589,118 @@ describe('the network view beside the panels', () => {
     long: [258.4, 236.3, 312.2, 247.2, 224.2].map((w) => ({ w, h: 30 })),
   }
 
-  it('on a phone, open or collapsed, frames every name pill whole, as wide as it is drawn, above the sheet and left of the camera controls', async () => {
+  /**
+   * The name pills as a phone draws them for a view: each 7 px over its anchor through the lens, centred, lifted
+   * clear of those below it as Overlays does, and how far each runs under what stands at the top (the KPI strip,
+   * its foot at 118 px, or the top bar where it makes way), under the sheet, off the screen's sides and under the
+   * camera controls, in px.
+   */
+  const pillsAt = async (f: { x: number; z: number; zoom: number; az: number }, w: number, h: number, open: boolean, plates = PILLS.own) => {
+    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const { PHONE_SHEET, phoneControls, phoneTopFoot } = await import('../app/layout')
+    const boxes = SITE_ORDER.map((id, i) => {
+      const s = SITES[id]
+      const [sx, sy] = throughLens(f, [s.origin[0] + s.labelAt[0], s.origin[1] + s.labelAt[2], s.labelAt[1]], w, h)
+      return { left: sx - plates[i].w / 2, right: sx + plates[i].w / 2, top: sy - 7 - plates[i].h, bottom: sy - 7 }
+    })
+    const lifts = declutter(boxes)
+    const top = phoneTopFoot(open ? h : Infinity)
+    const sheet = open ? h * (1 - PHONE_SHEET) : h - PHONE_PEEK
+    const controls = phoneControls(w, h, open)
+    return boxes.map((b, i) => {
+      const pill = { ...b, top: b.top - lifts[i], bottom: b.bottom - lifts[i] }
+      const under = (p: { left: number; right: number; top: number; bottom: number } | null) =>
+        !p ? 0 : Math.min(Math.max(0, Math.min(pill.right, p.right) - Math.max(pill.left, p.left)), Math.max(0, Math.min(pill.bottom, p.bottom) - Math.max(pill.top, p.top)))
+      return { id: SITE_ORDER[i], pill, top: top - pill.top, sheet: pill.bottom - sheet, sides: Math.max(-pill.left, pill.right - w), controls: under(controls) }
+    })
+  }
+
+  it('on a phone, open or collapsed, keeps every name pill as drawn, lifted clear of the others, under the KPI strip, above the sheet and off the camera controls', async () => {
     const { SITES, SITE_ORDER } = await import('../data/sites')
     const { overviewFrame } = await import('./camera')
-    const { phoneTop } = await import('../app/layout')
-    for (const [w, h] of [
-      [360, 740],
-      [390, 844],
-      [312, 675],
-    ]) {
+    // [width, height, open, px a pill may run under a panel]: five 30 px pills stacked (they all overlap across
+    // on a narrow screen) need 174 px; above the open sheet at 360 x 640 there are 164, and the 10 px left over
+    // are shared between the top and the foot, the names still whole.
+    for (const [w, h, open, most] of [
+      [312, 675, false, 0],
+      [312, 675, true, 0],
+      [360, 640, false, 0],
+      [360, 640, true, 5.5],
+      [360, 740, true, 0],
+      [390, 844, false, 0],
+      [390, 844, true, 0],
+    ] as const) {
       vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
-      for (const open of [false, true]) {
-        const f = overviewFrame(
-          SITE_ORDER.map((id) => SITES[id]),
-          open,
-          PILLS.own,
-        )
-        for (const [i, id] of SITE_ORDER.entries()) {
-          const s = SITES[id]
-          const [sx, sy] = onScreen(f, [s.origin[0] + s.labelAt[0], s.origin[1] + s.labelAt[2], s.labelAt[1]], w, h)
-          const where = `${id} at ${w}x${h}${open ? ', sheet open' : ''}`
-          const half = PILLS.own[i].w / 2
-          expect(sx - half, where).toBeGreaterThanOrEqual(-1e-6)
-          expect(sx + half, where).toBeLessThanOrEqual((open ? w - PHONE_CONTROLS_WIDE : w) + 1e-6)
-          // The pill 37 px tall over its anchor with its tail, under the top panels; above the sheet.
-          expect(sy, where).toBeGreaterThanOrEqual(phoneTop(open ? h : Infinity) + 37)
-          expect(sy, where).toBeLessThanOrEqual(open ? h * 0.44 : h - PHONE_PEEK)
+      const f = overviewFrame(
+        SITE_ORDER.map((id) => SITES[id]),
+        open,
+        PILLS.own,
+      )
+      for (const p of await pillsAt(f, w, h, open)) {
+        const where = `${p.id} at ${w}x${h}${open ? ', sheet open' : ''}`
+        expect(p.top, `${where}: under the KPI strip`).toBeLessThanOrEqual(most + 1e-6)
+        expect(p.sheet, `${where}: under the sheet`).toBeLessThanOrEqual(most + 1e-6)
+        expect(p.sides, `${where}: off the screen`).toBeLessThanOrEqual(1e-6)
+        expect(p.controls, `${where}: under the camera controls`).toBeLessThanOrEqual(most + 1e-6)
+      }
+    }
+  })
+
+  it('on a phone without the KPI strip, or without the top bar too, frames the network in the room they leave', async () => {
+    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const { overviewFrame } = await import('./camera')
+    const { config, resolveConfig } = await import('../app/config')
+    const was = { ...config.features }
+    try {
+      // What stands at the top: the top bar (its foot at 56 px), or nothing.
+      for (const [search, foot] of [
+        ['?features=-kpi', 56],
+        ['?ui=compact', 0],
+      ] as const) {
+        Object.assign(config.features, resolveConfig({}, {}, search).features)
+        for (const [w, h] of [
+          [312, 675],
+          [360, 640],
+        ]) {
+          vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
+          const pills = await pillsAt(overviewFrame(SITE_ORDER.map((id) => SITES[id]), true, PILLS.own), w, h, true)
+          const where = `${search} at ${w}x${h}`
+          for (const p of pills) {
+            expect(p.pill.top, `${p.id} ${where}: under the top`).toBeGreaterThanOrEqual(foot + 4 - 0.05)
+            expect(p.sheet, `${p.id} ${where}: under the sheet`).toBeLessThanOrEqual(0.05)
+            expect(p.controls, `${p.id} ${where}: under the camera controls`).toBeLessThanOrEqual(0.05)
+          }
+          // Up into the room the strip, its foot at 118 px, would have taken.
+          expect(Math.min(...pills.map((p) => p.pill.top)), where).toBeLessThan(118)
         }
       }
+    } finally {
+      Object.assign(config.features, was)
+    }
+  })
+
+  it('on a phone, keeps pills capped at three fifths of the screen whole, and lets longer ones run off rather than shrink the network away', async () => {
+    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const { overviewFrame, ZOOM_MIN } = await import('./camera')
+    const sites = SITE_ORDER.map((id) => SITES[id])
+    for (const [w, h] of [
+      [312, 675],
+      [390, 844],
+    ]) {
+      vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
+      // Long names, their pills capped by the page at three fifths of its width, the name cut short.
+      const capped = PILLS.long.map((p) => ({ ...p, w: Math.min(p.w, 0.6 * w) }))
+      for (const open of [false, true]) {
+        const f = overviewFrame(sites, open, capped)
+        for (const p of await pillsAt(f, w, h, open, capped)) {
+          const where = `${p.id} at ${w}x${h}${open ? ', sheet open' : ''}`
+          expect(Math.max(p.top, p.sheet, p.sides, p.controls), where).toBeLessThanOrEqual(1e-6)
+        }
+      }
+      // As long as drawn, wider than fits: the network no smaller than two thirds of its own names' view.
+      const own = overviewFrame(sites, false, PILLS.own)
+      const long = overviewFrame(sites, false, PILLS.long)
+      expect(long.zoom).toBeGreaterThanOrEqual(Math.max(ZOOM_MIN, (2 / 3) * own.zoom * 0.9))
     }
   })
 

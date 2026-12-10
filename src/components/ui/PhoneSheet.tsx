@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
 import { has } from '../../app/config'
-import { PHONE_PEEK, PHONE_SHEET } from '../../app/layout'
+import { PHONE_PEEK, phoneSheetCss } from '../../app/layout'
 import { t } from '../../i18n'
+import { fmtInt } from '../../sim/view'
 import { useStore, type OpsTab } from '../../store/useStore'
 import { cx } from './cx'
 import { useCardFocus } from '../../hooks/useCardFocus'
@@ -9,6 +10,7 @@ import { markRunsOn } from '../../hooks/markRunsOn'
 import { useDetail } from '../../hooks/useDetail'
 import { useOps } from '../../hooks/useOps'
 import { OpsList } from './OpsPanel'
+import { tabCount } from './opsTabs'
 import { useReturnFocus } from './returnFocus'
 import { tabKeys } from './roving'
 import { followSelection, pulledClosed, swipeEnd, swipeMove, swipeStart, tapTab, type Swipe } from './sheet'
@@ -69,7 +71,7 @@ export function PhoneSheet() {
     setFade((f) => (f.left === left && f.right === right ? f : { left, right }))
   }, [])
   // Measured again when the tabs' words or counts change, not on every tick.
-  const words = [overview, ...(has('operations') ? ops.tabs.map((x) => `${x.label}${x.count}`) : [])].join('|')
+  const words = [overview, ...(has('operations') ? ops.tabs.map((x) => `${x.label}${tabCount(ops, x.key)}`) : [])].join('|')
   useLayoutEffect(measure, [measure, words, detail.selected])
   useEffect(() => {
     window.addEventListener('resize', measure)
@@ -106,9 +108,9 @@ export function PhoneSheet() {
 
   if (!showDetail && !showOps && !has('tracker')) return null
 
-  const tabs: { key: Section; label: string; count: string }[] = [
-    ...(showDetail ? [{ key: 'site' as const, label: overview ? t('Network') : t('Site'), count: '' }] : []),
-    ...(showOps ? ops.tabs : []),
+  const tabs: { key: Section; label: string; count: number | null }[] = [
+    ...(showDetail ? [{ key: 'site' as const, label: overview ? t('Network') : t('Site'), count: null }] : []),
+    ...(showOps ? ops.tabs.map((x) => ({ key: x.key, label: x.label, count: tabCount(ops, x.key) })) : []),
   ]
   const strip = selected === null && tabs.length > 1
   const choose = (key: Section) => {
@@ -183,7 +185,7 @@ export function PhoneSheet() {
       // As wide as the screen until 640 px leaves at least 48 px of map either side (a tablet, a wide phone on its
       // side); then 640 px, centred, as bottom sheets are on a wider screen. Narrower, the slivers would only look cut.
       className="sheet pointer-events-auto absolute inset-x-0 bottom-0 z-20 mx-auto flex flex-col rounded-t-[20px] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] @min-[736px]:max-w-[640px]"
-      style={{ height: `${PHONE_SHEET * 100}%`, transform: rest(open) }}
+      style={{ height: phoneSheetCss(), transform: rest(open) }}
       onPointerDown={startSwipe}
       onClickCapture={swallow}
       onClick={tapClosed}
@@ -231,7 +233,7 @@ export function PhoneSheet() {
                 >
                   {item.label}
                   {/* The narrowest screens keep the names whole and leave the counts to the lists. */}
-                  {item.count && <span className={cx('tnum text-[11px] font-semibold @max-[360px]:hidden', on ? 'text-brand-ink' : 'text-mute')}>{item.count}</span>}
+                  {item.count !== null && <span className={cx('tnum text-[11px] font-semibold @max-[360px]:hidden', on ? 'text-brand-ink' : 'text-mute')}>{fmtInt(item.count)}</span>}
                   {on && <span className="absolute inset-x-[8px] bottom-0 h-[2.5px] rounded-full bg-brand" />}
                 </button>
               )
@@ -259,7 +261,8 @@ export function PhoneSheet() {
         }}
         className={cx(
           // No bottom padding here, but a spacer at the end: a card's action row pinned at the foot then meets the edge.
-          'thin-scroll relative min-h-0 flex-1 overscroll-contain px-[14px] [--foot-gap:12px]',
+          // A little less room under a card's action row on a phone on its side, where every row counts (details.tsx).
+          'thin-scroll relative min-h-0 flex-1 overscroll-contain px-[14px] [--foot-gap:12px] [@media(max-height:499.98px)]:[--foot-gap:8px]',
           strip ? 'pt-[6px]' : 'pt-[4px]',
           open ? 'overflow-y-auto' : 'touch-none overflow-hidden',
           // Collapsed under the tabs there is nothing to read, so nothing half shows.

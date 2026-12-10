@@ -334,6 +334,11 @@ or something ready again, `amber` for what asks someone to act (a hold, low stoc
 | `dock.closed`, `dock.reopened` | `dock`, `site` |
 | `forklift.rest`, `forklift.recall` | `forklift`, `site` |
 
+Parameters that name something (`truck`, `dock`, `site`, `forklift`, `carrier`, `product`, `flow`) are strings,
+as ids are everywhere in the contract; counts (`done`, `total`, `units`) are numbers, which the view writes in
+the reader's language (`1,200` in English, `1.200` in German). An id sent as a number is written as one: a
+truck `2104` would read `2,104`.
+
 The wording for each code is in `eventText` in `src/sim/wording.ts`. Alerts are not sent by the backend at
 all: the client derives them from state (see [ARCHITECTURE.md](ARCHITECTURE.md#derived-state)).
 
@@ -567,7 +572,7 @@ Every field is optional:
 | `embedOrigins` | string array | Origins allowed to drive the view from a frame, added to those in `VITE_EMBED_ORIGINS` |
 | `quality` | `auto`, `high`, `medium`, `low` | Rendering tier. `auto`, the default, adapts to the device; a tier name pins it. `?quality=` overrides it for one page load. See [PERFORMANCE.md](PERFORMANCE.md) |
 | `catalog` | `{ carriers: { id: {...} }, products: { key: {...} } }` | Carriers and products of the deployment's own, beside the built-in ones |
-| `languages` | `{ code: { label?, locale?, messages? } }` | Languages beyond English and Chinese |
+| `languages` | `{ code: { label?, locale?, messages? } }` | Languages beyond English and Chinese. `locale` also decides how numbers and times are written (`7.200 kg` for `de-DE`) |
 | `messages` | `{ code: { "English string": "replacement" } }` | Rewording for a language that exists |
 | `alerts` | `{ name: number }` | Thresholds of the built-in alert rules |
 | `extensions` | array of URLs | ES modules loaded at start-up, each default-exporting an extension function. See [EXTENDING.md](EXTENDING.md#loading-a-script) |

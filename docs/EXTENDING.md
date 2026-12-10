@@ -141,7 +141,7 @@ English and Chinese are built in. A language is added whole:
 | Field | Meaning |
 | --- | --- |
 | `label` | What the language switch shows. Defaults to the code in upper case |
-| `locale` | BCP 47 tag set on the document, for screen readers and font selection. Defaults to the code |
+| `locale` | BCP 47 tag: set on the document, for screen readers and font selection, and the locale numbers, percentages and times are written in (`7.200 kg` for `de-DE`). Defaults to the code; a tag the browser has no data for gives English figures |
 | `messages` | English source string to translation |
 
 How it behaves:

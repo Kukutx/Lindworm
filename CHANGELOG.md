@@ -7,6 +7,48 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-10
+
+### Changed
+
+- Every number, weight, distance, percentage and time is written as the reader's language writes it: "7,200 kg"
+  and "96.4%" in English, "7.200 kg" and "96,4 %" for a language whose `locale` is `de-DE`. A language added
+  without a locale, or with one the browser has no data for, gets English figures.
+- The site card's stock reads "1,411 / 1,800 pallets" (on a narrow phone the unit goes to the next line whole) and
+  the operations lists' progress "2/6 pallets" (on a phone, whose cell has no room for the word, "2/6"); the
+  operations tabs' numbers count the rows of their lists; an empty Trucks list says "No trucks right now", and a
+  charger whose forklift is full says "Charged" instead of "Docked".
+- On the timeline a truck reversing onto its bay is drawn on the bay, as the counts call it docked, until its
+  load is done; an opened visit's details come right after its bar for the Tab key.
+- Pills over the scene are at most three fifths of the screen wide: a long site name ends in an ellipsis and its
+  code stays whole; in a hall's stock pill the product name gives way and its units and stock state stay whole.
+- On a window under 500 px tall a card's head, status line and action row are a little tighter, so its meter
+  shows whole above the actions.
+- Touch screens too short for the larger touch panels get the phone layout (below about 660 px tall when
+  narrower than 1360 px, below about 530 px when wider).
+
+### Fixed
+
+- On a phone the network view keeps every site's name clear of the KPI strip, the open sheet and the camera
+  controls (312 × 675 with the sheet open; at 360 × 640 with the sheet open, where five names need more room than
+  there is, each stays whole and at most a few pixels under them), and is framed again after a language switch, when fonts
+  arrive late and when the KPI strip changes height, unless the reader has moved it since.
+- On a phone without the KPI strip or the top bar (`features=-kpi`, `ui=compact`) the network uses the room at
+  the top, and the open sheet and the camera controls on it stand where the view is fitted for: site names no
+  longer end up under the sheet.
+- Turning the view with a right-drag, a two-finger twist or the tour's slow turn keeps what is picked where it
+  is, as Q and E do, and framing the network again for a new window size keeps the heading.
+- Without the right-hand card (`ui=none`, `features=-detail`) a site's home view is centred.
+- A truck of the open hall's site on the road or at the gate, picked from inside, steps out and is flown to.
+- On the timeline the keyboard focus stays on a visit's bar as its details open and close (Enter, Esc, the Close
+  button, a click); it went to the page.
+- A time or count missing from a backend's message (a visit without its pallets, a clock or an event time that is
+  not a number) shows "—" instead of blanking the whole interface.
+- On a 2-in-1 switched between touch and mouse, the interface's scale follows at once; it waited for the window
+  to be resized.
+- On a phone the Docks list says "No truck" for a free bay, ending in an ellipsis where it does not fit (it was
+  cut to "No truck ass" at 312 px), and a one-site Trucks list names the bay without the site.
+
 ## [0.1.5] - 2026-12-10
 
 ### Added

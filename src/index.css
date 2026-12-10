@@ -388,12 +388,35 @@ body {
   line-height: 14px;
   box-shadow: var(--pill-shadow);
   animation: pill-in 0.16s ease-out both;
+  /* At most 3/5 of the screen, so a long name (a customer's site) leaves a pill on a phone's screen: the name is
+     cut with an ellipsis, the code before it stays whole. The site plates are measured with this too (plates.ts). */
+  max-width: 60vw;
 }
 .world-pill b {
+  /* A code, whole beside the name; cut only if it alone is wider than the pill. */
+  flex-shrink: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--color-ink);
   font-weight: 700;
   font-size: 11px;
   letter-spacing: 0.01em;
+}
+.world-pill > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* A pill that leads with a name (a product's in a hall) rather than a code: the name gives way, what follows it
+   (its units and state) stays whole, cut only if it alone is wider than the pill. */
+.world-pill--name b {
+  flex-shrink: 1;
+  min-width: 0;
+}
+.world-pill--name > span {
+  flex-shrink: 0;
+  max-width: 100%;
 }
 .world-pill::after {
   content: '';

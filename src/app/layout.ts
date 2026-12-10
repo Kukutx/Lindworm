@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react'
 import { has, type Feature } from './config'
 
 /**
@@ -27,35 +28,61 @@ export const TRACKER_UNDER_BELOW = 31 + 860 + 12 + 410
 export const TOP_BAR = 58
 
 /**
+ * The desktop's panels that grow on a touch screen (the `touch:` styles, index.css), in the layout's own px,
+ * with a mouse and with a finger: the camera controls folded to zoom in, zoom out and the More tools button
+ * (a 31 or 44 px button each, a rule and padding: CameraControls, toolbar.ts), the operations panel at its
+ * tallest (a list that scrolls, under 24 or 40 px tabs, and the timeline's key: OpsPanel), and the hall's
+ * banner (InsideBanner).
+ */
+export const DESK_SIZES = {
+  mouse: { column: 109, ops: 202, banner: 38 },
+  touch: { column: 148, ops: 266, banner: 52 },
+} as const
+
+/** The desktop's panel sizes for a pointer: a finger's where `touch`. */
+export const deskSizes = (touch = touchScreen()) => DESK_SIZES[touch ? 'touch' : 'mouse']
+
+/**
  * The least height the desktop's panels need at a width, in the layout's own px
  * (a window's, divided by its scale), counting only the panels the deployment
- * draws. On the right the camera controls, 79 px down and folding to 109 px,
- * stand 12 px above what is under them: the operations panel, up to 202 px tall
- * (a timeline that scrolls, with its key), and the tracker (26 px up, 121 px
- * tall) where it reaches under them. On the left what stands at the foot, the
- * hall's banner (157 px up, 38 px tall) or the tracker, stays 8 px below the KPI
- * cards (their foot 300 px down in a column, 146 px in a row) or the top bar
- * (64 px). Without the top bar everything at the top sits `TOP_BAR` higher.
+ * draws, at their sizes for the pointer (`touch`: a finger's, `DESK_SIZES`). On
+ * the right the camera controls, 79 px down and folding to their least, stand
+ * 12 px above what is under them: the operations panel at its tallest, and the
+ * tracker (26 px up, 121 px tall) where it reaches under them. On the left what
+ * stands at the foot, the hall's banner (157 px up) or the tracker, stays 8 px
+ * below the KPI cards (their foot 300 px down in a column, 146 px in a row) or
+ * the top bar (64 px). Without the top bar everything at the top sits `TOP_BAR`
+ * higher.
  */
-export function desktopRoom(width: number, on: (feature: Feature) => boolean = has) {
+export function desktopRoom(width: number, on: (feature: Feature) => boolean = has, touch = false) {
+  const size = DESK_SIZES[touch ? 'touch' : 'mouse']
   const tracker = on('tracker') ? 26 + 121 : 0
-  const right = Math.max(on('operations') ? (width < OPS_ON_TRACKER_BELOW ? 157 : 26) + 202 : 0, width < TRACKER_UNDER_BELOW ? tracker : 0)
-  const left = Math.max(on('interior') ? 157 + 38 : 0, tracker)
+  const right = Math.max(on('operations') ? (width < OPS_ON_TRACKER_BELOW ? 157 : 26) + size.ops : 0, width < TRACKER_UNDER_BELOW ? tracker : 0)
+  const left = Math.max(on('interior') ? 157 + size.banner : 0, tracker)
   const above = on('kpi') ? (width < KPI_COLUMN_BELOW ? 300 : 146) : 64
-  const need = Math.max(79 + 109 + (right ? 12 + right : 16), left ? above + 8 + left : 0)
+  const need = Math.max(79 + size.column + (right ? 12 + right : 16), left ? above + 8 + left : 0)
   return need - (on('topbar') ? 0 : TOP_BAR)
 }
 
-/** The phone layout's choice as a media query, for following rotation and resizing. */
+/**
+ * The phone layout's choice as a media query, for following rotation, resizing and a change of pointer (a
+ * 2-in-1 turned into a tablet): a touch screen needs more height for the desktop's larger controls.
+ */
 export function phoneQuery(on: (feature: Feature) => boolean = has) {
   const short = (room: number) => `(max-height: ${room - 0.02}px)`
   const parts = [`(max-width: ${PHONE_BELOW - 0.02}px)`, `(pointer: coarse) and (max-width: ${TOUCH_BELOW - 0.02}px)`]
-  // The room needed changes only at these widths, and only ever falls as the window widens.
-  for (const edge of [KPI_COLUMN_BELOW, TRACKER_UNDER_BELOW, OPS_ON_TRACKER_BELOW]) {
-    const room = desktopRoom(edge - 1, on)
-    if (room > desktopRoom(edge, on)) parts.push(`(max-width: ${edge - 0.02}px) and ${short(room)}`)
+  // The room needed changes only at these widths, and only ever falls as the window widens. A finger needs
+  // at least what a mouse does, so its parts only add to the mouse's.
+  for (const touch of [false, true]) {
+    const pointer = touch ? '(pointer: coarse) and ' : ''
+    const room = (width: number) => desktopRoom(width, on, touch)
+    const more = (width: number) => !touch || room(width) > desktopRoom(width, on)
+    for (const edge of [KPI_COLUMN_BELOW, TRACKER_UNDER_BELOW, OPS_ON_TRACKER_BELOW]) {
+      if (room(edge - 1) > room(edge) && more(edge - 1)) parts.push(`${pointer}(max-width: ${edge - 0.02}px) and ${short(room(edge - 1))}`)
+    }
+    if (more(Infinity)) parts.push(pointer + short(room(Infinity)))
   }
-  return [...parts, short(desktopRoom(Infinity, on))].join(', ')
+  return parts.join(', ')
 }
 
 let lists: { from: typeof matchMedia; byText: Map<string, MediaQueryList> } | null = null
@@ -72,9 +99,23 @@ export function mediaQuery(text: string): MediaQueryList | null {
 /** Whether the main pointer is a finger. */
 export const touchScreen = () => mediaQuery('(pointer: coarse)')?.matches ?? false
 
+/** Calls `changed` when the main pointer changes between a finger and a mouse (a 2-in-1 turned into a tablet); returns the way to stop. */
+export const followPointer = (changed: () => void) => {
+  const list = mediaQuery('(pointer: coarse)')
+  list?.addEventListener('change', changed)
+  return () => list?.removeEventListener('change', changed)
+}
+
+/**
+ * `touchScreen()` as React state: a component sized for the pointer (the desktop's camera controls, whose
+ * buttons are a finger's 44 px on a touch screen) draws again when it changes, as on a 2-in-1 turned into a
+ * tablet, where its styles change with it.
+ */
+export const useTouchScreen = () => useSyncExternalStore(followPointer, touchScreen, touchScreen)
+
 /** Whether a window this wide, and this tall, gets the phone layout. */
 export const isPhoneLayout = (width: number, touch = touchScreen(), height = Infinity, on: (feature: Feature) => boolean = has) =>
-  width < PHONE_BELOW || (touch && width < TOUCH_BELOW) || height < desktopRoom(width, on)
+  width < PHONE_BELOW || (touch && width < TOUCH_BELOW) || height < desktopRoom(width, on, touch)
 
 /**
  * Whether the page is in the phone layout now. Read from the media query its
@@ -134,7 +175,7 @@ export function resizeFollower(start: readonly [number, number]) {
  * its panels lose the height they need (a wide, short window), and the phone layout not at all.
  */
 export const uiScale = (width: number, touch = touchScreen(), height = Infinity, on: (feature: Feature) => boolean = has) =>
-  isPhoneLayout(width, touch, height, on) ? 1 : Math.max(1, Math.min(1.5, width / 1440, height / desktopRoom(width, on)))
+  isPhoneLayout(width, touch, height, on) ? 1 : Math.max(1, Math.min(1.5, width / 1440, height / desktopRoom(width, on, touch)))
 
 /** On a phone: the top bar and the KPI strip (its foot at 118 px with its labels on one line), with a gap, in px. */
 export const PHONE_TOP = 128
@@ -144,10 +185,19 @@ const BAR_FOOT = 56
 export const PHONE_TOP_SHORT = BAR_FOOT + 8
 /** On a phone: the sheet's height when open, as a share of the screen. */
 export const PHONE_SHEET = 0.56
+/** How much taller than the window the panels' layer is, and how far up it starts: the top bar's room, where it is not drawn (App.tsx). */
+const lifted = (on: (feature: Feature) => boolean = has) => (on('topbar') ? 0 : TOP_BAR)
+/**
+ * On a phone: the open sheet's height as CSS, with `plus` px over it, for what stands on the sheet: its share of
+ * the screen, taken of the panels' layer less the room it has over the window.
+ */
+export const phoneSheetCss = (plus = 0, on: (feature: Feature) => boolean = has) => `calc(${PHONE_SHEET} * (100% - ${lifted(on)}px) + ${plus}px)`
+/** On a phone: the camera controls' card, in px: three 44 px buttons and a rule, 146 long and 48 across, 8 from the edge (CameraControls, toolbar.ts). */
+export const PHONE_CONTROLS_CARD = { long: 146, across: 48, edge: 8 }
 /** On a phone: the camera controls' height and their gap above the open sheet, in px. */
-const PHONE_CONTROLS = 146 + 10
+const PHONE_CONTROLS = PHONE_CONTROLS_CARD.long + 10
 /** On a phone: the width the camera controls take at the right edge (48 px, 8 from the edge). */
-export const PHONE_CONTROLS_WIDE = 48 + 8
+export const PHONE_CONTROLS_WIDE = PHONE_CONTROLS_CARD.across + PHONE_CONTROLS_CARD.edge
 
 /**
  * On a phone: the KPI strip's foot, in px. 118 with its labels on one line; the page measures it
@@ -179,8 +229,36 @@ export function measureStrip(foot: number) {
   return true
 }
 
-/** On a phone: where the strip between the top panels and the sheet starts, in px. */
-export const phoneTop = (height = Infinity) => (height < STRIP_BELOW ? PHONE_TOP_SHORT : stripFoot + 10)
+/** Whether the KPI strip stands at the top of a phone: drawn, and not made way for the open sheet (`height`). */
+const stripShown = (height: number, on: (feature: Feature) => boolean) => on('kpi') && !(height < STRIP_BELOW)
+
+/**
+ * On a phone: the foot of what stands at the top, in px: the KPI strip as measured, or the top bar where the strip
+ * makes way or is not drawn; with neither, the top of the screen.
+ */
+export const phoneTopFoot = (height = Infinity, on: (feature: Feature) => boolean = has) =>
+  stripShown(height, on) ? stripFoot : on('topbar') ? BAR_FOOT : 0
+
+/** On a phone: where the strip between the top panels and the sheet starts, in px: 10 under the KPI strip, else 8 down. */
+export const phoneTop = (height = Infinity, on: (feature: Feature) => boolean = has) => phoneTopFoot(height, on) + (stripShown(height, on) ? 10 : 8)
+
+/**
+ * On a phone, where the camera controls stand, in px from the top left, as PhoneControls places them: at the
+ * right edge, 10 px above the sheet, `open` or collapsed; in a column where the strip between what stands at
+ * the top (the KPI strip, or the top bar where it makes way) and them has room for one, else in a row. Null
+ * where they make way beside the open sheet, have no room even for a row, or are not drawn.
+ */
+export function phoneControls(width: number, height: number, open: boolean, on: (feature: Feature) => boolean = has) {
+  if (!on('controls') || (open && height < CONTROLS_BELOW)) return null
+  const foot = (open ? height * (1 - PHONE_SHEET) : height - PHONE_PEEK) - 10
+  // PhoneControls measures from the strip's designed foot, not the measured one, in the panels' layer, which
+  // starts the top bar's room higher where it is not drawn.
+  const room = foot - (on('kpi') && !(open && height < STRIP_BELOW) ? PHONE_TOP : PHONE_TOP_SHORT) + lifted(on)
+  const right = width - PHONE_CONTROLS_CARD.edge
+  if (room >= PHONE_CONTROLS_CARD.long) return { left: right - PHONE_CONTROLS_CARD.across, right, top: foot - PHONE_CONTROLS_CARD.long, bottom: foot }
+  if (room >= PHONE_CONTROLS_CARD.across) return { left: right - PHONE_CONTROLS_CARD.long, right, top: foot - PHONE_CONTROLS_CARD.across, bottom: foot }
+  return null
+}
 
 /**
  * How far above the middle of a phone's screen a selection should sit, in px,

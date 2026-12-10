@@ -115,7 +115,8 @@ describe('what the panels claim', () => {
     const panel = draw(OpsPanel)
     expect(panel).toContain('5 sites')
     expect(panel).not.toContain(world.sites[active].name)
-    expect(panel).toContain(`/${world.docks.length}<`)
+    // The Docks tab counts its list, every site's bays.
+    expect(panel).toMatch(new RegExp(`id="ops-tab-docks"[^>]*>Docks<span[^>]*>${world.docks.length}</span>`))
     for (const id of new Set(world.docks.map((d) => d.siteId))) expect(panel).toContain(`>${id}<`)
     expect(draw(ShipmentTracker)).not.toContain('No active shipments')
 
@@ -170,7 +171,7 @@ describe('what the panels claim', () => {
 
   it('gives a booked bay the same state in the ops panel as on its own card', async () => {
     const { OpsPanel } = await import('./OpsPanel')
-    const { dockStatus, dockSummary } = await import('../../sim/view')
+    const { dockStatus } = await import('../../sim/view')
     const { world } = ctx
     const site = ctx.useStore.getState().activeSite
     const truck = world.trucks.find((t) => t.siteId === site && t.phase === 'enroute')!
@@ -187,13 +188,6 @@ describe('what the panels claim', () => {
     // Once: its bay row says it is coming, so it is not listed again below the bays.
     expect(html.split(truck.id).length - 1).toBe(1)
 
-    // A bay with nothing booked says so in the card's words.
-    const free = world.docks.find((d) => d.siteId === site && !d.truckId)
-    if (free) {
-      const at = html.indexOf(`>${free.label}<`)
-      expect(html.slice(at, html.indexOf('</button>', at))).toContain(dockSummary(free))
-    }
-
     // Closed with a truck still booked: the bay says it is closed, and still names the truck.
     dock.closed = true
     expect(dockStatus(dock)).toEqual({ label: 'Closed', tone: 'red' })
@@ -201,6 +195,60 @@ describe('what the panels claim', () => {
     const closedRow = closed.slice(closed.indexOf(`>${dock.label}<`), closed.indexOf('</button>', closed.indexOf(`>${dock.label}<`)))
     expect(closedRow).toContain('>Closed<')
     expect(closedRow).toContain(truck.id)
+  })
+
+  it('says what each count in the operations lists counts', async () => {
+    const { OpsPanel } = await import('./OpsPanel')
+    const { world, useStore, draw } = ctx
+    const site = useStore.getState().activeSite
+    const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+    Object.assign(useStore.getInitialState(), { tab: 'trucks' })
+    const html = draw(OpsPanel)
+    // A tab's number is the rows of its list, as anywhere; bays in use and forklifts at work are on the site's card.
+    const of = (key: string) => html.match(new RegExp(`id="ops-tab-${key}"[^>]*>[^<]+<span[^>]*>(\\d+)</span>`))?.[1]
+    expect(of('docks')).toBe(String(world.docks.filter((d) => d.siteId === site).length))
+    expect(of('forklifts')).toBe(String(world.forklifts.filter((f) => f.siteId === site).length))
+    const trucks = world.trucks.filter((t) => t.siteId === site && t.phase !== 'scheduled')
+    expect(of('trucks')).toBe(String(trucks.length))
+    expect(html).not.toMatch(/id="ops-tab-timeline"[^>]*>Timeline<span/)
+    // A truck at work: how many of its pallets have moved, named so; at a one-site list, its bay without the site.
+    const working = trucks.find((t) => t.phase === 'working')!
+    const row = text(html.slice(html.indexOf(`>${working.id}<`), html.indexOf('</button>', html.indexOf(`>${working.id}<`))))
+    expect(row).toContain(`${working.done}/${working.total} pallets`)
+    expect(row).not.toContain(`${working.siteId} ·`)
+    // A phone's cell has no room for the word beside the bar: the count alone shows there, read out whole.
+    const cell = html.slice(html.indexOf(`>${working.id}<`), html.indexOf('</button>', html.indexOf(`>${working.id}<`)))
+    const count = `${working.done}/${working.total}`
+    expect(cell).toContain(`<span class="phone:hidden">${count} pallets</span>`)
+    expect(cell).toContain(`<span class="hidden phone:inline"><span aria-hidden="true">${count}</span><span class="sr-only">${count} pallets</span></span>`)
+    // None at all: said without the old "on site".
+    for (const t of trucks) t.phase = 'scheduled'
+    expect(draw(OpsPanel)).toContain('No trucks right now')
+  })
+
+  it('says a bay is free in words a 312 px phone has room for, cut with an ellipsis if even they are not', async () => {
+    const { OpsPanel } = await import('./OpsPanel')
+    const { dockSummary } = await import('../../sim/view')
+    const { world, useStore, draw } = ctx
+    const free = world.docks.find((d) => d.siteId === useStore.getState().activeSite)!
+    free.truckId = null
+    Object.assign(useStore.getInitialState(), { tab: 'docks' })
+    const html = draw(OpsPanel)
+    const at = html.indexOf(`>${free.label}<`)
+    const row = html.slice(at, html.indexOf('</button>', at))
+    // The card says "No truck assigned"; the list, beside its "Available", two words ("No truck ass" before).
+    expect(dockSummary(free)).toBe('No truck assigned')
+    expect(row).toContain('>Available<')
+    // Its own box that ends in an ellipsis: inside the row's flex box, it was clipped bare.
+    expect(row).toMatch(/<span class="truncate text-mute">No truck<\/span>/)
+  })
+
+  it("says a site's stock is pallets, as its inventory below says units", async () => {
+    const { SiteDetail } = await import('../warehouse/details')
+    const { world, useStore } = ctx
+    const id = useStore.getState().activeSite
+    const html = renderToStaticMarkup(createElement(SiteDetail, { id })).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+    expect(html).toContain(`Stock on hand ${world.sites[id].stock.toLocaleString('en')} / ${world.sites[id].capacity.toLocaleString('en')} pallets`)
   })
 
   it('shows who is signed in without a menu that opens nothing', async () => {
@@ -247,7 +295,8 @@ describe('site status', () => {
     expect(chargerStatus(charger)).toEqual({ label: 'Charging', tone: 'blue' })
     forklift.battery = 100
     expect(forkliftStatus(forklift).tone).toBe('grey')
-    expect(chargerStatus(charger)).toEqual({ label: 'Docked', tone: 'green' })
+    // Done with the forklift on it: the charger's own word, not a truck's.
+    expect(chargerStatus(charger)).toEqual({ label: 'Charged', tone: 'green' })
   })
 
   it('comes from the site’s own alerts and the link, not a constant', async () => {

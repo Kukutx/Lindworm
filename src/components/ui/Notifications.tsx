@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { usePopover } from '../../hooks/usePopover'
 import { t } from '../../i18n'
 import { computeAlerts, countUrgent, type Severity } from '../../sim/alerts'
-import { alertText, eventText, fmtClock } from '../../sim/view'
+import { alertText, eventText, fmtInt, fmtTime } from '../../sim/view'
 import { worldSource } from '../../sim/source'
 import { world } from '../../sim/world'
 import { useStore, useTick } from '../../store/useStore'
@@ -96,7 +96,7 @@ export function Notifications({ phone = false }: { phone?: boolean }) {
                   const label = (
                     <>
                       {key === 'alerts' ? t('Alerts') : t('Activity')}
-                      {key === 'alerts' && alerts.length > 0 && <span className={cx('tnum text-[10.5px]', urgent ? 'text-bad' : 'text-mute')}>{alerts.length}</span>}
+                      {key === 'alerts' && alerts.length > 0 && <span className={cx('tnum text-[10.5px]', urgent ? 'text-bad' : 'text-mute')}>{fmtInt(alerts.length)}</span>}
                     </>
                   )
                   return (
@@ -149,7 +149,7 @@ export function Notifications({ phone = false }: { phone?: boolean }) {
                             {SEVERITY[a.severity].label()}
                           </span>
                           {' · '}
-                          {t('since {time}', { time: fmtClock(a.since) })}
+                          {t('since {time}', { time: fmtTime(a.since) })}
                         </span>
                       </span>
                     </button>
@@ -173,7 +173,7 @@ export function Notifications({ phone = false }: { phone?: boolean }) {
                   >
                     <span className="mt-[5px] h-[6px] w-[6px] shrink-0 rounded-full" style={{ background: DOT[e.tone] }} />
                     <span className="min-w-0 flex-1 text-[11.5px] leading-[15px] text-ink-2 phone:text-[12.5px] phone:leading-[17px]">{eventText(e)}</span>
-                    <span className="tnum shrink-0 text-[10.5px] leading-[15px] text-mute phone:text-[11px] phone:leading-[17px]">{fmtClock(e.at)}</span>
+                    <span className="tnum shrink-0 text-[10.5px] leading-[15px] text-mute phone:text-[11px] phone:leading-[17px]">{fmtTime(e.at)}</span>
                   </button>
                 ))}
             </div>

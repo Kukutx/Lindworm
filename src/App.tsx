@@ -1,7 +1,7 @@
 import { MotionConfig } from 'framer-motion'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { config, has } from './app/config'
-import { TOP_BAR, inPhoneLayout, measureStrip, noRoom, resizeFollower, takesText } from './app/layout'
+import { TOP_BAR, inPhoneLayout, noRoom, resizeFollower, takesText } from './app/layout'
 import { formatView, linkedPick, parseView } from './app/urlState'
 import { CameraControls } from './components/ui/CameraControls'
 import { DetailPanel } from './components/ui/DetailPanel'
@@ -21,10 +21,10 @@ import { installBridge } from './embed/bridge'
 import { usePhone } from './hooks/usePhone'
 import { useTour } from './hooks/useTour'
 import { useUiScale } from './hooks/useUiScale'
-import { NO_HOLD, cam, deskHold, panBy, rotateBy, zoomBy } from './scene/camera'
+import { panBy, rotateBy, zoomBy } from './scene/camera'
 import { WarehouseScene } from './scene/WarehouseScene'
 import { worldSource } from './sim/source'
-import { useStore, viewWaits } from './store/useStore'
+import { openView, stripMeasured, useStore, viewWaits } from './store/useStore'
 
 /** Keyboard: 1–5 sites, 0 network, arrows pan, +/− zoom, Q/E turn, H home, F follow, M map, P lens, I inside, T tour, Space pause, Esc clear, ? this list. */
 function useShortcuts() {
@@ -129,20 +129,8 @@ function useShortcuts() {
  */
 function useViewInUrl() {
   useLayoutEffect(() => {
-    const s = useStore.getState()
     const view = parseView(location.search)
-    // The opening view is the first site's desktop home, which allows for the desktop's panels.
-    cam.hold = inPhoneLayout() ? NO_HOLD : deskHold()
-    if (view.lang) s.setLang(view.lang)
-    if (view.theme) s.setTheme(view.theme)
-    if (view.lens) s.setProjection(view.lens)
-    if (view.tab) s.setTab(view.tab)
-    if (view.network) s.goOverview()
-    else if (view.site) s.goToSite(view.site)
-    // The opening view is set for the desktop; a phone frames the first site its own way.
-    else if (inPhoneLayout()) s.goToSite(s.activeSite)
-    if (view.inside) s.enterSite(view.inside, true)
-    if (view.tour) s.setTour(true)
+    openView(view)
 
     // A linked selection waits until it can be made; until then the URL is left as it came.
     const pick = linkedPick(view.select ?? null, (ref) => !!window.WareTrack?.select(ref))
@@ -208,12 +196,7 @@ export default function App() {
   useLayoutEffect(() => {
     const strip = phone ? document.querySelector<HTMLElement>('[data-kpi]') : null
     if (!strip || typeof ResizeObserver === 'undefined') return
-    const measure = () => {
-      if (!measureStrip(strip.getBoundingClientRect().bottom)) return
-      // The strip's own query is read again on the next beat, and the view takes the lift it now asks for.
-      useStore.getState().settleSheet()
-      useStore.getState().bump()
-    }
+    const measure = () => stripMeasured(strip.getBoundingClientRect().bottom)
     const watch = new ResizeObserver(measure)
     watch.observe(strip)
     measure()

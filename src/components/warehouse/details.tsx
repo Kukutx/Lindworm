@@ -3,7 +3,7 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { CARRIERS, PRODUCTS } from '../../data/catalog'
 import { REGION, SITES, SITE_ORDER } from '../../data/sites'
 import { has } from '../../app/config'
-import { touchScreen } from '../../app/layout'
+import { useTouchScreen } from '../../app/layout'
 import { usePhone } from '../../hooks/usePhone'
 import { t } from '../../i18n'
 import type { CommandResult } from '../../protocol/contract'
@@ -16,7 +16,9 @@ import {
   distanceText,
   dockSummary,
   dockTruck,
+  energyText,
   fmtInt,
+  fmtPct,
   forkliftActivity,
   forkliftStatus,
   palletsMoved,
@@ -50,9 +52,10 @@ import { Bar, Chip, IconButton, Row, Thumb } from '../ui/primitives'
 // A card's head (`data-card-head`) is pinned at the top while a short card scrolls, so its name and buttons stay in
 // reach. Opaque, as the action row at the foot is, and covering the scroller's top padding too, so no row shows above
 // it. Not on a window under 500 px tall (a phone on its side), where the sheet is so short that a pinned head would
-// leave a row or two to read.
+// leave a row or two to read. There the head, the status line and the action row are a little tighter too, so the
+// row under the status line (a truck's or a forklift's meter) shows whole above the action row.
 const HEAD =
-  'sticky top-0 z-[2] flex items-start gap-[10px] border-b border-line bg-(--pop) pb-[11px] before:absolute before:inset-x-0 before:bottom-full before:h-[14px] before:bg-(--pop) [@media(max-height:499.98px)]:static [@media(max-height:499.98px)]:before:hidden'
+  'sticky top-0 z-[2] flex items-start gap-[10px] border-b border-line bg-(--pop) pb-[11px] before:absolute before:inset-x-0 before:bottom-full before:h-[14px] before:bg-(--pop) [@media(max-height:499.98px)]:static [@media(max-height:499.98px)]:pb-[8px] [@media(max-height:499.98px)]:before:hidden'
 // Two lines where one is too short, as with larger text on a phone: a driver and plate are read whole.
 const SUB = 'tnum mt-[4px] line-clamp-2 text-[11px] leading-[1.3] text-mute phone:text-[11.5px]'
 
@@ -110,7 +113,7 @@ function Header({ thumb, eyebrow, title, sub, follow, closable = true }: { thumb
 
 function StatusLine({ status, children }: { status: Status; children: string }) {
   return (
-    <div className="flex items-center gap-[9px] pt-[11px] pb-[9px]">
+    <div className="flex items-center gap-[9px] pt-[11px] pb-[9px] [@media(max-height:499.98px)]:pt-[8px] [@media(max-height:499.98px)]:pb-[6px]">
       <Chip tone={status.tone} className="h-[24px] shrink-0 px-[9px] text-[11.5px]">
         {status.label}
       </Chip>
@@ -135,7 +138,7 @@ function Actions({ children, hint }: { children: ReactNode; hint?: string }) {
   // A read-only view offers no actions at all, rather than buttons that refuse.
   if (!has('actions')) return null
   return (
-    <div className="card-foot flex items-center gap-[9px] pt-[9px]">
+    <div className="card-foot flex items-center gap-[9px] pt-[9px] [@media(max-height:499.98px)]:pt-[6px]">
       {children}
       {hint && <span className="line-clamp-2 min-w-0 flex-1 text-[10.5px] leading-[1.3] text-mute phone:text-[11.5px]">{hint}</span>}
     </div>
@@ -191,10 +194,12 @@ function Link({ to, children }: { to: EntityRef; children: ReactNode }) {
 /* ---------------------------------------------------------------- */
 function Tile({ label, children, bar, tone }: { label: string; children: ReactNode; bar?: number; tone?: 'blue' | 'green' }) {
   return (
-    <div className="rounded-[11px] bg-tile px-[9px] pt-[8px] pb-[8px]">
+    // A figure whose unit does not fit beside it takes the unit to the next line whole; the bars of a row of tiles
+    // stay level at the foot.
+    <div className="flex flex-col rounded-[11px] bg-tile px-[9px] pt-[8px] pb-[8px]">
       <div className="text-[10px] text-mute phone:text-[11px]">{label}</div>
-      <div className="tnum mt-[3px] flex items-baseline gap-[4px] text-[14px] leading-none font-bold text-ink">{children}</div>
-      {bar !== undefined && <Bar value={bar} tone={tone} className="mt-[7px]" />}
+      <div className="tnum mt-[3px] flex flex-wrap items-baseline gap-x-[4px] gap-y-[3px] text-[14px] leading-none font-bold text-ink">{children}</div>
+      {bar !== undefined && <div className="mt-auto pt-[7px]"><Bar value={bar} tone={tone} /></div>}
     </div>
   )
 }
@@ -240,21 +245,22 @@ export function SiteDetail({ id }: { id: SiteId }) {
         {`${trucksLine(s.docked, s.onTheWay)} · ${t(s.staged === 1 ? '1 pallet staged' : '{n} pallets staged', { n: s.staged })}`}
       </StatusLine>
       <div className="grid grid-cols-2 gap-[7px]">
+        {/* Stock is counted in pallets; the inventory below, in units. */}
         <Tile label={t('Stock on hand')} bar={site.stock / site.capacity}>
           {fmtInt(site.stock)}
-          <span className="text-[11px] font-medium text-mute">/ {fmtInt(site.capacity)}</span>
+          <span className="text-[11px] font-medium whitespace-nowrap text-mute">{t('/ {n} pallets', { n: fmtInt(site.capacity) })}</span>
         </Tile>
         {/* In use while a truck is docked at it: the trucks the other lines call docked, one to a bay. */}
         <Tile label={t('Truck bays')} bar={s.docked / s.docks.length} tone="green">
-          {s.docked}
-          <span className="text-[11px] font-medium text-mute">{t('/ {n} in use', { n: s.docks.length })}</span>
+          {fmtInt(s.docked)}
+          <span className="text-[11px] font-medium whitespace-nowrap text-mute">{t('/ {n} in use', { n: s.docks.length })}</span>
         </Tile>
         <Tile label={t('Outbound today')}>
-          {site.outboundToday}
+          {fmtInt(site.outboundToday)}
           <span className="text-[11px] font-medium text-ink-2">{t('trucks')}</span>
         </Tile>
         <Tile label={t('Put-aways today')}>
-          {site.putAwaysToday}
+          {fmtInt(site.putAwaysToday)}
           <span className="text-[11px] font-medium text-ink-2">{t('pallets')}</span>
         </Tile>
       </div>
@@ -283,7 +289,7 @@ export function SiteDetail({ id }: { id: SiteId }) {
           <span className="w-[38px] text-[11.5px] font-bold text-ink phone:w-[42px] phone:text-[12.5px]">{lead.id}</span>
           <span className="flex-1 truncate text-[10.5px] text-ink-2 phone:text-[11.5px]">{forkliftActivity(lead)}</span>
           <Bar value={lead.battery / 100} tone="green" className="w-[40px]" />
-          <span className="tnum w-[26px] text-right text-[10.5px] text-ink-2 phone:w-[32px] phone:text-[11.5px]">{Math.round(lead.battery)}%</span>
+          <span className="tnum min-w-[26px] shrink-0 text-right text-[10.5px] whitespace-nowrap text-ink-2 phone:min-w-[32px] phone:text-[11.5px]">{fmtPct(lead.battery)}</span>
         </div>
       )}
       {has('interior') && <EnterButton id={id} />}
@@ -297,6 +303,7 @@ export function SiteDetail({ id }: { id: SiteId }) {
 export function NetworkDetail() {
   const goToSite = useStore((s) => s.goToSite)
   const setHover = useStore((s) => s.setHover)
+  const touch = useTouchScreen()
   const all = SITE_ORDER.map(siteStats)
   const sum = (f: (s: (typeof all)[number]) => number) => all.reduce((a, s) => a + f(s), 0)
   const stock = sum((s) => s.site.stock)
@@ -311,7 +318,7 @@ export function NetworkDetail() {
           <div className="truncate text-[9.5px] font-bold tracking-[0.07em] text-brand-ink uppercase phone:text-[10.5px]">{t('Network · {n} sites', { n: all.length })}</div>
           <div className="mt-[4px] truncate text-[15px] font-bold tracking-[-0.01em] text-ink">{t('Network overview')}</div>
           <div className={SUB}>
-            {t(touchScreen() ? '{region} · tap a site to open it' : '{region} · click a site to open it', { region: t(REGION) })}
+            {t(touch ? '{region} · tap a site to open it' : '{region} · click a site to open it', { region: t(REGION) })}
           </div>
         </div>
       </div>
@@ -321,11 +328,11 @@ export function NetworkDetail() {
       <div className="grid grid-cols-2 gap-[7px]">
         <Tile label={t('Stock on hand')} bar={stock / capacity}>
           {fmtInt(stock)}
-          <span className="text-[11px] font-medium text-mute">/ {fmtInt(capacity)}</span>
+          <span className="text-[11px] font-medium whitespace-nowrap text-mute">{t('/ {n} pallets', { n: fmtInt(capacity) })}</span>
         </Tile>
         <Tile label={t('Truck bays')} bar={sum((s) => s.docked) / bays} tone="green">
-          {sum((s) => s.docked)}
-          <span className="text-[11px] font-medium text-mute">{t('/ {n} in use', { n: bays })}</span>
+          {fmtInt(sum((s) => s.docked))}
+          <span className="text-[11px] font-medium whitespace-nowrap text-mute">{t('/ {n} in use', { n: bays })}</span>
         </Tile>
       </div>
       <div className="mt-[11px] flex items-baseline justify-between pb-[3px]">
@@ -349,7 +356,7 @@ export function NetworkDetail() {
             <span className="tnum mt-[3px] block truncate text-[10px] text-mute phone:mt-[4px] phone:text-[11px]">{trucksLine(s.docked, s.onTheWay)}</span>
           </span>
           <Bar value={s.pct / 100} className="w-[54px]" />
-          <span className="tnum w-[30px] text-right text-[11px] font-semibold text-ink">{s.pct}%</span>
+          <span className="tnum min-w-[30px] shrink-0 text-right text-[11px] font-semibold whitespace-nowrap text-ink">{fmtPct(s.pct)}</span>
         </button>
       ))}
     </>
@@ -420,7 +427,7 @@ export function ForkliftDetail({ forklift: f }: { forklift: Forklift }) {
         {t('Battery {n}%', { n: Math.round(f.battery) })}
       </Meter>
       <Row label={t('Carrying')}>{f.carrying ? t('1 pallet') : t('Empty')}</Row>
-      <Row label={t('Moves today')}>{f.movesToday}</Row>
+      <Row label={t('Moves today')}>{fmtInt(f.movesToday)}</Row>
       <Row label={t('Speed')}>{speedText(f.speed * 3.5)}</Row>
       <Row label={t('Charger')}>{charger ? <Link to={{ kind: 'charger', id: charger.id }}>{charger.label}</Link> : '—'}</Row>
       <Row label={t('Site')}>{SITES[f.siteId].name}</Row>
@@ -476,7 +483,7 @@ export function DockDetail({ dock: d }: { dock: Dock }) {
         )}
       </Row>
       <Row label={t('Rear doors')}>{truck?.phase === 'working' ? t('Open') : '—'}</Row>
-      <Row label={t('Trucks today')}>{d.trucksToday}</Row>
+      <Row label={t('Trucks today')}>{fmtInt(d.trucksToday)}</Row>
       <Row label={t('Site')}>{SITES[d.siteId].name}</Row>
       <Actions hint={d.closed ? t('No new trucks will be booked here') : truck ? t('Takes effect once this truck leaves') : undefined}>
         <Action primary={d.closed} onClick={() => toggleBay(d.id)}>
@@ -508,8 +515,8 @@ export function ChargerDetail({ charger: c }: { charger: Charger }) {
           '—'
         )}
       </Row>
-      <Row label={t('Sessions today')}>{c.sessionsToday}</Row>
-      <Row label={t('Energy today')}>{c.energyToday.toFixed(1)} kWh</Row>
+      <Row label={t('Sessions today')}>{fmtInt(c.sessionsToday)}</Row>
+      <Row label={t('Energy today')}>{energyText(c.energyToday)}</Row>
       <Row label={t('Charge rate')}>{home && f && !isCharged(f) ? t('5% a minute') : '—'}</Row>
       <Row label={t('Site')}>{SITES[c.siteId].name}</Row>
     </>

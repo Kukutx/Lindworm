@@ -61,6 +61,27 @@ describe('the view and the phone sheet', () => {
     return { useStore, INDOOR, cam, holdAt, sheetHold, deskHold, sheet, desk, world, indoorSpots, at, near }
   }
 
+  it('opens a desktop without the right-hand card on its first site framed for the room it has, as a phone is', async () => {
+    const { useStore, at, near } = await setUp(1440, 900)
+    const { openView } = await import('./useStore')
+    const { config } = await import('../app/config')
+    const start = at()
+    // With the card: the camera's own start, the first site's desktop home, which allows for the card.
+    openView({})
+    near(at(), start)
+    config.features.detail = false
+    try {
+      openView({})
+      const opened = at()
+      expect(Math.hypot(opened.x - start.x, opened.z - start.z)).toBeGreaterThan(1)
+      // Where its home view frames it.
+      useStore.getState().goToSite(useStore.getState().activeSite)
+      near(at(), opened)
+    } finally {
+      config.features.detail = true
+    }
+  })
+
   it('on a phone, moves what is in view up above the opened sheet, from wherever it is, and back down', async () => {
     const { useStore, cam, sheet, at, near } = await setUp(390, 844)
     // The reader has panned somewhere.
@@ -819,5 +840,276 @@ describe('framing what is picked, or in view, for the room the panels leave', ()
     } finally {
       config.features.detail = true
     }
+  })
+
+  it("on a desktop without the right-hand card, centres a site's hand-set home view where the card's room had it", async () => {
+    const { useStore, siteFrame, holdAt, deskHold, world, at, near } = await setUp(1440, 900)
+    const { SITES } = await import('../data/sites')
+    const { config } = await import('../app/config')
+    const docks = world.docks.filter((d) => d.siteId === 'WH-03')
+    // As set by hand beside the card: what stands in the middle of the room left of it.
+    const set = siteFrame(SITES['WH-03'], docks)
+    const [dx, dz] = holdAt(deskHold(), set.zoom, set.az)
+    config.features.detail = false
+    try {
+      useStore.getState().goToSite('WH-03')
+      near(at(), { x: set.x - dx, z: set.z - dz })
+      expect(siteFrame(SITES['WH-03'], docks)).toMatchObject({ zoom: set.zoom, az: set.az })
+    } finally {
+      config.features.detail = true
+    }
+    useStore.getState().goToSite('WH-03')
+    near(at(), set)
+  })
+
+  it("a truck of the hall's site on the road or at the gate, picked inside, steps out and is flown to and followed", async () => {
+    const { useStore, cam, world, holdAt, deskHold, at, near, placeOf } = await setUp(1440, 900)
+    const working = world.trucks.find((t) => t.siteId === 'WH-01' && t.phase === 'working')!
+    const coming = world.trucks.find((t) => t.siteId === 'WH-01' && t.phase === 'enroute')!
+    useStore.getState().enterSite('WH-01', true)
+    // At its door: picked in the hall.
+    useStore.getState().select({ kind: 'truck', id: working.id })
+    expect(useStore.getState()).toMatchObject({ inside: 'WH-01', selection: { kind: 'truck', id: working.id } })
+    // On its way: out in the yard, where it is, followed as it drives.
+    const ref = { kind: 'truck' as const, id: coming.id }
+    useStore.getState().select(ref)
+    expect(useStore.getState()).toMatchObject({ inside: null, selection: ref, follow: true })
+    expect(cam.follow).toEqual(ref)
+    const p = placeOf(ref)
+    const [dx, dz] = holdAt(deskHold())
+    near(at(), { x: p.x + dx, z: p.z + dz })
+    // Reversing onto its door (the last leg in): the hall shows it, so it is picked there.
+    const dock = world.docks.find((d) => d.id === coming.dockId)!
+    const was = { phase: coming.phase, leg: coming.leg, truckId: dock.truckId }
+    try {
+      Object.assign(coming, { phase: 'docking', leg: 2 })
+      dock.truckId = coming.id
+      useStore.getState().select(null)
+      useStore.getState().enterSite('WH-01', true)
+      useStore.getState().select(ref)
+      expect(useStore.getState()).toMatchObject({ inside: 'WH-01', selection: ref })
+    } finally {
+      Object.assign(coming, { phase: was.phase, leg: was.leg })
+      dock.truckId = was.truckId
+    }
+  })
+
+  it('leaves a network view the reader has moved as it is when the language changes', async () => {
+    const { useStore, cam, at, near } = await setUp(1280, 600)
+    useStore.getState().goOverview()
+    cam.gx += 20
+    const moved = at()
+    useStore.getState().setLang('zh')
+    near(at(), moved)
+    // The language it has already: nothing moves either; nor out of the network view.
+    useStore.getState().setLang('zh')
+    near(at(), moved)
+    useStore.getState().goToSite('WH-02')
+    const home = at()
+    useStore.getState().setLang('en')
+    near(at(), home)
+  })
+
+  it('a resized window frames a turned network view again at the heading it has; asked for again, at the home heading', async () => {
+    const { useStore, cam, overviewFrame, rotateBy, HOME_AZIMUTH, at, near } = await setUp(1440, 900)
+    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const sites = SITE_ORDER.map((id) => SITES[id])
+    useStore.getState().goOverview()
+    // As the tour turns it while it shows the network.
+    rotateBy(0.3)
+    const az = cam.gaz
+    vi.stubGlobal('window', { innerWidth: 1280, innerHeight: 720 })
+    useStore.getState().reframe()
+    expect(cam.gaz).toBeCloseTo(az)
+    const f = overviewFrame(sites, false, null, false, az)
+    near(at(), f)
+    expect(cam.gzoom).toBeCloseTo(f.zoom)
+    useStore.getState().goOverview()
+    expect(cam.gaz).toBeCloseTo(HOME_AZIMUTH)
+  })
+
+  it('a language switched while hidden leaves the network to the show, at the heading it has', async () => {
+    const { useStore, cam, overviewFrame, rotateBy, at, near } = await setUp(1280, 720)
+    const { viewWaits } = await import('./useStore')
+    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const sites = SITE_ORDER.map((id) => SITES[id])
+    useStore.getState().goOverview()
+    rotateBy(0.3)
+    const az = cam.gaz
+    vi.stubGlobal('window', { innerWidth: 0, innerHeight: 0 })
+    useStore.getState().setLang('zh')
+    expect(viewWaits()).toBe(false)
+    vi.stubGlobal('window', { innerWidth: 1280, innerHeight: 720 })
+    useStore.getState().reframe()
+    expect(cam.gaz).toBeCloseTo(az)
+    near(at(), overviewFrame(sites, false, null, false, az))
+    useStore.getState().setLang('en')
+  })
+
+  it("on a phone, frames the network again for where the KPI strip's foot is measured", async () => {
+    const { useStore, cam, overviewFrame, at, near } = await setUp(312, 675)
+    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const { measureStrip } = await import('../app/layout')
+    const { stripMeasured } = await import('./useStore')
+    const sites = SITE_ORDER.map((id) => SITES[id])
+    useStore.getState().goOverview()
+    useStore.getState().setSheet(true)
+    const before = at()
+    try {
+      // Its labels wrapped onto a second line: the strip ends 13 px lower (App measures it).
+      stripMeasured(131)
+      const f = overviewFrame(sites, true, null, false)
+      near(at(), f)
+      expect(Math.hypot(f.x - before.x, f.z - before.z)).toBeGreaterThan(0.5)
+      // Zoomed in by the reader since: left as it is when the strip's foot moves again.
+      cam.gzoom *= 1.3
+      const zoomed = at()
+      stripMeasured(118)
+      near(at(), zoomed)
+      // Out of the network view: nothing to fit.
+      useStore.getState().goToSite('WH-01')
+      const home = at()
+      measureStrip(118)
+      useStore.getState().refitNetwork()
+      near(at(), home)
+    } finally {
+      measureStrip(118)
+    }
+  })
+})
+
+describe('the network measured with the fonts it is drawn in', () => {
+  afterEach(() => {
+    vi.doUnmock('../scene/plates')
+    vi.unstubAllGlobals()
+  })
+
+  it('is framed again once the fonts are in, if they were still coming when it was measured and nobody has moved it since', async () => {
+    vi.stubGlobal('window', { innerWidth: 1280, innerHeight: 600 })
+    let arrive = () => {}
+    const fonts = { status: 'loading', ready: new Promise<void>((resolve) => (arrive = resolve)) }
+    vi.stubGlobal('document', { fonts, documentElement: {} })
+    // The site cards as a fallback font draws them, then as the page's own font does.
+    const own = [160.9, 140.4, 175.7, 192.1, 195.1].map((w) => ({ w, h: 55.3 }))
+    const wider = own.map((p) => ({ ...p, w: p.w * 1.5 }))
+    let sizes = own
+    vi.resetModules()
+    vi.doMock('../scene/plates', async (original) => ({ ...(await original<typeof import('../scene/plates')>()), plateSizes: () => sizes }))
+    const { useStore, viewWaits } = await import('./useStore')
+    const { cam, overviewFrame, deskHold } = await import('../scene/camera')
+    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const sites = SITE_ORDER.map((id) => SITES[id])
+    cam.hold = deskHold()
+    const near = (f: { x: number; z: number; zoom: number }) => {
+      expect(cam.gx).toBeCloseTo(f.x)
+      expect(cam.gz).toBeCloseTo(f.z)
+      expect(cam.gzoom).toBeCloseTo(f.zoom)
+    }
+    useStore.getState().goOverview()
+    near(overviewFrame(sites, false, own))
+    sizes = wider
+    fonts.status = 'loaded'
+    arrive()
+    await Promise.resolve()
+    await Promise.resolve()
+    const framed = overviewFrame(sites, false, wider)
+    expect(Math.hypot(framed.x - overviewFrame(sites, false, own).x, framed.zoom - overviewFrame(sites, false, own).zoom)).toBeGreaterThan(0.1)
+    near(framed)
+
+    // Moved by the reader before they came: left as it is.
+    sizes = own
+    fonts.status = 'loading'
+    fonts.ready = new Promise<void>((resolve) => (arrive = resolve))
+    useStore.getState().goToSite('WH-01')
+    useStore.getState().goOverview()
+    cam.gx += 5
+    const moved = { x: cam.gx, z: cam.gz, zoom: cam.gzoom }
+    sizes = wider
+    fonts.status = 'loaded'
+    arrive()
+    await Promise.resolve()
+    await Promise.resolve()
+    near(moved)
+
+    // Hidden when they come: left to the show, which frames it as it is drawn then.
+    sizes = own
+    fonts.status = 'loading'
+    fonts.ready = new Promise<void>((resolve) => (arrive = resolve))
+    useStore.getState().goToSite('WH-01')
+    useStore.getState().goOverview()
+    vi.stubGlobal('window', { innerWidth: 0, innerHeight: 0 })
+    sizes = wider
+    fonts.status = 'loaded'
+    arrive()
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(viewWaits()).toBe(false)
+    vi.stubGlobal('window', { innerWidth: 1280, innerHeight: 600 })
+    useStore.getState().reframe()
+    near(framed)
+  })
+
+  // The cards as one language's words draw them, and as another's, longer.
+  const own = [160.9, 140.4, 175.7, 192.1, 195.1].map((w) => ({ w, h: 55.3 }))
+  const wider = own.map((p) => ({ ...p, w: p.w * 1.5 }))
+  const desk = async (plateSizes: () => typeof own) => {
+    vi.resetModules()
+    vi.doMock('../scene/plates', async (original) => ({ ...(await original<typeof import('../scene/plates')>()), plateSizes }))
+    const { useStore } = await import('./useStore')
+    const { cam, overviewFrame, deskHold } = await import('../scene/camera')
+    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const sites = SITE_ORDER.map((id) => SITES[id])
+    cam.hold = deskHold()
+    const near = (f: { x: number; z: number; zoom: number }) => {
+      expect(cam.gx).toBeCloseTo(f.x)
+      expect(cam.gz).toBeCloseTo(f.z)
+      expect(cam.gzoom).toBeCloseTo(f.zoom)
+    }
+    return { useStore, cam, near, frame: (sizes: typeof own) => overviewFrame(sites, false, sizes) }
+  }
+
+  it('is framed again once the fonts are in when measuring it is what started them coming', async () => {
+    vi.stubGlobal('window', { innerWidth: 1280, innerHeight: 600 })
+    let arrive = () => {}
+    const fonts = { status: 'loaded', ready: Promise.resolve() }
+    vi.stubGlobal('document', { fonts, documentElement: {} })
+    let sizes = own
+    // Laying out the copies in a language's letters starts that subset of the font coming.
+    const { useStore, near, frame } = await desk(() => {
+      fonts.status = 'loading'
+      fonts.ready = new Promise<void>((resolve) => (arrive = resolve))
+      return sizes
+    })
+    useStore.getState().goOverview()
+    near(frame(own))
+    sizes = wider
+    fonts.status = 'loaded'
+    arrive()
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(Math.hypot(frame(wider).x - frame(own).x, frame(wider).zoom - frame(own).zoom)).toBeGreaterThan(0.1)
+    near(frame(wider))
+  })
+
+  it('is framed again in the words of a new language only while nobody has moved it', async () => {
+    vi.stubGlobal('window', { innerWidth: 1280, innerHeight: 600 })
+    vi.stubGlobal('document', { fonts: { status: 'loaded', ready: Promise.resolve() }, documentElement: {} })
+    // The language as the store's own copy of the module has it, loaded with it.
+    let lang = () => 'en'
+    const { useStore, cam, near, frame } = await desk(() => (lang() === 'zh' ? wider : own))
+    lang = (await import('../i18n')).getLang
+    useStore.getState().setLang('en')
+    useStore.getState().goOverview()
+    near(frame(own))
+    useStore.getState().setLang('zh')
+    near(frame(wider))
+    // Panned by the reader: the words change, the view stays.
+    cam.gx += 5
+    const moved = { x: cam.gx, z: cam.gz, zoom: cam.gzoom }
+    useStore.getState().setLang('en')
+    near(moved)
+    // Asked for again, it is framed for the words it has.
+    useStore.getState().goOverview()
+    near(frame(own))
   })
 })

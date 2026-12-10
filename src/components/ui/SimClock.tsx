@@ -1,6 +1,6 @@
 import { Pause, Play } from 'lucide-react'
 import { t } from '../../i18n'
-import { fmtClock } from '../../sim/view'
+import { fmtTime } from '../../sim/view'
 import { worldSource } from '../../sim/source'
 import { world } from '../../sim/world'
 import { useStore, useTick, type SimSpeed } from '../../store/useStore'
@@ -47,7 +47,7 @@ export function ClockPill() {
       >
         {label}
       </span>
-      <span className="tnum text-[12px] font-semibold text-ink">{fmtClock(world.clock)}</span>
+      <span className="tnum text-[12px] font-semibold text-ink">{fmtTime(world.clock)}</span>
     </div>
   )
 }
