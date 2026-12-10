@@ -41,6 +41,7 @@ import {
 import { findCharger, findForklift, isCharged, world } from '../../sim/world'
 import { useStore } from '../../store/useStore'
 import type { Charger, Container, Dock, EntityRef, Forklift, Pallet, SiteId, Truck } from '../../types'
+import { textOn } from '../ui/contrast'
 import { cx } from '../ui/cx'
 import { FocusGlyph } from '../ui/icons'
 import { mounted, perform } from './action'
@@ -348,7 +349,8 @@ export function NetworkDetail() {
           onPointerEnter={() => setHover({ kind: 'site', id: s.site.id })}
           onPointerLeave={() => setHover(null)}
         >
-          <span className="grid h-[22px] min-w-[36px] shrink-0 place-items-center rounded-[7px] px-[3px] text-[9.5px] font-bold whitespace-nowrap text-white phone:h-[24px] phone:min-w-[42px] phone:text-[10.5px]" style={{ background: s.site.accent }}>
+          {/* The site's own colour, so its code is white or dark, whichever reads on it. */}
+          <span className="grid h-[22px] min-w-[36px] shrink-0 place-items-center rounded-[7px] px-[3px] text-[9.5px] font-bold whitespace-nowrap phone:h-[24px] phone:min-w-[42px] phone:text-[10.5px]" style={{ background: s.site.accent, color: textOn(s.site.accent) }}>
             {s.site.id}
           </span>
           <span className="min-w-0 flex-1 leading-none">
