@@ -17,6 +17,18 @@ async function fresh() {
   return { world, history, barsFor, DockTimeline, VisitDetails }
 }
 
+// Every source file as text, for the check on effects below.
+const sources = import.meta.glob<string>(['../../**/*.{ts,tsx}', '!../../**/*.test.ts'], { query: '?raw', import: 'default', eager: true })
+
+describe('effects that scroll', () => {
+  it('do not hand a scroll call\'s answer to React as their clean-up', () => {
+    // Chrome's scrollIntoView, scrollTo and scrollBy return a promise; an arrow effect without braces returns it, React
+    // calls it on unmount, and the whole interface goes down ("l is not a function", found closing a visit's details).
+    const returning = /use(Layout)?Effect\(\(\) =>\s*[^{\s][^\n]*\.scroll(IntoView|To|By)\(/
+    expect(Object.entries(sources).filter(([, code]) => returning.test(code)).map(([file]) => file)).toEqual([])
+  })
+})
+
 describe("a timeline's visits", () => {
   let ctx: Awaited<ReturnType<typeof fresh>>
   beforeEach(async () => {

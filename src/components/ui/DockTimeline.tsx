@@ -186,8 +186,11 @@ export function VisitDetails({ id, dock, bar, onClose, onKeyDown }: { id: string
   const box = useRef<HTMLDivElement>(null)
   const visit = visitsOf(dock.id).find((v) => v.truckId === bar.label && v.start === bar.from)
   const truck = findTruck(bar.label)
-  // Brought into view as it opens, under a bay at the foot of a scrolling list.
-  useEffect(() => box.current?.scrollIntoView({ block: 'nearest' }), [])
+  // Brought into view as it opens, under a bay at the foot of a scrolling list. In a block: current browsers return a
+  // promise from scrollIntoView, which an effect would take for its clean-up and call.
+  useEffect(() => {
+    box.current?.scrollIntoView({ block: 'nearest' })
+  }, [])
   if (!visit) return null
   return (
     <div
