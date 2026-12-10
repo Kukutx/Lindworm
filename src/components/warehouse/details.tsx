@@ -194,10 +194,12 @@ function Link({ to, children }: { to: EntityRef; children: ReactNode }) {
 /* ---------------------------------------------------------------- */
 function Tile({ label, children, bar, tone }: { label: string; children: ReactNode; bar?: number; tone?: 'blue' | 'green' }) {
   return (
-    <div className="rounded-[11px] bg-tile px-[9px] pt-[8px] pb-[8px]">
+    // A figure whose unit does not fit beside it takes the unit to the next line whole; the bars of a row of tiles
+    // stay level at the foot.
+    <div className="flex flex-col rounded-[11px] bg-tile px-[9px] pt-[8px] pb-[8px]">
       <div className="text-[10px] text-mute phone:text-[11px]">{label}</div>
-      <div className="tnum mt-[3px] flex items-baseline gap-[4px] text-[14px] leading-none font-bold text-ink">{children}</div>
-      {bar !== undefined && <Bar value={bar} tone={tone} className="mt-[7px]" />}
+      <div className="tnum mt-[3px] flex flex-wrap items-baseline gap-x-[4px] gap-y-[3px] text-[14px] leading-none font-bold text-ink">{children}</div>
+      {bar !== undefined && <div className="mt-auto pt-[7px]"><Bar value={bar} tone={tone} /></div>}
     </div>
   )
 }
@@ -246,12 +248,12 @@ export function SiteDetail({ id }: { id: SiteId }) {
         {/* Stock is counted in pallets; the inventory below, in units. */}
         <Tile label={t('Stock on hand')} bar={site.stock / site.capacity}>
           {fmtInt(site.stock)}
-          <span className="text-[11px] font-medium text-mute">{t('/ {n} pallets', { n: fmtInt(site.capacity) })}</span>
+          <span className="text-[11px] font-medium whitespace-nowrap text-mute">{t('/ {n} pallets', { n: fmtInt(site.capacity) })}</span>
         </Tile>
         {/* In use while a truck is docked at it: the trucks the other lines call docked, one to a bay. */}
         <Tile label={t('Truck bays')} bar={s.docked / s.docks.length} tone="green">
           {fmtInt(s.docked)}
-          <span className="text-[11px] font-medium text-mute">{t('/ {n} in use', { n: s.docks.length })}</span>
+          <span className="text-[11px] font-medium whitespace-nowrap text-mute">{t('/ {n} in use', { n: s.docks.length })}</span>
         </Tile>
         <Tile label={t('Outbound today')}>
           {fmtInt(site.outboundToday)}
@@ -326,11 +328,11 @@ export function NetworkDetail() {
       <div className="grid grid-cols-2 gap-[7px]">
         <Tile label={t('Stock on hand')} bar={stock / capacity}>
           {fmtInt(stock)}
-          <span className="text-[11px] font-medium text-mute">{t('/ {n} pallets', { n: fmtInt(capacity) })}</span>
+          <span className="text-[11px] font-medium whitespace-nowrap text-mute">{t('/ {n} pallets', { n: fmtInt(capacity) })}</span>
         </Tile>
         <Tile label={t('Truck bays')} bar={sum((s) => s.docked) / bays} tone="green">
           {fmtInt(sum((s) => s.docked))}
-          <span className="text-[11px] font-medium text-mute">{t('/ {n} in use', { n: bays })}</span>
+          <span className="text-[11px] font-medium whitespace-nowrap text-mute">{t('/ {n} in use', { n: bays })}</span>
         </Tile>
       </div>
       <div className="mt-[11px] flex items-baseline justify-between pb-[3px]">

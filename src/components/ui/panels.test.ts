@@ -216,6 +216,11 @@ describe('what the panels claim', () => {
     const row = text(html.slice(html.indexOf(`>${working.id}<`), html.indexOf('</button>', html.indexOf(`>${working.id}<`))))
     expect(row).toContain(`${working.done}/${working.total} pallets`)
     expect(row).not.toContain(`${working.siteId} ·`)
+    // A phone's cell has no room for the word beside the bar: the count alone shows there, read out whole.
+    const cell = html.slice(html.indexOf(`>${working.id}<`), html.indexOf('</button>', html.indexOf(`>${working.id}<`)))
+    const count = `${working.done}/${working.total}`
+    expect(cell).toContain(`<span class="phone:hidden">${count} pallets</span>`)
+    expect(cell).toContain(`<span class="hidden phone:inline"><span aria-hidden="true">${count}</span><span class="sr-only">${count} pallets</span></span>`)
     // None at all: said without the old "on site".
     for (const t of trucks) t.phase = 'scheduled'
     expect(draw(OpsPanel)).toContain('No trucks right now')

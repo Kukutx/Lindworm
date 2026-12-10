@@ -42,6 +42,8 @@ export const palletsMoved = (flow: Truck['flow'], done: number, total: number) =
   t(flow === 'outbound' ? '{a}/{b} pallets loaded' : '{a}/{b} pallets unloaded', { a: done, b: total })
 /** Pallets moved of a truck's load, short, where the state beside it says which way: a list's progress. */
 export const palletCount = (done: number, total: number) => t('{a}/{b} pallets', { a: done, b: total })
+/** The same count without its unit, for a cell too narrow for the word (a phone's list row). */
+export const palletFraction = (done: number, total: number) => `${fmtInt(done)}/${fmtInt(total)}`
 /** Speeds in whole km/h, a vehicle that stands still as "0 km/h". */
 export const speedText = (kmh: number) => t('{n} km/h', { n: Math.round(kmh) })
 /** Weights in kilograms, grouped ("7,200 kg"), whatever their size, so two weights compare at a glance. */

@@ -3,7 +3,7 @@ import { ChevronRight } from 'lucide-react'
 import { useRef, type ReactNode } from 'react'
 import { CARRIERS } from '../../data/catalog'
 import { t } from '../../i18n'
-import { dockLabel, dockStatus, dockTruck, fmtInt, fmtPct, forkliftActivity, forkliftStatus, palletCount, truckMinutesLeft, truckStatus, type Status } from '../../sim/view'
+import { dockLabel, dockStatus, dockTruck, fmtInt, fmtPct, forkliftActivity, forkliftStatus, palletCount, palletFraction, truckMinutesLeft, truckStatus, type Status } from '../../sim/view'
 import { useStore, type OpsTab } from '../../store/useStore'
 import type { EntityRef, Truck } from '../../types'
 import { useOps, type Ops } from '../../hooks/useOps'
@@ -49,11 +49,23 @@ function Line({ to, head, sub, children, status, tail }: { to: EntityRef; head: 
 const Dot = ({ color }: { color: string }) => <span className="h-[6px] w-[6px] shrink-0 rounded-full @max-[360px]:hidden" style={{ background: color }} />
 
 /** A bar and what it measures: "2/6 pallets", over two lines where the column is too narrow for one. */
-function Progress({ value, text }: { value: number; text: string }) {
+/** A bar with its figure under it; `short`, where given, stands in for the figure on a phone, whose cell is too
+ * narrow for the unit, and screen readers still hear the whole figure. */
+function Progress({ value, text, short }: { value: number; text: string; short?: string }) {
   return (
     <span className="block">
       <Bar value={value} tone="green" className="w-[46px]" />
-      <span className="mt-[3px] block leading-[1.1]">{text}</span>
+      {short === undefined ? (
+        <span className="mt-[3px] block leading-[1.1]">{text}</span>
+      ) : (
+        <span className="mt-[3px] block leading-[1.1]">
+          <span className="phone:hidden">{text}</span>
+          <span className="hidden phone:inline">
+            <span aria-hidden="true">{short}</span>
+            <span className="sr-only">{text}</span>
+          </span>
+        </span>
+      )}
     </span>
   )
 }
@@ -78,7 +90,7 @@ export function OpsList({ tab, ops: { s, trucks }, legend = true }: { tab: OpsTa
                 head={d.label}
                 sub={several ? d.siteId : undefined}
                 status={dockStatus(d)}
-                tail={!tr || tr.phase === 'docking' ? null : tr.phase === 'working' ? <Progress value={tr.done / tr.total} text={palletCount(tr.done, tr.total)} /> : minutes(tr)}
+                tail={!tr || tr.phase === 'docking' ? null : tr.phase === 'working' ? <Progress value={tr.done / tr.total} text={palletCount(tr.done, tr.total)} short={palletFraction(tr.done, tr.total)} /> : minutes(tr)}
               >
                 {tr ? (
                   <>
@@ -118,7 +130,7 @@ export function OpsList({ tab, ops: { s, trucks }, legend = true }: { tab: OpsTa
               status={truckStatus(tr)}
               tail={
                 // The chip names the state; this column holds a measure, and docking or leaving has none.
-                tr.phase === 'working' ? <Progress value={tr.done / tr.total} text={palletCount(tr.done, tr.total)} /> : tr.phase === 'docking' || tr.phase === 'departing' ? null : minutes(tr)
+                tr.phase === 'working' ? <Progress value={tr.done / tr.total} text={palletCount(tr.done, tr.total)} short={palletFraction(tr.done, tr.total)} /> : tr.phase === 'docking' || tr.phase === 'departing' ? null : minutes(tr)
               }
             >
               <Dot color={CARRIERS[tr.carrier].color} />
