@@ -342,6 +342,16 @@ describe('the network view beside the panels', () => {
     return [w / 2 + across * px, h / 2 + down * px]
   }
 
+  // The same through the perspective lens the view opens with: a point nearer the viewer than the middle shows larger.
+  const throughLens = (f: { x: number; z: number; zoom: number; az: number }, [x, z, y]: number[], w: number, h: number) => {
+    const px = f.zoom * frameScale(w, h)
+    const distance = h / (2 * px * Math.tan((15 * Math.PI) / 360))
+    const near = ((x - f.x) * Math.sin(f.az) + (z - f.z) * Math.cos(f.az)) * Math.cos(ELEVATION) + y * Math.sin(ELEVATION)
+    const [sx, sy] = onScreen(f, [x, z, y], w, h)
+    const k = distance / (distance - near)
+    return [w / 2 + (sx - w / 2) * k, h / 2 + (sy - h / 2) * k]
+  }
+
   it('on a desktop keeps the view as set where the cards fit, and on a short window brings them clear of the KPI cards and the right-hand column', async () => {
     const { SITES, SITE_ORDER } = await import('../data/sites')
     const { OVERVIEW, overviewFrame } = await import('./camera')
@@ -357,19 +367,23 @@ describe('the network view beside the panels', () => {
       vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
       const f = overviewFrame(sites)
       const ui = uiScale(w, false, h)
-      // Each card, some 160 px wide and 55 px tall, 8 px over its anchor, lifted clear of those below it as drawn.
+      // Each card, some 160 px wide and 55 px tall, 8 px over its anchor as the perspective lens shows it,
+      // lifted clear of those below it as drawn.
       const cards = sites.map((s) => {
-        const [sx, sy] = onScreen(f, [s.origin[0] + s.labelAt[0], s.origin[1] + s.labelAt[2], s.labelAt[1]], w, h)
+        const [sx, sy] = throughLens(f, [s.origin[0] + s.labelAt[0], s.origin[1] + s.labelAt[2], s.labelAt[1]], w, h)
         return { id: s.id, left: sx - 80 * ui, right: sx + 80 * ui, top: sy - 63 * ui, bottom: sy - 8 * ui }
       })
       const lifts = declutter(cards)
       cards.forEach((c, i) => {
         const where = `${c.id} at ${w}x${h}`
         // Below the KPI cards (146 px), above the tracker (147 px up) and left of the column of the camera
-        // controls and the card (410 px in).
-        expect(c.top - lifts[i], where).toBeGreaterThanOrEqual(154 * ui - 1e-6)
-        expect(c.bottom + 8 * ui, where).toBeLessThanOrEqual(h - 155 * ui + 1e-6)
-        expect(c.right, where).toBeLessThanOrEqual(w - 410 * ui + 1e-6)
+        // controls and the card (410 px in), to a twentieth of a pixel (the move is found in a few tries).
+        expect(c.top - lifts[i], where).toBeGreaterThanOrEqual(154 * ui - 0.05)
+        expect(c.bottom + 8 * ui, where).toBeLessThanOrEqual(h - 155 * ui + 0.05)
+        expect(c.right, where).toBeLessThanOrEqual(w - 410 * ui + 0.05)
+        // One low enough to reach the operations panel (on the tracker below 1360 px, at the foot wider) keeps left of it.
+        const opsTop = h - ((w / ui < 1360 ? 157 : 26) + 202) * ui
+        if (c.bottom + 8 * ui > opsTop) expect(c.right, where).toBeLessThanOrEqual(w - 456 * ui + 0.05)
       })
     }
   })

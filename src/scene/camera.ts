@@ -1,5 +1,5 @@
 import { has } from '../app/config'
-import { CONTROLS_BELOW, KPI_COLUMN_BELOW, PHONE_CONTROLS_WIDE, PHONE_PEEK, PHONE_SHEET, TOP_BAR, inPhoneLayout, phoneLift, phoneTop, uiScale } from '../app/layout'
+import { CONTROLS_BELOW, KPI_COLUMN_BELOW, OPS_ON_TRACKER_BELOW, PHONE_CONTROLS_WIDE, PHONE_PEEK, PHONE_SHEET, TOP_BAR, inPhoneLayout, phoneLift, phoneTop, uiScale } from '../app/layout'
 import { SITES, SITE_ORDER, TRUCK } from '../data/sites'
 import type { EntityRef, SiteId } from '../types'
 import { declutter } from './declutter'
@@ -120,38 +120,56 @@ export function overviewFrame(sites: readonly { origin: readonly number[]; label
   const ui = uiScale(w, undefined, h)
   const box = deskBox()
   const { across, down } = alongScreen(names, HOME_AZIMUTH)
-  const centre = alongScreen([[OVERVIEW.x, OVERVIEW.z, 0]], HOME_AZIMUTH)
+  const set = alongScreen([[OVERVIEW.x, OVERVIEW.z, 0]], HOME_AZIMUTH)
+  // How near the viewer each anchor is, along the line of sight: the perspective lens shows a nearer one larger.
+  const near = names.map(([x, z, y]) => (x * Math.sin(HOME_AZIMUTH) + z * Math.cos(HOME_AZIMUTH)) * Math.cos(ELEVATION) + y * Math.sin(ELEVATION))
   // A site's card stands 8 px over its anchor, centred, some 160 px wide and 55 px tall (index.css), and is
-  // lifted clear of the cards below it (declutter, as Overlays does): the extent of them all, at a zoom.
+  // lifted clear of the cards below it (declutter, as Overlays does): where they all stand, at a zoom and
+  // with the middle of the view at `mid` (across and down the screen, in metres).
   const [cw, ch] = [160 * ui, 55 * ui]
-  const extent = (px: number) => {
-    const at = (v: number, c: number, size: number) => size / 2 + (v - c) * px
+  const extent = (px: number, mid: { across: number; down: number }) => {
+    // The lens's distance from the middle, as the rig sets it, and the middle's own nearness.
+    const distance = h / (2 * px * Math.tan((FOV * Math.PI) / 360))
+    const middle = (mid.down / Math.sin(ELEVATION)) * Math.cos(ELEVATION)
     const cards: Box[] = across.map((a, i) => {
-      const [x, y] = [at(a, centre.across[0], w), at(down[i], centre.down[0], h) - 8 * ui]
+      const k = cam.perspective ? distance / (distance - (near[i] - middle)) : 1
+      const [x, y] = [w / 2 + (a - mid.across) * px * k, h / 2 + (down[i] - mid.down) * px * k - 8 * ui]
       return { left: x - cw / 2, right: x + cw / 2, top: y - ch, bottom: y }
     })
     const lifts = declutter(cards)
     return {
+      cards,
       left: Math.min(...cards.map((c) => c.left)),
       right: Math.max(...cards.map((c) => c.right)),
       top: Math.min(...cards.map((c, i) => c.top - lifts[i])),
       bottom: Math.max(...cards.map((c) => c.bottom)) + 8 * ui,
     }
   }
-  // The view as set, zoomed out only as far as the cards need to fit beside the panels; a few tries, since
-  // cards drawn closer together are lifted further.
+  const mid = { across: set.across[0], down: set.down[0] }
+  // The view as set, zoomed out only as far as the cards need to fit beside the panels, then moved only as
+  // far as brings them clear of the panels: up or down, and across, where a card low enough to reach the
+  // operations panel (430 px wide, 26 px in; on the tracker below 1360 px, else at the foot; up to 202 px
+  // tall) keeps left of that too. Cards drawn closer together are lifted further, and moving changes what
+  // the lens enlarges: a few tries.
   let px = Math.min(w / 400, (h * 0.74) / 250)
-  for (let i = 0; i < 6; i++) {
-    const e = extent(px)
+  const opsTop = h - ((w / ui < OPS_ON_TRACKER_BELOW ? 157 : 26) + 202) * ui
+  for (let i = 0; i < 12; i++) {
+    const e = extent(px, mid)
     const fit = Math.min(1, (box.right - box.left) / (e.right - e.left), (box.bottom - box.top) / (e.bottom - e.top))
-    if (fit >= 1 || px <= ZOOM_MIN * fs) break
-    px = Math.max(ZOOM_MIN * fs, px * fit * 0.995)
+    if (fit < 1 && px > ZOOM_MIN * fs) {
+      px = Math.max(ZOOM_MIN * fs, px * fit * 0.995)
+      continue
+    }
+    const dy = into(e.top, e.bottom, box.top, box.bottom)
+    const limits = e.cards.map((c) => (has('operations') && c.bottom + 8 * ui + dy > opsTop ? Math.min(box.right, w - 456 * ui) : box.right))
+    const most = Math.min(...e.cards.map((c, j) => limits[j] - c.right))
+    const least = Math.max(...e.cards.map((c) => box.left - c.left))
+    const dx = least > most ? (least + most) / 2 : Math.max(least, Math.min(most, 0))
+    if (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01) break
+    mid.across -= dx / px
+    mid.down -= dy / px
   }
-  // Then moved only as far as brings them clear of the panels.
-  const e = extent(px)
-  const dx = into(e.left, e.right, box.left, box.right)
-  const dy = into(e.top, e.bottom, box.top, box.bottom)
-  const move = onGround(-dx / px, -dy / px, HOME_AZIMUTH)
+  const move = onGround(mid.across - set.across[0], mid.down - set.down[0], HOME_AZIMUTH)
   return { x: OVERVIEW.x + move.x, z: OVERVIEW.z + move.z, zoom: px / fs, az: HOME_AZIMUTH }
 }
 
