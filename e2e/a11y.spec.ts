@@ -35,10 +35,38 @@ async function audit(page: Page, info: TestInfo, state: string, found: Finding[]
   }
 }
 
+/**
+ * Runs the demo's clock until the chart's left edge cuts a visit to its last minutes, then stops it there. That bar,
+ * drawn at its least width beside its bay's name, is the timeline's tightest target, and it shows only now and then:
+ * without the wait an audit would catch it by chance. The clock is stopped in the frame the bar is seen in, while
+ * a little of the visit is still in view; with none in view, the clock runs on at 4× to the next.
+ */
+async function holdCutBar(page: Page) {
+  const speed = page.getByRole('group', { name: 'Simulation speed' })
+  await speed.getByRole('button', { name: '4×' }).click()
+  await page.waitForFunction(
+    () => {
+      // Drawn wider than its minutes in view, which are still a quarter of a minute or more.
+      const cut = [...document.querySelectorAll<HTMLElement>('[data-cut="left"]')].some((bar) => {
+        const minutes = parseFloat(bar.style.width)
+        return minutes >= 0.25 && bar.getBoundingClientRect().width > (bar.parentElement!.getBoundingClientRect().width * minutes) / 100 + 0.5
+      })
+      if (cut) document.querySelector<HTMLButtonElement>('[role="group"] button[aria-label="Pause"]')?.click()
+      return cut
+    },
+    null,
+    { polling: 'raf', timeout: 80_000 },
+  )
+  await expect(speed.getByRole('button', { name: 'Resume' })).toBeVisible()
+  await expect(page.locator('[data-cut="left"]').first()).toBeVisible()
+}
+
 const report = (found: Finding[]) =>
   found.map((f) => `[${f.state}] ${f.rule} (${f.impact}): ${f.help}\n    ${f.nodes.slice(0, 6).join('\n    ')}${f.nodes.length > 6 ? `\n    … and ${f.nodes.length - 6} more` : ''}`).join('\n')
 
 test('the main states have no WCAG A or AA violations', async ({ page }, info) => {
+  // Room to wait for a visit at the timeline's edge (holdCutBar).
+  test.setTimeout(120_000)
   const found: Finding[] = []
   await openApp(page)
 
@@ -60,13 +88,17 @@ test('the main states have no WCAG A or AA violations', async ({ page }, info) =
     await expect(page.locator('#more-menu')).toBeHidden()
     await audit(page, info, 'phone, dark, a truck card', found)
   } else {
+    // First, while the demo's opening minutes have a visit at the chart's edge; the clock runs on after it.
+    await press(page.locator('#ops-tab-timeline'), info)
+    await holdCutBar(page)
+    await audit(page, info, 'desktop, timeline', found)
+    await press(page.getByRole('group', { name: 'Simulation speed' }).getByRole('button', { name: 'Resume' }), info)
+    await press(page.locator('#ops-tab-docks'), info)
     await audit(page, info, 'desktop, site view', found)
     await press(page.locator('#ops-tab-trucks'), info)
     await press(page.locator('[data-pick^="truck:"]').first(), info)
     await expect(page.locator('[data-card^="truck:"] [data-card-head]')).toBeVisible()
     await audit(page, info, 'desktop, a truck card', found)
-    await press(page.locator('#ops-tab-timeline'), info)
-    await audit(page, info, 'desktop, timeline', found)
     await press(page.getByRole('button', { name: 'Choose site', exact: true }), info)
     await expect(page.locator('#site-menu')).toBeVisible()
     await audit(page, info, 'desktop, site menu open', found)
