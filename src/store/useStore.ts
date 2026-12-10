@@ -171,7 +171,11 @@ function leaveHall(bare = false) {
 }
 /** Heads for a site's home view, on this screen. */
 function flyHome(id: SiteId) {
-  const f = siteFrame(SITES[id], world.docks.filter((d) => d.siteId === id))
+  const f = siteFrame(
+    SITES[id],
+    world.docks.filter((d) => d.siteId === id),
+    world.chargers.filter((c) => c.siteId === id),
+  )
   flyFramed(f.x, f.z, f.zoom, f.az)
 }
 

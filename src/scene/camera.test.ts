@@ -93,7 +93,11 @@ describe('which site is in view', () => {
     const { siteFrame } = await import('./camera')
     const { world } = await import('../sim/world')
     for (const id of SITE_ORDER) {
-      const home = siteFrame(SITES[id], world.docks.filter((d) => d.siteId === id))
+      const home = siteFrame(
+        SITES[id],
+        world.docks.filter((d) => d.siteId === id),
+        world.chargers.filter((c) => c.siteId === id),
+      )
       // Its home view, and a pick there at the zoom a pick moves in to.
       for (const zoom of [home.zoom, 19]) {
         cam.az = cam.gaz = home.az
@@ -140,28 +144,36 @@ describe('home and network views on a phone', () => {
     return [w / 2 + across * px, h / 2 + down * px]
   }
 
-  it('keeps every building and the trucks at its bays between the top panels and the sheet', async () => {
+  it('keeps every building, the trucks at its bays and the forklifts on their chargers between the top panels and the sheet', async () => {
     const { SITES, SITE_ORDER } = await import('../data/sites')
     const { world } = await import('../sim/world')
     const { primeWorld } = await import('../sim/simulation')
     primeWorld()
     const { siteFrame } = await import('./camera')
-    const [w, h] = [390, 844]
-    vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
-    for (const id of SITE_ORDER) {
-      const s = SITES[id]
-      const bays = world.docks.filter((d) => d.siteId === id)
-      const f = siteFrame(s, bays)
-      // Never closer than the desktop's own view of it.
-      expect(f.zoom).toBeLessThanOrEqual(s.zoom + 1e-9)
-      const { c, s: size } = s.bounds
-      const corners = [-1, 1].flatMap((dx) => [-1, 1].map((dz) => [s.origin[0] + c[0] + (dx * size[0]) / 2, s.origin[1] + c[2] + (dz * size[2]) / 2, 0]))
-      for (const p of [...corners, ...bays.map((b) => [b.x, b.z, 0])]) {
-        const [sx, sy] = onScreen(f, p, w, h)
-        expect(sx).toBeGreaterThanOrEqual(0)
-        expect(sx).toBeLessThanOrEqual(w)
-        expect(sy).toBeGreaterThanOrEqual(PHONE_TOP)
-        expect(sy).toBeLessThanOrEqual(h - PHONE_PEEK)
+    for (const [w, h] of [
+      [360, 740],
+      [390, 844],
+    ]) {
+      vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
+      for (const id of SITE_ORDER) {
+        const s = SITES[id]
+        const bays = world.docks.filter((d) => d.siteId === id)
+        const chargers = world.chargers.filter((c) => c.siteId === id)
+        const f = siteFrame(s, bays, chargers)
+        // Never closer than the desktop's own view of it.
+        expect(f.zoom).toBeLessThanOrEqual(s.zoom + 1e-9)
+        const { c, s: size } = s.bounds
+        const corners = [-1, 1].flatMap((dx) => [-1, 1].map((dz) => [s.origin[0] + c[0] + (dx * size[0]) / 2, s.origin[1] + c[2] + (dz * size[2]) / 2, 0]))
+        // A forklift on its charger reaches about 1.5 m round it and stands 2.4 m tall.
+        const forklifts = chargers.flatMap((ch) => [-1.5, 1.5].flatMap((dx) => [-1.5, 1.5].map((dz) => [ch.x + dx, ch.z + dz, 2.4])))
+        for (const p of [...corners, ...bays.map((b) => [b.x, b.z, 0]), ...forklifts]) {
+          const [sx, sy] = onScreen(f, p, w, h)
+          const where = `${id} at ${w}: ${p.map((v) => v.toFixed(1))}`
+          expect(sx, where).toBeGreaterThanOrEqual(0)
+          expect(sx, where).toBeLessThanOrEqual(w)
+          expect(sy, where).toBeGreaterThanOrEqual(PHONE_TOP)
+          expect(sy, where).toBeLessThanOrEqual(h - PHONE_PEEK)
+        }
       }
     }
   })

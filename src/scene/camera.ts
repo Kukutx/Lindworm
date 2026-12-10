@@ -72,12 +72,15 @@ interface Framed {
 }
 
 
+/** A forklift on its charger, from the charger's point: how far it reaches on the ground, and how tall it is. */
+const ON_CHARGER = { reach: 1.8, height: 2.6 }
+
 /**
  * A site's home view. The desktop's is set by hand, leaving room for its side
- * panels; a phone frames the building and the trucks at its bays, wherever
- * they are, and comes no closer than the desktop does.
+ * panels; a phone frames the building, the trucks at its bays and the forklifts
+ * on their chargers, wherever they are, and comes no closer than the desktop does.
  */
-export function siteFrame(site: Framed, bays: readonly { x: number; z: number; heading: number }[]) {
+export function siteFrame(site: Framed, bays: readonly { x: number; z: number; heading: number }[], chargers: readonly { x: number; z: number }[] = []) {
   const az = HOME_AZIMUTH + (site.turn ?? 0)
   const w = window.innerWidth
   const h = window.innerHeight
@@ -87,6 +90,8 @@ export function siteFrame(site: Framed, bays: readonly { x: number; z: number; h
   for (const dx of [-1, 1]) for (const dz of [-1, 1]) for (const y of [0, c[1] + s[1] / 2]) points.push([site.origin[0] + c[0] + (dx * s[0]) / 2, site.origin[1] + c[2] + (dz * s[2]) / 2, y])
   const half = TRUCK.length / 2
   for (const b of bays) for (const end of [-1, 1]) points.push([b.x + end * half * Math.sin(b.heading), b.z + end * half * Math.cos(b.heading), TRUCK.height])
+  const r = ON_CHARGER.reach
+  for (const c of chargers) for (const dx of [-r, r]) for (const dz of [-r, r]) points.push([c.x + dx, c.z + dz, ON_CHARGER.height])
   return fitPhone(points, az, { across: 32, up: 32 }, 0, site.zoom * frameScale(w, h))
 }
 

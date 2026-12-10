@@ -201,7 +201,11 @@ describe('the view and the phone sheet', () => {
     const { siteFrame } = await import('../scene/camera')
     const { SITES } = await import('../data/sites')
     const { world } = await import('../sim/world')
-    const home = siteFrame(SITES['WH-02'], world.docks.filter((d) => d.siteId === 'WH-02'))
+    const home = siteFrame(
+      SITES['WH-02'],
+      world.docks.filter((d) => d.siteId === 'WH-02'),
+      world.chargers.filter((c) => c.siteId === 'WH-02'),
+    )
     expect(cam.gzoom).toBeCloseTo(home.zoom)
     const [dx, dz] = panelShift(undefined, true)
     near(at(), { x: home.x + dx, z: home.z + dz })
