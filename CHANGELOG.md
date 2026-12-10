@@ -21,22 +21,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   below 930 px shows the logo without its name.
 - The detail card ends above the operations panel and scrolls inside itself, instead of running under the
   panel on a short window.
-- The camera controls end above the operations panel too: on a short window the tools that do not fit go
-  into a "More tools" menu at the foot of the column, each named in full.
+- The camera controls end above the operations panel too: on a short window, such as a 1920 × 1080 laptop
+  screen at 150 % scaling, the tools that do not fit go into a "More tools" menu at the foot of the column,
+  each named in full.
 
 ### Fixed
 
 - On tablets, landscape phones and laptops narrower than 1440 px the whole desktop was scaled down, with
   text of 5–8 px; text now stays at its own size (9 px and up) at every width.
-- On a short window, such as a 1920 × 1080 laptop screen at 150 % scaling, the tour, screenshot and
-  full-screen buttons ran under the operations panel and could not be pressed.
-- The dock timeline: a bar shows its truck's number, not a cut-off id (the full id is in its tooltip and
-  read out by screen readers); a key says what solid, hatched and faded bars mean; a truck that has left opens
-  itself while it is still about, not the bay's current truck; and the clock's label no longer covers the
-  half hour beside it.
-- The dock timeline keeps its clock in view while its rows scroll (a site with many bays, the network), a
-  half hour the "now" label would cover is left out on every screen, and a truck's id that does not fit ends
-  in "…" instead of being cut mid-letter; a bar too short for a few letters shows none.
+- The dock timeline: a bar shows its truck's number instead of an id cut mid-letter (the full id is in its
+  tooltip and read out by screen readers), and a bar too short for a few letters shows none; a key says what
+  solid, hatched and faded bars mean; the clock stays in view while the rows scroll (a site with many bays,
+  the network), and its "now" label no longer covers the half hour beside it; a truck that has left opens
+  its own card while it is still about, its bay's once it is gone.
 - A search result chosen with the keyboard moves the focus to the card that opens, instead of dropping it on
   the page; one chosen with the mouse leaves focus as before.
 - The MCP server reports the version it was built from, also when started with `node` directly instead of
