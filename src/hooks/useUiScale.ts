@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { uiScale } from '../app/layout'
+import { useSyncExternalStore } from 'react'
+import { followPointer, uiScale } from '../app/layout'
 
 /**
  * The UI is designed at 1440 px wide and grows with a wider window. It never
@@ -8,12 +8,17 @@ import { uiScale } from '../app/layout'
  */
 const measure = () => uiScale(window.innerWidth, undefined, window.innerHeight)
 
-export function useUiScale() {
-  const [scale, setScale] = useState(measure)
-  useEffect(() => {
-    const on = () => setScale(measure())
-    window.addEventListener('resize', on)
-    return () => window.removeEventListener('resize', on)
-  }, [])
-  return scale
+/**
+ * Calls `changed` when the scale may have changed: the window's size, and the pointer, whose controls need
+ * more height with a finger (a 2-in-1 turned into a tablet).
+ */
+export function followScale(changed: () => void) {
+  window.addEventListener('resize', changed)
+  const stop = followPointer(changed)
+  return () => {
+    window.removeEventListener('resize', changed)
+    stop()
+  }
 }
+
+export const useUiScale = () => useSyncExternalStore(followScale, measure, measure)

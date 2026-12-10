@@ -99,7 +99,8 @@ export function mediaQuery(text: string): MediaQueryList | null {
 /** Whether the main pointer is a finger. */
 export const touchScreen = () => mediaQuery('(pointer: coarse)')?.matches ?? false
 
-const followPointer = (changed: () => void) => {
+/** Calls `changed` when the main pointer changes between a finger and a mouse (a 2-in-1 turned into a tablet); returns the way to stop. */
+export const followPointer = (changed: () => void) => {
   const list = mediaQuery('(pointer: coarse)')
   list?.addEventListener('change', changed)
   return () => list?.removeEventListener('change', changed)

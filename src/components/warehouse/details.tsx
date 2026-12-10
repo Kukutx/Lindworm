@@ -3,7 +3,7 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { CARRIERS, PRODUCTS } from '../../data/catalog'
 import { REGION, SITES, SITE_ORDER } from '../../data/sites'
 import { has } from '../../app/config'
-import { touchScreen } from '../../app/layout'
+import { useTouchScreen } from '../../app/layout'
 import { usePhone } from '../../hooks/usePhone'
 import { t } from '../../i18n'
 import type { CommandResult } from '../../protocol/contract'
@@ -301,6 +301,7 @@ export function SiteDetail({ id }: { id: SiteId }) {
 export function NetworkDetail() {
   const goToSite = useStore((s) => s.goToSite)
   const setHover = useStore((s) => s.setHover)
+  const touch = useTouchScreen()
   const all = SITE_ORDER.map(siteStats)
   const sum = (f: (s: (typeof all)[number]) => number) => all.reduce((a, s) => a + f(s), 0)
   const stock = sum((s) => s.site.stock)
@@ -315,7 +316,7 @@ export function NetworkDetail() {
           <div className="truncate text-[9.5px] font-bold tracking-[0.07em] text-brand-ink uppercase phone:text-[10.5px]">{t('Network · {n} sites', { n: all.length })}</div>
           <div className="mt-[4px] truncate text-[15px] font-bold tracking-[-0.01em] text-ink">{t('Network overview')}</div>
           <div className={SUB}>
-            {t(touchScreen() ? '{region} · tap a site to open it' : '{region} · click a site to open it', { region: t(REGION) })}
+            {t(touch ? '{region} · tap a site to open it' : '{region} · click a site to open it', { region: t(REGION) })}
           </div>
         </div>
       </div>
