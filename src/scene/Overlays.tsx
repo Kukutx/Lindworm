@@ -1,4 +1,3 @@
-import { Html } from '@react-three/drei'
 import { addAfterEffect, useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState, type Ref } from 'react'
 import * as THREE from 'three'
@@ -15,6 +14,7 @@ import { declutter, type Box } from './declutter'
 import { glowTexture } from './materials'
 import { Marker, type Size } from './Marker'
 import { pinGeo } from './models'
+import { SceneHtml } from './SceneHtml'
 
 const pose: Pose = { x: 0, y: 0, z: 0, heading: 0, w: 1, h: 1, d: 1 }
 const same = (a: EntityRef | null, b: EntityRef | null) => a?.kind === b?.kind && a?.id === b?.id
@@ -276,9 +276,9 @@ function SiteLabels() {
         const s = SITES[id]
         const on = !overview && id === active
         return (
-          <Html key={id} position={[s.origin[0] + s.labelAt[0], s.labelAt[1], s.origin[1] + s.labelAt[2]]} zIndexRange={PLATE_LAYERS} wrapperClass="site-plate">
+          <SceneHtml key={id} position={[s.origin[0] + s.labelAt[0], s.labelAt[1], s.origin[1] + s.labelAt[2]]} zIndexRange={PLATE_LAYERS} wrapperClass="site-plate">
             <SitePlate id={id} card={mode === 2} on={on} plate={plate(id)} onOpen={() => goToSite(id)} />
-          </Html>
+          </SceneHtml>
         )
       })}
     </>

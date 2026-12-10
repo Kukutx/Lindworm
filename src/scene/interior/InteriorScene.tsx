@@ -1,4 +1,3 @@
-import { Html } from '@react-three/drei'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
@@ -14,6 +13,7 @@ import { indoorSpots, spotKey, type Spot } from './spots'
 import { pointCursor } from '../interaction'
 import { Kit } from '../kit'
 import { Marker } from '../Marker'
+import { SceneHtml } from '../SceneHtml'
 import { C, decalMat, mats, tagDecal, trailerDecal } from '../materials'
 import { BOX, FORK_REACH, FORK_TRAVEL, forkliftBodyGeo, forkliftForksGeo, palletGeo, trailerDecalGeo, truckGeo } from '../models'
 import { DOOR, RACK, REVERSE, SERVICE, STAGING, planInterior, stockZones, zoneAt, zoneFill, type Door, type InteriorPlan } from './plan'
@@ -522,12 +522,12 @@ function HoverPill({ label }: { label: Label }) {
   if (label.key && label.key === picked) return null
   return (
     <group position={[label.x, label.y, label.z]}>
-      <Html zIndexRange={[40, 0]} style={{ pointerEvents: 'none' }}>
+      <SceneHtml zIndexRange={[40, 0]} style={{ pointerEvents: 'none' }}>
         <div className="world-pill">
           <b>{label.title}</b>
           <span>{label.sub}</span>
         </div>
-      </Html>
+      </SceneHtml>
     </group>
   )
 }
