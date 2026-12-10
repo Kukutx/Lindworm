@@ -120,12 +120,15 @@ function cached<T>(cache: Map<string, T>, key: string, make: (tag: string) => T)
   let format = cache.get(key)
   if (!format) {
     const tag = key.split('|')[0]
+    // A deployment's locale the browser has no data for ("tlh"), or that is not a tag at all: English figures, not the
+    // machine's own language's.
+    let known = false
     try {
-      format = make(tag)
+      known = Intl.NumberFormat.supportedLocalesOf(tag).length > 0
     } catch {
-      // A deployment's locale that is not a valid tag: English figures rather than none.
-      format = make('en')
+      // not a valid tag
     }
+    format = make(known ? tag : 'en')
     cache.set(key, format)
   }
   return format

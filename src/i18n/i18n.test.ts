@@ -127,6 +127,30 @@ describe('translations', () => {
     expect(formatTime(9 * 60 + 5)).toBe('09:05')
   })
 
+  it("writes figures in English for a language whose locale the browser does not know, not in the machine's", () => {
+    // A machine set to German: a locale it has no data for falls back to German, as a browser falls back to its own.
+    const Real = Intl.NumberFormat
+    class GermanMachine extends Real {
+      constructor(tag?: string | string[], options?: Intl.NumberFormatOptions) {
+        super(Real.supportedLocalesOf(tag ?? []).length ? tag : 'de-DE', options)
+      }
+    }
+    Intl.NumberFormat = GermanMachine as typeof Intl.NumberFormat
+    try {
+      // Well formed, no locale given (so the code is the tag), unknown to the browser: Klingon.
+      registerLanguage('tlh', { label: 'TLH' })
+      setLang('tlh')
+      expect(t('{n} kg', { n: 7200 })).toBe('7,200 kg')
+      expect(formatNumber(32.7, 1)).toBe('32.7')
+      // A known one keeps its own.
+      registerLanguage('de', { label: 'DE', locale: 'de-DE' })
+      setLang('de')
+      expect(formatNumber(32.7, 1)).toBe('32,7')
+    } finally {
+      Intl.NumberFormat = Real
+    }
+  })
+
   it('shows a dash for a figure a backend left out or sent as no number, rather than failing', () => {
     // A visit without its pallet count, a clock that is not a number, an event without its time: a throw while
     // drawing would blank the whole interface.
