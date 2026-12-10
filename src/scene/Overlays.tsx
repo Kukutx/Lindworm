@@ -6,7 +6,7 @@ import { reducedMotion, swing } from '../app/motion'
 import { usePhone } from '../hooks/usePhone'
 import { SITES, SITE_ORDER } from '../data/sites'
 import { t } from '../i18n'
-import { labelOf, poseOf, siteStats, type Pose } from '../sim/view'
+import { dockedCount, labelOf, poseOf, siteStats, type Pose } from '../sim/view'
 import { findDock, findTruck } from '../sim/world'
 import { useStore, useTick } from '../store/useStore'
 import type { EntityRef, PathLeg, SiteId } from '../types'
@@ -306,7 +306,7 @@ export function SitePlate({ id, card, on, plate, onOpen }: { id: SiteId; card: b
         </span>
         <span className="site-card__meta">
           <span>{t('{pct}% full', { pct: stats.pct })}</span>
-          <span>{t('{a}/{b} docked', { a: stats.docked, b: stats.docks.length })}</span>
+          <span>{dockedCount(stats.docked)}</span>
           {stats.onTheWay > 0 && <em>{t('{n} inbound', { n: stats.onTheWay })}</em>}
         </span>
       </button>

@@ -8,7 +8,7 @@ import { usePopover } from '../../hooks/usePopover'
 import { languages, t, type Lang } from '../../i18n'
 import { searchWorld, type Hit } from '../../sim/search'
 import { totalOf } from '../../sim/trend'
-import { siteOf, siteStats } from '../../sim/view'
+import { siteLine, siteOf, siteStats, trucksLine } from '../../sim/view'
 import { useLang, useStore, useTick } from '../../store/useStore'
 import type { EntityKind, SiteId } from '../../types'
 import { Avatar, Logo } from './icons'
@@ -210,7 +210,7 @@ function SiteSelector({ phone = false }: { phone?: boolean }) {
         <span className="tnum block truncate text-[10.5px] text-mute">
           {overview
             ? t('{n} sites · {d} docked', { n: SITE_ORDER.length, d: totalOf(SITE_ORDER)!.onSite })
-            : t('{pct}% full · {a}/{b} docked', { pct: stats.pct, a: stats.docked, b: stats.docks.length })}
+            : siteLine(stats.pct, stats.docked)}
         </span>
       </span>
     </>
@@ -301,7 +301,7 @@ function SiteSelector({ phone = false }: { phone?: boolean }) {
                     <span className="mt-[5px] flex items-center gap-2">
                       <Bar value={s.pct / 100} className="w-[58px]" />
                       <span className="tnum ml-auto text-[10.5px] text-mute">
-                        {t('{a}/{b} docked · {n} inbound', { a: s.docked, b: s.docks.length, n: s.onTheWay })}
+                        {trucksLine(s.docked, s.onTheWay)}
                       </span>
                     </span>
                   </span>

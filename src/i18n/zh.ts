@@ -10,8 +10,6 @@ export const zh: Record<string, string> = {
   'Network overview': '全网总览',
   'Zoom out to all {n} sites': '缩小查看全部 {n} 个站点',
   '{n} sites · {d} docked': '{n} 个站点 · 靠泊 {d}',
-  '{pct}% full · {a}/{b} docked': '库容 {pct}% · 靠泊 {a}/{b}',
-  '{a}/{b} docked · {n} inbound': '靠泊 {a}/{b} · 在途 {n}',
   '{pct}% full · {n} docked': '库容 {pct}% · 靠泊 {n}',
   '{a} docked · {b} inbound': '靠泊 {a} · 在途 {b}',
   'Choose site': '选择站点',
@@ -105,7 +103,6 @@ export const zh: Record<string, string> = {
 
   // 场景里的站点卡片
   '{pct}% full': '库容 {pct}%',
-  '{a}/{b} docked': '靠泊 {a}/{b}',
   '{n} docked': '靠泊 {n}',
   '{n} inbound': '在途 {n}',
 
@@ -208,7 +205,6 @@ export const zh: Record<string, string> = {
   Docking: '靠泊中',
   Departing: '离场中',
   'En route': '在途',
-  '{a}/{b} pallets': '{a}/{b} 托盘',
   '{a}/{b} pallets loaded': '已装车 {a}/{b} 托盘',
   '{a}/{b} pallets unloaded': '已卸车 {a}/{b} 托盘',
   'Waiting for release · {bay}': '等待放行 · {bay}',

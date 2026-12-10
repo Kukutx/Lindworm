@@ -16,7 +16,7 @@ import { Bar, Chip } from './primitives'
 import { pickKey } from './returnFocus'
 import { tabKeys } from './roving'
 
-function Line({ to, head, sub, children, status, tail }: { to: EntityRef; head: string; sub: string; children: ReactNode; status: Status; tail: ReactNode }) {
+function Line({ to, head, sub, children, status, tail }: { to: EntityRef; head: string; sub?: string; children: ReactNode; status: Status; tail: ReactNode }) {
   const select = useStore((s) => s.select)
   const setHover = useStore((s) => s.setHover)
   const selection = useStore((s) => s.selection)
@@ -31,7 +31,7 @@ function Line({ to, head, sub, children, status, tail }: { to: EntityRef; head: 
     >
       <span className="w-[70px] shrink-0 leading-none phone:w-[66px]">
         <span className="tnum block truncate text-[11.5px] font-bold text-ink phone:text-[12.5px]">{head}</span>
-        <span className="mt-[2px] block truncate text-[9.5px] text-mute phone:mt-[4px] phone:text-[10.5px]">{sub}</span>
+        {sub && <span className="mt-[2px] block truncate text-[9.5px] text-mute phone:mt-[4px] phone:text-[10.5px]">{sub}</span>}
       </span>
       <span className="tnum flex min-w-0 flex-1 items-center gap-[7px] truncate text-[11.5px] text-ink-2 phone:text-[12px]">{children}</span>
       <Chip tone={status.tone} className="w-[70px] shrink-0 !px-0">
@@ -60,6 +60,8 @@ const minutes = (tr: Truck) => t('{n} min', { n: truckMinutesLeft(tr) })
 
 /** The rows of one tab. */
 export function OpsList({ tab, ops: { s, trucks }, legend = true }: { tab: OpsTab; ops: Ops; legend?: boolean }) {
+  // A bay's or a forklift's site is named under it only where the list holds several sites.
+  const several = new Set(s.docks.map((d) => d.siteId)).size > 1
   return (
     <>
       {tab === 'docks' && (
@@ -72,7 +74,7 @@ export function OpsList({ tab, ops: { s, trucks }, legend = true }: { tab: OpsTa
                 key={d.id}
                 to={{ kind: 'dock', id: d.id }}
                 head={d.label}
-                sub={d.siteId}
+                sub={several ? d.siteId : undefined}
                 status={dockStatus(d)}
                 tail={!tr || tr.phase === 'docking' ? null : tr.phase === 'working' ? <Progress value={tr.done / tr.total} text={`${tr.done}/${tr.total}`} /> : minutes(tr)}
               >
@@ -97,7 +99,7 @@ export function OpsList({ tab, ops: { s, trucks }, legend = true }: { tab: OpsTa
 
       {tab === 'forklifts' &&
         s.forklifts.map((f) => (
-          <Line key={f.id} to={{ kind: 'forklift', id: f.id }} head={f.id} sub={f.siteId} status={forkliftStatus(f)} tail={<Progress value={f.battery / 100} text={`${Math.round(f.battery)}%`} />}>
+          <Line key={f.id} to={{ kind: 'forklift', id: f.id }} head={f.id} sub={several ? f.siteId : undefined} status={forkliftStatus(f)} tail={<Progress value={f.battery / 100} text={`${Math.round(f.battery)}%`} />}>
             <span className="truncate text-ink">{forkliftActivity(f)}</span>
           </Line>
         ))}
