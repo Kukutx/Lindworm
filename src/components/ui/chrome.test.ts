@@ -84,6 +84,21 @@ describe('the menus and the shortcut list', () => {
   })
 })
 
+describe('the phone\'s More menu', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('puts the clock beside who is signed in only where the menu is wide enough, and keeps its controls whole', async () => {
+    const { draw } = await fresh(true)
+    const { MenuItems } = await import('./MoreMenu')
+    const html = draw(MenuItems, { onDone: () => {} })
+    // Wide (a phone on its side): beside the name. Narrow (312 px): on a line of its own, the role uncut.
+    expect(html).toMatch(/<span class="hidden @min-\[300px\]:flex"><div title="Built-in demo simulation"/)
+    expect(html).toMatch(/<div class="flex px-\[10px\] pt-\[5px\] pb-\[3px\] @min-\[300px\]:hidden"><div title="Built-in demo simulation"/)
+    // The speed's four options never squeezed past the menu's edge: the label wraps instead.
+    expect(html).toMatch(/Simulation speed<\/span><div class="[^"]*\bmin-w-fit\b/)
+  })
+})
+
 describe('the top bar', () => {
   it('is solid on the low rendering tier, as the cards are', async () => {
     const { draw } = await fresh()

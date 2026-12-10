@@ -48,7 +48,7 @@ export function MoreMenu({ desk = false }: { desk?: boolean }) {
             transition={{ duration: 0.16, ease: 'easeOut' }}
             // No taller than the screen below the top bar (a phone on its side): what does not fit scrolls,
             // with a shadow at the foot while it does.
-            className="pop thin-scroll absolute top-[calc(100%+6px)] right-[8px] max-h-[calc(100dvh-100%-14px)] w-[min(320px,calc(100%_-_16px))] origin-top-right overflow-y-auto overscroll-contain rounded-[16px] p-[4px] shadow-pop outline-none [--foot-pad:4px]"
+            className="pop thin-scroll @container absolute top-[calc(100%+6px)] right-[8px] max-h-[calc(100dvh-100%-14px)] w-[min(320px,calc(100%_-_16px))] origin-top-right overflow-y-auto overscroll-contain rounded-[16px] p-[4px] shadow-pop outline-none [--foot-pad:4px]"
           >
             <div ref={markRunsOn}>
               <MenuItems onDone={close} desk={desk} />
@@ -79,11 +79,16 @@ export function MenuItems({ onDone, desk = false }: { onDone: () => void; desk?:
             {/* The built-in role is ours to translate; a deployment's own is shown as given. */}
             {user.role && <span className="block truncate text-[11px] text-mute">{user.role === 'Operations Manager' ? t('Operations Manager') : user.role}</span>}
           </span>
-          {/* On a phone the clock stands beside who is signed in, so the menu fits a phone on its side. */}
-          {!desk && <ClockPill />}
+          {/* On a phone the clock stands beside who is signed in where the menu is wide enough for both, so it
+              fits a phone on its side; a narrower one keeps it on a line of its own and the role uncut. */}
+          {!desk && (
+            <span className="hidden @min-[300px]:flex">
+              <ClockPill />
+            </span>
+          )}
         </div>
       )}
-      <SimClock menu desk={desk} pill={!desk && !user} />
+      <SimClock menu desk={desk} pillClass={user ? '@min-[300px]:hidden' : undefined} />
       <div className="py-[5px]">
         <MenuLine label={t('Theme')}>
           <Segmented

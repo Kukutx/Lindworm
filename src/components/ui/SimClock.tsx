@@ -55,11 +55,11 @@ export function ClockPill() {
 /**
  * The clock (`ClockPill`) and, for the demo simulation, its pause and speed.
  * `menu`: laid out for the More menu, with controls sized for a finger, the
- * pill on a line of its own only with `pill` (the menu may show it beside who
- * is signed in instead); `desk`: the desktop's, where the clock itself stays in
- * the top bar.
+ * pill on a line of its own with `pill`, which `pillClass` may hide where the
+ * menu shows it beside who is signed in instead; `desk`: the desktop's, where
+ * the clock itself stays in the top bar.
  */
-export function SimClock({ menu = false, desk = false, pill = !desk }: { menu?: boolean; desk?: boolean; pill?: boolean }) {
+export function SimClock({ menu = false, desk = false, pill = !desk, pillClass }: { menu?: boolean; desk?: boolean; pill?: boolean; pillClass?: string }) {
   useTick()
   const speed = useStore((s) => s.speed)
   const setSpeed = useStore((s) => s.setSpeed)
@@ -70,9 +70,10 @@ export function SimClock({ menu = false, desk = false, pill = !desk }: { menu?: 
     // On a desktop the clock stays in the top bar: the menu holds only its speed.
     if (live && !pill) return null
     return (
-      <div className="border-b border-line py-[5px]">
+      // A backend's clock has no speed: where its pill is hidden, so is the whole line.
+      <div className={cx('border-b border-line py-[5px]', live && pillClass)}>
         {pill && (
-          <div className="flex px-[10px] pt-[5px] pb-[3px]">
+          <div className={cx('flex px-[10px] pt-[5px] pb-[3px]', pillClass)}>
             <ClockPill />
           </div>
         )}

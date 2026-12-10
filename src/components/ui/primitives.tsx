@@ -99,7 +99,8 @@ export function MenuLine({ label, children }: { label: string; children: ReactNo
   return (
     <div className="flex items-center justify-between gap-[12px] px-[10px] py-[5px]">
       <span className="min-w-0 text-[12.5px] leading-[1.25] text-ink-2">{label}</span>
-      <div className="w-[min(184px,62%)] shrink-0">{children}</div>
+      {/* Never narrower than its options: the label wraps instead. */}
+      <div className="w-[min(184px,62%)] min-w-fit shrink-0">{children}</div>
     </div>
   )
 }
