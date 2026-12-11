@@ -964,8 +964,16 @@ export function flyTo(x: number, z: number, zoom?: number, az?: number) {
   }
 }
 
+/**
+ * Zooms the view about the middle of the room the panels leave, where a pick is framed, as `rotateBy` turns it: a
+ * wheel, the +/- keys and buttons, and a pinch leave that point where it is. No further out than a hall lets it be.
+ */
 export const zoomBy = (factor: number) => {
-  cam.gzoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, cam.gzoom * factor))
+  const [ax, az] = holdAt(cam.hold)
+  cam.gzoom = Math.max(ZOOM_MIN, cam.bounds?.zoomMin ?? ZOOM_MIN, Math.min(ZOOM_MAX, cam.gzoom * factor))
+  const [bx, bz] = holdAt(cam.hold)
+  cam.gx += bx - ax
+  cam.gz += bz - az
 }
 
 /** Turns the view about the middle of the room the panels leave, where a pick is framed, not about the screen's. */

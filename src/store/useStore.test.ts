@@ -727,6 +727,32 @@ describe('framing what is picked, or in view, for the room the panels leave', ()
     near(middle(), off)
   })
 
+  it('a turned phone or a resized window frames a pick again after a twist or a zoom, which leave it where it is', async () => {
+    const { useStore, cam, world, middle, near, placeOf, turnBy, zoomBy } = await setUp(390, 844)
+    const forklift = world.forklifts.find((f) => f.siteId === 'WH-02')!
+    const ref = { kind: 'forklift' as const, id: forklift.id }
+    const turn = (w: number, h: number) => {
+      vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
+      useStore.getState().reframe()
+    }
+    useStore.getState().select(ref)
+    useStore.getState().setSheet(true)
+    // A twist above the open sheet, as two fingers make one: drawn 1 % apart as they go round.
+    zoomBy(1.01)
+    turnBy(0.3)
+    forklift.x += 4
+    turn(844, 390)
+    near(middle(), placeOf(ref))
+    // A desktop window: a notch of the wheel, then resized; the zoom it was given is kept.
+    turn(1440, 900)
+    zoomBy(Math.exp(100 * 0.0011))
+    const zoom = cam.gzoom
+    forklift.z += 3
+    turn(1280, 720)
+    near(middle(), placeOf(ref))
+    expect(cam.gzoom).toBeCloseTo(zoom)
+  })
+
   it('a turned phone frames a hall it has not moved in whole again for the room it has now, and keeps one it has', async () => {
     const { useStore, cam, world, holdAt, hallFrame } = await setUp(390, 844)
     const { HALLS } = await import('../scene/interior/plan')
