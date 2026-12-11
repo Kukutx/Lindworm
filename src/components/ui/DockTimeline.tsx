@@ -7,7 +7,7 @@ import { fmtTime, visitText } from '../../sim/view'
 import { findTruck, world } from '../../sim/world'
 import { useStore } from '../../store/useStore'
 import type { Dock } from '../../types'
-import { dotStyle, textOn } from './contrast'
+import { darkCarrier, dotStyle, textOn } from './contrast'
 import { cx } from './cx'
 import { barPlace, barsFor, visitDrawn, type Bar } from './timeline'
 
@@ -31,6 +31,8 @@ export function DockTimeline({ docks, legend = true }: { docks: Dock[]; legend?:
   const select = useStore((s) => s.select)
   const setHover = useStore((s) => s.setHover)
   const selection = useStore((s) => s.selection)
+  // On the dark theme a carrier's colour is lightened to show on the dark panel (darkCarrier).
+  const dark = useStore((s) => s.theme) === 'dark'
   // The visit that is over whose details are open under its bay, by its bar's key: one at a time.
   const [open, setOpen] = useState<string | null>(null)
   const bars = useRef(new Map<string, HTMLButtonElement>())
@@ -121,6 +123,7 @@ export function DockTimeline({ docks, legend = true }: { docks: Dock[]; legend?:
             const past = b.kind === 'past'
             const booked = b.kind === 'booked'
             const { style, cut } = barPlace(b, shown, t0, SPAN)
+            const fill = dark ? darkCarrier(b.color) : b.color
             // Square where it runs off the chart.
             const square = cut === 'left' ? 'rounded-l-none phone:rounded-l-none' : cut === 'right' ? 'rounded-r-none phone:rounded-r-none' : null
             return (
@@ -155,7 +158,7 @@ export function DockTimeline({ docks, legend = true }: { docks: Dock[]; legend?:
                     (chosen || open === b.key) && 'ring-2 ring-brand ring-offset-1 ring-offset-card',
                   )}
                   // Past visits are washed out and take the theme's text colour (see the stylesheet); on a carrier's own colour, white or dark, whichever reads.
-                  style={{ '--bar': b.color, color: past ? undefined : textOn(b.color) } as React.CSSProperties}
+                  style={{ '--bar': fill, color: past ? undefined : textOn(fill) } as React.CSSProperties}
                 >
                   {/* A booked visit is hatched; its id sits on a solid patch of the colour so the stripes do not run through it,
                       a patch 4 px wider than the text, so its bar needs as much more room. The whole id where it fits, else

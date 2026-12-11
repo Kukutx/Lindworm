@@ -5,6 +5,7 @@ import { useCardFocus } from '../../hooks/useCardFocus'
 import { useDetail } from '../../hooks/useDetail'
 import { markRunsOn } from '../../hooks/markRunsOn'
 import { deskMeasured, useStore } from '../../store/useStore'
+import { watchCard } from './cardFit'
 import { useReturnFocus } from './returnFocus'
 
 /** Right-hand card: the active site by default, or whatever is selected. */
@@ -27,10 +28,17 @@ export function DetailPanel() {
     watch.observe(card)
     return () => watch.disconnect()
   }, [key, inside])
+  // Tighter where the card shown would not fit the room its box leaves it (cardFit): decided anew as it is drawn, and
+  // again as the room (the box, from its top to above the panels under it) or the card's rows change.
+  useLayoutEffect(() => {
+    const box = panel.current
+    const card = box?.querySelector<HTMLElement>(`[data-card="${CSS.escape(key)}"]`)
+    if (box && card) return watchCard(box, card)
+  }, [key])
   return (
     // Above the operations panel and the tracker where they reach under it (`--ops-room`, `--tracker-room`,
     // set by them), or the foot of the window; scrolling within.
-    <div ref={panel} className="absolute bottom-[max(var(--ops-room,16px),var(--tracker-room,16px))] z-10 flex flex-col" style={{ top: DESK_RIGHT.top, right: DESK_RIGHT.edge }}>
+    <div ref={panel} className="group/card absolute bottom-[max(var(--ops-room,16px),var(--tracker-room,16px))] z-10 flex flex-col" style={{ top: DESK_RIGHT.top, right: DESK_RIGHT.edge }}>
       <AnimatePresence mode="popLayout" initial>
         <motion.div
           key={key}
