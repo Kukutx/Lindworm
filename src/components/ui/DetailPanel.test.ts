@@ -19,14 +19,19 @@ async function fresh() {
 const classLists = (html: string) => [...html.matchAll(/class="([^"]*)"/g)].map((m) => m[1].split(' '))
 
 /**
- * A card's head as the desktop card draws it where its room is low (`data-low`): its own classes, the text, the
- * buttons' names left once what it hides there is gone, whether its picture is left, and its name (the line in 15 px).
+ * A card's head as the desktop card draws it tucked (`data-tucked`): its own classes; the text left to see, left to
+ * read and gone once what it hides there is gone; the buttons' names; whether its picture is left; and its name (the
+ * line in 15 px).
  */
-function lowHead(html: string) {
+function tuckedHead(html: string) {
   const from = html.indexOf('<div data-card-head')
-  const hidden = 'group-data-[low]/card:hidden'
-  const open: boolean[] = []
-  let text = ''
+  const off = 'group-data-[tucked]/card:hidden'
+  const unseen = 'group-data-[tucked]/card:sr-only'
+  // Each open element: whether it is gone, and whether it is out of sight.
+  const open: { gone: boolean; unseen: boolean }[] = []
+  let seen = ''
+  let read = ''
+  let gone = ''
   let title = ''
   let inTitle = -1
   const buttons: string[] = []
@@ -34,7 +39,9 @@ function lowHead(html: string) {
   let picture: boolean | undefined
   for (const [, close, tag, attrs, words] of html.slice(from).matchAll(/<(\/?)(\w+)([^>]*)>|([^<]+)/g)) {
     if (words !== undefined) {
-      if (!open.includes(true)) text += words
+      if (!open.some((e) => e.gone)) read += words
+      else gone += words
+      if (!open.some((e) => e.gone || e.unseen)) seen += words
       if (inTitle >= 0) title += words
       continue
     }
@@ -46,20 +53,23 @@ function lowHead(html: string) {
     }
     if (attrs.endsWith('/')) continue
     const classes = /class="([^"]*)"/.exec(attrs)?.[1].split(' ') ?? []
-    if (tag === 'button' && !open.includes(true) && !classes.includes(hidden)) buttons.push(/aria-label="([^"]*)"/.exec(attrs)?.[1] ?? '')
+    const element = { gone: classes.includes(off), unseen: classes.includes(unseen) }
+    if (tag === 'button' && !open.some((e) => e.gone || e.unseen) && !element.gone && !element.unseen) buttons.push(/aria-label="([^"]*)"/.exec(attrs)?.[1] ?? '')
     if (classes.includes('text-[15px]')) inTitle = open.length
-    if (open.length === 1 && picture === undefined) picture = !classes.includes(hidden)
-    open.push(classes.includes(hidden))
+    if (open.length === 1 && picture === undefined) picture = !element.gone
+    open.push(element)
   }
-  return { classes: /^<div data-card-head="true" class="([^"]*)"/.exec(html.slice(from))![1].split(' '), text: text.trim(), title: title.trim(), buttons, picture }
+  return { classes: /^<div data-card-head="true" class="([^"]*)"/.exec(html.slice(from))![1].replaceAll('&amp;', '&').split(' '), seen: seen.trim(), read: read.trim(), gone: gone.trim(), title: title.trim(), buttons, picture }
 }
 
 /**
- * A card's box with the attributes it is marked with, in a layout `room` + 95 px tall (79 px down, 16 px clear of the
- * foot); and a card, its rows first, whose height follows the tightening.
+ * A card's box with the attributes and the style it is marked with, in a layout `room` + 95 px tall (79 px down,
+ * 16 px clear of the foot); and a card, its rows first, whose height follows the tightening, which scrolls (`scroll`
+ * calls what listens), and whose head is 57 px tall, 35 tucked.
  */
 function fakeBox(room: number, natural: number, tight: number) {
   const marks = new Set<string>()
+  const styles = new Map<string, string>()
   const layout = { clientHeight: room + 95, panel: null as { offsetTop: number; offsetHeight: number } | null, asked: [] as string[] }
   const box = {
     clientHeight: room,
@@ -69,16 +79,46 @@ function fakeBox(room: number, natural: number, tight: number) {
     },
     parentElement: Object.assign(layout, { querySelector: (selector: string) => (layout.asked.push(selector), layout.panel) }),
     hasAttribute: (name: string) => marks.has(name),
+    setAttribute: (name: string) => void marks.add(name),
     removeAttribute: (name: string) => void marks.delete(name),
     toggleAttribute: (name: string, on?: boolean) => {
       if (on ?? !marks.has(name)) marks.add(name)
       else marks.delete(name)
       return marks.has(name)
     },
+    style: Object.assign(styles, {
+      setProperty: (name: string, value: string) => void styles.set(name, value),
+      removeProperty: (name: string) => (styles.delete(name), ''),
+    }),
   }
   const rows = { name: 'rows' }
-  const card = { firstElementChild: rows, lastElementChild: { name: 'end' }, get scrollHeight() { return marks.has('data-short') ? tight : natural } }
-  return { box, card, rows, marks, layout }
+  // Each time the head is measured, how far down what follows it starts: never less than the whole head.
+  const flows: number[] = []
+  const head = {
+    whole: 57,
+    get offsetHeight() {
+      const height = marks.has('data-tucked') ? 35 : this.whole
+      flows.push(height + (marks.has('data-tucked') ? Number.parseFloat(styles.get('--head-tuck') ?? '0') : 0))
+      return height
+    },
+  }
+  const listening = new Map<string, () => void>()
+  const card = {
+    firstElementChild: rows,
+    lastElementChild: { name: 'end' },
+    scrollTop: 0,
+    get scrollHeight() {
+      return marks.has('data-short') ? tight : natural
+    },
+    querySelector: (selector: string) => (selector === '[data-card-head]' ? head : null),
+    addEventListener: (type: string, listener: () => void) => void listening.set(type, listener),
+    removeEventListener: (type: string, listener: () => void) => void (listening.get(type) === listener && listening.delete(type)),
+    scroll(to: number) {
+      this.scrollTop = to
+      listening.get('scroll')?.()
+    },
+  }
+  return { box, card, rows, head, marks, layout, listening, flows }
 }
 
 /**
@@ -176,6 +216,47 @@ describe('the desktop card on a short window', () => {
     expect(steadyRoom(wide.box)).toBe(800 - 79 - 159)
   })
 
+  it('tucks its head to one line once its rows are scrolled where its room is low, without moving them', async () => {
+    const { tuckHead, TUCK_AFTER, UNTUCK_AT } = await import('./cardFit')
+    expect([TUCK_AFTER, UNTUCK_AT]).toEqual([12, 4])
+    const fake = fakeBox(200, 385, 345)
+    const { box, card, head, marks } = fake
+    type Tuck = Parameters<typeof tuckHead>
+    const tuck = (again = false) => tuckHead(box as unknown as Tuck[0], card as unknown as Tuck[1], again)
+    // The rows start where the head's whole height and the margin under it end: the same tucked or not.
+    const rowsAt = () => head.offsetHeight + Number.parseFloat(box.style.get('--head-tuck') ?? '0')
+    const at = (top: number) => {
+      card.scrollTop = top
+      tuck()
+      expect(rowsAt(), `at ${top}`).toBe(head.whole)
+      return marks.has('data-tucked')
+    }
+    // With room enough it never tucks.
+    expect(at(100)).toBe(false)
+    // Low: whole at the top, tucked once scrolled past the start, whole again back at the top.
+    marks.add('data-low')
+    expect([0, 6, 12].map(at)).toEqual([false, false, false])
+    expect(at(13)).toBe(true)
+    expect(box.style.get('--head-tuck')).toBe('22px')
+    expect([40, 12, 8, 5].map(at)).toEqual([true, true, true, true])
+    expect(at(4)).toBe(false)
+    expect(box.style.has('--head-tuck')).toBe(false)
+    expect([10, 30].map(at)).toEqual([false, true])
+    // Fitted anew, measured again: a whole head 3 px taller gives up 3 px more.
+    head.whole = 60
+    tuck(true)
+    expect(box.style.get('--head-tuck')).toBe('25px')
+    expect(rowsAt()).toBe(60)
+    // The room no longer low: whole again, wherever it is scrolled.
+    marks.delete('data-low')
+    tuck(true)
+    expect(marks.has('data-tucked')).toBe(false)
+    expect(rowsAt()).toBe(60)
+    // Nor shorter while it is measured: Chrome pulled a card scrolled near its end back by what the head gave up.
+    expect(fake.flows.length).toBeGreaterThan(4)
+    expect(Math.min(...fake.flows)).toBeGreaterThanOrEqual(57)
+  })
+
   it('is fitted as each card is drawn, and again as its box or its rows change size, until it goes', async () => {
     const { watchCard } = await import('./cardFit')
     const observed: unknown[] = []
@@ -218,8 +299,23 @@ describe('the desktop card on a short window', () => {
       fake.box.clientHeight = 435
       fire[0]()
       expect([...fake.marks]).toEqual([])
+      // Its room low (a window 600 px tall): scrolled past the start its head tucks, and stops tucking once it goes.
+      overOps(fake, 600, 117)
+      fire[0]()
+      expect([...fake.marks].sort()).toEqual(['data-low', 'data-short'])
+      fake.card.scroll(20)
+      expect(fake.marks.has('data-tucked')).toBe(true)
+      fake.card.scroll(0)
+      expect(fake.marks.has('data-tucked')).toBe(false)
+      // Tucked, then the room grows past low: whole again, though still scrolled.
+      fake.card.scroll(20)
+      expect(fake.marks.has('data-tucked')).toBe(true)
+      overOps(fake, 800, 117)
+      fire[0]()
+      expect(fake.marks.has('data-tucked')).toBe(false)
       stop?.()
       expect(stopped).toBe(1)
+      expect(fake.listening.size).toBe(0)
     } finally {
       vi.unstubAllGlobals()
     }
@@ -238,7 +334,10 @@ describe('the desktop card on a short window', () => {
     primeWorld()
     const { DetailPanel } = await import('./DetailPanel')
     const { OpsPanel } = await import('./OpsPanel')
-    expect(renderToStaticMarkup(createElement(DetailPanel))).toMatch(/^<div class="group\/card absolute /)
+    const panel = renderToStaticMarkup(createElement(DetailPanel))
+    expect(panel).toMatch(/^<div class="group\/card absolute /)
+    // Where the head tucks, the scroll keeps no anchor: Chrome moved a card scrolled to 20 px to 64 as the head tucked.
+    expect(panel).toMatch(/<div [^>]*data-card="[^"]+"[^>]*class="card [^"]*\bgroup-data-\[low\]\/card:\[overflow-anchor:none\]/)
     expect(renderToStaticMarkup(createElement(OpsPanel))).toMatch(/^<div data-panel="ops" [^>]*class="card /)
   })
 
@@ -275,12 +374,18 @@ describe('the desktop card on a short window', () => {
       // The head, the status line and, where a card has one, the action row; the site card's tiles and headings too.
       expect(tighter, name).toBeGreaterThanOrEqual(3)
       // Where the room is shortest its head stays pinned, cut to one line: the card's name and its buttons.
-      const head = lowHead(html)
+      // Where the room is low the head stays pinned and whole at the top; scrolled, it is tucked to one line: the
+      // card's name and its buttons, the rest still read out, its whole height kept in the flow.
+      const head = tuckedHead(html)
       expect(head.classes, name).toContain('sticky')
-      expect(head.classes.filter((c) => c.startsWith('group-data-[low]/card:') && c !== 'group-data-[low]/card:items-center'), name).toEqual([])
-      expect(head.text, name).toBe(head.title)
-      expect(head.picture, name).toBe(false)
+      expect(head.classes, name).toContain('group-data-[tucked]/card:[&+*]:mt-(--head-tuck)')
+      expect(html.slice(html.indexOf('<div data-card-head')), name).not.toMatch(/^[^]*?group-data-\[low\]\/card:[^]*?aria-label/)
+      expect(head.seen, name).toBe(head.title)
       expect(head.title, name).not.toBe('')
+      expect(head.read.length, name).toBeGreaterThan(head.title.length)
+      // Only a picture goes: the network's badge is the only one with words, which its name says again.
+      expect(head.gone, name).toBe(name === 'network' ? 'ALL' : '')
+      expect(head.picture, name).toBe(false)
       // The site in view and the network are what the card shows with nothing chosen: nothing to close.
       if (name !== 'network') expect(head.buttons, name).toEqual(expect.arrayContaining(name === 'site' ? ['Centre on this'] : ['Centre on this', 'Close']))
     }

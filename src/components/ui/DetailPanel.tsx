@@ -48,7 +48,9 @@ export function DetailPanel() {
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, scale: 0.985, transition: { duration: 0.12 } }}
           transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
-          className="card thin-scroll pointer-events-auto relative max-h-full overflow-y-auto overscroll-contain px-[14px] pt-[13px] pb-[10px] [--foot-pad:10px]"
+          // Where its head tucks (low room, details.tsx), the browser keeps no row in place as the page changes (scroll
+          // anchoring): Chrome moved the scroll by what the head gave up, twice, as it tucked.
+          className="card thin-scroll pointer-events-auto relative max-h-full overflow-y-auto overscroll-contain px-[14px] pt-[13px] pb-[10px] [--foot-pad:10px] group-data-[low]/card:[overflow-anchor:none]"
           style={{ width: DESK_RIGHT.card }}
         >
           <div ref={markRunsOn}>{body}</div>

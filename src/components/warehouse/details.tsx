@@ -56,16 +56,19 @@ import { Bar, Chip, IconButton, Row, Thumb } from '../ui/primitives'
 // leave a row or two to read. There the head, the status line and the action row are a little tighter too, so the
 // row under the status line (a truck's or a forklift's meter) shows whole above the action row.
 // The desktop card does the same by the room it has (DetailPanel.tsx): tighter where its rows would not all show
-// (`data-short`). Where that room is a phone sheet's (`data-low`) its head stays pinned, so the card stays named and
-// closable, but takes one line: the name and the buttons, without the picture, the line above and the line under.
+// (`data-short`). Where that room is a phone sheet's (`data-low`) its head, pinned all the same, takes one line once
+// the rows are scrolled (`data-tucked`, cardFit.ts): the name and the buttons. The picture goes, the lines above and
+// under the name are still read out. What it gives up goes above what follows it, so the rows do not move (as a margin
+// of the head itself, Chrome took it off the scroll's reach).
 const HEAD =
-  'sticky top-0 z-[2] flex items-start gap-[10px] border-b border-line bg-(--pop) pb-[11px] before:absolute before:inset-x-0 before:bottom-full before:h-[14px] before:bg-(--pop) [@media(max-height:499.98px)]:static [@media(max-height:499.98px)]:pb-[8px] [@media(max-height:499.98px)]:before:hidden group-data-[short]/card:pb-[8px] group-data-[low]/card:items-center'
-/** What a head leaves out where the desktop card has a phone sheet's room. */
-const NOT_LOW = 'group-data-[low]/card:hidden'
-const EYEBROW = `truncate text-[9.5px] font-bold tracking-[0.07em] text-brand-ink uppercase phone:text-[10.5px] ${NOT_LOW}`
-const TITLE = 'mt-[4px] truncate text-[15px] font-bold tracking-[-0.01em] text-ink group-data-[low]/card:mt-0'
+  'sticky top-0 z-[2] flex items-start gap-[10px] border-b border-line bg-(--pop) pb-[11px] before:absolute before:inset-x-0 before:bottom-full before:h-[14px] before:bg-(--pop) [@media(max-height:499.98px)]:static [@media(max-height:499.98px)]:pb-[8px] [@media(max-height:499.98px)]:before:hidden group-data-[short]/card:pb-[8px] group-data-[tucked]/card:items-center group-data-[tucked]/card:[&+*]:mt-(--head-tuck)'
+/** What a tucked head leaves out: its picture, and, still read out, the lines above and under its name. */
+const TUCKED_OFF = 'group-data-[tucked]/card:hidden'
+const TUCKED_UNSEEN = 'group-data-[tucked]/card:sr-only'
+const EYEBROW = `truncate text-[9.5px] font-bold tracking-[0.07em] text-brand-ink uppercase phone:text-[10.5px] ${TUCKED_UNSEEN}`
+const TITLE = 'mt-[4px] truncate text-[15px] font-bold tracking-[-0.01em] text-ink group-data-[tucked]/card:mt-0'
 // Two lines where one is too short, as with larger text on a phone: a driver and plate are read whole.
-const SUB = `tnum mt-[4px] line-clamp-2 text-[11px] leading-[1.3] text-mute phone:text-[11.5px] ${NOT_LOW}`
+const SUB = `tnum mt-[4px] line-clamp-2 text-[11px] leading-[1.3] text-mute phone:text-[11.5px] ${TUCKED_UNSEEN}`
 
 /**
  * A "Maya Reyes · KTR-4410" line that wraps between its parts, never inside one (a plate at its hyphen), each
@@ -90,7 +93,7 @@ function Header({ thumb, eyebrow, title, sub, follow, closable = true }: { thumb
   return (
     <div data-card-head className={HEAD}>
       {/* Narrow phones (360 and 375 px are common) give its room to the words beside the buttons: a driver and plate. */}
-      <Thumb k={thumb} size={42} className={`@max-[380px]:hidden ${NOT_LOW}`} />
+      <Thumb k={thumb} size={42} className={`@max-[380px]:hidden ${TUCKED_OFF}`} />
       <div className="min-w-0 flex-1 pt-[1px] leading-none">
         <div className={EYEBROW}>{eyebrow}</div>
         <div className={TITLE}>{title}</div>
@@ -322,7 +325,7 @@ export function NetworkDetail() {
   return (
     <>
       <div data-card-head className={HEAD}>
-        <span className={`grid h-[42px] w-[42px] shrink-0 place-items-center rounded-[11px] bg-[#303a55] text-[11px] font-bold tracking-[0.04em] text-white ${NOT_LOW}`}>ALL</span>
+        <span className={`grid h-[42px] w-[42px] shrink-0 place-items-center rounded-[11px] bg-[#303a55] text-[11px] font-bold tracking-[0.04em] text-white ${TUCKED_OFF}`}>ALL</span>
         <div className="min-w-0 flex-1 pt-[1px] leading-none">
           <div className={EYEBROW}>{t('Network · {n} sites', { n: all.length })}</div>
           <div className={TITLE}>{t('Network overview')}</div>
