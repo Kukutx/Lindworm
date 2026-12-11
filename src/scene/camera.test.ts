@@ -734,6 +734,8 @@ describe('the view on stepping into a hall', () => {
             // No larger than the design, and no smaller than the phone's floor.
             const design = Math.min(864 / spec.width, 666 / spec.depth)
             const floor = phoneHallFloor(w, h) * design
+            // The floor is a readable hall: the design's 864 px no less than 130 px on this screen.
+            expect(phoneHallFloor(w, h) * 864 * frameScale(w, h), at).toBeGreaterThanOrEqual(130 - 1e-6)
             expect(f.zoom, at).toBeLessThanOrEqual(design + 1e-9)
             expect(f.zoom, at).toBeGreaterThanOrEqual(floor - 1e-9)
             const under = deepest(shapes, over)
