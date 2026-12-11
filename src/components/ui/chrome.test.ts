@@ -86,32 +86,35 @@ describe('keyboard focus in the panels', () => {
 describe('the operations list on a desktop', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it("keeps a two-digit figure on one line beside the chip, with a truck's id and its carrier's name whole", async () => {
+  it("keeps a two-digit load on one line beside the chip, a truck's id and its carrier's name whole, and a forklift's task its room", async () => {
     const { draw, show } = await fresh()
     const { OpsPanel } = await import('./OpsPanel')
-    show({ tab: 'docks', selection: null })
-    const html = draw(OpsPanel)
     const px = (cls: string, name: string) => Number(new RegExp(`(?:^|\\s)${name}-\\[(\\d+(?:\\.\\d+)?)px\\]`).exec(cls)?.[1] ?? 0)
-    const panel = /data-panel="ops"[^>]*class="([^"]*)"/.exec(html)![1]
-    const row = /<button data-pick="dock:[^"]*" class="([^"]*)"/.exec(html)![1]
-    // A row with a truck at work: its spans are the bay, the truck, the chip and the figure; then the chevron.
-    const cells = [...html.matchAll(/<button data-pick="dock:[^"]*" class="[^"]*">(.*?)<\/button>/g)].map((m) => m[1]).find((r) => r.includes('pallets'))!
-    const classes = [...cells.matchAll(/class="([^"]*)"/g)].map((m) => m[1])
-    const head = classes[0]
-    const chip = classes.find((c) => /\brounded-md\b/.test(c) && /\bw-\[/.test(c))!
-    const tail = classes.find((c) => /^tnum w-\[/.test(c))!
-    expect(head).toMatch(/^w-\[\d+px\] shrink-0/)
-    const gaps = 4 * px(row, 'gap')
-    const chevron = 14
-    const inner = px(panel, 'w') - 2 * px(panel, 'px') - px(row, 'pl') - px(row, 'pr')
-    const figure = px(tail, 'w') - px(tail, 'pl')
-    const name = inner - px(head, 'w') - px(chip, 'w') - px(tail, 'w') - chevron - gaps
+    /** A row's cells as drawn: its bay or id, its text, its chip and its figure; then a 14 px chevron. */
+    const columns = (tab: 'docks' | 'forklifts', kind: string, has: string) => {
+      show({ tab, selection: null })
+      const html = draw(OpsPanel)
+      const panel = /data-panel="ops"[^>]*class="([^"]*)"/.exec(html)![1]
+      const [, row, cells] = [...html.matchAll(new RegExp(`<button data-pick="${kind}:[^"]*" class="([^"]*)">(.*?)</button>`, 'g'))].find((m) => m[2].includes(has))!
+      const classes = [...cells.matchAll(/class="([^"]*)"/g)].map((m) => m[1])
+      const head = classes[0]
+      const chip = classes.find((c) => /\brounded-md\b/.test(c) && /\bw-\[/.test(c))!
+      const tail = classes.find((c) => /^tnum shrink-0 /.test(c))!
+      expect(head).toMatch(/^w-\[\d+px\] shrink-0/)
+      const inner = px(panel, 'w') - 2 * px(panel, 'px') - px(row, 'pl') - px(row, 'pr')
+      return { cells, figure: px(tail, 'w') - px(tail, 'pl'), text: inner - px(head, 'w') - px(chip, 'w') - px(tail, 'w') - 14 - 4 * px(row, 'gap') }
+    }
     // Measured on the page (Inter at 10.5 and 11.5 px): "18/18 pallets" (any two digits each side) 66.4 px, Chinese
     // "18/18 托盘" 54.8; "TRK-2051 · WareTrack", the longest built-in carrier, 125.7, after a 6 px dot and a 7 px gap.
-    expect(figure).toBeGreaterThanOrEqual(66.4)
-    expect(name).toBeGreaterThanOrEqual(125.7 + 6 + 7)
+    const bay = columns('docks', 'dock', 'pallets')
+    expect(bay.figure).toBeGreaterThanOrEqual(66.4)
+    expect(bay.text).toBeGreaterThanOrEqual(125.7 + 6 + 7)
     // And never over two lines, whatever a backend's figures (it may spill into the gap before the chevron).
-    expect(cells).toMatch(/<span class="mt-\[3px\] block leading-\[1\.1\] whitespace-nowrap">/)
+    expect(bay.cells).toMatch(/<span class="mt-\[3px\] block leading-\[1\.1\] whitespace-nowrap">/)
+    // A forklift's charge ("100%", 30.8 px) leaves its task the room it had: "在 Bay 1 为 TRK-2051 装车" is 148 px.
+    const forklift = columns('forklifts', 'forklift', '%')
+    expect(forklift.figure).toBeGreaterThanOrEqual(30.8)
+    expect(forklift.text).toBeGreaterThanOrEqual(148)
   })
 })
 
