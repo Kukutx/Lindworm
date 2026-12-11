@@ -21,18 +21,18 @@ describe('what panels measure as they are drawn', () => {
     // A panel that measures itself as the layout changes, as the hall's banner does, inside the page that marks it.
     const seen: string[] = []
     const Panel = ({ phone }: { phone: boolean }) => {
-      useLayoutEffect(() => void seen.push(`${phone ? 'phone' : 'desktop'} drawn, ${root.dataset.layout}${root.dataset.sheet ? ` ${root.dataset.sheet}` : ''} marked`), [phone])
+      useLayoutEffect(() => void seen.push(`${phone ? 'phone' : 'desktop'} drawn, ${root.dataset.layout} marked`), [phone])
       return null
     }
-    const Page = ({ phone, side }: { phone: boolean; side: boolean }) => {
-      useMarkLayout(phone, side)
+    const Page = ({ phone }: { phone: boolean }) => {
+      useMarkLayout(phone)
       return createElement(Panel, { phone })
     }
     const draw = mount()
-    await draw(createElement(Page, { phone: true, side: false }))
-    await draw(createElement(Page, { phone: false, side: false }))
-    await draw(createElement(Page, { phone: true, side: true }))
-    expect(seen).toEqual(['phone drawn, phone marked', 'desktop drawn, desktop marked', 'phone drawn, phone side marked'])
+    await draw(createElement(Page, { phone: true }))
+    await draw(createElement(Page, { phone: false }))
+    await draw(createElement(Page, { phone: true }))
+    expect(seen).toEqual(['phone drawn, phone marked', 'desktop drawn, desktop marked', 'phone drawn, phone marked'])
   })
 
   it("reports the desktop's camera controls only once their room is measured, with the tools that fit there", async () => {

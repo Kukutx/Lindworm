@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { Camera, DoorOpen, Ellipsis, House, Keyboard, LogOut, Maximize, Minimize, Minus, Play, Plus, RotateCcw, RotateCw, Square } from 'lucide-react'
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { has } from '../../app/config'
-import { DESK_RIGHT, PHONE_PEEK, PHONE_TOP, PHONE_TOP_SHORT, besideSideCss, phoneSheetCss, useFinePointer, useTouchScreen } from '../../app/layout'
+import { DESK_RIGHT, PHONE_CONTROLS_CARD, PHONE_PEEK, PHONE_TOP, PHONE_TOP_SHORT, besideSideCss, controlsOuter, phoneSheetCss, useFinePointer, useTouchScreen } from '../../app/layout'
 import { useDrawnSize, useHeight } from '../../hooks/useHeight'
 import { useMakeWay, usePhone, useSideSheet } from '../../hooks/usePhone'
 import { usePopover } from '../../hooks/usePopover'
@@ -85,9 +85,10 @@ function still() {
  * screen too short for their column under the panels at the top (a phone on
  * its side, a short window), they stand in a row; with no room even for that,
  * or beside the open sheet where there is none, they make way: a pinch zooms,
- * and the site menu goes to a site's home view. Beside a side sheet they stand
- * in their column next to it, level with the KPI strip, as the desktop's stand
- * next to its card; on a screen too short for that, they make way.
+ * and the site menu goes to a site's home view. Beside an open side sheet they
+ * stand in their column next to it, level with the KPI strip, as the desktop's
+ * stand next to its card; over it collapsed, at the outer edge; on a screen too
+ * short for their column, they make way.
  */
 function PhoneControls() {
   const goHome = useStore((s) => s.goHome)
@@ -103,7 +104,9 @@ function PhoneControls() {
   const hidden = makeWay || fit === 'none'
   const row = fit === 'row'
   const bottom = sheet ? phoneSheetCss(10) : PHONE_PEEK + 10
-  const at = side ? { top: PHONE_TOP_SHORT, right: besideSideCss() } : { bottom }
+  // Beside a side sheet open; over it collapsed, at the outer edge, where it leaves them room (`sideControls`).
+  const outer = side && !sheet && controlsOuter(room + 8)
+  const at = side ? { top: PHONE_TOP_SHORT, right: outer ? PHONE_CONTROLS_CARD.edge : besideSideCss() } : { bottom }
   return (
     <>
       <div ref={place} aria-hidden className="pointer-events-none invisible absolute right-0 w-0" style={side ? { top: PHONE_TOP_SHORT, bottom: 8 } : { top: has('kpi') && !stripAway ? PHONE_TOP : PHONE_TOP_SHORT, bottom }} />
@@ -113,7 +116,7 @@ function PhoneControls() {
         transition={{ duration: 0.5, delay: 0.3, ease: [0.22, 1, 0.36, 1] }}
         aria-hidden={hidden || undefined}
         className={cx(
-          'card pointer-events-auto absolute right-[8px] z-10 flex gap-[1px] !rounded-[14px] p-[2px] transition-[bottom,opacity,visibility] duration-300 ease-out',
+          'card pointer-events-auto absolute right-[8px] z-10 flex gap-[1px] !rounded-[14px] p-[2px] transition-[bottom,right,opacity,visibility] duration-300 ease-out',
           row ? 'h-[48px] flex-row' : 'w-[48px] flex-col',
           hidden && 'invisible opacity-0',
         )}

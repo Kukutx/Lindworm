@@ -1,5 +1,5 @@
 import { MotionConfig } from 'framer-motion'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { config, has } from './app/config'
 import { TOP_BAR, inPhoneLayout, noRoom, resizeFollower, takesText } from './app/layout'
 import { formatView, linkedPick, parseView } from './app/urlState'
@@ -18,7 +18,7 @@ import { Toasts } from './components/ui/Toasts'
 import { TopBar } from './components/ui/TopBar'
 import { SITE_ORDER } from './data/sites'
 import { installBridge } from './embed/bridge'
-import { useMarkLayout, usePhone, useSideSheet } from './hooks/usePhone'
+import { useMarkLayout, usePhone, useReframeOnLayout, useSideSheet } from './hooks/usePhone'
 import { useTour } from './hooks/useTour'
 import { useUiScale } from './hooks/useUiScale'
 import { panBy, rotateBy, zoomBy } from './scene/camera'
@@ -160,12 +160,7 @@ export default function App() {
   // once where the layout changes (the phone's or the desktop's, the sheet at the foot or the side), what is
   // picked, or what was in view, is framed again for the room they leave; at once too when the window has a
   // size again after a view waited for one (an embed hidden, then shown).
-  const was = useRef({ phone, side })
-  useEffect(() => {
-    if (was.current.phone === phone && was.current.side === side) return
-    was.current = { phone, side }
-    useStore.getState().reframe()
-  }, [phone, side])
+  useReframeOnLayout(phone, side)
   useEffect(() => {
     let timer = 0
     const follow = resizeFollower([window.innerWidth, window.innerHeight])
@@ -188,7 +183,7 @@ export default function App() {
   }, [])
 
   // The layout chosen, for the `phone:` styles (index.css), before any panel measures itself or is painted.
-  useMarkLayout(phone, side)
+  useMarkLayout(phone)
 
   // On a phone the KPI strip's labels may wrap (a narrow screen, a longer language): what makes way for the
   // open sheet, and what is lifted above it, go by where its foot really is. Measured with the phone's

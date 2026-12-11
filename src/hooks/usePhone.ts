@@ -1,4 +1,4 @@
-import { useInsertionEffect, useSyncExternalStore } from 'react'
+import { useEffect, useInsertionEffect, useRef, useSyncExternalStore } from 'react'
 import { CONTROLS_QUERY, SIDE_QUERY, STRIP_QUERY, mediaQuery, phoneQuery } from '../app/layout'
 import { useStore } from '../store/useStore'
 
@@ -38,12 +38,19 @@ export function useSideSheet() {
  * runs, so that what a panel measures as it is drawn (the hall's banner, the desktop's camera controls) is measured with
  * the styles of the layout it is drawn in, not the one it leaves. A parent's layout effects run after its children's.
  */
-export function useMarkLayout(phone: boolean, side: boolean) {
+export function useMarkLayout(phone: boolean) {
   useInsertionEffect(() => {
-    const root = document.documentElement
-    root.dataset.layout = phone ? 'phone' : 'desktop'
-    if (side) root.dataset.sheet = 'side'
-    else delete root.dataset.sheet
+    document.documentElement.dataset.layout = phone ? 'phone' : 'desktop'
+  }, [phone])
+}
+
+/** Frames the view again at once where the layout changes: the phone's or the desktop's, the sheet at the foot or the side. */
+export function useReframeOnLayout(phone: boolean, side: boolean) {
+  const was = useRef({ phone, side })
+  useEffect(() => {
+    if (was.current.phone === phone && was.current.side === side) return
+    was.current = { phone, side }
+    useStore.getState().reframe()
   }, [phone, side])
 }
 

@@ -3,7 +3,7 @@ import { BatteryCharging, ChevronDown, ChevronRight, Container, Forklift, MapPin
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { SITES, SITE_ORDER } from '../../data/sites'
 import { config, has } from '../../app/config'
-import { usePhone } from '../../hooks/usePhone'
+import { usePhone, useSideSheet } from '../../hooks/usePhone'
 import { usePopover } from '../../hooks/usePopover'
 import { languages, t, type Lang } from '../../i18n'
 import { searchWorld, type Hit } from '../../sim/search'
@@ -78,6 +78,7 @@ function BarButton({ label, onClick, children, ref }: { label: string; onClick: 
  */
 function PhoneBar() {
   const [searching, setSearching] = useState(false)
+  const side = useSideSheet()
   // Closed with its button or Esc, the focus goes back to the Search button, not to the page.
   const searchButton = useRef<HTMLButtonElement>(null)
   const refocus = useRef(false)
@@ -106,8 +107,9 @@ function PhoneBar() {
 
   return (
     <header className="pointer-events-auto absolute inset-x-0 top-0 z-30 top-bar h-[56px] border-b border-edge shadow-[0_1px_0_rgb(26_40_92/0.04),0_6px_22px_-12px_rgb(31_50_120/0.28)]">
-      {/* On a wide screen the bar's row is the sheet's width, centred over it (PhoneSheet), and its menus span the row. */}
-      <div className="relative mx-auto flex h-full items-center gap-[2px] px-[6px] @min-[736px]:max-w-[640px]">
+      {/* On a wide screen the bar's row is the sheet's width, centred over it (PhoneSheet), and its menus span the row;
+          beside a side sheet it spans the screen, its menus 8 px in from either edge, as the KPI strip and the sheet. */}
+      <div className={cx('relative mx-auto flex h-full items-center gap-[2px] px-[6px]', !side && '@min-[736px]:max-w-[640px]')}>
         {searching ? (
           <>
             <GlobalSearch phone onClose={closeSearch} />

@@ -10,7 +10,7 @@ import tracker from '../components/ui/ShipmentTracker.tsx?raw'
 import topBar from '../components/ui/TopBar.tsx?raw'
 import { resolveConfig, type Feature } from './config'
 import { PHONE_TOOLS as TOOLBAR_PHONE, TOOL, TOUCH_BUTTON } from '../components/ui/toolbar'
-import { CONTROLS_BELOW, DESK_SIZES, KPI_COLUMN_BELOW, OPS_ON_TRACKER_BELOW, PHONE_PEEK, PHONE_SHEET, PHONE_CONTROLS_CARD, PHONE_TOP, PHONE_TOP_SHORT, SIDE_QUERY, SIDE_WIDTH_CSS, STRIP_BELOW, STRIP_QUERY, TOP_BAR, TRACKER_UNDER_BELOW, desktopRoom, inPhoneLayout, inSideSheet, isPhoneLayout, isSideSheet, measureStrip, mediaQuery, phoneControls, phoneLift, phoneQuery, phoneSheetCss, phoneTop, phoneTopFoot, noRoom, resizeFollower, sideLift, sideRoomRight, sideWidth, takesText, uiScale } from './layout'
+import { CONTROLS_BELOW, DESK_SIZES, KPI_COLUMN_BELOW, OPS_ON_TRACKER_BELOW, PHONE_PEEK, PHONE_SHEET, PHONE_CONTROLS_CARD, PHONE_TOP, PHONE_TOP_SHORT, SIDE_QUERY, SIDE_REST, SIDE_WIDTH_CSS, STRIP_BELOW, STRIP_QUERY, TOP_BAR, TRACKER_UNDER_BELOW, desktopRoom, inPhoneLayout, inSideSheet, isPhoneLayout, isSideSheet, measureStrip, mediaQuery, phoneControls, phoneLift, phoneQuery, phoneSheetCss, phoneTop, phoneTopFoot, noRoom, resizeFollower, sideLift, sideRoomRight, sideWidth, takesText, uiScale } from './layout'
 
 /** What a preset draws. */
 const drawn = (search: string) => {
@@ -150,15 +150,24 @@ describe('the two layouts', () => {
     expect(SIDE_WIDTH_CSS).toBe('clamp(300px, 44%, 400px)')
     // The map keeps at least 45 % of the screen beside it.
     for (const w of [600, 667, 740, 844, 932, 1024, 1280]) expect(sideRoomRight(w), `${w}`).toBeGreaterThanOrEqual(0.45 * w)
-    // The camera controls in their column 10 px left of it, from 8 px under the top bar, the sheet open or collapsed.
+    // The camera controls in their column, from 8 px under the top bar: 10 px left of the open sheet; over it collapsed,
+    // at the outer edge, where it rests 156 px down (their column and 10), or beside it where that would leave less
+    // than its peek of 88 px under them (the owner's 675 x 312 still has room).
     const right = 844 - 8 - sideWidth(844) - 10
-    for (const open of [true, false]) expect(phoneControls(844, 390, open)).toEqual({ left: right - 48, right, top: 64, bottom: 64 + 146 })
+    expect(phoneControls(844, 390, true, undefined, true)).toEqual({ left: right - 48, right, top: 64, bottom: 64 + 146 })
+    expect(phoneControls(844, 390, false, undefined, true)).toEqual({ left: 844 - 8 - 48, right: 844 - 8, top: 64, bottom: 64 + 146 })
+    expect(phoneControls(675, 312, false, undefined, true)?.right).toBe(675 - 8)
+    expect(phoneControls(640, 64 + 156 + 88, false, undefined, true)?.right).toBe(640 - 8)
+    expect(phoneControls(640, 64 + 156 + 88 - 1, false, undefined, true)?.right).toBe(sideRoomRight(640))
+    expect(SIDE_REST).toBe(146 + 10)
     // 58 px higher without the top bar, whose room the panels take; not drawn, or with no room for the column above
     // the foot's 8 px, nowhere.
-    expect(phoneControls(844, 390, true, drawn('?features=-topbar'))).toEqual({ left: right - 48, right, top: 6, bottom: 6 + 146 })
-    expect(phoneControls(844, 390, true, drawn('?features=-controls'))).toBeNull()
-    expect(phoneControls(640, 64 + 146 + 8 - 1, false)).toBeNull()
-    expect(phoneControls(640, 64 + 146 + 8, false)).not.toBeNull()
+    expect(phoneControls(844, 390, true, drawn('?features=-topbar'), true)).toEqual({ left: right - 48, right, top: 6, bottom: 6 + 146 })
+    expect(phoneControls(844, 390, true, drawn('?features=-controls'), true)).toBeNull()
+    expect(phoneControls(640, 64 + 146 + 8 - 1, false, undefined, true)).toBeNull()
+    expect(phoneControls(640, 64 + 146 + 8, false, undefined, true)).not.toBeNull()
+    // Where the page holds its sheet decides (`inSideSheet`, as the styles do), not the window's shape worked out again.
+    expect(phoneControls(844, 390, true, undefined, false)).not.toEqual(phoneControls(844, 390, true, undefined, true))
     // A selection in the middle of the room left of it, under the KPI strip (128 px), lowered only as far as its pill
     // needs to clear the strip, and never off the screen's foot (12 px).
     expect(390 / 2 - sideLift(390)).toBeCloseTo((128 + 390) / 2)
@@ -349,9 +358,9 @@ describe('the two layouts', () => {
   it('measure the KPI strip with the phone\'s styles: the layout is marked before the strip is measured', () => {
     // Marked by useMarkLayout, before any layout effect runs (hooks/measureOrder.test.ts). A text check: the tests have
     // no DOM to render App in, and the strip's ResizeObserver measures it again once the styles are in.
-    expect(app).toContain('useMarkLayout(phone, side)')
+    expect(app).toContain('useMarkLayout(phone)')
     expect(app).not.toContain('dataset.layout =')
-    expect(app.indexOf('useMarkLayout(phone, side)')).toBeLessThan(app.indexOf('stripMeasured('))
+    expect(app.indexOf('useMarkLayout(phone)')).toBeLessThan(app.indexOf('stripMeasured('))
   })
 
   it('frame the view again after a resize, but not for a phone keyboard that resizes the page over a field being typed in', () => {

@@ -43,8 +43,11 @@ export function Change({ by, text, since, judged = false }: { by: number; text: 
   )
 }
 
-/** `short` is the label for a phone's narrow card, where the full one would take two lines. */
-function Kpi({ icon, label, short, value, change, sub, index }: { icon: ReactNode; label: string; short?: string; value: string; change?: ReactNode; sub: string; index: number }) {
+/**
+ * `short` is the label for a phone's narrow card, where the full one would take two lines; beside a side sheet
+ * (`compact`), where the strip is short of room, the label keeps to one line.
+ */
+function Kpi({ icon, label, short, value, change, sub, index, compact = false }: { icon: ReactNode; label: string; short?: string; value: string; change?: ReactNode; sub: string; index: number; compact?: boolean }) {
   return (
     <motion.div
       initial={{ opacity: 0, y: -10 }}
@@ -55,7 +58,7 @@ function Kpi({ icon, label, short, value, change, sub, index }: { icon: ReactNod
     >
       <span className="grid h-[40px] w-[40px] shrink-0 place-items-center rounded-[11px] bg-brand-50 phone:hidden">{icon}</span>
       <span className="min-w-0 leading-none phone:flex phone:w-full phone:flex-col phone:justify-between phone:gap-[5px]">
-        <span className="block text-[11.5px] font-medium text-ink-2 phone:text-[11px] phone:leading-[1.2]">
+        <span className={cx('block text-[11.5px] font-medium text-ink-2 phone:text-[11px] phone:leading-[1.2]', compact && 'truncate')}>
           {short ? (
             <>
               <span className="@max-[90px]:hidden">{label}</span>
@@ -110,6 +113,8 @@ export function KpiCards() {
         index={0}
         icon={<CubeGlyph />}
         label={t('Stock on hand')}
+        short={side ? t('Stock') : undefined}
+        compact={side}
         value={fmtInt(now.stock)}
         change={change && <Change by={change.stock} text={fmtChange(change.stock)} since={change.since} />}
         sub={t('pallets · {scope}', { scope })}
@@ -118,6 +123,8 @@ export function KpiCards() {
         index={1}
         icon={<TruckGlyph />}
         label={t('Docked trucks')}
+        short={side ? t('Docked') : undefined}
+        compact={side}
         value={fmtInt(now.onSite)}
         change={change && <Change by={change.onSite} text={fmtChange(change.onSite)} since={change.since} />}
         sub={t('{n} inbound · {scope}', { n: onTheWay, scope })}
@@ -127,6 +134,7 @@ export function KpiCards() {
         icon={<ClockGlyph />}
         label={t('On-time delivery')}
         short={t('On time')}
+        compact={side}
         value={fmtPct(now.onTime, 1)}
         change={change && <Change by={change.onTime} text={fmtChange(change.onTime, 1, true)} since={change.since} judged />}
         sub={t('last 30 days · {scope}', { scope })}

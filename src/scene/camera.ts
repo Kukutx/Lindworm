@@ -62,14 +62,38 @@ function onGround(across: number, down: number, az: number) {
  * stay clear across and up it, `low` px move their middle down from the box's own, and no closer than
  * `most` px per metre.
  */
-function fitIn(points: readonly (readonly number[])[], az: number, box: Box, room: { across: number; up: number }, low: number, most: number) {
+function fitIn(points: readonly (readonly number[])[], az: number, box: Box, room: { across: number; up: number }, low: number, most: number, lens = false) {
   const w = window.innerWidth
   const h = window.innerHeight
   const { across, down } = alongScreen(points, az)
-  const px = Math.max(ZOOM_MIN * frameScale(w, h), Math.min((box.right - box.left - room.across) / span(across), (box.bottom - box.top - room.up) / span(down), most))
-  const right = (box.left + box.right) / 2 - w / 2
-  const below = (box.top + box.bottom) / 2 + low - h / 2
-  return { ...onGround(mid(across) - right / px, mid(down) - below / px, az), zoom: px / frameScale(w, h), az }
+  const least = ZOOM_MIN * frameScale(w, h)
+  const [wide, tall] = [box.right - box.left - room.across, box.bottom - box.top - room.up]
+  let px = Math.max(least, Math.min(wide / span(across), tall / span(down), most))
+  const [cx, cy] = [(box.left + box.right) / 2, (box.top + box.bottom) / 2 + low]
+  // The screen's middle, along the screen at the ground.
+  let at = { across: mid(across) - (cx - w / 2) / px, down: mid(down) - (cy - h / 2) / px }
+  if (lens && cam.perspective) {
+    // Through the rig's lens what is nearer the viewer is drawn larger, the more so the closer the view: the points as
+    // drawn are fitted, zoomed out and moved a few times, each from the last.
+    const [sinE, cosE] = [Math.sin(ELEVATION), Math.cos(ELEVATION)]
+    for (let i = 0; i < 16; i++) {
+      const distance = h / (2 * px * Math.tan((FOV * Math.PI) / 360))
+      const xs: number[] = []
+      const ys: number[] = []
+      points.forEach(([, , y = 0], k) => {
+        const near = ((down[k] + y * cosE) / sinE - at.down / sinE) * cosE + y * sinE
+        const s = distance / (distance - near)
+        xs.push(w / 2 + (across[k] - at.across) * px * s)
+        ys.push(h / 2 + (down[k] - at.down) * px * s)
+      })
+      const next = Math.max(least, Math.min(px * Math.min(wide / span(xs), tall / span(ys)), most))
+      at = { across: at.across + (mid(xs) - cx) / px, down: at.down + (mid(ys) - cy) / px }
+      const done = Math.abs(next - px) < 1e-6 * px && Math.abs(mid(xs) - cx) < 0.01 && Math.abs(mid(ys) - cy) < 0.01
+      px = next
+      if (done) break
+    }
+  }
+  return { ...onGround(at.across, at.down, az), zoom: px / frameScale(w, h), az }
 }
 
 /** On a phone: the width the camera controls take beside the strip above the open sheet; none where they make way, or are not drawn. */
@@ -183,7 +207,9 @@ const PILL_ROOM = 4
  * camera controls, the operations panel and the network map where it is open (`mapOpen`); on a phone what
  * stands at the top (the KPI strip, or the top bar where it makes way), the sheet and the camera controls.
  */
-export function overviewFrame(sites: readonly { origin: readonly number[]; labelAt: readonly number[] }[], open = false, plates?: readonly PlateSize[] | null, mapOpen = false, az = HOME_AZIMUTH) {
+export function overviewFrame(
+  sites: readonly { origin: readonly number[]; labelAt: readonly number[]; bounds?: { c: readonly number[]; s: readonly number[] } }[],
+  open = false, plates?: readonly PlateSize[] | null, mapOpen = false, az = HOME_AZIMUTH) {
   const names = sites.map((s) => [s.origin[0] + s.labelAt[0], s.origin[1] + s.labelAt[2], s.labelAt[1]])
   const w = window.innerWidth
   const h = window.innerHeight
@@ -214,7 +240,30 @@ export function overviewFrame(sites: readonly { origin: readonly number[]; label
     const lifts = declutter(cards)
     return cards.map((c, i) => ({ ...c, top: c.top - lifts[i], bottom: c.bottom + (phone ? 0 : over) }))
   }
-  if (phone) return phoneNetwork(names, az, open, sizes, place)
+  // Each site's buildings' front: on the ground under its name, as far down the screen as their nearest corner.
+  const fronts = sites.flatMap((s, i) => {
+    if (!s.bounds) return []
+    const { c, s: size } = s.bounds
+    const corners = [-1, 1].flatMap((dx) => [-1, 1].map((dz) => [s.origin[0] + c[0] + (dx * size[0]) / 2, s.origin[1] + c[2] + (dz * size[2]) / 2, 0]))
+    const { x, z } = onGround(across[i], Math.max(...alongScreen(corners, az).down), az)
+    return [{ i, at: [x, z, 0] }]
+  })
+  // Where they are drawn, as `place` draws the anchors: as wide as the name over them, and from 1 px above to
+  // PILL_ROOM px below, so the room's foot keeps them as far above the screen's.
+  const placeFronts = (px: number, mid: { across: number; down: number }, wide = (i: number) => sizes[i].w): Box[] => {
+    const distance = h / (2 * px * Math.tan((FOV * Math.PI) / 360))
+    const middle = (mid.down / Math.sin(ELEVATION)) * Math.cos(ELEVATION)
+    const along = alongScreen(
+      fronts.map((f) => f.at),
+      az,
+    )
+    return fronts.map(({ i, at: [x, z] }, k) => {
+      const lens = cam.perspective ? distance / (distance - ((x * Math.sin(az) + z * Math.cos(az)) * Math.cos(ELEVATION) - middle)) : 1
+      const [sx, sy] = [w / 2 + (along.across[k] - mid.across) * px * lens, h / 2 + (along.down[k] - mid.down) * px * lens]
+      return { left: sx - (wide(i) * ui) / 2, right: sx + (wide(i) * ui) / 2, top: sy - 1, bottom: sy + PILL_ROOM }
+    })
+  }
+  if (phone) return phoneNetwork(names, az, open, sizes, place, fronts.map((f) => f.at), placeFronts)
   const box = deskBox()
   const panels = deskPanels(w, h, mapOpen)
   const set = alongScreen([[OVERVIEW.x, OVERVIEW.z, 0]], az)
@@ -282,20 +331,24 @@ function phoneNetwork(
   open: boolean,
   sizes: readonly PlateSize[],
   place: (px: number, mid: { across: number; down: number }, wide?: (i: number) => number) => Box[],
+  fronts: number[][],
+  placeFronts: (px: number, mid: { across: number; down: number }, wide?: (i: number) => number) => Box[],
 ) {
   const w = window.innerWidth
   const h = window.innerHeight
   const fs = frameScale(w, h)
   const box = phoneBox(open)
   const side = inSideSheet()
-  // Beside a side sheet, as beside the open one: the room it leaves is as short, or as narrow.
-  const tight = open || side
   const widest = Math.min(Math.max(0, ...sizes.map((s) => s.w)), 0.6 * (box.right - box.left))
-  const start = fitIn(names, az, box, tight ? { across: Math.max(170, widest), up: 48 } : { across: Math.max(200, widest), up: 80 }, 20, 0.9 * OVERVIEW_LEAVE * fs)
+  // Beside a side sheet the room is as narrow as above the open one, and as tall as above the collapsed one, and nothing
+  // hides the screen's foot: the sites' buildings are framed whole under their names, as the lens draws them (the
+  // room's height lets the view come close enough for it to enlarge their front).
+  const start = fitIn(side ? [...names, ...fronts] : names, az, box, open || side ? { across: Math.max(170, widest), up: side ? 80 : 48 } : { across: Math.max(200, widest), up: 80 }, 20, 0.9 * OVERVIEW_LEAVE * fs, side)
   const room = side
     ? { left: PILL_ROOM, right: w - SIDE_SHEET.edge - sideWidth(w) - PILL_ROOM, top: phoneTopFoot() + PILL_ROOM, bottom: h - PILL_ROOM }
     : { left: PILL_ROOM, right: w - PILL_ROOM, top: phoneTopFoot(open ? h : Infinity) + PILL_ROOM, bottom: (open ? h * (1 - PHONE_SHEET) : h - PHONE_PEEK) - PILL_ROOM }
-  const controls = phoneControls(w, h, open)
+  // Beside a side sheet the room the camera controls take open is kept for them collapsed too, so the view stays put.
+  const controls = phoneControls(w, h, open || side, has, side)
   const panels = controls ? [{ left: controls.left - PILL_ROOM, right: controls.right, top: controls.top - PILL_ROOM, bottom: controls.bottom + PILL_ROOM }] : []
   // Names wider than three fifths of the screen are taken as that wide here too: drawn wider, they run off it
   // rather than shrink the network (the page caps a pill's width where it can).
@@ -305,15 +358,23 @@ function phoneNetwork(
   // At a zoom, the least move (a few tries: moving changes what the lens enlarges) and what it leaves hidden.
   const settle = (px: number) => {
     const mid = { across: set.across[0], down: set.down[0] }
-    let pills = place(px, mid, wide)
+    // Beside a side sheet the buildings' fronts too: moved for where they fit under the names (the names come first),
+    // and counted where they are hidden, so the view zooms out for them.
+    const drawn = () => {
+      const pills = place(px, mid, wide)
+      const all = side ? [...pills, ...placeFronts(px, mid, wide)] : pills
+      const fit = Math.max(...all.map((b) => b.bottom)) - Math.min(...all.map((b) => b.top)) <= room.bottom - room.top
+      return { all, moved: fit ? all : pills }
+    }
+    let boxes = drawn()
     for (let i = 0; i < 4; i++) {
-      const { x, y } = leastMove(pills, room, panels)
+      const { x, y } = leastMove(boxes.moved, room, panels)
       if (Math.abs(x) < 0.01 && Math.abs(y) < 0.01) break
       mid.across -= x / px
       mid.down -= y / px
-      pills = place(px, mid, wide)
+      boxes = drawn()
     }
-    return { px, mid, hidden: hiddenOf(pills, room, panels) }
+    return { px, mid, hidden: hiddenOf(boxes.all, room, panels) }
   }
   // Out a step at a time while that hides less, by more than a sliver: a smaller network only for a clear gain.
   let best = settle(px0)
@@ -361,10 +422,20 @@ export function siteFrame(site: Framed, bays: readonly { x: number; z: number; h
   const points: number[][] = []
   for (const dx of [-1, 1]) for (const dz of [-1, 1]) for (const y of [0, c[1] + s[1] / 2]) points.push([site.origin[0] + c[0] + (dx * s[0]) / 2, site.origin[1] + c[2] + (dz * s[2]) / 2, y])
   const half = TRUCK.length / 2
-  for (const b of bays) for (const end of [-1, 1]) points.push([b.x + end * half * Math.sin(b.heading), b.z + end * half * Math.cos(b.heading), TRUCK.height])
+  // Beside a side sheet the room is tall enough for a view close enough that the lens enlarges its front: fitted as
+  // drawn, each truck at its bay whole, its wheels and its sides as well as its roof.
+  const lens = inSideSheet()
+  const [across, heights] = lens ? [[-TRUCK.width / 2, TRUCK.width / 2], [0, TRUCK.height]] : [[0], [TRUCK.height]]
+  for (const b of bays)
+    for (const end of [-1, 1])
+      for (const by of across)
+        for (const y of heights) {
+          const [sin, cos] = [Math.sin(b.heading), Math.cos(b.heading)]
+          points.push([b.x + end * half * sin + by * cos, b.z + end * half * cos - by * sin, y])
+        }
   const { side, back, front, height } = ON_CHARGER
   for (const c of chargers) for (const dx of [-side, side]) for (const dz of [back, front]) points.push([c.x + dx, c.z + dz, height])
-  return fitIn(points, az, phoneBox(false), { across: 32, up: 32 }, 0, site.zoom * frameScale(w, h))
+  return fitIn(points, az, phoneBox(false), { across: 32, up: 32 }, 0, site.zoom * frameScale(w, h), lens)
 }
 
 /** Framing is tuned for 1440 x 900; tall, narrow views borrow some height. See `cam.scale`. */
@@ -499,7 +570,7 @@ function phonePanels(w: number, h: number, banner?: Size): { room: Box; panels: 
     { left: -far, right: far, top: -far, bottom: Math.max(phoneTopFoot(), 0) + g },
     { left: -far, right: far, top: h - PHONE_PEEK - g, bottom: far },
   ]
-  const controls = phoneControls(w, h, false)
+  const controls = phoneControls(w, h, false, has, false)
   if (controls) panels.push({ left: controls.left - g, right: controls.right + g, top: controls.top - g, bottom: controls.bottom + g })
   if (config.ui !== 'none') {
     const b = banner ?? { w: w - 72, h: 52 }
@@ -522,7 +593,8 @@ function sidePanels(w: number, h: number, banner?: Size): { room: Box; panels: B
     { left: -far, right: far, top: -far, bottom: Math.max(phoneTopFoot(), 0) + g },
     { left: sheet - g, right: far, top: sideTop() - g, bottom: far },
   ]
-  const controls = phoneControls(w, h, false)
+  // Where they stand beside the open sheet: collapsed they stand over it, and the view stays as framed.
+  const controls = phoneControls(w, h, true, has, true)
   if (controls) panels.push({ left: controls.left - g, right: controls.right + g, top: controls.top - g, bottom: controls.bottom + g })
   if (config.ui !== 'none') {
     const b = banner ?? { w: w - sideWidth(w) - (SIDE_SHEET.edge + SIDE_SHEET.gap + sideStripRight() + 8), h: 52 }

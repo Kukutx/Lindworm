@@ -130,16 +130,24 @@ describe('on a phone', () => {
     // From 8 px under the top bar to the foot, 8 px in from the right, 44 % of the screen wide within 300 to 400 px.
     expect(sheet).toContain('data-side="true"')
     expect(sheet).toContain('top:64px;right:8px;left:auto;bottom:0;width:clamp(300px, 44%, 400px);max-width:none;height:auto')
-    // Collapsed to the same peek at its foot, with its handle and tabs: opened and closed the same ways.
-    expect(sheet).toContain('translateY(calc(100% - 88px))')
+    // Collapsed to a middle height, under the camera controls' column (146 px) and a 10 px gap, though never below the
+    // peek at its foot, the head of what it holds in view under its handle and tabs: opened and closed the same ways.
+    expect(sheet).toContain('translateY(min(156px, calc(100% - 88px)))')
     expect(sheet).toContain('aria-expanded="false"')
     expect(sheet).toContain('role="tablist"')
+    expect(sheet).toMatch(/id="sheet-body"[^>]*class="(?![^"]*invisible)[^"]*touch-none overflow-hidden/)
+    // Collapsed, the camera controls stand over it at the outer edge, level with the KPI strip.
+    expect(draw(CameraControls)).toContain('top:64px;right:8px')
     show({ sheet: true })
     expect(draw(PhoneSheet)).toContain('translateY(0)')
     // The KPI strip over the map left of the sheet and the controls' lane beside it (48 px and 8 apart), no wider than
     // over a wide bottom sheet; the controls in their column 10 px left of the sheet, level with the strip; the way
     // out at the foot, 8 px in, and 8 px short of the controls' lane.
     expect(draw(KpiCards)).toContain('style="right:calc(clamp(300px, 44%, 400px) + 74px);margin-inline:0;max-width:624px"')
+    // Its labels on one line, short on a narrow card (the owner's 675 x 312 at 125 %), so the strip stays low.
+    const kpi = draw(KpiCards)
+    for (const short of ['Stock', 'Docked', 'On time']) expect(kpi).toContain(`class="hidden @max-[90px]:inline">${short}</span>`)
+    expect(kpi.match(/<span class="block [^"]*phone:leading-\[1\.2\] truncate">/g)).toHaveLength(3)
     expect(draw(CameraControls)).toContain('top:64px;right:calc(clamp(300px, 44%, 400px) + 18px)')
     expect(draw(InsideBanner)).toContain('left:8px;bottom:8px;max-width:calc(100% - calc(clamp(300px, 44%, 400px) + 82px))')
   })
@@ -153,8 +161,46 @@ describe('on a phone', () => {
     const sheet = draw(PhoneSheet)
     expect(sheet).not.toContain('data-side')
     expect(sheet).toMatch(/<section[^>]*style="height:calc\([^"]*\);transform:translateY\(calc\(100% - 88px\)\)"/)
+    // Collapsed under its tabs, nothing of what it holds half shows.
+    expect(sheet).toMatch(/id="sheet-body"[^>]*class="[^"]*invisible/)
     expect(draw(KpiCards)).not.toContain('clamp(')
+    expect(draw(KpiCards)).not.toContain('>Stock<')
+    expect(draw(KpiCards)).toContain('class="hidden @max-[90px]:inline">On time</span>')
     expect(draw(CameraControls)).toMatch(/<div class="card[^"]*" style="bottom:98px;/)
+  })
+
+  it('on its side, nothing makes way for the open sheet, even on a screen short enough that upright the KPI strip and the camera controls would', async () => {
+    for (const side of [true, false]) {
+      await phone(side)
+      const { CONTROLS_QUERY, SIDE_QUERY, STRIP_QUERY, phoneQuery } = await import('../../app/layout')
+      vi.stubGlobal('matchMedia', (q: string) => ({ matches: [phoneQuery(), STRIP_QUERY, CONTROLS_QUERY].includes(q) || (side && q === SIDE_QUERY), addEventListener() {}, removeEventListener() {} }))
+      const { useStore } = await import('../../store/useStore')
+      Object.assign(useStore.getInitialState(), { tab: 'docks', selection: null, sheet: true, inside: null })
+      const { KpiCards } = await import('./KpiCards')
+      const { CameraControls } = await import('./CameraControls')
+      const draw = (c: () => unknown) => renderToStaticMarkup(createElement(c as FunctionComponent))
+      const strip = draw(KpiCards).match(/<div data-kpi="true"[^>]*>/)![0]
+      const controls = draw(CameraControls).match(/<div[^>]*class="card[^"]*"[^>]*>/)![0]
+      expect(strip.includes('invisible'), `KPI strip${side ? ' on its side' : ''}`).toBe(!side)
+      expect(controls.includes('invisible'), `camera controls${side ? ' on its side' : ''}`).toBe(!side)
+    }
+  })
+
+  it('on its side, toasts and the top bar\'s menus stand over the map as the KPI strip does, not centred over a sheet at the foot', async () => {
+    const { draw, show } = await phone(true)
+    const { Toasts } = await import('./Toasts')
+    const { TopBar } = await import('./TopBar')
+    show({ tab: 'docks', selection: null, sheet: false, inside: null })
+    // Centred over the room the strip spans (8 px in from the left, 74 px left of the sheet), 8 px either side.
+    expect(draw(Toasts)).toContain('style="right:calc(clamp(300px, 44%, 400px) + 66px)"')
+    // The bar's row spans the screen, so its menus start 8 px in, as the strip does.
+    const row = draw(TopBar).match(/<header[^>]*><div class="([^"]*)"/)![1].split(' ')
+    expect(row).toEqual(expect.arrayContaining(['relative', 'mx-auto', 'flex']))
+    expect(row.some((c) => c.includes('max-w-'))).toBe(false)
+    // Upright, both as they were: across the screen, and the row centred over a wide sheet.
+    const upright = await phone()
+    expect(upright.draw((await import('./Toasts')).Toasts)).not.toContain('style=')
+    expect(upright.draw((await import('./TopBar')).TopBar)).toMatch(/<header[^>]*><div class="[^"]*@min-\[736px\]:max-w-\[640px\]/)
   })
 
   it('the network card asks for a tap on a touch screen and a click with a mouse', async () => {

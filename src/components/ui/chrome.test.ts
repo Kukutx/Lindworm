@@ -386,11 +386,11 @@ describe('the panels a hall is framed clear of as drawn', () => {
 
   it("measure the desktop's camera controls and its right-hand card as drawn, at once with a hall stepped into, and again as they change", () => {
     // The column through useDrawnSize (hooks/useHeight.ts), once its room is measured (hooks/measureOrder.test.ts).
-    const tools = effectOf('./CameraControls.tsx', '[inside]')
-    expect(tools.source).toContain("const reportTools = (w: number, h: number, fresh: boolean) => deskMeasured('tools', w, h, fresh)")
-    expect(tools.source).toContain('useDrawnSize(card, room !== Infinity, inside, reportTools)')
+    const tools = fs.readFileSync(new URL('./CameraControls.tsx', import.meta.url), 'utf8')
+    expect(tools).toContain("const reportTools = (w: number, h: number, fresh: boolean) => deskMeasured('tools', w, h, fresh)")
+    expect(tools).toContain('useDrawnSize(card, room !== Infinity, inside, reportTools)')
     measures(effectOf('../../hooks/useHeight.ts', '[el, ready, key, report]').effect, 'report(node.offsetWidth, node.offsetHeight, fresh)', 'node as unknown as Element')
-    expect(tools.source).toMatch(/<motion\.div\s+ref=\{card\}\s+initial=\{\{ opacity: 0, x: 10 \}\}\s+animate=\{\{ opacity: 1, x: 0 \}\}\s+transition=\{\{ duration: 0\.5, delay: 0\.3/)
+    expect(tools).toMatch(/<motion\.div\s+ref=\{card\}\s+initial=\{\{ opacity: 0, x: 10 \}\}\s+animate=\{\{ opacity: 1, x: 0 \}\}\s+transition=\{\{ duration: 0\.5, delay: 0\.3/)
     const card = effectOf('./DetailPanel.tsx', '[key, inside]')
     expect(card.effect).toContain('panel.current?.querySelector<HTMLElement>(`[data-card="${CSS.escape(key)}"]`)')
     measures(card.effect, "deskMeasured('card', card.offsetWidth, card.offsetHeight, fresh)", 'card')
