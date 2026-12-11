@@ -2,6 +2,9 @@ import { createElement } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import type * as THREE from 'three'
 
+// Draws a scene component from a fresh import of three.js and the scene: seconds on a busy machine, more than vitest's 5 s.
+vi.setConfig({ testTimeout: 20_000, hookTimeout: 20_000 })
+
 // The scene's materials paint their textures on a page's canvas; one plain material stands in for them.
 vi.mock('./materials', async (original) => {
   const { MeshBasicMaterial } = await import('three')
