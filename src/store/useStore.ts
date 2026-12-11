@@ -3,7 +3,7 @@ import { has, type Theme } from '../app/config'
 import { inPhoneLayout, inSideSheet, measureStrip, noRoom } from '../app/layout'
 import { getLang, isLang, setLang as applyLang, type Lang } from '../i18n'
 import { SITES, SITE_ORDER, hasSite } from '../data/sites'
-import { HOME_AZIMUTH, INDOOR, NO_HOLD, cam, deskHold, flyTo, hallFrame, holdAt, overviewFrame, phoneHold, pillAbove, restHold, siteFrame, type Hold } from '../scene/camera'
+import { HOME_AZIMUTH, INDOOR, NO_HOLD, cam, deskHold, flyTo, hallFrame, holdAt, inRoom, overviewFrame, phoneHold, pillAbove, restHold, siteFrame, type Hold } from '../scene/camera'
 import { pickedSize, shownInHall } from '../scene/interior/picked'
 import { HALLS, hallBounds } from '../scene/interior/plan'
 import { indoorSpots, spotKey } from '../scene/interior/spots'
@@ -698,7 +698,8 @@ export const useStore = create<UIState>((set, get) => ({
     // again for the room left: a pick nobody has moved the view off since it was framed, clear of the panels as they
     // now stand; a hall or a site's home still as it was framed whole, whatever the sheet did since, whole again for
     // the room it has now (a phone turned, which also moves its sheet between the foot and the side); a view the
-    // reader moved, off a pick too, keeps the point in the middle of the room.
+    // reader moved, off a pick too, keeps the point in the middle of the room. Kept or framed whole, a view that would
+    // leave the pick out of the room it has now (a phone turned shows more of the ground about that point) frames it.
     const whole = waiting
     const zoom = whole ? askedZoom : undefined
     waiting = false
@@ -706,19 +707,23 @@ export const useStore = create<UIState>((set, get) => ({
     // A hall framed smaller for a smaller window may be zoomed out as far again.
     if (inside && cam.bounds) cam.bounds.zoomMin = Math.min(cam.bounds.zoomMin, frameHall(inside).zoom * 0.6)
     const spot = !selection ? undefined : inside ? indoorSpots.get(spotKey(selection)) : poseOf(selection, pose) ? { x: pose.x, z: pose.z } : undefined
+    const at = spot && { x: (inside ? INDOOR.x : 0) + spot.x, z: (inside ? INDOOR.z : 0) + spot.z }
     if (cam.follow) {
       settle()
       if (zoom !== undefined) cam.gzoom = zoom
       // Where the rig would take it: what is followed, at once.
       if (whole) trackFollow()
     } else if (overview) frameNetwork(!whole)
-    else if (spot && (whole || asPicked())) framePick((inside ? INDOOR.x : 0) + spot.x, (inside ? INDOOR.z : 0) + spot.z, zoom)
-    else if (!whole && !asWhole()) settle()
-    else if (inside) {
-      const f = frameHall(inside)
-      frameAt(f.x, f.z, f.zoom, f.az)
-      markWhole()
-    } else flyHome(activeSite)
+    else if (at && (whole || asPicked())) framePick(at.x, at.z, zoom)
+    else {
+      if (!whole && !asWhole()) settle()
+      else if (inside) {
+        const f = frameHall(inside)
+        frameAt(f.x, f.z, f.zoom, f.az)
+        markWhole()
+      } else flyHome(activeSite)
+      if (at && selection && !inRoom(at.x, at.z, get().sheet, pillAbove(heightOf(selection)))) framePick(at.x, at.z)
+    }
     if (whole) Object.assign(cam, { x: cam.gx, z: cam.gz, zoom: cam.gzoom, az: cam.gaz })
   },
 

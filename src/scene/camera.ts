@@ -511,6 +511,25 @@ const PILL = 7 + 24
 export const pillAbove = (height: number, zoom = cam.gzoom) => (height + 0.25) * Math.cos(ELEVATION) * zoom * frameScale(window.innerWidth, window.innerHeight) + PILL
 
 /**
+ * Whether a pick at the ground point (x, z) stands in the room the panels leave (`phoneBox` for the sheet `open` or
+ * not, or the desktop's) once the view has come to its goal, its name pill rising `above` px over it under the top
+ * panels, and a pill's height clear of the other sides.
+ */
+export function inRoom(x: number, z: number, open: boolean, above = PILL) {
+  const w = window.innerWidth
+  const h = window.innerHeight
+  const box = inPhoneLayout() ? phoneBox(open) : deskBox(w, h)
+  // By the rig's axes, at the goal.
+  const px = cam.gzoom * frameScale(w, h)
+  const [sin, cos] = [Math.sin(cam.gaz), Math.cos(cam.gaz)]
+  const sx = w / 2 + ((x - cam.gx) * cos - (z - cam.gz) * sin) * px
+  const sy = h / 2 + ((x - cam.gx) * sin + (z - cam.gz) * cos) * Math.sin(ELEVATION) * px
+  // A pill's height (PILL less the 7 px under it).
+  const edge = PILL - 7
+  return sx >= box.left + edge && sx <= box.right - edge && sy - above >= box.top && sy <= box.bottom - edge
+}
+
+/**
  * On a desktop, the room left and right of where a pick is framed, as far as the box its panels
  * leave, in px of the 1440 design; for a window `w` by `h`.
  */

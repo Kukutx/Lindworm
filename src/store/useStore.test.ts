@@ -678,9 +678,19 @@ describe('framing what is picked, or in view, for the room the panels leave', ()
     }
   })
 
-  it('a turned phone or a resized window keeps the middle of a view the reader moved off the pick, and frames it again once it is centred', async () => {
-    const { useStore, cam, world, middle, near, onScreen, placeOf, rotateBy, deskHold } = await setUp(390, 844)
+  it('a turned phone or a resized window keeps the middle of a view the reader moved off the pick while it stays in view, and frames it again once it is centred', async () => {
+    const { useStore, cam, world, middle, near, onScreen, placeOf, rotateBy, deskHold, panBy, frameScale } = await setUp(390, 844)
     const { sideRoomRight } = await import('../app/layout')
+    /** A drag by (dx, dy) px, as the rig has the view where its goal is. */
+    const drag = (dx: number, dy: number) => {
+      Object.assign(cam, { x: cam.gx, z: cam.gz, zoom: cam.gzoom, az: cam.gaz, scale: frameScale(window.innerWidth, window.innerHeight) })
+      panBy(dx, dy)
+    }
+    /** Where the pick stands across the window. */
+    const across = () => {
+      const p = placeOf(ref)
+      return onScreen(p.x, p.z, p.y)[0]
+    }
     const forklift = world.forklifts.find((f) => f.siteId === 'WH-02')!
     const ref = { kind: 'forklift' as const, id: forklift.id }
     const turn = (w: number, h: number) => {
@@ -705,29 +715,46 @@ describe('framing what is picked, or in view, for the room the panels leave', ()
     forklift.x += 2
     turn(390, 844)
     near(middle(), placeOf(ref))
-    // Moved off it by the reader: what is in the middle of the room stays there, turned and turned back.
-    cam.gx += 6
-    cam.gz -= 3
+    // Moved off it by the reader: what is in the middle of the room stays there, turned and turned back, the pick in
+    // view all along (left of the side sheet on its side).
+    drag(-40, 30)
     const moved = middle()
     turn(844, 390)
     near(middle(), moved)
     expect(framedBeside()).toBe(false)
+    expect(across()).toBeGreaterThan(24)
     turn(675, 312)
     near(middle(), moved)
+    expect(across()).toBeGreaterThan(24)
     turn(390, 844)
     near(middle(), moved)
+    // Dragged to the edge of the window, still in sight upright: on its side, which shows more of the ground about the
+    // middle, that would leave the pick out of the room, so it is framed again, as before.
+    drag(30 - across(), 0)
+    expect(across()).toBeCloseTo(30)
+    turn(844, 390)
+    expect(framedBeside()).toBe(true)
+    turn(390, 844)
     // Centred on it again (Centre on this): framed again as it turns, where it has got to.
+    drag(-40, 30)
     useStore.getState().focusSelection()
     forklift.z += 3
     turn(844, 390)
     expect(framedBeside()).toBe(true)
-    // A desktop window alike: a pick moved off keeps the middle of the room beside the card.
+    // A desktop window alike: a pick moved off keeps the middle of the room beside the card while it stays in it ...
     turn(1440, 900)
-    cam.gx -= 5
+    drag(-120, 40)
     const off = middle()
     turn(1280, 720)
     expect(cam.hold).toEqual(deskHold())
     near(middle(), off)
+    // ... and is framed again where the window narrows past it.
+    drag(-300, 0)
+    const far = middle()
+    turn(1440, 900)
+    near(middle(), far)
+    turn(760, 900)
+    near(middle(), placeOf(ref))
   })
 
   it('a turned phone or a resized window frames a pick again after a twist or a zoom, which leave it where it is', async () => {
@@ -1002,29 +1029,40 @@ describe('framing what is picked, or in view, for the room the panels leave', ()
     expect(cam.gzoom).toBeCloseTo(f.zoom)
   })
 
-  it('a resized window keeps the middle of a hall view the reader moved off the pick, within the hall', async () => {
-    const { useStore, cam, INDOOR, world, indoorSpots, holdInHall, middle, near } = await setUp(1440, 900)
+  it('a resized window keeps the middle of a hall view the reader moved off the pick, within the hall, while the pick stays in view', async () => {
+    const { useStore, cam, INDOOR, world, indoorSpots, holdInHall, middle, near, panBy, frameScale } = await setUp(1440, 900)
+    const resize = (w: number, h: number) => {
+      vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
+      useStore.getState().reframe()
+      // As the rig holds the view over the hall.
+      holdInHall()
+    }
+    const drag = (dx: number, dy: number) => {
+      Object.assign(cam, { x: cam.gx, z: cam.gz, zoom: cam.gzoom, az: cam.gaz, scale: frameScale(window.innerWidth, window.innerHeight) })
+      panBy(dx, dy)
+      holdInHall()
+    }
     useStore.getState().enterSite('WH-01', true)
     const forklift = world.forklifts.find((f) => f.siteId === 'WH-01')!
     const key = `forklift:${forklift.id}`
     indoorSpots.set(key, { x: 4, z: 2 })
     useStore.getState().select({ kind: 'forklift', id: forklift.id })
-    // Dragged off it, as far as the rig lets the view go over the hall; then it drives on.
-    cam.gx -= 6
-    cam.gz += 3
-    holdInHall()
+    // Dragged off it a little; then it drives on a little.
+    drag(-80, 40)
     const moved = middle()
-    indoorSpots.set(key, { x: 10, z: -4 })
+    indoorSpots.set(key, { x: 5, z: 1 })
     for (const [w, h] of [
-      [760, 900],
       [1280, 720],
+      [1440, 900],
     ]) {
-      vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
-      useStore.getState().reframe()
-      holdInHall()
+      resize(w, h)
       near(middle(), moved)
-      expect(Math.hypot(middle().x - (INDOOR.x + 10), middle().z - (INDOOR.z - 4))).toBeGreaterThan(1)
+      expect(Math.hypot(middle().x - (INDOOR.x + 5), middle().z - (INDOOR.z + 1))).toBeGreaterThan(1)
     }
+    // Dragged far to the side, then the window narrowed past the pick: framed again where the hall has it.
+    drag(-420, 0)
+    resize(760, 900)
+    near(middle(), { x: INDOOR.x + 5, z: INDOOR.z + 1 })
     indoorSpots.clear()
   })
 
