@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import app from '../App.tsx?raw'
 import camera from '../components/ui/CameraControls.tsx?raw'
+import detail from '../components/ui/DetailPanel.tsx?raw'
 import banner from '../components/ui/InsideBanner.tsx?raw'
 import kpis from '../components/ui/KpiCards.tsx?raw'
 import minimap from '../components/ui/MiniMap.tsx?raw'
@@ -219,7 +220,10 @@ describe('the two layouts', () => {
     // operations panel where it is drawn (430 px wide, 26 px from the edge), else of the camera controls.
     expect(ops).toContain(' right-[26px] bottom-[26px] z-10 w-[430px] ')
     expect(banner).toContain(`has('operations') ? 'max-w-[calc(100%-${31 + 430 + 26 + 8}px)]' : 'max-w-[calc(100%-${31 + 410 + 8}px)]'`)
-    expect(camera).toContain('top-[79px]')
+    // The right-hand column stands where the layout says (DESK_RIGHT), which the hall's view keeps clear of (camera.ts).
+    expect(camera).toContain("style={{ top: DESK_RIGHT.top, right: DESK_RIGHT.edge + (has('detail') ? DESK_RIGHT.card + DESK_RIGHT.gap : 0) }}")
+    expect(detail).toContain('style={{ top: DESK_RIGHT.top, right: DESK_RIGHT.edge }}')
+    expect(detail).toContain('style={{ width: DESK_RIGHT.card }}')
   })
 
   it('follow the media query the styles follow, and the width rule without one', () => {

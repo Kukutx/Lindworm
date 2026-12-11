@@ -4,6 +4,32 @@ export const TOOL = { button: 31, rule: 7, gap: 1, pad: 6 }
 export const TOUCH_BUTTON = 44
 
 /**
+ * The column's height in px showing the first `shown` tools of `groups` (the sizes of its groups, which rules
+ * divide), each `button` tall, and with `more`, after a rule, a last button that opens the rest.
+ */
+export function toolsHeight(groups: number[], shown: number, more = false, button = TOOL.button) {
+  let items = 0
+  let px = TOOL.pad
+  let left = shown
+  for (const size of groups) {
+    if (left <= 0) break
+    const take = Math.min(size, left)
+    if (items) {
+      px += TOOL.rule
+      items++
+    }
+    px += take * button
+    items += take
+    left -= take
+  }
+  if (more) {
+    px += TOOL.rule + button
+    items += 2
+  }
+  return px + TOOL.gap * Math.max(0, items - 1)
+}
+
+/**
  * How many tools, taken in order, the column shows in `room` px of height;
  * `groups` are the sizes of its groups, which rules divide, and `button` each
  * button's height. All of them when they fit; otherwise as many as fit with,
@@ -12,30 +38,9 @@ export const TOUCH_BUTTON = 44
  */
 export function toolsThatFit(groups: number[], room: number, button = TOOL.button): number {
   const total = groups.reduce((sum, size) => sum + size, 0)
-  const height = (shown: number, more: boolean) => {
-    let items = 0
-    let px = TOOL.pad
-    let left = shown
-    for (const size of groups) {
-      if (left <= 0) break
-      const take = Math.min(size, left)
-      if (items) {
-        px += TOOL.rule
-        items++
-      }
-      px += take * button
-      items += take
-      left -= take
-    }
-    if (more) {
-      px += TOOL.rule + button
-      items += 2
-    }
-    return px + TOOL.gap * Math.max(0, items - 1)
-  }
-  if (total <= 2 || height(total, false) <= room) return total
+  if (total <= 2 || toolsHeight(groups, total, false, button) <= room) return total
   let shown = total - 1
-  while (shown > 2 && height(shown, true) > room) shown--
+  while (shown > 2 && toolsHeight(groups, shown, true, button) > room) shown--
   return shown
 }
 

@@ -304,17 +304,22 @@ interface View {
   hold: Hold
 }
 
-/** The banner that leads out of a hall, as last drawn on a desktop (px of the layout): the hall is framed clear of it. */
-let banner: { id: SiteId; w: number; h: number } | null = null
+/**
+ * On a desktop, the panels drawn over a hall that the hall is framed for as they are drawn, as last measured (px of
+ * the layout): the banner that leads out (its site's own), the camera controls' column and the right-hand card.
+ */
+const drawn: { banner: { id: SiteId; w: number; h: number } | null; tools?: { w: number; h: number }; card?: { w: number; h: number } } = { banner: null }
 
 /** A hall's view as last framed whole, to tell whether it has been moved since. */
 let hallFitted: { x: number; z: number; zoom: number; az: number } | null = null
 
-/** A site's hall, framed whole clear of the panels drawn over it: its banner as last measured, else as wide as it is taken to be. */
+/** A site's hall, framed whole clear of the panels drawn over it: as last measured, else as large as they are taken to be. */
 function frameHall(id: SiteId) {
   return hallFrame(HALLS[SITES[id].style], {
     sideDoors: world.docks.some((d) => d.siteId === id && d.heading !== 0),
-    banner: banner?.id === id ? banner : undefined,
+    banner: drawn.banner?.id === id ? drawn.banner : undefined,
+    tools: drawn.tools,
+    card: drawn.card,
   })
 }
 
@@ -324,23 +329,44 @@ const fitHall = () => {
 }
 
 /**
- * On a desktop inside a hall, the banner that leads back out as drawn (its width with the site's name in the
- * language shown, and its height, in px of the layout). The hall is framed clear of it: framed again when it
- * changes (another language, the fonts coming in), unless the view has been moved since it was framed; at once
- * where the banner has just been drawn with the hall (`fresh`), before anything of it is seen.
+ * A panel the hall is framed for was measured anew: the hall shown is framed again for it, unless the view has been
+ * moved since it was framed, or a pick or what the camera follows holds it; at once where it has just been drawn
+ * with the hall (`fresh`), before anything of it is seen.
  */
-export function bannerMeasured(id: SiteId, w: number, h: number, fresh = false) {
+function panelChanged(fresh: boolean) {
   const { inside, selection } = useStore.getState()
-  if (inside !== id || inPhoneLayout() || !(w > 0 && h > 0)) return
-  if (banner?.id === id && Math.abs(banner.w - w) < 0.5 && Math.abs(banner.h - h) < 0.5) return
-  banner = { id, w, h }
+  if (!inside) return
   const unmoved = !!hallFitted && [cam.gx - hallFitted.x, cam.gz - hallFitted.z, cam.gzoom - hallFitted.zoom, cam.gaz - hallFitted.az].every((d) => Math.abs(d) < 1e-6)
   if (!unmoved || selection || cam.follow || blank()) return
-  const f = frameHall(id)
+  const f = frameHall(inside)
   if (cam.bounds) cam.bounds.zoomMin = Math.min(cam.bounds.zoomMin, f.zoom * 0.6)
   frameAt(f.x, f.z, f.zoom, f.az)
   if (fresh) Object.assign(cam, { x: cam.gx, z: cam.gz, zoom: cam.gzoom, az: cam.gaz })
   fitHall()
+}
+
+const sameSize = (a: { w: number; h: number } | undefined | null, w: number, h: number) => !!a && Math.abs(a.w - w) < 0.5 && Math.abs(a.h - h) < 0.5
+
+/**
+ * On a desktop inside a hall, the banner that leads back out as drawn (its width with the site's name in the language shown, and
+ * its height, in px of the layout): the hall is framed clear of it, again as it changes (another language, the fonts
+ * coming in), as `panelChanged` says.
+ */
+export function bannerMeasured(id: SiteId, w: number, h: number, fresh = false) {
+  if (useStore.getState().inside !== id || inPhoneLayout() || !(w > 0 && h > 0)) return
+  if (drawn.banner?.id === id && sameSize(drawn.banner, w, h)) return
+  drawn.banner = { id, w, h }
+  panelChanged(fresh)
+}
+
+/**
+ * On a desktop, the camera controls' column or the right-hand card as drawn (px of the layout): a hall is framed clear
+ * of them, again as they change (fewer tools in a shorter room, another card), as `panelChanged` says.
+ */
+export function deskMeasured(part: 'tools' | 'card', w: number, h: number, fresh = false) {
+  if (inPhoneLayout() || !(w > 0 && h > 0) || sameSize(drawn[part], w, h)) return
+  drawn[part] = { w, h }
+  panelChanged(fresh)
 }
 
 /** Where the yard camera was when a building was entered, to return to on the way out. */

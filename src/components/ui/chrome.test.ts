@@ -351,29 +351,45 @@ describe('the desktop camera controls', () => {
     const { draw } = await fresh()
     const { CameraControls } = await import('./CameraControls')
     const { config, resolveConfig } = await import('../../app/config')
-    const column = () => draw(CameraControls).match(/^<div class="([^"]*)"/)![1].split(' ')
+    const column = () => draw(CameraControls).match(/^<div class="[^"]*" style="([^"]*)"/)![1]
     // The card is 26 px in from the right and 337 wide (DetailPanel); the operations panel 26 px in too (OpsPanel).
-    expect(column()).toContain('right-[373px]')
+    expect(column()).toBe('top:79px;right:373px')
     const was = { ...config.features }
     try {
       Object.assign(config.features, resolveConfig({}, {}, '?features=-detail').features)
-      expect(column()).toContain('right-[26px]')
-      expect(column()).not.toContain('right-[373px]')
+      expect(column()).toBe('top:79px;right:26px')
     } finally {
       Object.assign(config.features, was)
     }
   })
 })
 
-describe('the banner inside a hall', () => {
-  it('is measured on a desktop as it is drawn with the hall, and again as it changes, so the hall is framed clear of it', () => {
-    // A text check: the tests have no DOM to lay the banner out in (the store's side: useStore.test.ts).
-    const source = fs.readFileSync(new URL('./InsideBanner.tsx', import.meta.url), 'utf8')
-    const effect = source.slice(source.indexOf('useLayoutEffect('), source.indexOf('}, [inside, phone])'))
-    expect(effect).toContain('if (!inside || phone || !el) return')
-    expect(effect).toContain('bannerMeasured(inside, el.offsetWidth, el.offsetHeight, fresh)')
+describe('the panels a hall is framed clear of as drawn', () => {
+  // Text checks: the tests have no DOM to lay them out in (the store's side: useStore.test.ts).
+  const effectOf = (file: string, deps: string) => {
+    const source = fs.readFileSync(new URL(file, import.meta.url), 'utf8')
+    const at = source.indexOf(`}, ${deps})`)
+    return { source, effect: source.slice(source.lastIndexOf('useLayoutEffect(', at), at) }
+  }
+  const measures = (effect: string, call: string, el: string) => {
+    expect(effect).toContain(`const measure = (fresh = false) => ${call}`)
     expect(effect).toContain('measure(true)')
-    expect(effect).toMatch(/new ResizeObserver\(\(\) => measure\(\)\)[\s\S]*watch\.observe\(el\)/)
+    expect(effect).toMatch(new RegExp(`new ResizeObserver\\(\\(\\) => measure\\(\\)\\)[\\s\\S]*watch\\.observe\\(${el}\\)`))
+  }
+
+  it('measure the banner on a desktop as it is drawn with the hall, and again as it changes', () => {
+    const { source, effect } = effectOf('./InsideBanner.tsx', '[inside, phone]')
+    expect(effect).toContain('if (!inside || phone || !el) return')
+    measures(effect, 'bannerMeasured(inside, el.offsetWidth, el.offsetHeight, fresh)', 'el')
     expect(source).toMatch(/<motion\.div\s+ref=\{box\}/)
+  })
+
+  it("measure the desktop's camera controls and its right-hand card as drawn, at once with a hall stepped into, and again as they change", () => {
+    const tools = effectOf('./CameraControls.tsx', '[inside]')
+    measures(tools.effect, "deskMeasured('tools', el.offsetWidth, el.offsetHeight, fresh)", 'el')
+    expect(tools.source).toMatch(/<motion\.div\s+ref=\{card\}\s+initial=\{\{ opacity: 0, x: 10 \}\}\s+animate=\{\{ opacity: 1, x: 0 \}\}\s+transition=\{\{ duration: 0\.5, delay: 0\.3/)
+    const card = effectOf('./DetailPanel.tsx', '[key, inside]')
+    expect(card.effect).toContain('panel.current?.querySelector<HTMLElement>(`[data-card="${CSS.escape(key)}"]`)')
+    measures(card.effect, "deskMeasured('card', card.offsetWidth, card.offsetHeight, fresh)", 'card')
   })
 })

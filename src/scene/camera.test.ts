@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PHONE_CONTROLS_WIDE, PHONE_PEEK, PHONE_TOP, phoneLift, uiScale } from '../app/layout'
 import { ELEVATION, NO_HOLD, cam, deskHold, frameScale, holdAt, holdInHall, panBy, sheetHold, siteInView } from './camera'
+import { toolsHeight, toolsThatFit } from '../components/ui/toolbar'
 import { declutter } from './declutter'
 
 describe('centring a selection where the panels leave room', () => {
@@ -417,8 +418,12 @@ describe('the view on stepping into a hall', () => {
    * The panels as the page draws them over a hall, in px of the 1440 layout: the top bar; the KPI cards (77 px down, 69
    * tall, 212 wide, 31 px in: in a row 10 apart, or a column 8 apart below 1120 px); the tracker (31 px in, 26 px up, 121
    * tall, 860 wide or 62 less than the layout); the operations panel (26 px in from the right, 430 wide, 202 tall or 266
-   * on a touch screen, its foot 26 px up, or 157 on the tracker below 1360 px); and the banner (31 px in, its foot 157
-   * px up, 38 tall or 52 on a touch screen, at most 495 px less than the layout wide, 449 without the operations panel).
+   * on a touch screen, its foot 26 px up, or 157 on the tracker below 1360 px); the banner (31 px in, its foot 157 px
+   * up, 38 tall or 52 on a touch screen, at most 495 px less than the layout wide, 449 without the operations panel);
+   * and the right-hand column, 79 px down, whose room ends 12 px above the operations panel or the tracker where it
+   * reaches under it (below 1313 px), else 16 px from the foot: the card (26 px in, 337 wide, as tall as a site's card
+   * draws, 485 px, or its room) and the camera controls 10 px left of it, or at the edge without it (37 px wide or 50
+   * on a touch screen; as many of the tools inside a hall as fit in the room, the keyboard's with a mouse only).
    */
   const drawn = async (w: number, h: number, touch: boolean, site: keyof typeof BANNER) => {
     const { has } = await import('../app/config')
@@ -432,7 +437,17 @@ describe('the view on stepping into a hall', () => {
     if (has('operations')) boxes.push(['operations panel', [L - 456, L - 26, H - (L < 1360 ? 157 : 26) - (touch ? 266 : 202), H - (L < 1360 ? 157 : 26)]])
     const banner = { w: Math.min(BANNER[site], L - (has('operations') ? 495 : 449)), h: touch ? 52 : 38 }
     boxes.push(['banner', [31, 31 + banner.w, H - 157 - banner.h, H - 157]])
-    return { banner, panels: boxes.map(([name, [l, r, t, b]]) => ({ name, box: { left: l * ui, right: r * ui, top: t * ui, bottom: b * ui } })) }
+    const foot = H - Math.max(has('operations') ? (L < 1360 ? 157 : 26) + (touch ? 266 : 202) + 12 : 0, has('tracker') && L < 1313 ? 26 + 121 + 12 : 0, 16)
+    const room = foot - (79 - up)
+    const card = { w: 337, h: Math.min(485, room) }
+    if (has('detail')) boxes.push(['card', [L - 26 - card.w, L - 26, 79 - up, 79 - up + card.h]])
+    const groups = [2, 3, 2, (has('tour') ? 1 : 0) + (has('capture') ? 2 : 0), touch ? 0 : 1].filter(Boolean)
+    const button = touch ? 44 : 31
+    const fit = toolsThatFit(groups, room, button)
+    const tools = { w: touch ? 50 : 37, h: toolsHeight(groups, fit, fit < groups.reduce((a, b) => a + b), button) }
+    const edge = L - 26 - (has('detail') ? 337 + 10 : 0)
+    if (has('controls')) boxes.push(['camera controls', [edge - tools.w, edge, 79 - up, 79 - up + tools.h]])
+    return { banner, tools, card, panels: boxes.map(([name, [l, r, t, b]]) => ({ name, box: { left: l * ui, right: r * ui, top: t * ui, bottom: b * ui } })) }
   }
 
   /** A site's hall, and whether it has doors on its side (a cross-dock's). */
@@ -534,10 +549,10 @@ describe('the view on stepping into a hall', () => {
           // A touch screen this small has the phone's layout (and the design: below).
           if (inPhoneLayout()) continue
           for (const site of Object.keys(STYLES) as (keyof typeof STYLES)[]) {
-            const { banner, panels } = await drawn(w, h, touch, site)
+            const { banner, tools, card, panels } = await drawn(w, h, touch, site)
             const { spec, sideDoors } = await hallOf(site)
             cam.perspective = perspective
-            const f = hallFrame(spec, { sideDoors, banner })
+            const f = hallFrame(spec, { sideDoors, banner, tools, card })
             cam.perspective = true
             const shapes = await shown(f, site, w, h, perspective)
             const at = `${site} at ${w} x ${h}${touch ? ' (touch)' : ''} ${query || 'with every panel'}${perspective ? '' : ', isometric'}`
@@ -589,13 +604,15 @@ describe('the view on stepping into a hall', () => {
       for (const [w, h] of [[1440, 900], [1920, 1080], [2560, 1440]] as const) {
         await desk(w, h, false, query)
         for (const site of Object.keys(STYLES) as (keyof typeof STYLES)[]) {
-          const { banner, panels } = await drawn(w, h, false, site)
+          const { banner, tools, card, panels } = await drawn(w, h, false, site)
           const { spec, sideDoors } = await hallOf(site)
           const design = { x: INDOOR.x, z: INDOOR.z + 3, zoom: Math.min(864 / spec.width, 666 / spec.depth), az: HOME_AZIMUTH }
-          const f = hallFrame(spec, { sideDoors, banner })
+          const f = hallFrame(spec, { sideDoors, banner, tools, card })
           expect(f.zoom).toBeLessThanOrEqual(design.zoom + 1e-9)
           const shapes = await shown(design, site, w, h)
-          if (w === 1440 && panels.every(({ box }) => shapes.every((s) => apart(s, box) >= 8))) {
+          // Clear as the view keeps clear: off each panel grown by 8 px each way (square at its corners).
+          const grown = (b: { left: number; right: number; top: number; bottom: number }) => ({ left: b.left - 8, right: b.right + 8, top: b.top - 8, bottom: b.bottom + 8 })
+          if (w === 1440 && panels.every(({ box }) => shapes.every((s) => apart(s, grown(box)) >= 0))) {
             expect(f, `${site} ${query}`).toEqual(design)
             kept++
           }

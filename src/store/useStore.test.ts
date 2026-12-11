@@ -462,6 +462,45 @@ describe('the view and the phone sheet', () => {
     indoorSpots.clear()
   })
 
+  it('on a desktop, frames a hall clear of the camera controls and the right-hand card as drawn: at once as they are drawn with it, easing as they change', async () => {
+    const { useStore, cam, world, deskHold, holdAt } = await setUp(1440, 900)
+    const { deskMeasured } = await import('./useStore')
+    const { hallFrame } = await import('../scene/camera')
+    const { HALLS } = await import('../scene/interior/plan')
+    const sideDoors = world.docks.some((d) => d.siteId === 'WH-01' && d.heading !== 0)
+    type Size = { w: number; h: number }
+    const framed = (tools?: Size, card?: Size) => {
+      const f = hallFrame(HALLS.depot, { sideDoors, tools, card })
+      const [dx, dz] = holdAt(deskHold(), f.zoom, f.az)
+      return [f.x + dx, f.z + dz, f.zoom]
+    }
+    const goal = () => [cam.gx, cam.gz, cam.gzoom]
+    const live = () => [cam.x, cam.z, cam.zoom]
+    const near = (a: number[], b: number[]) => a.forEach((v, i) => expect(v).toBeCloseTo(b[i], 9))
+    const [tools, card, fewer] = [{ w: 37, h: 389 }, { w: 337, h: 485 }, { w: 37, h: 230 }]
+    // Until they are measured, each is taken as tall as its room: framed apart from as they are drawn.
+    expect(framed(tools, card)).not.toEqual(framed())
+    expect(framed(fewer, card)).not.toEqual(framed(tools, card))
+    useStore.getState().enterSite('WH-01')
+    await vi.advanceTimersByTimeAsync(300)
+    near(goal(), framed())
+    // Drawn with the hall (a link opened inside): framed for them at once.
+    deskMeasured('tools', tools.w, tools.h, true)
+    deskMeasured('card', card.w, card.h, true)
+    near(goal(), framed(tools, card))
+    near(live(), goal())
+    // Fewer tools drawn (a shorter room): framed again, easing there.
+    deskMeasured('tools', fewer.w, fewer.h)
+    near(goal(), framed(fewer, card))
+    expect(live()).not.toEqual(goal())
+    // Measured on the way out and in again, they frame the hall as it is stepped into.
+    useStore.getState().exitSite()
+    await vi.advanceTimersByTimeAsync(300)
+    useStore.getState().enterSite('WH-01')
+    await vi.advanceTimersByTimeAsync(300)
+    near(goal(), framed(fewer, card))
+  })
+
   it('a hall framed again for the desktop layout holds no lift, so its bounds are not shifted by one', async () => {
     const { useStore, cam, deskHold, world, indoorSpots } = await setUp(390, 844)
     useStore.getState().enterSite('WH-01')

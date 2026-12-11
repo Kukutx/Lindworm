@@ -1,5 +1,5 @@
 import { config, has } from '../app/config'
-import { CONTROLS_BELOW, KPI_COLUMN_BELOW, OPS_ON_TRACKER_BELOW, PHONE_CONTROLS_WIDE, PHONE_PEEK, PHONE_SHEET, TOP_BAR, deskSizes, inPhoneLayout, phoneControls, phoneLift, phoneTop, phoneTopFoot, touchScreen, uiScale } from '../app/layout'
+import { CONTROLS_BELOW, DESK_RIGHT, KPI_COLUMN_BELOW, OPS_ON_TRACKER_BELOW, PHONE_CONTROLS_WIDE, PHONE_PEEK, PHONE_SHEET, TOP_BAR, TRACKER_UNDER_BELOW, deskSizes, inPhoneLayout, phoneControls, phoneLift, phoneTop, phoneTopFoot, touchScreen, uiScale } from '../app/layout'
 import { SITES, SITE_ORDER, TRUCK } from '../data/sites'
 import type { EntityRef, SiteId } from '../types'
 import { declutter } from './declutter'
@@ -426,14 +426,19 @@ const HALL_GAP = 8
 /** The banner inside a hall is taken as this wide (px of the 1440 layout) until it is drawn and measured: wider than the sites' own names draw it. */
 const BANNER_GUESS = 400
 
+/** A panel's size as drawn, in px of the layout. */
+type Size = { w: number; h: number }
+
 /**
- * On a desktop inside a hall, the panels drawn over the room beside the right-hand column, each with `HALL_GAP`
- * to keep clear: the top bar (64 px tall); the KPI cards (77 px down, 69 tall, 31 px in: in a row of three 212 px
- * wide and 10 apart, else the column of `deskPanels`); the shipment tracker (31 px in and 26 px up, 860 px wide or
- * 62 px less than the layout, 121 tall); and those of `deskPanels` with the `banner` that leads back out, unless
- * the deployment draws no panels at all.
+ * On a desktop inside a hall, the panels drawn over the room, each with `HALL_GAP` to keep clear: the top bar (64 px
+ * tall); the KPI cards (77 px down, 69 tall, 31 px in: in a row of three 212 px wide and 10 apart, else the column of
+ * `deskPanels`); the shipment tracker (31 px in and 26 px up, 860 px wide or 62 px less than the layout, 121 tall);
+ * those of `deskPanels` with the `banner` that leads back out, unless the deployment draws no panels at all; and the
+ * right-hand column (`DESK_RIGHT`), the card and the camera controls beside it, as wide and tall as they are drawn
+ * (`card`, `tools`), or until they are measured as tall as their room, down to 12 px above the operations panel at
+ * its tallest or the tracker where it reaches under them.
  */
-function hallPanels(w: number, h: number, banner: { w: number; h: number }): Box[] {
+function hallPanels(w: number, h: number, banner: Size, tools?: Size, card?: Size): Box[] {
   const ui = uiScale(w, undefined, h)
   const L = w / ui
   const up = has('topbar') ? 0 : TOP_BAR
@@ -441,6 +446,12 @@ function hallPanels(w: number, h: number, banner: { w: number; h: number }): Box
   if (has('topbar')) panels.push({ left: 0, right: w, top: 0, bottom: (64 + HALL_GAP) * ui })
   if (has('kpi') && L >= KPI_COLUMN_BELOW) panels.push({ left: 0, right: (31 + 3 * 212 + 2 * 10 + HALL_GAP) * ui, top: 0, bottom: (146 - up + HALL_GAP) * ui })
   if (has('tracker')) panels.push({ left: 0, right: (31 + Math.min(860, L - 62) + HALL_GAP) * ui, top: h - (26 + 121 + HALL_GAP) * ui, bottom: h })
+  const top = DESK_RIGHT.top - up
+  const under = Math.max(has('operations') ? (L < OPS_ON_TRACKER_BELOW ? 157 : 26) + deskSizes().ops + 12 : 0, has('tracker') && L < TRACKER_UNDER_BELOW ? 26 + 121 + 12 : 0, 16)
+  const room = h / ui - under - top
+  const column = (right: number, size: Size) => ({ left: w - (right + size.w + HALL_GAP) * ui, right: w - (right - HALL_GAP) * ui, top: (top - HALL_GAP) * ui, bottom: (top + size.h + HALL_GAP) * ui })
+  if (has('detail')) panels.push(column(DESK_RIGHT.edge, card ?? { w: DESK_RIGHT.card, h: room }))
+  if (has('controls')) panels.push(column(DESK_RIGHT.edge + (has('detail') ? DESK_RIGHT.card + DESK_RIGHT.gap : 0), tools ?? { w: touchScreen() ? 50 : 37, h: room }))
   return panels
 }
 
@@ -563,12 +574,13 @@ export function boundsLimits(b: { x0: number; x1: number; z0: number; z1: number
  * shows it smaller, so that it takes the same share of the room beside the right-hand card as
  * there, rather than lying under the card. Where the floor, its walls or its racking would then lie
  * under a panel drawn over that room or within 8 px of it (`hallPanels`: the top bar, the KPI cards, the
- * tracker, the operations panel and the `banner` that leads back out, as wide and tall as it is drawn;
- * `BANNER_GUESS` wide until it is), the view moves the least that clears them, no further than the room
- * or where the hall already reached, and keeps what it frames within the hall's bounds (`hallBounds`, with
- * its `sideDoors`), as the view inside is held; it shows the hall smaller where no move does.
+ * tracker, the operations panel, the right-hand card and the camera controls (`card`, `tools`), and the
+ * `banner` that leads back out, each as wide and tall as it is drawn; `BANNER_GUESS` wide until it is), the
+ * view moves the least that clears them, no further than the room or where the hall already reached, and
+ * keeps what it frames within the hall's bounds (`hallBounds`, with its `sideDoors`), as the view inside is
+ * held; it shows the hall smaller where no move does.
  */
-export function hallFrame(spec: HallSpec, { sideDoors = false, banner }: { sideDoors?: boolean; banner?: { w: number; h: number } } = {}) {
+export function hallFrame(spec: HallSpec, { sideDoors = false, banner, tools, card }: { sideDoors?: boolean; banner?: Size; tools?: Size; card?: Size } = {}) {
   const design = Math.min((1440 * 0.6) / spec.width, (900 * 0.74) / spec.depth)
   const centre = { x: INDOOR.x, z: INDOOR.z + 3, az: HOME_AZIMUTH }
   if (inPhoneLayout()) return { ...centre, zoom: design }
@@ -579,7 +591,7 @@ export function hallFrame(spec: HallSpec, { sideDoors = false, banner }: { sideD
   const fs = frameScale(w, h)
   const az = centre.az
   const [sin, cos, sinE, cosE] = [Math.sin(az), Math.cos(az), Math.sin(ELEVATION), Math.cos(ELEVATION)]
-  const panels = hallPanels(w, h, banner ?? { w: BANNER_GUESS, h: deskSizes().banner })
+  const panels = hallPanels(w, h, banner ?? { w: BANNER_GUESS, h: deskSizes().banner }, tools, card)
   const shapes = hallShapes(spec, sideDoors)
   const set = alongScreen([[centre.x, centre.z, 0]], az)
   const home = { across: set.across[0], down: set.down[0] }

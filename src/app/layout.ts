@@ -39,6 +39,13 @@ export const DESK_SIZES = {
   touch: { column: 148, ops: 266, banner: 52 },
 } as const
 
+/**
+ * The desktop's right-hand column, in px of the layout, as DetailPanel and CameraControls place it: the card `edge`
+ * in from the right and `card` wide, the camera controls `gap` left of it (at the edge where no card is drawn), both
+ * `top` down; each as tall as it is drawn, down to 12 px above the operations panel or the tracker under it.
+ */
+export const DESK_RIGHT = { top: 79, edge: 26, card: 337, gap: 10 } as const
+
 /** The desktop's panel sizes for a pointer: a finger's where `touch`. */
 export const deskSizes = (touch = touchScreen()) => DESK_SIZES[touch ? 'touch' : 'mouse']
 
