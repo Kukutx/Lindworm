@@ -190,7 +190,7 @@ function Stock({ plan, setLabel }: { plan: InteriorPlan; setLabel: SetLabel }) {
     if (!slot || !item) return null
     const row = plan.rows[slot.row]
     const height = RACK.first + plan.spec.levels * RACK.level
-    return { x: row.x, y: height + 0.5, z: slot.z, title: productName(item.product as ProductKey), sub: `${t('{n} units', { n: fmtInt(item.units) })} · ${t(item.status)}`, named: true }
+    return { x: row.x, y: height + 0.5, z: slot.z, title: productName(item.product as ProductKey), sub: `${t('{n} units', { n: fmtInt(item.units) }, item.units)} · ${t(item.status)}`, named: true }
   }
 
   return (

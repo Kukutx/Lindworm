@@ -23,7 +23,7 @@ export function useOps() {
     docks: sites.flatMap((x) => x.docks),
     forklifts: sites.flatMap((x) => x.forklifts),
     trucks: sites.flatMap((x) => x.trucks),
-    place: overview ? t('{n} sites', { n: sites.length }) : sites[0].site.name,
+    place: overview ? t('{n} sites', { n: sites.length }, sites.length) : sites[0].site.name,
   }
   // Each tab's count is the length of its list (opsTabs.ts).
   const tabs: { key: OpsTab; label: string }[] = [

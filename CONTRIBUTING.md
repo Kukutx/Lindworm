@@ -193,8 +193,11 @@ deployment config's schema and example in `public/` (`src/app/config.test.ts`).
    (`t(done ? 'Loaded' : 'Loading')`). That is how the test finds it.
 4. If the text reaches `t()` through a variable instead (a status value, a catalogue name), add it to
    `dataKeys` in `src/i18n/i18n.test.ts`, or the test will report the Chinese entry as unused.
-5. Run `npm test`. The translation suite checks for missing entries, unused entries and mismatched
-   placeholders.
+5. If it counts something, write the key in the plural, pass the number as the third argument
+   (`t('{n} units', { n }, n)`; a fraction passes its whole), and add the singular to `src/i18n/en.ts` under the
+   key and `|one` (`'{n} units|one': '{n} unit'`).
+6. Run `npm test`. The translation suite checks for missing entries, unused entries, mismatched
+   placeholders and counts without an English singular.
 
 ### Add an alert rule
 

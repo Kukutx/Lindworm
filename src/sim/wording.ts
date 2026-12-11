@@ -39,9 +39,9 @@ export const siteLine = (pct: number, docked: number) => t('{pct}% full · {n} d
 export const dockedCount = (n: number) => t('{n} docked', { n })
 /** How far a truck's work on its bay has got: loaded onto an outbound truck, unloaded from an inbound one. */
 export const palletsMoved = (flow: Truck['flow'], done: number, total: number) =>
-  t(flow === 'outbound' ? '{a}/{b} pallets loaded' : '{a}/{b} pallets unloaded', { a: done, b: total })
+  t(flow === 'outbound' ? '{a}/{b} pallets loaded' : '{a}/{b} pallets unloaded', { a: done, b: total }, total)
 /** Pallets moved of a truck's load, short, where the state beside it says which way: a list's progress. */
-export const palletCount = (done: number, total: number) => t('{a}/{b} pallets', { a: done, b: total })
+export const palletCount = (done: number, total: number) => t('{a}/{b} pallets', { a: done, b: total }, total)
 /** The same count without its unit, for a cell too narrow for the word (a phone's list row). */
 export const palletFraction = (done: number, total: number) => `${fmtInt(done)}/${fmtInt(total)}`
 /** Speeds in whole km/h, a vehicle that stands still as "0 km/h". */
@@ -55,7 +55,7 @@ export const visitText = (v: Visit) => `${fmtTime(v.start)}–${fmtTime(v.end ??
 /** Distance a vehicle still has to drive, spelled out so that it does not read as minutes beside a time. */
 export const distanceText = (metres: number) => {
   const n = Math.max(0, Math.round(metres))
-  return t(n === 1 ? '1 metre to go' : '{n} metres to go', { n })
+  return t('{n} metres to go', { n }, n)
 }
 
 /* ---------------------------------------------------------------- */
@@ -105,7 +105,7 @@ export function truckEta(tr: Truck) {
 /** What is on board, against the pallet spaces the truck has, and its weight. */
 export const truckCargo = (tr: Truck) => {
   const onBoard = tr.flow === 'outbound' ? tr.done : tr.total - tr.done
-  return `${t('{a}/{b} pallet spaces', { a: onBoard, b: tr.capacity })} · ${weightText(onBoard * 400)}`
+  return `${t('{a}/{b} pallet spaces', { a: onBoard, b: tr.capacity }, tr.capacity)} · ${weightText(onBoard * 400)}`
 }
 
 /** The shipment card's figures: how long the truck has to go (beside its state) and where it is. */
@@ -235,13 +235,13 @@ export function eventText(e: OpsEvent): string {
     case 'truck.docked':
       return t('{truck} docked at {dock} · {site}', p)
     case 'truck.left':
-      return t(p.flow === 'outbound' ? '{truck} left {dock} · {site} — {done} pallets loaded' : '{truck} left {dock} · {site} — {done} pallets unloaded', p)
+      return t(p.flow === 'outbound' ? '{truck} left {dock} · {site} — {done} pallets loaded' : '{truck} left {dock} · {site} — {done} pallets unloaded', p, Number(p.done))
     case 'truck.held':
       return t('{truck} will be held at the {site} gate', p)
     case 'truck.released':
       return t('{truck} released from the {site} gate', p)
     case 'truck.early':
-      return t('{truck} cleared to leave early · {done}/{total} pallets moved', p)
+      return t('{truck} cleared to leave early · {done}/{total} pallets moved', p, Number(p.total))
     case 'stock.low':
       return lowStock(p)
     case 'dock.closed':
@@ -258,7 +258,7 @@ export function eventText(e: OpsEvent): string {
 // The product is the stock's, not the sentence's subject, so a plural name ("Nitrile Gloves") reads as well as a
 // singular one.
 const lowStock = (p: Record<string, string | number>) =>
-  t('{product} stock is low at {site} · {units} units', { ...p, product: isProduct(p.product) ? productName(p.product) : p.product })
+  t('{product} stock is low at {site} · {units} units', { ...p, product: isProduct(p.product) ? productName(p.product) : p.product }, Number(p.units))
 
 /** Why the world's owner said no to an operator action. */
 export function rejectText(reason: RejectReason): string {

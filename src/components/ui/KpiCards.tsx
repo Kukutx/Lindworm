@@ -88,7 +88,7 @@ export function KpiCards() {
   const active = useStore((s) => s.activeSite)
   const overview = useStore((s) => s.overview)
   const ids = overview ? SITE_ORDER : [active]
-  const scope = overview ? t('{n} sites', { n: SITE_ORDER.length }) : active
+  const scope = overview ? t('{n} sites', { n: SITE_ORDER.length }, SITE_ORDER.length) : active
   const now = totalOf(ids)!
   const change = changeOf(ids)
   const onTheWay = ids.reduce((a, id) => a + siteStats(id).onTheWay, 0)

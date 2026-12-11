@@ -96,6 +96,15 @@ describe('the detail cards', () => {
     expect(card).toMatch(/\d+ pallets? staged/)
   })
 
+  it('says how many pallets an early departure would leave behind, one or more', () => {
+    const { world, draw, text, TruckDetail } = ctx
+    const tr = world.trucks.find((t) => t.phase === 'working' && t.total >= 3)!
+    Object.assign(tr, { done: tr.total - 1 })
+    expect(text(draw(TruckDetail, { truck: tr }))).toContain('Depart now 1 pallet would stay behind')
+    Object.assign(tr, { done: tr.total - 2 })
+    expect(text(draw(TruckDetail, { truck: tr }))).toContain('Depart now 2 pallets would stay behind')
+  })
+
   it("shows a truck's work and load as what they are, in kg and whole km/h", () => {
     const { world, draw, text, TruckDetail, ForkliftDetail } = ctx
     const tr = world.trucks.find((t) => t.phase === 'working' && t.done < t.total)!

@@ -152,6 +152,11 @@ How it behaves:
   `{n}`. The full list is the set of keys in `src/i18n/zh.ts`. Keep each placeholder in the translation; a
   placeholder that is left out simply drops its value.
 - A string with no translation is shown in English, so a language can be added a panel at a time.
+- A string that counts something has one entry per form the language needs: the key, a bar and the plural
+  category `Intl.PluralRules` gives for the locale. Polish, for instance: `"{n} units|one": "{n} sztuka"`,
+  `"{n} units|few": "{n} sztuki"` and `"{n} units": "{n} sztuk"`. The plain key serves every number without a
+  form of its own, so a language with one form (Chinese, Japanese) needs only that. The strings that count are
+  those with an English singular in `src/i18n/en.ts`.
 - Product names and categories, and the text of custom alerts, also go through the dictionary, so they can
   be translated by using their English text as the key.
 - Business data is not translated: site names, carrier names, people, bay labels and ids are shown as they
@@ -176,7 +181,8 @@ language's dictionary.
 Two things to know:
 
 - English can be reworded in the same way, under `"en"`. The English string is the key, so its dictionary
-  starts empty and anything not listed is shown as written.
+  holds only the singulars of its counts (`src/i18n/en.ts`), and anything not listed is shown as written.
+  Rewording a count drops its singular unless that is reworded too (`"{n} units|one"`).
 - `messages` only rewords a language that exists. An entry under a code that is not registered is ignored;
   add the language under `languages` first.
 
