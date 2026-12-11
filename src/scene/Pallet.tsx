@@ -29,13 +29,13 @@ export function Pallet({ data, index }: { data: PalletData; index: number }) {
         receiveShadow
         {...pick}
       />
-      {data.pin && <Marker x={data.x} y={PALLET_SIZE[look][1] + 0.28} z={data.z} phase={index} />}
+      {data.pin && <Marker x={data.x} y={PALLET_SIZE[look][1] + 0.28} z={data.z} phase={index} pick={pick} />}
     </>
   )
 }
 
-/** Location pin: bobs gently (still, with less motion) and always faces the camera. */
-function Marker({ x, y, z, phase }: { x: number; y: number; z: number; phase: number }) {
+/** Location pin: bobs gently (still, with less motion) and always faces the camera. It picks the pallet it marks. */
+function Marker({ x, y, z, phase, pick }: { x: number; y: number; z: number; phase: number; pick: ReturnType<typeof pickable> }) {
   const group = useRef<THREE.Group>(null)
   useFrame(({ clock }) => {
     const g = group.current
@@ -44,7 +44,7 @@ function Marker({ x, y, z, phase }: { x: number; y: number; z: number; phase: nu
     g.rotation.y = cam.az
   })
   return (
-    <group ref={group} position={[x, y, z]} scale={1.42}>
+    <group ref={group} position={[x, y, z]} scale={1.42} {...pick}>
       <mesh geometry={pinGeo()} material={pinMat} castShadow />
       <mesh geometry={eyeGeo} material={eyeMat} position={[0, 1.05, 0.236]} />
       <mesh geometry={eyeGeo} material={eyeMat} position={[0, 1.05, -0.236]} rotation-y={Math.PI} />
