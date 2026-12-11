@@ -7,6 +7,46 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.9] - 2026-12-11
+
+### Changed
+
+- Zooming with the wheel, the + and − keys and buttons, or a pinch zooms about the middle of the map the panels
+  leave free (left of the details card on a desktop, above the open sheet on a phone), so a picked item stays where
+  it is instead of sliding toward an edge.
+- Turning a phone or resizing the window frames what you picked again, clear of the panels, unless you moved the
+  view off it: then what you were looking at stays in the middle, as long as the pick stays in view; otherwise the
+  pick is framed again. Zooming, turning the view, opening the sheet and Stop following do not count as moving it.
+  "Centre on this" brings the pick back into the middle.
+- Translations: a count can have one entry per plural form of its language (`"{n} units|one"`, `"|few"`,
+  `"|many"`), so languages such as Polish word every number correctly.
+- Deployments: the translation keys "1 pallet staged", "1 forklift working", "1 metre to go" and "An extension
+  could not be loaded and was skipped" are gone. Translate `"{n} pallets staged|one"`,
+  `"{n} forklifts working|one"`, `"{n} metres to go|one"` and
+  `"{n} extensions could not be loaded and were skipped|one"` instead; a language with one form needs nothing new.
+  See docs/EXTENDING.md.
+- Deployments: rewording a count under "en" drops its built-in singular unless that is reworded too. Plural forms a
+  deployment gives itself are kept when it later changes the plain wording.
+- Contributors: render-heavy test files set their own timeout; every other test keeps vitest's 5 s.
+
+### Fixed
+
+- English counts of one read in the singular wherever the interface counts: "1 pallet would stay behind", "0/1
+  pallet loaded", "1 unit", "Network · 1 site", "Outbound today 1 truck", "Put-aways today 1 pallet".
+- On a desktop, a two-digit load in the Docks and Trucks lists, such as "7/10 pallets", stays on one line, in
+  English and Chinese. Truck ids, carrier names and status chips stay whole, and forklift tasks keep their full
+  width.
+- When you Tab through the phone sheet's lists, upright or on its side, a row scrolled into view at the bottom of
+  the sheet shows its whole focus ring; before, its bottom line was cut off. Other scrolling lists and cards leave
+  the same room. On an upright phone the sheet handle's focus ring is drawn inside the sheet's rounded top, so the
+  screen edges no longer cut off its sides.
+- The keyboard focus ring on a card's Centre on this, Follow and Close buttons shows whole instead of losing its
+  top edge, on a desktop and in the phone sheet.
+- A translation in a deployment's configuration that is not text (for example `null`) is ignored instead of
+  blanking the interface.
+- An English translation file that lists strings unchanged, as translation tools export it, no longer turns off the
+  singulars.
+
 ## [0.1.8] - 2026-12-11
 
 ### Changed
