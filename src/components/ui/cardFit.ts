@@ -1,8 +1,8 @@
 import { deskSizes } from '../../app/layout'
 
 /**
- * The room, in px, below which the desktop card's head scrolls with its rows (`data-low`), as on a phone on its side:
- * pinned, it would leave a row or two to read.
+ * The room, in px, below which the desktop card's head takes one line, its name and buttons (`data-low`, details.tsx):
+ * at its full height it would leave a row or two to read. It stays pinned, so the card stays named and closable.
  */
 export const LOW_CARD = 260
 
@@ -17,7 +17,7 @@ export const LOOSEN_ROOM = 24
  * How the desktop card is laid out in the room it has (`steadyRoom`). Tighter (`short`, read by the cards' parts in
  * details.tsx as `group-data-[short]/card:`) when it would not show whole as it is: decided on its height without the
  * tightening (`natural`), so that the tightening cannot undo itself. A card that is tighter (`tight`) stays so until
- * it has `LOOSEN_ROOM` to spare. Its head scrolls with its rows (`low`) on the room alone.
+ * it has `LOOSEN_ROOM` to spare. Its head takes one line (`low`) on the room alone.
  */
 export function cardFit(room: number, natural: number, tight = false) {
   return { short: natural + (tight ? LOOSEN_ROOM : 0) > room, low: room < LOW_CARD }
