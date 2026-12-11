@@ -9,14 +9,14 @@ vi.mock('./materials', async (original) => {
   return { ...(await original<typeof import('./materials')>()), mats: () => ({ vc: plain }) }
 })
 
-// What react-three-fiber keeps on each object it draws: the pointer handlers it calls for it.
-type Drawn = THREE.Object3D & { __r3f?: { handlers: Record<string, (e: unknown) => void> } }
+type At = { offsetX: number; offsetY: number }
 
 describe('a staged pallet in the yard', () => {
-  it('is picked from the location pin over it as from the pallet itself, and shows the pointer there too', async () => {
-    const { createRoot, act, extend } = await import('@react-three/fiber')
+  it('is picked from the location pin over it as from the pallet itself, through the scene’s own pointer events', async () => {
+    const { createRoot, act, extend, events } = await import('@react-three/fiber')
+    const T = await import('three')
     // What the Canvas does for a page: three's objects as elements, and React told it is under test.
-    extend((await import('three')) as unknown as Parameters<typeof extend>[0])
+    extend(T as unknown as Parameters<typeof extend>[0])
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
     // A desktop window, which a pick frames the view for.
     vi.stubGlobal('window', { innerWidth: 1440, innerHeight: 900 })
@@ -26,35 +26,73 @@ describe('a staged pallet in the yard', () => {
     const { Pallet } = await import('./Pallet')
     primeWorld()
     const data = world.pallets.find((p) => p.pin)!
-    // Drawn without a page: a canvas and a renderer that draw nothing, and no frames.
-    const canvas = { style: {}, addEventListener() {}, removeEventListener() {} } as unknown as HTMLCanvasElement
+    // Drawn without a page: a canvas that hands its pointer events to the scene, a renderer that draws nothing, no frames.
+    const listeners: Record<string, ((e: unknown) => void)[]> = {}
+    const canvas = {
+      style: {},
+      addEventListener(name: string, fn: (e: unknown) => void) {
+        ;(listeners[name] ??= []).push(fn)
+      },
+      removeEventListener() {},
+      setPointerCapture() {},
+      releasePointerCapture() {},
+      hasPointerCapture: () => false,
+    } as unknown as HTMLCanvasElement
     const gl = { render() {}, setSize() {}, setPixelRatio() {}, getPixelRatio: () => 1, dispose() {}, shadowMap: {}, domElement: canvas }
+    const [W, H] = [800, 600]
     const root = createRoot(canvas)
-    let scene: THREE.Scene | undefined
+    let state: { scene: THREE.Scene; camera: THREE.PerspectiveCamera } | undefined
     await act(async () => {
-      await root.configure({ gl: gl as never, frameloop: 'never', events: undefined, size: { width: 800, height: 600, top: 0, left: 0 } })
-      scene = root.render(createElement(Pallet, { data, index: 0 })).getState().scene
+      await root.configure({ gl: gl as never, frameloop: 'never', events, size: { width: W, height: H, top: 0, left: 0 }, camera: { fov: 30, near: 0.1, far: 2000, position: [data.x + 9, 9, data.z + 9] } })
+      state = root.render(createElement(Pallet, { data, index: 0 })).getState() as never
     })
+    const { scene, camera } = state!
+    camera.lookAt(data.x, 1, data.z)
+    camera.updateMatrixWorld()
+    scene.updateMatrixWorld(true)
     // The pallet, and the pin above it.
-    const [pallet, pin] = scene!.children as Drawn[]
+    const [pallet, pin] = scene.children
     expect(pallet.type).toBe('Mesh')
     expect(pin.type).toBe('Group')
-    expect(pin.position.y).toBeGreaterThan(pallet.position.y)
-    const event = { delta: 0, stopPropagation() {} }
-    for (const [name, picked] of [
-      ['pallet', pallet],
-      ['pin', pin],
-    ] as const) {
-      useStore.getState().select(null)
-      useStore.getState().setHover(null)
-      const on = picked.__r3f!.handlers
-      on.onPointerOver(event)
-      expect(useStore.getState().hover, name).toEqual({ kind: 'pallet', id: data.id })
-      on.onPointerOut(event)
-      expect(useStore.getState().hover, name).toBeNull()
-      on.onClick(event)
-      expect(useStore.getState().selection, name).toEqual({ kind: 'pallet', id: data.id })
+    const screen = (p: THREE.Vector3): At => {
+      const v = p.clone().project(camera)
+      return { offsetX: ((v.x + 1) / 2) * W, offsetY: ((1 - v.y) / 2) * H }
     }
+    const onPin = screen(new T.Box3().setFromObject(pin).getCenter(new T.Vector3()))
+    const box = new T.Box3().setFromObject(pallet)
+    const onPallet = screen(new T.Vector3(box.max.x - 0.1, box.max.y - 0.05, box.max.z - 0.1))
+    // Where the pointer is over the pin, only the pin is under it: it is the pin that is picked, not the pallet behind.
+    const ray = new T.Raycaster()
+    ray.setFromCamera(new T.Vector2((onPin.offsetX / W) * 2 - 1, -(onPin.offsetY / H) * 2 + 1), camera)
+    const hits = ray.intersectObjects(scene.children, true).map((h) => (h.object.parent === pin ? 'pin' : h.object === pallet ? 'pallet' : h.object.type))
+    expect(hits[0]).toBe('pin')
+    expect(hits).not.toContain('pallet')
+
+    const fire = (name: string, at: At) => {
+      for (const fn of listeners[name] ?? []) fn({ type: name, pointerId: 1, button: 0, target: canvas, ...at })
+    }
+    const hover = () => useStore.getState().hover
+    const picked = { kind: 'pallet', id: data.id }
+    fire('pointermove', onPallet)
+    expect(hover(), 'over the pallet').toEqual(picked)
+    fire('pointermove', { offsetX: 5, offsetY: 5 })
+    expect(hover(), 'away').toBeNull()
+    fire('pointermove', onPin)
+    expect(hover(), 'over the pin').toEqual(picked)
+    fire('pointermove', { offsetX: 5, offsetY: 5 })
+    expect(hover(), 'away again').toBeNull()
+    // A click on the pin picks the pallet; one that ends a drag from it does not.
+    useStore.getState().select(null)
+    fire('pointerdown', onPin)
+    fire('pointerup', onPin)
+    fire('click', onPin)
+    expect(useStore.getState().selection, 'a click on the pin').toEqual(picked)
+    useStore.getState().select(null)
+    const dragged = { offsetX: onPin.offsetX + 20, offsetY: onPin.offsetY }
+    fire('pointerdown', onPin)
+    fire('pointerup', dragged)
+    fire('click', dragged)
+    expect(useStore.getState().selection, 'a drag from the pin').toBeNull()
     await act(async () => root.unmount())
     vi.unstubAllGlobals()
   })
