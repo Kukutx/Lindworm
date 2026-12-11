@@ -76,24 +76,32 @@ export const UNTUCK_AT = 4
 type TuckBox = Pick<HTMLElement, 'hasAttribute' | 'setAttribute' | 'removeAttribute'> & { style: Pick<CSSStyleDeclaration, 'setProperty' | 'removeProperty'> }
 type TuckCard = Pick<HTMLElement, 'scrollTop' | 'querySelector'>
 
+/** Takes the tucking off `box`: its head whole, nothing kept for it above what follows. */
+function untuck(box: TuckBox) {
+  box.removeAttribute('data-tucked')
+  box.style.removeProperty('--head-tuck')
+}
+
 /**
- * Where the card's room is low (`data-low`), its head takes one line once its rows are scrolled and is whole again
+ * Where the card's room is low (`data-low`) and its head is pinned (not on a window under 500 px tall, where it
+ * scrolls away with the rows, details.tsx), the head takes one line once its rows are scrolled and is whole again
  * back at the top. The rows do not move as it does: what it gives up goes above what follows it (`--head-tuck`),
  * measured as it tucks and, `again`, as the card is fitted anew.
  */
 export function tuckHead(box: TuckBox, card: TuckCard, again = false) {
   const head = card.querySelector<HTMLElement>('[data-card-head]')
   const was = box.hasAttribute('data-tucked')
-  const tucked = head !== null && box.hasAttribute('data-low') && card.scrollTop > (was ? UNTUCK_AT : TUCK_AFTER)
+  const tucked =
+    head !== null && box.hasAttribute('data-low') && card.scrollTop > (was ? UNTUCK_AT : TUCK_AFTER) && getComputedStyle(head).position === 'sticky'
   if (tucked === was && !(tucked && again)) return
-  box.removeAttribute('data-tucked')
-  box.style.removeProperty('--head-tuck')
+  untuck(box)
   if (!head || !tucked) return
-  const whole = head.offsetHeight
+  // Unrounded, so the rows do not move by a fraction of a px.
+  const whole = head.getBoundingClientRect().height
   // Measured with room to spare: with the rows any shorter for a moment, the scroll would be pulled back to their end.
   box.style.setProperty('--head-tuck', `${whole}px`)
   box.setAttribute('data-tucked', '')
-  box.style.setProperty('--head-tuck', `${whole - head.offsetHeight}px`)
+  box.style.setProperty('--head-tuck', `${whole - head.getBoundingClientRect().height}px`)
 }
 
 /**
@@ -105,6 +113,8 @@ export function watchCard(
   card: Pick<HTMLElement, 'scrollHeight' | 'firstElementChild' | 'addEventListener' | 'removeEventListener'> & TuckCard,
 ) {
   const fit = (fresh = false) => {
+    // A card just shown is measured with its own head whole, not as the card before it left the box.
+    if (fresh) untuck(box)
     fitCard(box, card, fresh, opsUnder(box))
     tuckHead(box, card, true)
   }

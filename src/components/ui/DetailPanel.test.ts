@@ -1,6 +1,6 @@
 import { createElement, type FunctionComponent } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
 // The cards over a world of their own, in English.
 async function fresh() {
@@ -65,7 +65,8 @@ function tuckedHead(html: string) {
 /**
  * A card's box with the attributes and the style it is marked with, in a layout `room` + 95 px tall (79 px down,
  * 16 px clear of the foot); and a card, its rows first, whose height follows the tightening, which scrolls (`scroll`
- * calls what listens), and whose head is 57 px tall, 35 tucked.
+ * calls what listens), and whose head is 57 px tall, 35 tucked, and pinned (`position`, read through
+ * `computedPosition`).
  */
 function fakeBox(room: number, natural: number, tight: number) {
   const marks = new Set<string>()
@@ -96,18 +97,24 @@ function fakeBox(room: number, natural: number, tight: number) {
   const flows: number[] = []
   const head = {
     whole: 57,
-    get offsetHeight() {
-      const height = marks.has('data-tucked') ? 35 : this.whole
-      flows.push(height + (marks.has('data-tucked') ? Number.parseFloat(styles.get('--head-tuck') ?? '0') : 0))
-      return height
+    position: 'sticky',
+    get height() {
+      return marks.has('data-tucked') ? 35 : this.whole
+    },
+    getBoundingClientRect() {
+      flows.push(this.height + (marks.has('data-tucked') ? Number.parseFloat(styles.get('--head-tuck') ?? '0') : 0))
+      return { height: this.height }
     },
   }
+  // Each time the card's height is read, whether the box still kept a tucked head's marks.
+  const measured: boolean[] = []
   const listening = new Map<string, () => void>()
   const card = {
     firstElementChild: rows,
     lastElementChild: { name: 'end' },
     scrollTop: 0,
     get scrollHeight() {
+      measured.push(marks.has('data-tucked') || styles.has('--head-tuck'))
       return marks.has('data-short') ? tight : natural
     },
     querySelector: (selector: string) => (selector === '[data-card-head]' ? head : null),
@@ -118,7 +125,13 @@ function fakeBox(room: number, natural: number, tight: number) {
       listening.get('scroll')?.()
     },
   }
-  return { box, card, rows, head, marks, layout, listening, flows }
+  return { box, card, rows, head, marks, layout, listening, flows, measured }
+}
+
+/** What Chrome computes for the fakes' elements, as far as read: a head's own `position`. For the test calling it. */
+function computedPosition() {
+  vi.stubGlobal('getComputedStyle', (element: { position: string }) => ({ position: element.position }))
+  onTestFinished(() => void vi.unstubAllGlobals())
 }
 
 /**
@@ -219,12 +232,13 @@ describe('the desktop card on a short window', () => {
   it('tucks its head to one line once its rows are scrolled where its room is low, without moving them', async () => {
     const { tuckHead, TUCK_AFTER, UNTUCK_AT } = await import('./cardFit')
     expect([TUCK_AFTER, UNTUCK_AT]).toEqual([12, 4])
+    computedPosition()
     const fake = fakeBox(200, 385, 345)
     const { box, card, head, marks } = fake
     type Tuck = Parameters<typeof tuckHead>
     const tuck = (again = false) => tuckHead(box as unknown as Tuck[0], card as unknown as Tuck[1], again)
     // The rows start where the head's whole height and the margin under it end: the same tucked or not.
-    const rowsAt = () => head.offsetHeight + Number.parseFloat(box.style.get('--head-tuck') ?? '0')
+    const rowsAt = () => head.height + Number.parseFloat(box.style.get('--head-tuck') ?? '0')
     const at = (top: number) => {
       card.scrollTop = top
       tuck()
@@ -242,23 +256,36 @@ describe('the desktop card on a short window', () => {
     expect(at(4)).toBe(false)
     expect(box.style.has('--head-tuck')).toBe(false)
     expect([10, 30].map(at)).toEqual([false, true])
-    // Fitted anew, measured again: a whole head 3 px taller gives up 3 px more.
+    // Not pinned (a window under 500 px tall, where it scrolls away with the rows): whole, however far scrolled.
+    head.position = 'static'
+    tuck(true)
+    expect(marks.has('data-tucked')).toBe(false)
+    expect([13, 40].map(at)).toEqual([false, false])
+    head.position = 'sticky'
+    expect(at(40)).toBe(true)
+    // Fitted anew, measured again: a whole head 3 px taller gives up 3 px more; to the fraction of a px Chrome lays
+    // it out in, so the rows do not move by what rounding would drop.
     head.whole = 60
     tuck(true)
     expect(box.style.get('--head-tuck')).toBe('25px')
     expect(rowsAt()).toBe(60)
+    head.whole = 56.796875
+    tuck(true)
+    expect(box.style.get('--head-tuck')).toBe('21.796875px')
+    expect(rowsAt()).toBe(56.796875)
     // The room no longer low: whole again, wherever it is scrolled.
     marks.delete('data-low')
     tuck(true)
     expect(marks.has('data-tucked')).toBe(false)
-    expect(rowsAt()).toBe(60)
+    expect(rowsAt()).toBe(56.796875)
     // Nor shorter while it is measured: Chrome pulled a card scrolled near its end back by what the head gave up.
     expect(fake.flows.length).toBeGreaterThan(4)
-    expect(Math.min(...fake.flows)).toBeGreaterThanOrEqual(57)
+    expect(Math.min(...fake.flows)).toBeGreaterThanOrEqual(56.796875)
   })
 
   it('is fitted as each card is drawn, and again as its box or its rows change size, until it goes', async () => {
     const { watchCard } = await import('./cardFit')
+    computedPosition()
     const observed: unknown[] = []
     const fire: (() => void)[] = []
     let stopped = 0
@@ -319,6 +346,29 @@ describe('the desktop card on a short window', () => {
     } finally {
       vi.unstubAllGlobals()
     }
+  })
+
+  it('measures a card just shown with its head whole, though the card before it left its own tucked', async () => {
+    const { watchCard } = await import('./cardFit')
+    computedPosition()
+    // Without a ResizeObserver (as here): fitted once as it is shown, its head tucked as its rows scroll, until it goes.
+    expect(typeof ResizeObserver).toBe('undefined')
+    const fake = fakeBox(200, 385, 345)
+    fake.marks.add('data-low').add('data-tucked')
+    fake.box.style.setProperty('--head-tuck', '22px')
+    type Watched = Parameters<typeof watchCard>
+    const stop = watchCard(fake.box as unknown as Watched[0], fake.card as unknown as Watched[1])
+    expect(fake.measured).toEqual([false])
+    expect([...fake.marks].sort()).toEqual(['data-low', 'data-short'])
+    expect(fake.box.style.has('--head-tuck')).toBe(false)
+    fake.card.scroll(20)
+    expect(fake.marks.has('data-tucked')).toBe(true)
+    fake.card.scroll(0)
+    expect(fake.marks.has('data-tucked')).toBe(false)
+    stop()
+    expect(fake.listening.size).toBe(0)
+    fake.card.scroll(20)
+    expect(fake.marks.has('data-tucked')).toBe(false)
   })
 
   it('is watched for the card shown, beside the operations panel it is fitted to', async () => {
