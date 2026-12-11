@@ -260,7 +260,7 @@
           },
           "messages": {
             "type": "object",
-            "description": "English source string to translation.",
+            "description": "English source string to translation. A count's form for a plural category is keyed by the string, a bar and the category (\"{n} units|one\").",
             "additionalProperties": {
               "type": "string"
             }
@@ -270,7 +270,7 @@
     },
     "messages": {
       "type": "object",
-      "description": "Rewording for a language that exists, keyed by language code and then by the English source string.",
+      "description": "Rewording for a language that exists, keyed by language code and then by the English source string (a count's form: the string, a bar and its plural category).",
       "additionalProperties": {
         "type": "object",
         "additionalProperties": {

@@ -1,6 +1,7 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PRODUCTS } from '../data/catalog'
 import { REGION, SITES } from '../data/sites'
+import { en } from './en'
 import { formatNumber, formatPercent, formatTime, registerLanguage, setLang, t } from './index'
 import { zh } from './zh'
 import example from '../../public/waretrack.config.example.json?raw'
@@ -85,6 +86,57 @@ describe('translations', () => {
     expect(Object.keys(zh).filter((key) => !used.has(key))).toEqual([])
   })
 
+  it('gives English the singular of every count the interface shows', () => {
+    // A number, or a fraction, followed by a plural noun ("{n} pallets", "{a}/{b} pallet spaces"); not a verb ("{site} is").
+    const counts = [...usedKeys().keys()].filter((key) => /\{\w+\}(?:\/\{\w+\})? (?!is\b|was\b|has\b)(?:[a-z]+ )?[a-z]+s\b/.test(key))
+    expect(counts.length).toBeGreaterThan(15)
+    expect(counts.filter((key) => !(`${key}|one` in en))).toEqual([])
+  })
+
+  it("keeps English's forms to strings the interface uses, with no placeholder their key lacks", () => {
+    const used = usedKeys()
+    const forms = Object.entries(en).map(([form, text]) => ({ key: form.slice(0, form.lastIndexOf('|')), category: form.slice(form.lastIndexOf('|') + 1), text }))
+    // English has two forms, and the key is the other one.
+    expect(forms.filter((f) => f.category !== 'one')).toEqual([])
+    expect(forms.filter((f) => !used.has(f.key)).map((f) => f.key)).toEqual([])
+    // A form may leave its count out ("An extension …"), never bring in a value nobody fills.
+    expect(forms.filter((f) => placeholders(f.text).some((p) => !placeholders(f.key).includes(p))).map((f) => f.key)).toEqual([])
+  })
+
+  it('words a count by the number it counts, in every language', () => {
+    // English: one, and every other number, a fraction by its whole.
+    expect(t('{n} pallets would stay behind', { n: 1 }, 1)).toBe('1 pallet would stay behind')
+    expect(t('{n} pallets would stay behind', { n: 2 }, 2)).toBe('2 pallets would stay behind')
+    expect(t('{n} pallets would stay behind', { n: 0 }, 0)).toBe('0 pallets would stay behind')
+    expect(t('{n} metres to go', { n: 1.5 }, 1.5)).toBe('1.5 metres to go')
+    expect(t('{a}/{b} pallets loaded', { a: 0, b: 1 }, 1)).toBe('0/1 pallet loaded')
+    expect(t('{a}/{b} pallets loaded', { a: 1, b: 2 }, 2)).toBe('1/2 pallets loaded')
+    expect(t('{n} extensions could not be loaded and were skipped', { n: 1 }, 1)).toBe('An extension could not be loaded and was skipped')
+    // A count that is not a number has no singular.
+    expect(t('{n} units', { n: NaN }, NaN)).toBe('— units')
+    // Chinese has one form, kept as it was.
+    setLang('zh')
+    expect(t('{n} pallets would stay behind', { n: 1 }, 1)).toBe('将有 1 个托盘未装卸')
+    expect(t('{n} pallets would stay behind', { n: 2 }, 2)).toBe('将有 2 个托盘未装卸')
+    expect(t('{n} extensions could not be loaded and were skipped', { n: 1 }, 1)).toBe('有 1 个扩展未能加载，已跳过')
+    // A language with more forms gives each its own; what it has not translated is English, and English that reads right.
+    registerLanguage('pl', { label: 'PL', locale: 'pl-PL', messages: { '{n} units': '{n} sztuk', '{n} units|one': '{n} sztuka', '{n} units|few': '{n} sztuki' } })
+    setLang('pl')
+    expect([1, 3, 5, 22].map((n) => t('{n} units', { n }, n))).toEqual(['1 sztuka', '3 sztuki', '5 sztuk', '22 sztuki'])
+    expect(t('{n} pallets staged', { n: 1 }, 1)).toBe('1 pallet staged')
+  })
+
+  it("drops English's singular of a string a deployment rewords, unless it rewords that too", async () => {
+    vi.resetModules()
+    const i18n = await import('./index')
+    i18n.registerLanguage('en', { messages: { '{n} units': '{n} items', '{n} pallets staged': '{n} pallets ready', '{n} pallets staged|one': '{n} pallet ready' } })
+    i18n.setLang('en')
+    expect([1, 2].map((n) => i18n.t('{n} units', { n }, n))).toEqual(['1 items', '2 items'])
+    expect([1, 2].map((n) => i18n.t('{n} pallets staged', { n }, n))).toEqual(['1 pallet ready', '2 pallets ready'])
+    // The others keep theirs.
+    expect(i18n.t('{n} metres to go', { n: 1 }, 1)).toBe('1 metre to go')
+  })
+
   it('translates only strings the interface uses in the example configuration', () => {
     const used = new Set([...usedKeys().keys(), ...dataKeys])
     const config = JSON.parse(example) as { languages?: Record<string, { messages?: Record<string, string> }>; messages?: Record<string, Record<string, string>> }
@@ -93,7 +145,8 @@ describe('translations', () => {
       ...Object.values(config.messages ?? {}).flatMap((m) => Object.keys(m)),
     ]
     expect(keys.length).toBeGreaterThan(0)
-    expect(keys.filter((key) => !used.has(key))).toEqual([])
+    // A count's form ("{n} units|one") is its key's.
+    expect(keys.filter((key) => !used.has(key.replace(/\|\w+$/, '')))).toEqual([])
   })
 
   it("writes numbers, percentages and times as the reader's language does", () => {

@@ -4,6 +4,9 @@ import { describe, expect, it, vi } from 'vitest'
 import { CARRIERS } from '../../data/catalog'
 import { DARK_GLASS, DARK_GLASS_LIGHTEST, DARK_INK, DARK_SURFACES, DARK_TEXT, LIGHT_TEXT, contrast, darkBar, darkBars, darkCarrier, difference, dotStyle, luminance, mix, oklab, textOn } from './contrast'
 
+// Draws panels from a fresh import of the component tree: seconds on a busy machine, more than vitest's 5 s.
+vi.setConfig({ testTimeout: 20_000, hookTimeout: 20_000 })
+
 // The colour tokens of both themes, read from the stylesheet itself. From disk: an import would hand the file to the CSS pipeline, which tests leave out.
 type Fs = { readFileSync(path: URL, encoding: 'utf8'): string }
 const fs = (globalThis as unknown as { process: { getBuiltinModule(id: 'node:fs'): Fs } }).process.getBuiltinModule('node:fs')

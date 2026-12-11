@@ -254,13 +254,13 @@ export function SiteDetail({ id }: { id: SiteId }) {
         closable={false}
       />
       <StatusLine status={siteStatus(computeAlerts(), id)}>
-        {`${trucksLine(s.docked, s.onTheWay)} · ${t(s.staged === 1 ? '1 pallet staged' : '{n} pallets staged', { n: s.staged })}`}
+        {`${trucksLine(s.docked, s.onTheWay)} · ${t('{n} pallets staged', { n: s.staged }, s.staged)}`}
       </StatusLine>
       <div className="grid grid-cols-2 gap-[7px]">
         {/* Stock is counted in pallets; the inventory below, in units. */}
         <Tile label={t('Stock on hand')} bar={site.stock / site.capacity}>
           {fmtInt(site.stock)}
-          <span className="text-[11px] font-medium whitespace-nowrap text-mute">{t('/ {n} pallets', { n: fmtInt(site.capacity) })}</span>
+          <span className="text-[11px] font-medium whitespace-nowrap text-mute">{t('/ {n} pallets', { n: fmtInt(site.capacity) }, site.capacity)}</span>
         </Tile>
         {/* In use while a truck is docked at it: the trucks the other lines call docked, one to a bay. */}
         <Tile label={t('Truck bays')} bar={s.docked / s.docks.length} tone="green">
@@ -327,7 +327,7 @@ export function NetworkDetail() {
       <div data-card-head className={HEAD}>
         <span className={`grid h-[42px] w-[42px] shrink-0 place-items-center rounded-[11px] bg-[#303a55] text-[11px] font-bold tracking-[0.04em] text-white ${TUCKED_OFF}`}>ALL</span>
         <div className="min-w-0 flex-1 pt-[1px] leading-none">
-          <div className={EYEBROW}>{t('Network · {n} sites', { n: all.length })}</div>
+          <div className={EYEBROW}>{t('Network · {n} sites', { n: all.length }, all.length)}</div>
           <div className={TITLE}>{t('Network overview')}</div>
           <div className={SUB}>
             {t(touch ? '{region} · tap a site to open it' : '{region} · click a site to open it', { region: t(REGION) })}
@@ -335,12 +335,12 @@ export function NetworkDetail() {
         </div>
       </div>
       <StatusLine status={siteStatus(computeAlerts())}>
-        {`${trucksLine(sum((s) => s.docked), sum((s) => s.onTheWay))} · ${t(working === 1 ? '1 forklift working' : '{n} forklifts working', { n: working })}`}
+        {`${trucksLine(sum((s) => s.docked), sum((s) => s.onTheWay))} · ${t('{n} forklifts working', { n: working }, working)}`}
       </StatusLine>
       <div className="grid grid-cols-2 gap-[7px]">
         <Tile label={t('Stock on hand')} bar={stock / capacity}>
           {fmtInt(stock)}
-          <span className="text-[11px] font-medium whitespace-nowrap text-mute">{t('/ {n} pallets', { n: fmtInt(capacity) })}</span>
+          <span className="text-[11px] font-medium whitespace-nowrap text-mute">{t('/ {n} pallets', { n: fmtInt(capacity) }, capacity)}</span>
         </Tile>
         <Tile label={t('Truck bays')} bar={sum((s) => s.docked) / bays} tone="green">
           {fmtInt(sum((s) => s.docked))}
@@ -417,7 +417,7 @@ export function TruckDetail({ truck: tr }: { truck: Truck }) {
         </Actions>
       )}
       {tr.phase === 'working' && tr.done > 0 && tr.done < tr.total && (
-        <Actions hint={t('{n} pallets would stay behind', { n: tr.total - tr.done })}>
+        <Actions hint={t('{n} pallets would stay behind', { n: tr.total - tr.done }, tr.total - tr.done)}>
           <Action onClick={() => departNow(tr.id)}>{t('Depart now')}</Action>
         </Actions>
       )}
@@ -465,7 +465,7 @@ export function PalletDetail({ pallet: p }: { pallet: Pallet }) {
     <>
       <Header thumb={`icon:${product.icon}`} eyebrow={t('Pallet · {category}', { category: productCategory(p.product) })} title={productName(p.product)} sub={`${p.id} · ${p.sku}`} />
       <StatusLine status={{ label: t(p.status), tone: 'green' }}>{`${p.siteId} · ${p.slot}`}</StatusLine>
-      <Row label={t('Quantity')}>{t('{n} units', { n: p.quantity })}</Row>
+      <Row label={t('Quantity')}>{t('{n} units', { n: p.quantity }, p.quantity)}</Row>
       <Row label={t('Gross weight')}>{weightText(p.weight)}</Row>
       <Row label={t('Location')}>
         {p.siteId} · {p.slot}

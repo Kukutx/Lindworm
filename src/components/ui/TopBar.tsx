@@ -228,7 +228,7 @@ function SiteSelector({ phone = false }: { phone?: boolean }) {
         <span className="block truncate text-[12.5px] font-semibold text-ink">{overview ? t('Network overview') : stats.site.name}</span>
         <span className="tnum block truncate text-[10.5px] text-mute">
           {overview
-            ? t('{n} sites · {d} docked', { n: SITE_ORDER.length, d: totalOf(SITE_ORDER)!.onSite })
+            ? t('{n} sites · {d} docked', { n: SITE_ORDER.length, d: totalOf(SITE_ORDER)!.onSite }, SITE_ORDER.length)
             : siteLine(stats.pct, stats.docked)}
         </span>
       </span>
@@ -296,7 +296,7 @@ function SiteSelector({ phone = false }: { phone?: boolean }) {
               <SiteChip id="ALL" big />
               <span className="leading-tight">
                 <span className="block text-[12.5px] font-semibold text-ink">{t('Network overview')}</span>
-                <span className="block text-[10.5px] text-mute">{t('Zoom out to all {n} sites', { n: SITE_ORDER.length })}</span>
+                <span className="block text-[10.5px] text-mute">{t('Zoom out to all {n} sites', { n: SITE_ORDER.length }, SITE_ORDER.length)}</span>
               </span>
             </button>
             {SITE_ORDER.map((id) => {

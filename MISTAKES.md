@@ -23,3 +23,6 @@
   wait loop an end (a time limit, and the run's exit as well as its success line); start servers as tracked
   background tasks, not with nohup or `&`; and when a round or a review ends, stop every server and watcher
   it started, checked by listing the processes that still point at its folders.
+- 2026-12-11 (round 9): to undo a mutation probe a lane ran `git checkout <file>`, which also threw away that file's
+  uncommitted change (a timeout line just added; put back at once, nothing lost). Instead: commit the change before
+  probing, then undo the probe with `git checkout <file>` or `git diff | git apply -R` against that commit.

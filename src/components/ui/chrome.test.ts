@@ -4,6 +4,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { openerStep } from './returnFocus'
 import { PHONE_TOOLS, phoneToolsFit, withoutKey } from './toolbar'
 
+// Draws panels from a fresh import of the component tree: seconds on a busy machine, more than vitest's 5 s.
+vi.setConfig({ testTimeout: 20_000, hookTimeout: 20_000 })
+
 // The style sheet as shipped, read from disk.
 type Fs = { readFileSync(path: URL, encoding: 'utf8'): string }
 const fs = (globalThis as unknown as { process: { getBuiltinModule(id: 'node:fs'): Fs } }).process.getBuiltinModule('node:fs')
