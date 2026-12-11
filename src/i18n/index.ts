@@ -51,7 +51,7 @@ export const isLang = (value: unknown): value is Lang => typeof value === 'strin
  * any number without a form of its own. A count given new wording loses the
  * built-in forms of its old wording (English's singular) unless they are given
  * too; forms a deployment gave are its own and stay. An entry that is not text
- * is ignored when the text is looked up.
+ * changes nothing, as if it were not there.
  */
 export function registerLanguage(code: Lang, options: { label?: string; locale?: string; messages?: Record<string, string> }) {
   const known = registry.get(code)
@@ -59,13 +59,15 @@ export function registerLanguage(code: Lang, options: { label?: string; locale?:
   if (!options.messages) return
   const merged = { ...dictionaries.get(code) }
   const builtIn = BUILT_IN.get(code)
+  // Only text is taken: a deployment's file is not checked value by value, and a null must not erase the wording.
+  const given: Record<string, string> = Object.fromEntries(Object.entries(options.messages).filter(([, text]) => typeof text === 'string'))
   // A count reworded drops the built-in forms that went with its old wording (English's singular), unless they are
   // reworded too. The same wording again (a tool's export of English as it is) changes nothing.
-  for (const [key, text] of Object.entries(options.messages)) {
-    if (key.includes('|') || typeof text !== 'string' || text === (merged[key] ?? (code === 'en' ? key : undefined))) continue
-    for (const form of Object.keys(merged)) if (form.startsWith(`${key}|`) && !(form in options.messages) && merged[form] === builtIn?.[form]) delete merged[form]
+  for (const [key, text] of Object.entries(given)) {
+    if (key.includes('|') || text === (merged[key] ?? (code === 'en' ? key : undefined))) continue
+    for (const form of Object.keys(merged)) if (form.startsWith(`${key}|`) && !(form in given) && merged[form] === builtIn?.[form]) delete merged[form]
   }
-  dictionaries.set(code, Object.assign(merged, options.messages))
+  dictionaries.set(code, Object.assign(merged, given))
 }
 
 function saved(): Lang | null {

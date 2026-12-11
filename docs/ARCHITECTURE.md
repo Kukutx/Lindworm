@@ -404,7 +404,7 @@ that counts something takes the number as the third argument (`t('{n} pallets wo
 a fraction its whole), and the language's plural rules (`Intl.PluralRules`) pick its form for that number,
 an entry under the key, a bar and the category (`'{n} pallets would stay behind|one'`), or else the key's own.
 English's key is its plural; its singulars are in `src/i18n/en.ts`. Chinese has one form. Only text is
-looked up: an entry of another type in a deployment's file is passed over, as a missing one is.
+taken: an entry of another type in a deployment's file changes nothing, as if it were not there.
 
 English and Chinese are built in (`src/i18n/zh.ts`). Languages are held in a registry: `registerLanguage`
 adds one, or lays more entries over one that exists, and the language switch lists whatever is registered.
