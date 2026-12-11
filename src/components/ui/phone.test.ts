@@ -167,6 +167,44 @@ describe('on a phone', () => {
     expect(draw(KpiCards)).not.toContain('>Stock<')
     expect(draw(KpiCards)).toContain('class="hidden @max-[90px]:inline">On time</span>')
     expect(draw(CameraControls)).toMatch(/<div class="card[^"]*" style="bottom:98px;/)
+    // The lists keep their columns: the chip, then the figure in its own.
+    show({ tab: 'docks', selection: null, sheet: true, inside: null })
+    const docks = draw(PhoneSheet)
+    expect(docks).not.toContain('flex w-[70px] shrink-0 flex-col')
+    expect(docks).toContain('phone:w-[50px]')
+    expect(docks).toContain('rounded-full @max-[360px]:hidden')
+  })
+
+  it('on its side, the lists stand each figure under its chip, so a truck keeps its whole id, its dot and where it is', async () => {
+    const { draw, show } = await phone(true)
+    const { PhoneSheet } = await import('./PhoneSheet')
+    const rows = (tab: string, overview = false) => {
+      show({ tab, selection: null, sheet: true, inside: null, overview })
+      return draw(PhoneSheet).match(/<button data-pick="[^"]*"[\s\S]*?<\/button>/g) ?? []
+    }
+    for (const [tab, overview] of [['docks', false], ['forklifts', false], ['trucks', false], ['docks', true], ['trucks', true]] as const) {
+      const list = rows(tab, overview)
+      expect(list.length).toBeGreaterThan(0)
+      for (const row of list) {
+        // The chip and, under it, the figure in a 70 px column; no column of its own for the figure.
+        expect(row).toMatch(/<span class="flex w-\[70px\] shrink-0 flex-col items-center gap-\[4px\]"><span class="[^"]*w-full !px-0[^"]*">/)
+        expect(row).not.toContain('phone:w-[50px]')
+        // The carrier's dot whatever the sheet's width.
+        if (tab !== 'forklifts' && row.includes('carrier-dot')) expect(row).toContain('class="carrier-dot h-[6px] w-[6px] shrink-0 rounded-full"')
+      }
+    }
+    // A bay's truck: its id whole, and its carrier's name after it on a line that drops it whole where it does not fit.
+    const bay = rows('docks').find((row) => row.includes('TRK-'))!
+    expect(bay).toMatch(/<span class="flex h-\[1lh\] min-w-0 flex-wrap overflow-hidden text-ink"><span class="whitespace-nowrap">TRK-\d+<\/span><span class="whitespace-nowrap"> · \w+/)
+    // A forklift's work over up to two lines, so the truck's id in it is not cut.
+    for (const row of rows('forklifts')) expect(row).toContain('<span class="line-clamp-2 leading-[1.25] whitespace-normal text-ink">')
+    expect(rows('forklifts').join('')).toMatch(/<span class="whitespace-nowrap">TRK-\d+<\/span>/)
+    // Work under way: a short bar and "2/6", the whole figure still read out.
+    const working = rows('docks').find((row) => row.includes('w-[28px]'))!
+    expect(working).toMatch(/<span aria-hidden="true">\d+\/\d+<\/span><span class="sr-only">\d+\/\d+ pallets<\/span>/)
+    // The network's five tabs fit a 300 px sheet.
+    show({ tab: 'docks', selection: null, sheet: true, overview: true })
+    expect(draw(PhoneSheet)).toContain('@max-[380px]/sheet:px-[6px] @max-[320px]/sheet:px-[5px]')
   })
 
   it('on its side, collapsed, stands the camera controls over the sheet only where that leaves it its peek under them', async () => {
