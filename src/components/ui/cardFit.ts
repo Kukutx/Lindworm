@@ -43,7 +43,10 @@ export function steadyRoom(box: Box, ops?: OpsUnder) {
   return box.clientHeight - Math.max(0, most - under)
 }
 
-/** The operations panel beside the card's box in the layout (`data-panel="ops"`), where the deployment draws one. */
+/**
+ * The operations panel beside the card's box in the layout (`data-panel="ops"`), where the deployment draws one. It
+ * must stay a direct child of the layout's element, as the box is (App.tsx): it is looked for there alone.
+ */
 export function opsUnder(box: Pick<HTMLElement, 'parentElement'>): OpsUnder | undefined {
   const panel = box.parentElement?.querySelector<HTMLElement>(':scope > [data-panel="ops"]')
   return panel ? { panel, tallest: deskSizes().ops } : undefined
