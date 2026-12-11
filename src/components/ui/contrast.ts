@@ -115,8 +115,9 @@ function oneHue(x: string, y: string) {
  * asks of a shape that means something) with the truck's id on a bar in white or dark at 4.5:1 (`textOn`). Two that then look alike, though they do not in light (dark ones that differ in lightness), are told
  * apart again: the lighter one in light is lightened further. So is the lighter of two of one hue (WareTrack's blue
  * and Bluepeak's navy), so they keep their order. A visit that is over washes its colour into the panel as on the
- * light theme (`.timeline-bar--past`). Its limit: a crowd of one hue (eight blues and more) has too little lightness to
- * share between the panel and the text's grey, and its lighter ones end up close to that grey and to each other.
+ * light theme (`.timeline-bar--past`). Its limit: a crowd of close colours of one hue (seven or eight blues and more)
+ * has too little lightness to share between the panel and the text's grey; its lighter ones may end up identical,
+ * grey and out of order.
  */
 export function darkBars(palette: readonly string[]) {
   const shares = palette.map((c) => {

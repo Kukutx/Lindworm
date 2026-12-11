@@ -59,8 +59,9 @@ function overOps(fake: ReturnType<typeof fakeBox>, height: number, ops: number) 
 describe('the desktop card on a short window', () => {
   it('is laid out tighter only where it would not show whole as it is', async () => {
     const { cardFit, LOOSEN_ROOM, LOW_CARD } = await import('./cardFit')
-    // The site card (485 px) in the room the window leaves it, as measured in Chrome: cut short on a maximised
-    // 1920 x 1080 at 125 % (1536 x 730, 450 px), 1920 x 950 (479) and 1280 x 800 (435); whole at 1366 x 768 (534).
+    // The site card (485 px) against the room it is fitted to (steadyRoom, with the panel under it at its tallest):
+    // cut short in less than its height, whole in as much or more. At 1366 x 768 that room is 449 px, so the site
+    // card is tightened there on every tab.
     for (const room of [450, 479, 435, 355, 235]) expect(cardFit(room, 485).short, `${room}`).toBe(true)
     for (const room of [485, 534, 666]) expect(cardFit(room, 485).short, `${room}`).toBe(false)
     // The truck card (385 px) fits where the site card does not.
@@ -72,7 +73,7 @@ describe('the desktop card on a short window', () => {
     expect(cardFit(403, 385, true).short).toBe(true)
     expect(cardFit(409, 385, true).short).toBe(false)
     expect(cardFit(403, 385, false).short).toBe(false)
-    // Its head scrolls with its rows on the room alone, below a phone on its side's.
+    // Its head scrolls with its rows on that room alone, below a phone on its side's.
     expect(LOW_CARD).toBe(260)
     expect(cardFit(235, 200).low).toBe(true)
     expect(cardFit(235, 485).low).toBe(true)
