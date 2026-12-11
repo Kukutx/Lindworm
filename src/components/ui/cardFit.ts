@@ -1,8 +1,9 @@
 import { deskSizes } from '../../app/layout'
 
 /**
- * The room, in px, below which the desktop card's head takes one line, its name and buttons (`data-low`, details.tsx):
- * at its full height it would leave a row or two to read. It stays pinned, so the card stays named and closable.
+ * The room, in px, below which the desktop card's head takes one line, its name and buttons, once its rows are
+ * scrolled (`data-low`, `tuckHead`): pinned whole, it would leave a row or two to read. Pinned all the same, the card
+ * stays named and closable.
  */
 export const LOW_CARD = 260
 
@@ -17,7 +18,7 @@ export const LOOSEN_ROOM = 24
  * How the desktop card is laid out in the room it has (`steadyRoom`). Tighter (`short`, read by the cards' parts in
  * details.tsx as `group-data-[short]/card:`) when it would not show whole as it is: decided on its height without the
  * tightening (`natural`), so that the tightening cannot undo itself. A card that is tighter (`tight`) stays so until
- * it has `LOOSEN_ROOM` to spare. Its head takes one line (`low`) on the room alone.
+ * it has `LOOSEN_ROOM` to spare. Its head may take one line (`low`) on the room alone.
  */
 export function cardFit(room: number, natural: number, tight = false) {
   return { short: natural + (tight ? LOOSEN_ROOM : 0) > room, low: room < LOW_CARD }
@@ -66,15 +67,56 @@ export function fitCard(box: Box, card: Pick<HTMLElement, 'scrollHeight'>, fresh
 }
 
 /**
- * Fits `card`, just shown in `box`, now and again as the box or the card's rows (its first child) change size;
- * returns the way to stop.
+ * How far, in px, the rows of a desktop card whose room is low are scrolled before its head takes one line, its name
+ * and buttons (`data-tucked`); and how near the top they come back before it is whole again.
  */
-export function watchCard(box: Box & Pick<HTMLElement, 'parentElement'>, card: Pick<HTMLElement, 'scrollHeight' | 'firstElementChild'>) {
-  const fit = (fresh = false) => fitCard(box, card, fresh, opsUnder(box))
+export const TUCK_AFTER = 12
+export const UNTUCK_AT = 4
+
+type TuckBox = Pick<HTMLElement, 'hasAttribute' | 'setAttribute' | 'removeAttribute'> & { style: Pick<CSSStyleDeclaration, 'setProperty' | 'removeProperty'> }
+type TuckCard = Pick<HTMLElement, 'scrollTop' | 'querySelector'>
+
+/**
+ * Where the card's room is low (`data-low`), its head takes one line once its rows are scrolled and is whole again
+ * back at the top. The rows do not move as it does: what it gives up goes above what follows it (`--head-tuck`),
+ * measured as it tucks and, `again`, as the card is fitted anew.
+ */
+export function tuckHead(box: TuckBox, card: TuckCard, again = false) {
+  const head = card.querySelector<HTMLElement>('[data-card-head]')
+  const was = box.hasAttribute('data-tucked')
+  const tucked = head !== null && box.hasAttribute('data-low') && card.scrollTop > (was ? UNTUCK_AT : TUCK_AFTER)
+  if (tucked === was && !(tucked && again)) return
+  box.removeAttribute('data-tucked')
+  box.style.removeProperty('--head-tuck')
+  if (!head || !tucked) return
+  const whole = head.offsetHeight
+  // Measured with room to spare: with the rows any shorter for a moment, the scroll would be pulled back to their end.
+  box.style.setProperty('--head-tuck', `${whole}px`)
+  box.setAttribute('data-tucked', '')
+  box.style.setProperty('--head-tuck', `${whole - head.offsetHeight}px`)
+}
+
+/**
+ * Fits `card`, just shown in `box`, now and again as the box or the card's rows (its first child) change size, and
+ * tucks its head as its rows scroll (`tuckHead`); returns the way to stop.
+ */
+export function watchCard(
+  box: Box & TuckBox & Pick<HTMLElement, 'parentElement'>,
+  card: Pick<HTMLElement, 'scrollHeight' | 'firstElementChild' | 'addEventListener' | 'removeEventListener'> & TuckCard,
+) {
+  const fit = (fresh = false) => {
+    fitCard(box, card, fresh, opsUnder(box))
+    tuckHead(box, card, true)
+  }
+  const scrolled = () => tuckHead(box, card)
   fit(true)
-  if (typeof ResizeObserver === 'undefined') return
+  card.addEventListener('scroll', scrolled, { passive: true })
+  if (typeof ResizeObserver === 'undefined') return () => card.removeEventListener('scroll', scrolled)
   const watch = new ResizeObserver(() => fit())
   watch.observe(box as unknown as Element)
   if (card.firstElementChild) watch.observe(card.firstElementChild)
-  return () => watch.disconnect()
+  return () => {
+    watch.disconnect()
+    card.removeEventListener('scroll', scrolled)
+  }
 }
