@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PULL, SLOP, SWIPE, dragTo, followSelection, pulledClosed, swipeEnd, swipeMove, swipeStart, swipeTo, tapTab } from './sheet'
+import { PULL, SLOP, SWIPE, dragTo, followSelection, pulledClosed, rest, swipeEnd, swipeMove, swipeStart, swipeTo, tapTab, travelOf } from './sheet'
 
 describe('the phone sheet', () => {
   it('opens on a selection and goes back to how it was once the selection is cleared', () => {
@@ -104,5 +104,17 @@ describe('a drag on the sheet, by one finger', () => {
     // A tap that never moved: nothing settles, and the click is a tap.
     const tap = swipeStart(null, press(1, 500), false, 300)!
     expect(swipeEnd(tap, press(1, 502), false)).toEqual({ settle: null, set: null, swallow: false })
+  })
+
+  it('collapses to its peek at the foot, and on its side to a middle height under the camera controls, never below its peek', () => {
+    expect(rest(true)).toBe('translateY(0)')
+    expect(rest(true, true)).toBe('translateY(0)')
+    expect(rest(false)).toBe('translateY(calc(100% - 88px))')
+    expect(rest(false, true)).toBe('translateY(min(156px, calc(100% - 88px)))')
+    // A drag follows the finger over the same way: down to the peek at the foot, or to the middle height on its side,
+    // as far as a short sheet still keeps its peek.
+    expect(travelOf(400, false)).toBe(400 - 88)
+    expect(travelOf(326, true)).toBe(156)
+    expect(travelOf(200, true)).toBe(200 - 88)
   })
 })

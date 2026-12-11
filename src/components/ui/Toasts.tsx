@@ -1,5 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { CircleAlert, CircleCheck, Info, X } from 'lucide-react'
+import { besideSideCss, sideStripRight } from '../../app/layout'
+import { useSideSheet } from '../../hooks/usePhone'
 import { t } from '../../i18n'
 import { useStore, type Toast } from '../../store/useStore'
 
@@ -10,12 +12,18 @@ const TONE: Record<Toast['tone'], { color: string; Icon: typeof Info }> = {
   blue: { color: '#2f5cea', Icon: Info },
 }
 
-/** Short-lived messages: a refused command, a saved screenshot. */
+/** Short-lived messages: a refused command, a saved screenshot. Beside a side sheet, over the map left of it, as the KPI strip. */
 export function Toasts() {
   const toasts = useStore((s) => s.toasts)
   const dismiss = useStore((s) => s.dismissToast)
+  const side = useSideSheet()
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-[76px] z-40 flex flex-col items-center gap-[7px] phone:top-[64px] phone:px-[8px]" role="status" aria-live="polite">
+    <div
+      className="pointer-events-none absolute inset-x-0 top-[76px] z-40 flex flex-col items-center gap-[7px] phone:top-[64px] phone:px-[8px]"
+      style={side ? { right: besideSideCss(sideStripRight() - 8) } : undefined}
+      role="status"
+      aria-live="polite"
+    >
       <AnimatePresence initial={false}>
         {toasts.map((toast) => {
           const { color, Icon } = TONE[toast.tone]

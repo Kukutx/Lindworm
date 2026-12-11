@@ -1,3 +1,5 @@
+import { PHONE_PEEK, SIDE_REST } from '../../app/layout'
+
 /** The phone's bottom sheet: open or collapsed, and how it was before the current selection. */
 export interface SheetState {
   open: boolean
@@ -92,3 +94,13 @@ export const pulledClosed = (dy: number, dx = 0) => dy > PULL && dy > Math.abs(d
 export function tapTab(open: boolean, current: boolean): boolean {
   return current ? !open : true
 }
+
+/**
+ * The sheet's transform at rest, open or collapsed to its peek; collapsed on its side (`side`), to a middle height
+ * under the camera controls, the head of what it holds in view, though never below its peek.
+ */
+export const rest = (open: boolean, side = false) =>
+  open ? 'translateY(0)' : side ? `translateY(min(${SIDE_REST}px, calc(100% - ${PHONE_PEEK}px)))` : `translateY(calc(100% - ${PHONE_PEEK}px))`
+
+/** How far the sheet travels from open to collapsed, in px, `tall` as it stands, on its side (`side`) or not. */
+export const travelOf = (tall: number, side: boolean) => (side ? Math.min(SIDE_REST, tall - PHONE_PEEK) : tall - PHONE_PEEK)

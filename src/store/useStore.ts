@@ -1,9 +1,9 @@
 import { create } from 'zustand'
 import { has, type Theme } from '../app/config'
-import { inPhoneLayout, measureStrip, noRoom } from '../app/layout'
+import { inPhoneLayout, inSideSheet, measureStrip, noRoom } from '../app/layout'
 import { getLang, isLang, setLang as applyLang, type Lang } from '../i18n'
 import { SITES, SITE_ORDER, hasSite } from '../data/sites'
-import { HOME_AZIMUTH, INDOOR, NO_HOLD, cam, deskHold, flyTo, hallFrame, holdAt, overviewFrame, pillAbove, sheetHold, siteFrame, type Hold } from '../scene/camera'
+import { HOME_AZIMUTH, INDOOR, NO_HOLD, cam, deskHold, flyTo, hallFrame, holdAt, overviewFrame, phoneHold, pillAbove, restHold, siteFrame, type Hold } from '../scene/camera'
 import { pickedSize, shownInHall } from '../scene/interior/picked'
 import { HALLS, hallBounds } from '../scene/interior/plan'
 import { indoorSpots, spotKey } from '../scene/interior/spots'
@@ -136,13 +136,14 @@ function heightOf(ref: EntityRef) {
 
 /**
  * The hold the view asks for now (see `Hold`): the desktop's panels; on a phone the sheet if it
- * is `open`, with room for the pick's name pill, or none while it is collapsed.
+ * is `open`, with room for the pick's name pill, or none while it is collapsed; beside a side
+ * sheet the room left of it either way, with room for the pill.
  */
 function wantHold(open = useStore.getState().sheet): Hold {
   if (!inPhoneLayout()) return deskHold()
-  if (!open) return NO_HOLD
+  if (!open && !inSideSheet()) return NO_HOLD
   const { selection } = useStore.getState()
-  return sheetHold(selection ? pillAbove(heightOf(selection)) : 0)
+  return phoneHold(open, selection ? pillAbove(heightOf(selection)) : 0)
 }
 
 /** What a pick asks for: on a phone, the sheet it opens. */
@@ -186,7 +187,7 @@ function settle() {
 /** Flies to a view framed whole: for the collapsed sheet on a phone, beside the panels on a desktop; then takes the hold asked for. */
 function flyFramed(x: number, z: number, zoom?: number, az?: number) {
   flyTo(x, z, zoom, az)
-  cam.hold = inPhoneLayout() ? NO_HOLD : deskHold()
+  cam.hold = restHold()
   settle()
 }
 
@@ -230,7 +231,7 @@ function frameNetwork(turned = false) {
     turned ? cam.gaz : HOME_AZIMUTH,
   )
   flyTo(f.x, f.z, f.zoom, f.az)
-  cam.hold = !phone ? deskHold() : open ? sheetHold() : NO_HOLD
+  cam.hold = !phone ? deskHold() : phoneHold(open)
   fitted = { x: cam.gx, z: cam.gz, zoom: cam.gzoom, az: cam.gaz, early }
   // Measured with the fonts still on their way: once they are in, measured and framed again, unless the view has been moved by then.
   if (early) void document.fonts.ready.then(() => {
@@ -302,6 +303,8 @@ interface View {
   zoom: number
   az: number
   hold: Hold
+  /** Framed whole (a site's home), and not moved since. */
+  whole?: boolean
 }
 
 /**
@@ -311,8 +314,18 @@ interface View {
  */
 const drawn: { banner: { id: SiteId; w: number; h: number } | null; tools?: { w: number; h: number }; card?: { w: number; h: number } } = { banner: null }
 
-/** A hall's view as last framed whole, to tell whether it has been moved since. */
-let hallFitted: { x: number; z: number; zoom: number; az: number } | null = null
+/**
+ * The view as last framed whole (a hall, or a site's home in the yard), to tell whether it has been moved since: the
+ * point held in the middle of the room the panels leave, which a phone's sheet opening or closing keeps, the zoom and
+ * the heading.
+ */
+let framedWhole: { x: number; z: number; zoom: number; az: number } | null = null
+
+/** The point the view's goal holds in the middle of the room the panels leave. */
+function heldPoint(): [number, number] {
+  const [dx, dz] = holdAt(cam.hold)
+  return [cam.gx - dx, cam.gz - dz]
+}
 
 /** A site's hall, framed whole clear of the panels drawn over it: as last measured, else as large as they are taken to be. */
 function frameHall(id: SiteId) {
@@ -324,9 +337,17 @@ function frameHall(id: SiteId) {
   })
 }
 
-/** Takes the hall's view as framed now as the one framed whole. */
-const fitHall = () => {
-  hallFitted = { x: cam.gx, z: cam.gz, zoom: cam.gzoom, az: cam.gaz }
+/** Takes the view as framed now as the one framed whole. */
+const markWhole = () => {
+  const [x, z] = heldPoint()
+  framedWhole = { x, z, zoom: cam.gzoom, az: cam.gaz }
+}
+
+/** Whether the view is still as last framed whole: nobody has moved, zoomed or turned it since. */
+function asWhole() {
+  if (!framedWhole) return false
+  const [x, z] = heldPoint()
+  return [x - framedWhole.x, z - framedWhole.z, cam.gzoom - framedWhole.zoom, cam.gaz - framedWhole.az].every((d) => Math.abs(d) < 1e-6)
 }
 
 /**
@@ -337,13 +358,12 @@ const fitHall = () => {
 function panelChanged(fresh: boolean) {
   const { inside, selection } = useStore.getState()
   if (!inside) return
-  const unmoved = !!hallFitted && [cam.gx - hallFitted.x, cam.gz - hallFitted.z, cam.gzoom - hallFitted.zoom, cam.gaz - hallFitted.az].every((d) => Math.abs(d) < 1e-6)
-  if (!unmoved || selection || cam.follow || blank()) return
+  if (!asWhole() || selection || cam.follow || blank()) return
   const f = frameHall(inside)
   if (cam.bounds) cam.bounds.zoomMin = Math.min(cam.bounds.zoomMin, f.zoom * 0.6)
   frameAt(f.x, f.z, f.zoom, f.az)
   if (fresh) Object.assign(cam, { x: cam.gx, z: cam.gz, zoom: cam.gzoom, az: cam.gaz })
-  fitHall()
+  markWhole()
 }
 
 const sameSize = (a: { w: number; h: number } | undefined | null, w: number, h: number) => !!a && Math.abs(a.w - w) < 0.5 && Math.abs(a.h - h) < 0.5
@@ -380,13 +400,13 @@ function homeOf(id: SiteId): View {
     world.docks.filter((d) => d.siteId === id),
     world.chargers.filter((c) => c.siteId === id),
   )
-  return { ...f, hold: inPhoneLayout() ? NO_HOLD : deskHold() }
+  return { ...f, hold: restHold(), whole: true }
 }
 
 /** Puts the camera back out in the yard; `bare` when nothing stays picked, so a phone's sheet collapses on the way out. */
 function leaveHall(bare = false) {
   cam.bounds = null
-  hallFitted = null
+  framedWhole = null
   followOnly(null)
   unplaced = null
   // Stepped in while the window had no size: the way out is the site's home, once there is a size for it.
@@ -399,8 +419,9 @@ function leaveHall(bare = false) {
   cam.gaz = back.az
   cam.hold = back.hold
   // The yard comes back with the hold the sheet will have: none if it collapsed inside or collapses now.
-  if (bare) shiftTo(inPhoneLayout() ? NO_HOLD : deskHold())
+  if (bare) shiftTo(restHold())
   else settle()
+  if (back.whole) markWhole()
   cam.x = cam.gx
   cam.z = cam.gz
   cam.zoom = cam.gzoom
@@ -411,6 +432,7 @@ function flyHome(id: SiteId) {
   if (blank()) return
   const f = homeOf(id)
   flyFramed(f.x, f.z, f.zoom, f.az)
+  markWhole()
 }
 
 const same = (a: EntityRef | null, b: EntityRef | null) => a?.kind === b?.kind && a?.id === b?.id
@@ -519,7 +541,7 @@ export const useStore = create<UIState>((set, get) => ({
     set({ follow: false })
     const f = frameHall(inside)
     frameAt(f.x, f.z, f.zoom, f.az)
-    fitHall()
+    markWhole()
   },
 
   setTab: (tab) => set({ tab }),
@@ -566,7 +588,7 @@ export const useStore = create<UIState>((set, get) => ({
       const none = blank()
       // The way back: the yard as it was if it was this site's, else this site's home, outside the door it is left
       // by; from another site's hall, this site's home too, once the window has a size to frame it for.
-      outdoors = !stale && !inside && activeSite === id && !overview ? { x: cam.gx, z: cam.gz, zoom: cam.gzoom, az: cam.gaz, hold: cam.hold } : none ? null : homeOf(id)
+      outdoors = !stale && !inside && activeSite === id && !overview ? { x: cam.gx, z: cam.gz, zoom: cam.gzoom, az: cam.gaz, hold: cam.hold, whole: asWhole() } : none ? null : homeOf(id)
       const f = frameHall(id)
       const b = hallBounds(
         HALLS[SITES[id].style],
@@ -577,11 +599,11 @@ export const useStore = create<UIState>((set, get) => ({
       cam.gaz = cam.az = f.az
       cam.gzoom = cam.zoom = f.zoom
       // The hall is framed for the collapsed sheet, which stepping in collapses; nothing is selected on the way in.
-      cam.hold = inPhoneLayout() ? NO_HOLD : deskHold()
+      cam.hold = restHold()
       const [dx, dz] = holdAt(cam.hold)
       cam.gx = cam.x = f.x + dx
       cam.gz = cam.z = f.z + dz
-      fitHall()
+      markWhole()
       set({ inside: id, activeSite: id, overview: false, selection: null, hover: null, follow: false, veil: false })
     }
     if (now) {
@@ -637,7 +659,9 @@ export const useStore = create<UIState>((set, get) => ({
     const { selection, inside, overview, activeSite } = get()
     // A view that waited for the window to have a size is framed whole for what it shows, at once: none of
     // it has been seen; a pick at the zoom it asked for. Else what is picked, or what was in view, is framed
-    // again for the room left.
+    // again for the room left: a hall or a site's home still as it was framed whole, whatever the sheet did since,
+    // whole again for the room it has now (a phone turned, which also moves its sheet between the foot and the side);
+    // a view the reader moved keeps the point in the middle of the room.
     const whole = waiting
     const zoom = whole ? askedZoom : undefined
     waiting = false
@@ -652,11 +676,11 @@ export const useStore = create<UIState>((set, get) => ({
       if (whole) trackFollow()
     } else if (overview) frameNetwork(!whole)
     else if (spot) frameAt((inside ? INDOOR.x : 0) + spot.x, (inside ? INDOOR.z : 0) + spot.z, zoom)
-    else if (!whole) settle()
+    else if (!whole && !asWhole()) settle()
     else if (inside) {
       const f = frameHall(inside)
       frameAt(f.x, f.z, f.zoom, f.az)
-      fitHall()
+      markWhole()
     } else flyHome(activeSite)
     if (whole) Object.assign(cam, { x: cam.gx, z: cam.gz, zoom: cam.gzoom, az: cam.gaz })
   },
@@ -713,7 +737,7 @@ world.onTruckGone = (id) => {
  */
 export function openView(view: ViewState) {
   const s = useStore.getState()
-  cam.hold = inPhoneLayout() ? NO_HOLD : deskHold()
+  cam.hold = restHold()
   if (view.lang) s.setLang(view.lang)
   if (view.theme) s.setTheme(view.theme)
   if (view.lens) s.setProjection(view.lens)

@@ -378,16 +378,19 @@ describe('the panels a hall is framed clear of as drawn', () => {
   }
 
   it('measure the banner as it is drawn with the hall, in either layout, and again as it changes', () => {
-    const { source, effect } = effectOf('./InsideBanner.tsx', '[inside, phone]')
+    const { source, effect } = effectOf('./InsideBanner.tsx', '[inside, phone, side]')
     expect(effect).toContain('if (!inside || !el) return')
     measures(effect, 'bannerMeasured(inside, el.offsetWidth, el.offsetHeight, fresh)', 'el')
     expect(source).toMatch(/<motion\.div\s+ref=\{box\}/)
   })
 
   it("measure the desktop's camera controls and its right-hand card as drawn, at once with a hall stepped into, and again as they change", () => {
-    const tools = effectOf('./CameraControls.tsx', '[inside]')
-    measures(tools.effect, "deskMeasured('tools', el.offsetWidth, el.offsetHeight, fresh)", 'el')
-    expect(tools.source).toMatch(/<motion\.div\s+ref=\{card\}\s+initial=\{\{ opacity: 0, x: 10 \}\}\s+animate=\{\{ opacity: 1, x: 0 \}\}\s+transition=\{\{ duration: 0\.5, delay: 0\.3/)
+    // The column through useDrawnSize (hooks/useHeight.ts), once its room is measured (hooks/measureOrder.test.ts).
+    const tools = fs.readFileSync(new URL('./CameraControls.tsx', import.meta.url), 'utf8')
+    expect(tools).toContain("const reportTools = (w: number, h: number, fresh: boolean) => deskMeasured('tools', w, h, fresh)")
+    expect(tools).toContain('useDrawnSize(card, room !== Infinity, inside, reportTools)')
+    measures(effectOf('../../hooks/useHeight.ts', '[el, ready, key, report]').effect, 'report(node.offsetWidth, node.offsetHeight, fresh)', 'node as unknown as Element')
+    expect(tools).toMatch(/<motion\.div\s+ref=\{card\}\s+initial=\{\{ opacity: 0, x: 10 \}\}\s+animate=\{\{ opacity: 1, x: 0 \}\}\s+transition=\{\{ duration: 0\.5, delay: 0\.3/)
     const card = effectOf('./DetailPanel.tsx', '[key, inside]')
     expect(card.effect).toContain('panel.current?.querySelector<HTMLElement>(`[data-card="${CSS.escape(key)}"]`)')
     measures(card.effect, "deskMeasured('card', card.offsetWidth, card.offsetHeight, fresh)", 'card')
