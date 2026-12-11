@@ -678,6 +678,55 @@ describe('framing what is picked, or in view, for the room the panels leave', ()
     }
   })
 
+  it('a turned phone or a resized window keeps the middle of a view the reader moved off the pick, and frames it again once it is centred', async () => {
+    const { useStore, cam, world, middle, near, onScreen, placeOf, rotateBy, deskHold } = await setUp(390, 844)
+    const { sideRoomRight } = await import('../app/layout')
+    const forklift = world.forklifts.find((f) => f.siteId === 'WH-02')!
+    const ref = { kind: 'forklift' as const, id: forklift.id }
+    const turn = (w: number, h: number) => {
+      vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
+      useStore.getState().reframe()
+    }
+    /** Whether the pick stands in the middle of the room left of the side sheet, on a phone on its side. */
+    const framedBeside = () => {
+      const p = placeOf(ref)
+      return Math.abs(onScreen(p.x, p.z, p.y)[0] - sideRoomRight(window.innerWidth) / 2) < 1e-6
+    }
+    useStore.getState().select(ref)
+    useStore.getState().setSheet(true)
+    // Turned about the pick, and the sheet closed and opened again: the view is still on the pick, which drives on.
+    rotateBy(Math.PI / 4)
+    useStore.getState().setSheet(false)
+    useStore.getState().setSheet(true)
+    forklift.x += 4
+    turn(844, 390)
+    expect(framedBeside()).toBe(true)
+    turn(390, 844)
+    // Moved off it by the reader: what is in the middle of the room stays there, turned and turned back.
+    cam.gx += 6
+    cam.gz -= 3
+    const moved = middle()
+    turn(844, 390)
+    near(middle(), moved)
+    expect(framedBeside()).toBe(false)
+    turn(675, 312)
+    near(middle(), moved)
+    turn(390, 844)
+    near(middle(), moved)
+    // Centred on it again (Centre on this): framed again as it turns, where it has got to.
+    useStore.getState().focusSelection()
+    forklift.z += 3
+    turn(844, 390)
+    expect(framedBeside()).toBe(true)
+    // A desktop window alike: a pick moved off keeps the middle of the room beside the card.
+    turn(1440, 900)
+    cam.gx -= 5
+    const off = middle()
+    turn(1280, 720)
+    expect(cam.hold).toEqual(deskHold())
+    near(middle(), off)
+  })
+
   it('a turned phone frames a hall it has not moved in whole again for the room it has now, and keeps one it has', async () => {
     const { useStore, cam, world, holdAt, hallFrame } = await setUp(390, 844)
     const { HALLS } = await import('../scene/interior/plan')
@@ -905,9 +954,10 @@ describe('framing what is picked, or in view, for the room the panels leave', ()
     const { useStore, cam, INDOOR, world, indoorSpots, holdAt, deskHold, overviewFrame, at, near } = await setUp(1440, 900)
     useStore.getState().enterSite('WH-01', true)
     const forklift = world.forklifts.find((f) => f.siteId === 'WH-01')!
-    indoorSpots.set(`forklift:${forklift.id}`, { x: 10, z: -4 })
+    indoorSpots.set(`forklift:${forklift.id}`, { x: 4, z: 2 })
     useStore.getState().select({ kind: 'forklift', id: forklift.id })
-    cam.gx += 12
+    // It drives on; nobody moves the view.
+    indoorSpots.set(`forklift:${forklift.id}`, { x: 10, z: -4 })
     vi.stubGlobal('window', { innerWidth: 760, innerHeight: 900 })
     useStore.getState().reframe()
     const [dx, dz] = holdAt(deskHold())

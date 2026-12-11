@@ -21,9 +21,10 @@ import { tabCount } from './opsTabs'
 
 /**
  * One row. `stack` (beside a side sheet, about 300 px wide) stands the figure under the chip, so the row's text
- * keeps the room for a truck's id, its carrier's dot and where it is.
+ * keeps the room for a truck's id, its carrier's dot and where it is. `count`: the figure may be a load of pallets
+ * ("18/18 pallets"), which takes a wider column than a battery's charge, out of the text's room.
  */
-function Line({ to, head, sub, children, status, tail, stack = false }: { to: EntityRef; head: string; sub?: string; children: ReactNode; status: Status; tail: ReactNode; stack?: boolean }) {
+function Line({ to, head, sub, children, status, tail, stack = false, count = false }: { to: EntityRef; head: string; sub?: string; children: ReactNode; status: Status; tail: ReactNode; stack?: boolean; count?: boolean }) {
   const select = useStore((s) => s.select)
   const setHover = useStore((s) => s.setHover)
   const selection = useStore((s) => s.selection)
@@ -53,7 +54,9 @@ function Line({ to, head, sub, children, status, tail, stack = false }: { to: En
           <Chip tone={status.tone} className="w-[70px] shrink-0 !px-0">
             {status.label}
           </Chip>
-          <span className="tnum w-[64px] shrink-0 pl-[8px] text-[10.5px] text-ink-2 phone:w-[50px] phone:pl-[6px] phone:text-[11px]">{tail}</span>
+          {/* A load wide enough for two digits each side ("18/18 pallets"), with a truck's id and its carrier's name kept
+              whole; a charge ("100%") leaves a forklift's task its room, in Chinese whole. */}
+          <span className={cx('tnum shrink-0 text-[10.5px] text-ink-2 phone:w-[50px] phone:pl-[6px] phone:text-[11px]', count ? 'w-[72px] pl-[5px]' : 'w-[64px] pl-[8px]')}>{tail}</span>
         </>
       )}
       {/* A phone's rows are plainly tappable; the room goes to the text. */}
@@ -83,9 +86,8 @@ function TruckName({ id, carrier, stack }: { id: string; carrier: string; stack:
   )
 }
 
-/** A bar and what it measures: "2/6 pallets", over two lines where the column is too narrow for one. */
-/** A bar with its figure under it; `short`, where given, stands in for the figure on a phone, whose cell is too
- * narrow for the unit, and screen readers still hear the whole figure. */
+/** A bar with its figure under it, on one line ("2/6 pallets"); `short`, where given, stands in for the figure on a
+ * phone, whose cell is too narrow for the unit, and screen readers still hear the whole figure. */
 function Progress({ value, text, short, stack = false }: { value: number; text: string; short?: string; stack?: boolean }) {
   // Under a chip: a shorter bar with the figure beside it, on one line.
   if (stack)
@@ -100,9 +102,9 @@ function Progress({ value, text, short, stack = false }: { value: number; text: 
     <span className="block">
       <Bar value={value} tone="green" className="w-[46px]" />
       {short === undefined ? (
-        <span className="mt-[3px] block leading-[1.1]">{text}</span>
+        <span className="mt-[3px] block leading-[1.1] whitespace-nowrap">{text}</span>
       ) : (
-        <span className="mt-[3px] block leading-[1.1]">
+        <span className="mt-[3px] block leading-[1.1] whitespace-nowrap">
           <span className="phone:hidden">{text}</span>
           <span className="hidden phone:inline">
             <span aria-hidden="true">{short}</span>
@@ -139,6 +141,7 @@ export function OpsList({ tab, ops: { s, trucks }, legend = true }: { tab: OpsTa
                 sub={several ? d.siteId : undefined}
                 status={dockStatus(d)}
                 stack={stack}
+                count
                 tail={!tr || tr.phase === 'docking' ? null : tr.phase === 'working' ? <Progress value={tr.done / tr.total} text={palletCount(tr.done, tr.total)} short={palletFraction(tr.done, tr.total)} stack={stack} /> : minutes(tr)}
               >
                 {tr ? (
@@ -176,6 +179,7 @@ export function OpsList({ tab, ops: { s, trucks }, legend = true }: { tab: OpsTa
               sub={CARRIERS[tr.carrier].name}
               status={truckStatus(tr)}
               stack={stack}
+              count
               tail={
                 // The chip names the state; this column holds a measure, and docking or leaving has none.
                 tr.phase === 'working' ? <Progress value={tr.done / tr.total} text={palletCount(tr.done, tr.total)} short={palletFraction(tr.done, tr.total)} stack={stack} /> : tr.phase === 'docking' || tr.phase === 'departing' ? null : minutes(tr)

@@ -201,10 +201,11 @@ export function PhoneSheet() {
       onClick={tapClosed}
     >
       <div ref={head} className="shrink-0">
-        {/* 36 px tall, and 8 more above the sheet's edge, where nothing else lies: a finger's 44 px, as the tabs. */}
+        {/* 36 px tall, and 8 more above the sheet's edge, where nothing else lies: a finger's 44 px, as the tabs. Its
+            ring is drawn inside, round the sheet's corners: as wide as the screen, the screen's edges would cut it. */}
         <button
           data-sheet-handle
-          className="relative flex h-[36px] w-full touch-none items-center justify-center before:absolute before:inset-x-0 before:-top-[8px] before:h-[8px] before:content-['']"
+          className="relative flex h-[36px] w-full touch-none items-center justify-center rounded-t-[20px] before:absolute before:inset-x-0 before:-top-[8px] before:h-[8px] before:content-[''] focus-visible:-outline-offset-2"
           aria-expanded={open}
           aria-controls="sheet-body"
           aria-label={open ? t('Show less') : t('Show more')}
