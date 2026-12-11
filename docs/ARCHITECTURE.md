@@ -377,7 +377,8 @@ outside React: UI code nudges the goal values (`flyTo`, `zoomBy`, `rotateBy`, `p
   skipped (`MotionConfig` in `App.tsx`), and a block at the end of `src/index.css` cuts CSS animations and
   transitions to nothing. Vehicles still move, because that is the data. A `:focus-visible` rule keeps
   keyboard focus visible everywhere; inside a scrolling list marked `inset-focus` the ring is drawn inside
-  its row, where the list would cut it off. The tab strips are one Tab stop each, moved through with the
+  its row, where the list would cut it off, and a scrolling list or card (`thin-scroll`) brings what the keyboard
+  reaches into view 6 px short of its edges, so the ring shows whole there too. The tab strips are one Tab stop each, moved through with the
   arrows, Home and End, which also move between the rows of the site menu and the notifications
   (`src/components/ui/roving.ts`) and then do not pan the camera; Up and Down on a focused tab strip stay
   with it too. Site names and cards on the map are not Tab stops: the site menu and the keys 1–5 reach every

@@ -42,6 +42,35 @@ describe('keyboard focus in the panels', () => {
     expect(draw(PhoneSheet)).toMatch(/role="tablist"[^>]*class="[^"]*\binset-focus\b[^"]*overflow-x-auto/)
   })
 
+  it('brings what the keyboard reaches in a scrolling list or card into view with room for its ring, as the sheet body and the card scroll', async () => {
+    // The ring every control has: its width and how far out it is drawn.
+    const base = css.slice(css.indexOf('@layer base {'))
+    const ring = /:focus-visible \{\s*outline: (\d+)px solid var\(--color-brand\);\s*outline-offset: (\d+)px;/.exec(base)!
+    const out = Number(ring[1]) + Number(ring[2])
+    // In the components layer, ahead of the list whose foot keeps more for its shadow (`.fade-more`), which then wins.
+    const layer = css.slice(css.indexOf('@layer components {'))
+    const room = /\.thin-scroll \{\s*scroll-padding-block: (\d+)px;\s*\}/.exec(layer)
+    expect(room, 'scroll padding on the scrolling lists and cards').not.toBeNull()
+    expect(Number(room![1])).toBeGreaterThan(out)
+    expect(layer.indexOf('.fade-more {')).toBeGreaterThan(layer.indexOf('.thin-scroll {'))
+    // The phone sheet's body (its lists and a card) and the desktop's card are such scrollers.
+    const { draw, show } = await fresh(true)
+    const { PhoneSheet } = await import('./PhoneSheet')
+    show({ tab: 'docks', selection: null, sheet: true })
+    expect(draw(PhoneSheet)).toMatch(/id="sheet-body"[^>]*class="thin-scroll /)
+    const { DetailPanel } = await import('./DetailPanel')
+    expect(renderToStaticMarkup(createElement(DetailPanel))).toMatch(/class="card thin-scroll [^"]*overflow-y-auto/)
+  })
+
+  it('draws the phone sheet handle\'s ring inside it, round the sheet\'s corners: as wide as the screen, its edges would cut it', async () => {
+    const { draw, show } = await fresh(true)
+    const { PhoneSheet } = await import('./PhoneSheet')
+    show({ tab: 'docks', selection: null })
+    const handle = /<button data-sheet-handle="[^"]*" class="([^"]*)"/.exec(draw(PhoneSheet))![1].split(' ')
+    expect(handle).toEqual(expect.arrayContaining(['w-full', 'rounded-t-[20px]', 'focus-visible:-outline-offset-2']))
+    expect(draw(PhoneSheet)).toMatch(/<section class="sheet [^"]*rounded-t-\[20px\]/)
+  })
+
   it('leaves the site plates on the map out of the Tab order, still buttons with their names', async () => {
     await fresh()
     const { SitePlate } = await import('../../scene/Overlays')
