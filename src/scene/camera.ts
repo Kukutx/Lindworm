@@ -1,5 +1,5 @@
 import { config, has } from '../app/config'
-import { CONTROLS_BELOW, DESK_RIGHT, KPI_COLUMN_BELOW, OPS_ON_TRACKER_BELOW, PHONE_CONTROLS_WIDE, PHONE_PEEK, PHONE_SHEET, TOP_BAR, TRACKER_UNDER_BELOW, deskSizes, inPhoneLayout, phoneControls, phoneLift, phoneTop, phoneTopFoot, touchScreen, uiScale } from '../app/layout'
+import { CONTROLS_BELOW, DESK_RIGHT, KPI_COLUMN_BELOW, OPS_ON_TRACKER_BELOW, PHONE_CONTROLS_WIDE, PHONE_PEEK, PHONE_SHEET, SIDE_SHEET, TOP_BAR, TRACKER_UNDER_BELOW, deskSizes, inPhoneLayout, inSideSheet, phoneControls, phoneLift, phoneTop, phoneTopFoot, sideLift, sideRoomRight, sideStripRight, sideTop, sideWidth, touchScreen, uiScale } from '../app/layout'
 import { SITES, SITE_ORDER, TRUCK } from '../data/sites'
 import type { EntityRef, SiteId } from '../types'
 import { declutter } from './declutter'
@@ -78,10 +78,13 @@ const controlsBeside = () => (has('controls') && window.innerHeight >= CONTROLS_
 /**
  * On a phone, the part of the screen the panels leave: under the top panels and above the
  * sheet, collapsed or `open`; with it open, left of the camera controls standing beside it.
+ * Beside a side sheet, open or collapsed, left of it and under the top panels, down to the foot:
+ * the room it takes when open is kept for it, so the view does not move as it opens and collapses.
  */
 export function phoneBox(open: boolean): Box {
   const w = window.innerWidth
   const h = window.innerHeight
+  if (inSideSheet()) return { left: 0, right: sideRoomRight(w), top: phoneTop(), bottom: h }
   if (!open) return { left: 0, right: w, top: phoneTop(), bottom: h - PHONE_PEEK }
   return { left: 0, right: w - controlsBeside(), top: phoneTop(h), bottom: h * (1 - PHONE_SHEET) }
 }
@@ -284,9 +287,14 @@ function phoneNetwork(
   const h = window.innerHeight
   const fs = frameScale(w, h)
   const box = phoneBox(open)
+  const side = inSideSheet()
+  // Beside a side sheet, as beside the open one: the room it leaves is as short, or as narrow.
+  const tight = open || side
   const widest = Math.min(Math.max(0, ...sizes.map((s) => s.w)), 0.6 * (box.right - box.left))
-  const start = fitIn(names, az, box, open ? { across: Math.max(170, widest), up: 48 } : { across: Math.max(200, widest), up: 80 }, 20, 0.9 * OVERVIEW_LEAVE * fs)
-  const room = { left: PILL_ROOM, right: w - PILL_ROOM, top: phoneTopFoot(open ? h : Infinity) + PILL_ROOM, bottom: (open ? h * (1 - PHONE_SHEET) : h - PHONE_PEEK) - PILL_ROOM }
+  const start = fitIn(names, az, box, tight ? { across: Math.max(170, widest), up: 48 } : { across: Math.max(200, widest), up: 80 }, 20, 0.9 * OVERVIEW_LEAVE * fs)
+  const room = side
+    ? { left: PILL_ROOM, right: w - SIDE_SHEET.edge - sideWidth(w) - PILL_ROOM, top: phoneTopFoot() + PILL_ROOM, bottom: h - PILL_ROOM }
+    : { left: PILL_ROOM, right: w - PILL_ROOM, top: phoneTopFoot(open ? h : Infinity) + PILL_ROOM, bottom: (open ? h * (1 - PHONE_SHEET) : h - PHONE_PEEK) - PILL_ROOM }
   const controls = phoneControls(w, h, open)
   const panels = controls ? [{ left: controls.left - PILL_ROOM, right: controls.right, top: controls.top - PILL_ROOM, bottom: controls.bottom + PILL_ROOM }] : []
   // Names wider than three fifths of the screen are taken as that wide here too: drawn wider, they run off it
@@ -403,6 +411,27 @@ export function sheetHold(above = 0): Hold {
   return { side: controlsBeside() / 2 / fs, up: phoneLift(h, above) / (fs * Math.sin(ELEVATION)) }
 }
 
+/**
+ * A phone's beside a side sheet, open or collapsed: what is framed stands in the middle of the room left of it and
+ * under the top panels; with `above`, how far its name pill rises above it in px, lower where that room is short, so
+ * the pill clears the top panels (`sideLift`).
+ */
+export function sideHold(above = 0): Hold {
+  const w = window.innerWidth
+  const h = window.innerHeight
+  const fs = frameScale(w, h)
+  return { side: (w - sideRoomRight(w)) / 2 / fs, up: sideLift(h, above) / (fs * Math.sin(ELEVATION)) }
+}
+
+/** A phone's for its sheet, `open` or collapsed, with `above` px for a pick's name pill: beside a side sheet `sideHold` either way. */
+export function phoneHold(open: boolean, above = 0): Hold {
+  if (inSideSheet()) return sideHold(above)
+  return open ? sheetHold(above) : NO_HOLD
+}
+
+/** The hold of a view framed whole, nothing picked: the desktop's panels; a phone's collapsed sheet, or the side sheet. */
+export const restHold = (): Hold => (inPhoneLayout() ? phoneHold(false) : deskHold())
+
 /** The name pill over a pick: 7 px over its anchor, 0.25 m over the pick, and 24 px tall (Marker, index.css). */
 const PILL = 7 + 24
 
@@ -465,6 +494,7 @@ function hallPanels(w: number, h: number, banner: Size, tools?: Size, card?: Siz
  */
 function phonePanels(w: number, h: number, banner?: Size): { room: Box; panels: Box[] } {
   const [g, far] = [HALL_GAP, 1e5]
+  if (inSideSheet()) return sidePanels(w, h, banner)
   const panels: Box[] = [
     { left: -far, right: far, top: -far, bottom: Math.max(phoneTopFoot(), 0) + g },
     { left: -far, right: far, top: h - PHONE_PEEK - g, bottom: far },
@@ -475,6 +505,28 @@ function phonePanels(w: number, h: number, banner?: Size): { room: Box; panels: 
     const b = banner ?? { w: w - 72, h: 52 }
     const foot = h - PHONE_PEEK - 10
     panels.push({ left: -far, right: 8 + b.w + g, top: foot - b.h - g, bottom: foot + g })
+  }
+  return { room: { left: g, right: w - g, top: g, bottom: h - g }, panels }
+}
+
+/**
+ * As `phonePanels` beside a side sheet, open or collapsed (the room it takes open is kept for it): what stands at the
+ * top; the sheet, `SIDE_SHEET.edge` px in from the right and `sideWidth` wide, from `sideTop` down; the camera controls
+ * beside it (`phoneControls`); and the banner (InsideBanner: 8 px in and 8 up, as wide and tall as it is drawn, or until
+ * it is measured as wide as it may be, to 8 px short of the camera controls' lane, and 52 tall).
+ */
+function sidePanels(w: number, h: number, banner?: Size): { room: Box; panels: Box[] } {
+  const [g, far] = [HALL_GAP, 1e5]
+  const sheet = w - SIDE_SHEET.edge - sideWidth(w)
+  const panels: Box[] = [
+    { left: -far, right: far, top: -far, bottom: Math.max(phoneTopFoot(), 0) + g },
+    { left: sheet - g, right: far, top: sideTop() - g, bottom: far },
+  ]
+  const controls = phoneControls(w, h, false)
+  if (controls) panels.push({ left: controls.left - g, right: controls.right + g, top: controls.top - g, bottom: controls.bottom + g })
+  if (config.ui !== 'none') {
+    const b = banner ?? { w: w - sideWidth(w) - (SIDE_SHEET.edge + SIDE_SHEET.gap + sideStripRight() + 8), h: 52 }
+    panels.push({ left: -far, right: 8 + b.w + g, top: h - 8 - b.h - g, bottom: far })
   }
   return { room: { left: g, right: w - g, top: g, bottom: h - g }, panels }
 }
@@ -637,18 +689,22 @@ export function hallFrame(spec: HallSpec, { sideDoors = false, banner, tools, ca
   const set = alongScreen([[centre.x, centre.z, 0]], az)
   const home = { across: set.across[0], down: set.down[0] }
   // Where the framed point stands on screen: left of the card where one is drawn, by the hold the rig adds to it;
-  // on a phone, whose collapsed sheet holds none, in the middle.
-  const side = phone ? 0 : deskHold(w, h).side * fs
-  // The shapes' corners on screen through the rig's lens, at a zoom and with the framed point at `mid`.
+  // on a phone, whose collapsed sheet holds none, in the middle; beside a side sheet, in the middle of the room left
+  // of it, `lift` px above the screen's middle (below it where negative).
+  const beside = phone && inSideSheet()
+  const side = beside ? (w - sideRoomRight(w)) / 2 : phone ? 0 : deskHold(w, h).side * fs
+  const lift = beside ? sideLift(h) : 0
+  // The shapes' corners on screen through the rig's lens, at a zoom and with the framed point at `mid`: the lens looks
+  // at the point the hold puts in the middle of the screen.
   const place = (px: number, mid: { across: number; down: number }) => {
     const distance = h / (2 * px * Math.tan((FOV * Math.PI) / 360))
-    const middle = (mid.down / sinE) * cosE
+    const middle = ((mid.down + lift / px) / sinE) * cosE
     return shapes.map((corners) => {
       const { across, down } = alongScreen(corners, az)
       return corners.map(([x, z, y], i): Pt => {
         const near = (x * sin + z * cos) * cosE + y * sinE
         const k = cam.perspective ? distance / (distance - (near - middle)) : 1
-        return [w / 2 + ((across[i] - mid.across) * px - side) * k, h / 2 + (down[i] - mid.down) * px * k]
+        return [w / 2 + ((across[i] - mid.across) * px - side) * k, h / 2 + ((down[i] - mid.down) * px - lift) * k]
       })
     })
   }
@@ -668,11 +724,11 @@ export function hallFrame(spec: HallSpec, { sideDoors = false, banner, tools, ca
   }
   // Whether the shapes on screen lie within a box (to a fiftieth of a px).
   const inside = (on: readonly (readonly Pt[])[], box: Box) => on.every((s) => s.every(([x, y]) => x >= box.left - 0.02 && x <= box.right + 0.02 && y >= box.top - 0.02 && y <= box.bottom + 0.02))
-  // At a share, the view moved the least from the design's own middle that keeps clear of `avoid`, and whether
-  // one does: moving changes what the lens enlarges, so a few tries, each the least further move from there.
-  const settleAt = (at: number, avoid = panels) => {
+  // At a share, the view moved the least from the design's own middle (or `from`) that keeps clear of `avoid`, and
+  // whether one does: moving changes what the lens enlarges, so a few tries, each the least further move from there.
+  const settleAt = (at: number, avoid = panels, from = home) => {
     const px = design * at * fs
-    const mid = { ...home }
+    const mid = { ...from }
     for (let i = 0; i < 12; i++) {
       const move = clearMove(place(px, mid), room, avoid, limits(px, mid))
       if (!move) break
@@ -684,7 +740,9 @@ export function hallFrame(spec: HallSpec, { sideDoors = false, banner, tools, ca
     return { mid, clear: false }
   }
   // On a phone, at a share, the view moved the least that leaves the least of the hall under a panel: clear of the
-  // screen's edges and of each panel drawn over it made smaller by as little as clears them, by halves.
+  // screen's edges and of each panel drawn over it made smaller by as little as clears them, by halves; each from
+  // the last view that cleared, so that what the lens enlarges changes little on the way (where panels leave the
+  // hall a narrow way between them, as beside a side sheet on a short screen, a move from far off misses it).
   const leastUnder = (at: number) => {
     const inset = (d: number) => panels.map((p) => ({ left: p.left + d, right: p.right - d, top: p.top + d, bottom: p.bottom - d })).filter((p) => p.left < p.right && p.top < p.bottom)
     let [clear, under] = [0, h / 2]
@@ -693,7 +751,7 @@ export function hallFrame(spec: HallSpec, { sideDoors = false, banner, tools, ca
     if (!got.clear) return settleAt(at, [])
     for (let i = 0; i < 11; i++) {
       const d = (clear + under) / 2
-      const next = settleAt(at, inset(d))
+      const next = settleAt(at, inset(d), got.mid)
       if (next.clear) [under, got] = [d, next]
       else clear = d
     }

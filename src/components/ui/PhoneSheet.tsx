@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
 import { has } from '../../app/config'
-import { PHONE_PEEK, phoneSheetCss } from '../../app/layout'
+import { PHONE_PEEK, PHONE_TOP_SHORT, SIDE_SHEET, SIDE_WIDTH_CSS, phoneSheetCss } from '../../app/layout'
 import { t } from '../../i18n'
 import { fmtInt } from '../../sim/view'
 import { useStore, type OpsTab } from '../../store/useStore'
@@ -9,6 +9,7 @@ import { useCardFocus } from '../../hooks/useCardFocus'
 import { markRunsOn } from '../../hooks/markRunsOn'
 import { useDetail } from '../../hooks/useDetail'
 import { useOps } from '../../hooks/useOps'
+import { useSideSheet } from '../../hooks/usePhone'
 import { OpsList } from './OpsPanel'
 import { tabCount } from './opsTabs'
 import { useReturnFocus } from './returnFocus'
@@ -22,11 +23,20 @@ type Section = 'site' | OpsTab
 const rest = (open: boolean) => (open ? 'translateY(0)' : `translateY(calc(100% - ${PHONE_PEEK}px))`)
 
 /**
+ * Where the sheet stands: at the foot, as wide as the screen up to 640 px, a little over half its height open; or
+ * on a phone on its side (`side`), at the right beside the map, from under the top bar to the foot, as the desktop's
+ * card stands, collapsing to the same peek at its foot.
+ */
+const place = (side: boolean) =>
+  side ? { top: PHONE_TOP_SHORT, right: SIDE_SHEET.edge, left: 'auto', bottom: 0, width: SIDE_WIDTH_CSS, maxWidth: 'none', height: 'auto' } : { height: phoneSheetCss() }
+
+/**
  * The phone's bottom sheet, which holds what the desktop shows in the detail
  * card, the operations panel and the shipment tracker, so the scene stays in
  * view. Collapsed, it shows its tabs (or the head of what is selected); open,
  * a little over half the screen, scrolling inside. The handle or a swipe
- * opens and collapses it; a selection opens it on its details.
+ * opens and collapses it; a selection opens it on its details. On a phone on
+ * its side it stands at the right instead, all the way up, and works the same.
  */
 export function PhoneSheet() {
   const detail = useDetail()
@@ -38,6 +48,7 @@ export function PhoneSheet() {
   const setTab = useStore((s) => s.setTab)
   const showDetail = has('detail')
   const showOps = has('operations')
+  const side = useSideSheet()
   // The Site tab rather than one of the lists; it is the only one without the lists.
   const [onSite, setOnSite] = useState(!showOps)
   const head = useRef<HTMLDivElement>(null)
@@ -182,10 +193,11 @@ export function PhoneSheet() {
   return (
     <section
       ref={sheet}
-      // As wide as the screen until 640 px leaves at least 48 px of map either side (a tablet, a wide phone on its
-      // side); then 640 px, centred, as bottom sheets are on a wider screen. Narrower, the slivers would only look cut.
-      className="sheet pointer-events-auto absolute inset-x-0 bottom-0 z-20 mx-auto flex flex-col rounded-t-[20px] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] @min-[736px]:max-w-[640px]"
-      style={{ height: phoneSheetCss(), transform: rest(open) }}
+      // As wide as the screen until 640 px leaves at least 48 px of map either side (a tablet); then 640 px, centred, as
+      // bottom sheets are on a wider screen. Narrower, the slivers would only look cut. What it holds reads its width.
+      className="sheet @container/sheet pointer-events-auto absolute inset-x-0 bottom-0 z-20 mx-auto flex flex-col rounded-t-[20px] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] @min-[736px]:max-w-[640px]"
+      style={{ ...place(side), transform: rest(open) }}
+      data-side={side || undefined}
       onPointerDown={startSwipe}
       onClickCapture={swallow}
       onClick={tapClosed}
@@ -229,11 +241,11 @@ export function PhoneSheet() {
                     e.currentTarget.scrollIntoView({ inline: 'nearest', block: 'nearest' })
                   }}
                   // Narrow phones (360 px is common) keep five tabs in view by closing them up.
-                  className={cx('relative flex h-[44px] min-w-[48px] shrink-0 grow items-center justify-center gap-[5px] px-[9px] text-[12.5px] font-semibold whitespace-nowrap transition-colors @max-[380px]:px-[6px]', on ? 'text-ink' : 'text-ink-2')}
+                  className={cx('relative flex h-[44px] min-w-[48px] shrink-0 grow items-center justify-center gap-[5px] px-[9px] text-[12.5px] font-semibold whitespace-nowrap transition-colors @max-[380px]/sheet:px-[6px]', on ? 'text-ink' : 'text-ink-2')}
                 >
                   {item.label}
                   {/* The narrowest screens keep the names whole and leave the counts to the lists. */}
-                  {item.count !== null && <span className={cx('tnum text-[11px] font-semibold @max-[360px]:hidden', on ? 'text-brand-ink' : 'text-mute')}>{fmtInt(item.count)}</span>}
+                  {item.count !== null && <span className={cx('tnum text-[11px] font-semibold @max-[360px]/sheet:hidden', on ? 'text-brand-ink' : 'text-mute')}>{fmtInt(item.count)}</span>}
                   {on && <span className="absolute inset-x-[8px] bottom-0 h-[2.5px] rounded-full bg-brand" />}
                 </button>
               )

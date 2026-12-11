@@ -10,7 +10,7 @@ import tracker from '../components/ui/ShipmentTracker.tsx?raw'
 import topBar from '../components/ui/TopBar.tsx?raw'
 import { resolveConfig, type Feature } from './config'
 import { PHONE_TOOLS as TOOLBAR_PHONE, TOOL, TOUCH_BUTTON } from '../components/ui/toolbar'
-import { CONTROLS_BELOW, DESK_SIZES, KPI_COLUMN_BELOW, OPS_ON_TRACKER_BELOW, PHONE_PEEK, PHONE_SHEET, PHONE_CONTROLS_CARD, PHONE_TOP, PHONE_TOP_SHORT, STRIP_BELOW, STRIP_QUERY, TOP_BAR, TRACKER_UNDER_BELOW, desktopRoom, inPhoneLayout, isPhoneLayout, measureStrip, mediaQuery, phoneControls, phoneLift, phoneQuery, phoneSheetCss, phoneTop, phoneTopFoot, noRoom, resizeFollower, takesText, uiScale } from './layout'
+import { CONTROLS_BELOW, DESK_SIZES, KPI_COLUMN_BELOW, OPS_ON_TRACKER_BELOW, PHONE_PEEK, PHONE_SHEET, PHONE_CONTROLS_CARD, PHONE_TOP, PHONE_TOP_SHORT, SIDE_QUERY, SIDE_WIDTH_CSS, STRIP_BELOW, STRIP_QUERY, TOP_BAR, TRACKER_UNDER_BELOW, desktopRoom, inPhoneLayout, inSideSheet, isPhoneLayout, isSideSheet, measureStrip, mediaQuery, phoneControls, phoneLift, phoneQuery, phoneSheetCss, phoneTop, phoneTopFoot, noRoom, resizeFollower, sideLift, sideRoomRight, sideWidth, takesText, uiScale } from './layout'
 
 /** What a preset draws. */
 const drawn = (search: string) => {
@@ -137,6 +137,52 @@ describe('the two layouts', () => {
     // Without the top bar the KPI strip stands 58 px higher, and so does the room PhoneControls measures under it:
     // at 360 x 640, from 70 px down to 10 px above the open sheet (271.6 px), room for a column.
     expect(phoneControls(360, 640, true, drawn('?features=-topbar'))).toEqual({ left: 304, right: 352, top: 640 * (1 - PHONE_SHEET) - 10 - 146, bottom: 640 * (1 - PHONE_SHEET) - 10 })
+  })
+
+  it('on a phone on its side, hold the sheet at the right from 600 px wide, its share of the screen within 300 to 400 px', () => {
+    // Phones on their side (the owner's at 125 %, 740 x 360, 844 x 390, 932 x 430), wide short windows, and a square,
+    // which the media query takes for on its side.
+    for (const [w, h] of [[667, 375], [740, 360], [844, 390], [932, 430], [1024, 500], [1280, 450], [700, 700]]) expect(isSideSheet(w, h), `${w}x${h}`).toBe(true)
+    // Upright, and too narrow for the map to keep room beside it (a 320 x 568 phone on its side): at the foot.
+    for (const [w, h] of [[312, 675], [390, 844], [568, 320], [599, 300], [700, 701]]) expect(isSideSheet(w, h), `${w}x${h}`).toBe(false)
+    expect(SIDE_QUERY).toBe('(orientation: landscape) and (min-width: 600px)')
+    expect([sideWidth(600), sideWidth(667), sideWidth(844), sideWidth(1280)]).toEqual([300, 300, 0.44 * 844, 400])
+    expect(SIDE_WIDTH_CSS).toBe('clamp(300px, 44%, 400px)')
+    // The map keeps at least 45 % of the screen beside it.
+    for (const w of [600, 667, 740, 844, 932, 1024, 1280]) expect(sideRoomRight(w), `${w}`).toBeGreaterThanOrEqual(0.45 * w)
+    // The camera controls in their column 10 px left of it, from 8 px under the top bar, the sheet open or collapsed.
+    const right = 844 - 8 - sideWidth(844) - 10
+    for (const open of [true, false]) expect(phoneControls(844, 390, open)).toEqual({ left: right - 48, right, top: 64, bottom: 64 + 146 })
+    // 58 px higher without the top bar, whose room the panels take; not drawn, or with no room for the column above
+    // the foot's 8 px, nowhere.
+    expect(phoneControls(844, 390, true, drawn('?features=-topbar'))).toEqual({ left: right - 48, right, top: 6, bottom: 6 + 146 })
+    expect(phoneControls(844, 390, true, drawn('?features=-controls'))).toBeNull()
+    expect(phoneControls(640, 64 + 146 + 8 - 1, false)).toBeNull()
+    expect(phoneControls(640, 64 + 146 + 8, false)).not.toBeNull()
+    // A selection in the middle of the room left of it, under the KPI strip (128 px), lowered only as far as its pill
+    // needs to clear the strip, and never off the screen's foot (12 px).
+    expect(390 / 2 - sideLift(390)).toBeCloseTo((128 + 390) / 2)
+    expect(sideLift(390, 52)).toBe(sideLift(390))
+    expect(390 / 2 - sideLift(390, 150) - 150).toBeCloseTo(128)
+    expect(390 / 2 - sideLift(390, 300)).toBeCloseTo(390 - 12)
+  })
+
+  it('on a phone, take the side sheet from its media query, as the styles do, and the size rule without one', () => {
+    let side = true
+    vi.stubGlobal('window', { innerWidth: 390, innerHeight: 844 })
+    vi.stubGlobal('matchMedia', (q: string) => ({ get matches() { return q === phoneQuery() || (q === SIDE_QUERY && side) } }))
+    expect(inSideSheet()).toBe(true)
+    side = false
+    expect(inSideSheet()).toBe(false)
+    // Only in the phone layout: the desktop's card stands there already.
+    vi.stubGlobal('window', { innerWidth: 1280, innerHeight: 450 })
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === SIDE_QUERY }))
+    expect(inSideSheet()).toBe(false)
+    vi.stubGlobal('matchMedia', undefined)
+    vi.stubGlobal('window', { innerWidth: 844, innerHeight: 390 })
+    expect(inSideSheet()).toBe(true)
+    vi.stubGlobal('window', { innerWidth: 568, innerHeight: 320 })
+    expect(inSideSheet()).toBe(false)
   })
 
   it('on a phone, make the open sheet its share of the window, also where the panels\' layer reaches over it', () => {
@@ -301,10 +347,11 @@ describe('the two layouts', () => {
   })
 
   it('measure the KPI strip with the phone\'s styles: the layout is marked before the strip is measured', () => {
-    // Layout effects run in the order they are declared (App.tsx). A text check: the tests have no DOM to render
-    // App in, and the strip's ResizeObserver measures it again once the styles are in.
-    expect(app.indexOf('dataset.layout =')).toBeGreaterThan(0)
-    expect(app.indexOf('dataset.layout =')).toBeLessThan(app.indexOf('stripMeasured('))
+    // Marked by useMarkLayout, before any layout effect runs (hooks/measureOrder.test.ts). A text check: the tests have
+    // no DOM to render App in, and the strip's ResizeObserver measures it again once the styles are in.
+    expect(app).toContain('useMarkLayout(phone, side)')
+    expect(app).not.toContain('dataset.layout =')
+    expect(app.indexOf('useMarkLayout(phone, side)')).toBeLessThan(app.indexOf('stripMeasured('))
   })
 
   it('frame the view again after a resize, but not for a phone keyboard that resizes the page over a field being typed in', () => {

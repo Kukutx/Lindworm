@@ -502,8 +502,8 @@ describe('the view and the phone sheet', () => {
   })
 
   it('on a phone, frames a hall clear of its banner as drawn, at once as it is drawn with the hall', async () => {
-    // On its side, where the banner stands beside the hall.
-    const { useStore, cam, world } = await setUp(844, 390)
+    // On its side, where the banner stands beside the hall, left of the side sheet.
+    const { useStore, cam, world, holdAt } = await setUp(844, 390)
     const { bannerMeasured } = await import('./useStore')
     const { hallFrame } = await import('../scene/camera')
     const { HALLS } = await import('../scene/interior/plan')
@@ -513,19 +513,24 @@ describe('the view and the phone sheet', () => {
       return [f.x, f.z, f.zoom]
     }
     const goal = () => [cam.gx, cam.gz, cam.gzoom]
+    // What the view frames: the point held in the middle of the room the panels leave.
+    const held = () => {
+      const [dx, dz] = holdAt(cam.hold)
+      return [cam.gx - dx, cam.gz - dz, cam.gzoom]
+    }
     const near = (a: number[], b: number[]) => a.forEach((v, i) => expect(v).toBeCloseTo(b[i], 9))
     const drawnAs = { w: 304, h: 52 }
     expect(framed(drawnAs)).not.toEqual(framed())
     useStore.getState().enterSite('WH-04')
     await vi.advanceTimersByTimeAsync(300)
-    near(goal(), framed())
+    near(held(), framed())
     bannerMeasured('WH-04', drawnAs.w, drawnAs.h, true)
-    near(goal(), framed(drawnAs))
+    near(held(), framed(drawnAs))
     expect([cam.x, cam.z, cam.zoom]).toEqual(goal())
   })
 
   it("on a phone, frames a hall again for where the KPI strip's foot is measured, unless it has been moved", async () => {
-    const { useStore, cam, world } = await setUp(844, 390)
+    const { useStore, cam, world, holdAt } = await setUp(844, 390)
     const { bannerMeasured, stripMeasured } = await import('./useStore')
     const { hallFrame } = await import('../scene/camera')
     const { HALLS } = await import('../scene/interior/plan')
@@ -537,6 +542,10 @@ describe('the view and the phone sheet', () => {
       return [f.x, f.z, f.zoom]
     }
     const goal = () => [cam.gx, cam.gz, cam.gzoom]
+    const held = () => {
+      const [dx, dz] = holdAt(cam.hold)
+      return [cam.gx - dx, cam.gz - dz, cam.gzoom]
+    }
     const near = (a: number[], b: number[]) => a.forEach((v, i) => expect(v).toBeCloseTo(b[i], 9))
     try {
       useStore.getState().enterSite('WH-04')
@@ -545,13 +554,14 @@ describe('the view and the phone sheet', () => {
       const before = goal()
       // Its labels wrapped onto a second line: the strip ends 13 px lower (App measures it).
       stripMeasured(131)
-      near(goal(), framed())
+      near(held(), framed())
       expect(goal()).not.toEqual(before)
-      // Zoomed in by the reader since: left as it is when the strip's foot moves again.
+      // Zoomed in by the reader since: left as it is when the strip's foot moves again, the same point held in
+      // the middle of the room left of the side sheet.
       cam.gzoom *= 1.2
-      const zoomed = goal()
+      const zoomed = held()
       stripMeasured(118)
-      expect(goal()).toEqual(zoomed)
+      near(held(), zoomed)
     } finally {
       measureStrip(118)
     }
@@ -635,8 +645,9 @@ describe('framing what is picked, or in view, for the room the panels leave', ()
     return { useStore, ...camera, world, indoorSpots, at, near, middle, onScreen, placeOf }
   }
 
-  it('a turned phone frames the pick again above the sheet, its pill clear of the top bar', async () => {
+  it('a turned phone frames the pick again above the sheet, or beside it on its side, its pill clear of the top panels', async () => {
     const { useStore, world, onScreen, placeOf, pillAbove } = await setUp(390, 844)
+    const { sideRoomRight } = await import('../app/layout')
     const forklift = world.forklifts.find((f) => f.siteId === 'WH-02')!
     const ref = { kind: 'forklift' as const, id: forklift.id }
     useStore.getState().select(ref)
@@ -645,16 +656,55 @@ describe('framing what is picked, or in view, for the room the panels leave', ()
       [844, 390],
       [390, 844],
       [675, 312],
+      [312, 675],
+      [740, 360],
     ]) {
       vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
       useStore.getState().reframe()
       const p = placeOf(ref)
       const [sx, sy] = onScreen(p.x, p.z, p.y)
-      // Between the top bar (56 px) and the open sheet, its pill under the bar, and left of any controls beside it.
-      expect(sy - pillAbove(p.y + p.h), `${w}x${h}`).toBeGreaterThanOrEqual(56)
-      expect(sy, `${w}x${h}`).toBeLessThanOrEqual(h * 0.44)
-      expect(sx, `${w}x${h}`).toBeLessThan(w / 2 + 1)
+      const at = `${w}x${h}`
+      if (w > h) {
+        // On its side: in the middle of the room left of the side sheet, its pill under the KPI strip (118 px).
+        expect(sy - pillAbove(p.y + p.h), at).toBeGreaterThanOrEqual(118)
+        expect(sy, at).toBeLessThanOrEqual(h - 12)
+        expect(sx, at).toBeCloseTo(sideRoomRight(w) / 2, 6)
+      } else {
+        // Between the top bar (56 px) and the open sheet, its pill under the bar, and left of any controls beside it.
+        expect(sy - pillAbove(p.y + p.h), at).toBeGreaterThanOrEqual(56)
+        expect(sy, at).toBeLessThanOrEqual(h * 0.44)
+        expect(sx, at).toBeLessThan(w / 2 + 1)
+      }
     }
+  })
+
+  it('a turned phone frames a hall it has not moved in whole again for the room it has now, and keeps one it has', async () => {
+    const { useStore, cam, world, holdAt, hallFrame } = await setUp(390, 844)
+    const { HALLS } = await import('../scene/interior/plan')
+    const { SITES } = await import('../data/sites')
+    const sideDoors = world.docks.some((d) => d.siteId === 'WH-02' && d.heading !== 0)
+    const held = () => {
+      const [dx, dz] = holdAt(cam.hold)
+      return [cam.gx - dx, cam.gz - dz, cam.gzoom]
+    }
+    const near = (a: number[], b: number[]) => a.forEach((v, i) => expect(v).toBeCloseTo(b[i], 9))
+    useStore.getState().enterSite('WH-02', true)
+    for (const [w, h] of [
+      [844, 390],
+      [390, 844],
+      [740, 360],
+    ]) {
+      vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
+      useStore.getState().reframe()
+      const f = hallFrame(HALLS[SITES['WH-02'].style], { sideDoors })
+      near(held(), [f.x, f.z, f.zoom])
+    }
+    // Zoomed in by the reader: kept, the middle of the room as it was.
+    cam.gzoom *= 1.3
+    const zoomed = cam.gzoom
+    vi.stubGlobal('window', { innerWidth: 360, innerHeight: 740 })
+    useStore.getState().reframe()
+    expect(cam.gzoom).toBe(zoomed)
   })
 
   it('a resized desktop window keeps what was in the middle of the room beside the card there', async () => {

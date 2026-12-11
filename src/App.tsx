@@ -18,7 +18,7 @@ import { Toasts } from './components/ui/Toasts'
 import { TopBar } from './components/ui/TopBar'
 import { SITE_ORDER } from './data/sites'
 import { installBridge } from './embed/bridge'
-import { usePhone } from './hooks/usePhone'
+import { useMarkLayout, usePhone, useSideSheet } from './hooks/usePhone'
 import { useTour } from './hooks/useTour'
 import { useUiScale } from './hooks/useUiScale'
 import { panBy, rotateBy, zoomBy } from './scene/camera'
@@ -148,6 +148,7 @@ function useViewInUrl() {
 export default function App() {
   const scale = useUiScale()
   const phone = usePhone()
+  const side = useSideSheet()
   const [ready, setReady] = useState(false)
   useShortcuts()
   useTour()
@@ -156,14 +157,15 @@ export default function App() {
   useViewInUrl()
 
   // The panels move with the window: once a resize has settled (a phone turned, a window dragged), and at
-  // once across the phone width, what is picked, or what was in view, is framed again for the room they leave;
-  // at once too when the window has a size again after a view waited for one (an embed hidden, then shown).
-  const wasPhone = useRef(phone)
+  // once where the layout changes (the phone's or the desktop's, the sheet at the foot or the side), what is
+  // picked, or what was in view, is framed again for the room they leave; at once too when the window has a
+  // size again after a view waited for one (an embed hidden, then shown).
+  const was = useRef({ phone, side })
   useEffect(() => {
-    if (wasPhone.current === phone) return
-    wasPhone.current = phone
+    if (was.current.phone === phone && was.current.side === side) return
+    was.current = { phone, side }
     useStore.getState().reframe()
-  }, [phone])
+  }, [phone, side])
   useEffect(() => {
     let timer = 0
     const follow = resizeFollower([window.innerWidth, window.innerHeight])
@@ -185,14 +187,13 @@ export default function App() {
     }
   }, [])
 
-  // The layout chosen, for the `phone:` styles (index.css), before the panels are painted.
-  useLayoutEffect(() => {
-    document.documentElement.dataset.layout = phone ? 'phone' : 'desktop'
-  }, [phone])
+  // The layout chosen, for the `phone:` styles (index.css), before any panel measures itself or is painted.
+  useMarkLayout(phone, side)
 
   // On a phone the KPI strip's labels may wrap (a narrow screen, a longer language): what makes way for the
   // open sheet, and what is lifted above it, go by where its foot really is. Measured with the phone's
-  // styles, so after the effect above that sets them (effects run in the order they are declared).
+  // styles, which are marked before any layout effect runs; again when the sheet moves to the side or back,
+  // which changes the strip's width.
   useLayoutEffect(() => {
     const strip = phone ? document.querySelector<HTMLElement>('[data-kpi]') : null
     if (!strip || typeof ResizeObserver === 'undefined') return
@@ -201,7 +202,7 @@ export default function App() {
     watch.observe(strip)
     measure()
     return () => watch.disconnect()
-  }, [phone])
+  }, [phone, side])
 
   // World-space pills live inside the canvas layer; hand them the same scale, in the same frame.
   useLayoutEffect(() => {

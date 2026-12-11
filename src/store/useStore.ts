@@ -1,9 +1,9 @@
 import { create } from 'zustand'
 import { has, type Theme } from '../app/config'
-import { inPhoneLayout, measureStrip, noRoom } from '../app/layout'
+import { inPhoneLayout, inSideSheet, measureStrip, noRoom } from '../app/layout'
 import { getLang, isLang, setLang as applyLang, type Lang } from '../i18n'
 import { SITES, SITE_ORDER, hasSite } from '../data/sites'
-import { HOME_AZIMUTH, INDOOR, NO_HOLD, cam, deskHold, flyTo, hallFrame, holdAt, overviewFrame, pillAbove, sheetHold, siteFrame, type Hold } from '../scene/camera'
+import { HOME_AZIMUTH, INDOOR, NO_HOLD, cam, deskHold, flyTo, hallFrame, holdAt, overviewFrame, phoneHold, pillAbove, restHold, siteFrame, type Hold } from '../scene/camera'
 import { pickedSize, shownInHall } from '../scene/interior/picked'
 import { HALLS, hallBounds } from '../scene/interior/plan'
 import { indoorSpots, spotKey } from '../scene/interior/spots'
@@ -136,13 +136,14 @@ function heightOf(ref: EntityRef) {
 
 /**
  * The hold the view asks for now (see `Hold`): the desktop's panels; on a phone the sheet if it
- * is `open`, with room for the pick's name pill, or none while it is collapsed.
+ * is `open`, with room for the pick's name pill, or none while it is collapsed; beside a side
+ * sheet the room left of it either way, with room for the pill.
  */
 function wantHold(open = useStore.getState().sheet): Hold {
   if (!inPhoneLayout()) return deskHold()
-  if (!open) return NO_HOLD
+  if (!open && !inSideSheet()) return NO_HOLD
   const { selection } = useStore.getState()
-  return sheetHold(selection ? pillAbove(heightOf(selection)) : 0)
+  return phoneHold(open, selection ? pillAbove(heightOf(selection)) : 0)
 }
 
 /** What a pick asks for: on a phone, the sheet it opens. */
@@ -186,7 +187,7 @@ function settle() {
 /** Flies to a view framed whole: for the collapsed sheet on a phone, beside the panels on a desktop; then takes the hold asked for. */
 function flyFramed(x: number, z: number, zoom?: number, az?: number) {
   flyTo(x, z, zoom, az)
-  cam.hold = inPhoneLayout() ? NO_HOLD : deskHold()
+  cam.hold = restHold()
   settle()
 }
 
@@ -230,7 +231,7 @@ function frameNetwork(turned = false) {
     turned ? cam.gaz : HOME_AZIMUTH,
   )
   flyTo(f.x, f.z, f.zoom, f.az)
-  cam.hold = !phone ? deskHold() : open ? sheetHold() : NO_HOLD
+  cam.hold = !phone ? deskHold() : phoneHold(open)
   fitted = { x: cam.gx, z: cam.gz, zoom: cam.gzoom, az: cam.gaz, early }
   // Measured with the fonts still on their way: once they are in, measured and framed again, unless the view has been moved by then.
   if (early) void document.fonts.ready.then(() => {
@@ -329,6 +330,9 @@ const fitHall = () => {
   hallFitted = { x: cam.gx, z: cam.gz, zoom: cam.gzoom, az: cam.gaz }
 }
 
+/** Whether the hall's view is still as last framed whole: nobody has moved, zoomed or turned it since. */
+const asHallFitted = () => !!hallFitted && [cam.gx - hallFitted.x, cam.gz - hallFitted.z, cam.gzoom - hallFitted.zoom, cam.gaz - hallFitted.az].every((d) => Math.abs(d) < 1e-6)
+
 /**
  * A panel the hall is framed for was measured anew: the hall shown is framed again for it, unless the view has been
  * moved since it was framed, or a pick or what the camera follows holds it; at once where it has just been drawn
@@ -337,8 +341,7 @@ const fitHall = () => {
 function panelChanged(fresh: boolean) {
   const { inside, selection } = useStore.getState()
   if (!inside) return
-  const unmoved = !!hallFitted && [cam.gx - hallFitted.x, cam.gz - hallFitted.z, cam.gzoom - hallFitted.zoom, cam.gaz - hallFitted.az].every((d) => Math.abs(d) < 1e-6)
-  if (!unmoved || selection || cam.follow || blank()) return
+  if (!asHallFitted() || selection || cam.follow || blank()) return
   const f = frameHall(inside)
   if (cam.bounds) cam.bounds.zoomMin = Math.min(cam.bounds.zoomMin, f.zoom * 0.6)
   frameAt(f.x, f.z, f.zoom, f.az)
@@ -380,7 +383,7 @@ function homeOf(id: SiteId): View {
     world.docks.filter((d) => d.siteId === id),
     world.chargers.filter((c) => c.siteId === id),
   )
-  return { ...f, hold: inPhoneLayout() ? NO_HOLD : deskHold() }
+  return { ...f, hold: restHold() }
 }
 
 /** Puts the camera back out in the yard; `bare` when nothing stays picked, so a phone's sheet collapses on the way out. */
@@ -399,7 +402,7 @@ function leaveHall(bare = false) {
   cam.gaz = back.az
   cam.hold = back.hold
   // The yard comes back with the hold the sheet will have: none if it collapsed inside or collapses now.
-  if (bare) shiftTo(inPhoneLayout() ? NO_HOLD : deskHold())
+  if (bare) shiftTo(restHold())
   else settle()
   cam.x = cam.gx
   cam.z = cam.gz
@@ -577,7 +580,7 @@ export const useStore = create<UIState>((set, get) => ({
       cam.gaz = cam.az = f.az
       cam.gzoom = cam.zoom = f.zoom
       // The hall is framed for the collapsed sheet, which stepping in collapses; nothing is selected on the way in.
-      cam.hold = inPhoneLayout() ? NO_HOLD : deskHold()
+      cam.hold = restHold()
       const [dx, dz] = holdAt(cam.hold)
       cam.gx = cam.x = f.x + dx
       cam.gz = cam.z = f.z + dz
@@ -637,7 +640,8 @@ export const useStore = create<UIState>((set, get) => ({
     const { selection, inside, overview, activeSite } = get()
     // A view that waited for the window to have a size is framed whole for what it shows, at once: none of
     // it has been seen; a pick at the zoom it asked for. Else what is picked, or what was in view, is framed
-    // again for the room left.
+    // again for the room left: a hall still as it was framed whole, whole again for the room it has now (a phone
+    // turned, which also moves its sheet between the foot and the side).
     const whole = waiting
     const zoom = whole ? askedZoom : undefined
     waiting = false
@@ -652,7 +656,7 @@ export const useStore = create<UIState>((set, get) => ({
       if (whole) trackFollow()
     } else if (overview) frameNetwork(!whole)
     else if (spot) frameAt((inside ? INDOOR.x : 0) + spot.x, (inside ? INDOOR.z : 0) + spot.z, zoom)
-    else if (!whole) settle()
+    else if (!whole && !(inside && asHallFitted())) settle()
     else if (inside) {
       const f = frameHall(inside)
       frameAt(f.x, f.z, f.zoom, f.az)
@@ -713,7 +717,7 @@ world.onTruckGone = (id) => {
  */
 export function openView(view: ViewState) {
   const s = useStore.getState()
-  cam.hold = inPhoneLayout() ? NO_HOLD : deskHold()
+  cam.hold = restHold()
   if (view.lang) s.setLang(view.lang)
   if (view.theme) s.setTheme(view.theme)
   if (view.lens) s.setProjection(view.lens)

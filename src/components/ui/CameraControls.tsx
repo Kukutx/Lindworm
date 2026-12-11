@@ -1,9 +1,10 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { Camera, DoorOpen, Ellipsis, House, Keyboard, LogOut, Maximize, Minimize, Minus, Play, Plus, RotateCcw, RotateCw, Square } from 'lucide-react'
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { has } from '../../app/config'
-import { DESK_RIGHT, PHONE_PEEK, PHONE_TOP, PHONE_TOP_SHORT, phoneSheetCss, useFinePointer, useTouchScreen } from '../../app/layout'
-import { useMakeWay, usePhone } from '../../hooks/usePhone'
+import { DESK_RIGHT, PHONE_PEEK, PHONE_TOP, PHONE_TOP_SHORT, besideSideCss, phoneSheetCss, useFinePointer, useTouchScreen } from '../../app/layout'
+import { useDrawnSize, useHeight } from '../../hooks/useHeight'
+import { useMakeWay, usePhone, useSideSheet } from '../../hooks/usePhone'
 import { usePopover } from '../../hooks/usePopover'
 import { useUiScale } from '../../hooks/useUiScale'
 import { t } from '../../i18n'
@@ -84,22 +85,28 @@ function still() {
  * screen too short for their column under the panels at the top (a phone on
  * its side, a short window), they stand in a row; with no room even for that,
  * or beside the open sheet where there is none, they make way: a pinch zooms,
- * and the site menu goes to a site's home view.
+ * and the site menu goes to a site's home view. Beside a side sheet they stand
+ * in their column next to it, level with the KPI strip, as the desktop's stand
+ * next to its card; on a screen too short for that, they make way.
  */
 function PhoneControls() {
   const goHome = useStore((s) => s.goHome)
   const sheet = useStore((s) => s.sheet)
+  const side = useSideSheet()
   const makeWay = useMakeWay('controls')
   const stripAway = useMakeWay('strip')
-  // The room between what stands at the top (the KPI strip, or the top bar) and the sheet, measured.
+  // The room between what stands at the top (the KPI strip, or the top bar) and the sheet, measured; beside a side
+  // sheet, between the top bar and the foot, where the hall's banner keeps to the left of them.
   const place = useRef<HTMLDivElement>(null)
-  const fit = phoneToolsFit(useHeight(place))
+  const room = useHeight(place)
+  const fit = side ? (phoneToolsFit(room) === 'column' ? 'column' : 'none') : phoneToolsFit(room)
   const hidden = makeWay || fit === 'none'
   const row = fit === 'row'
   const bottom = sheet ? phoneSheetCss(10) : PHONE_PEEK + 10
+  const at = side ? { top: PHONE_TOP_SHORT, right: besideSideCss() } : { bottom }
   return (
     <>
-      <div ref={place} aria-hidden className="pointer-events-none invisible absolute right-0 w-0" style={{ top: has('kpi') && !stripAway ? PHONE_TOP : PHONE_TOP_SHORT, bottom }} />
+      <div ref={place} aria-hidden className="pointer-events-none invisible absolute right-0 w-0" style={side ? { top: PHONE_TOP_SHORT, bottom: 8 } : { top: has('kpi') && !stripAway ? PHONE_TOP : PHONE_TOP_SHORT, bottom }} />
       <motion.div
         initial={{ opacity: 0, x: 10 }}
         animate={{ opacity: 1, x: 0 }}
@@ -110,7 +117,7 @@ function PhoneControls() {
           row ? 'h-[48px] flex-row' : 'w-[48px] flex-col',
           hidden && 'invisible opacity-0',
         )}
-        style={{ bottom }}
+        style={at}
       >
         <Btn big row={row} title={t('Zoom in')} onClick={() => zoomBy(1.3)}>
           <Plus size={19} strokeWidth={2.1} />
@@ -146,23 +153,8 @@ interface Tool {
   disabled?: boolean
 }
 
-/**
- * The height of `el`, kept current through a ResizeObserver. (Drawing a change in the frame that made it, with
- * flushSync, set off "ResizeObserver loop" errors on every resize; a frame late is the lesser harm.)
- */
-function useHeight(el: RefObject<HTMLElement | null>) {
-  const [height, setHeight] = useState(Infinity)
-  useLayoutEffect(() => {
-    const node = el.current
-    if (!node) return
-    const measure = () => setHeight(node.clientHeight)
-    const watch = new ResizeObserver(measure)
-    watch.observe(node)
-    measure()
-    return () => watch.disconnect()
-  }, [el])
-  return height
-}
+/** The desktop's camera controls as drawn, for the hall's framing. */
+const reportTools = (w: number, h: number, fresh: boolean) => deskMeasured('tools', w, h, fresh)
 
 function DeskControls() {
   const goHome = useStore((s) => s.goHome)
@@ -181,18 +173,10 @@ function DeskControls() {
   const place = useRef<HTMLDivElement>(null)
   const room = useHeight(place)
   // A hall is framed clear of the column as drawn: measured as it is drawn, with a hall stepped into at once, and again
-  // as it changes (fewer tools in a shorter room).
+  // as it changes (fewer tools in a shorter room); first once its room is known, so with the tools that fit there, not
+  // all of them, which a hall loaded straight into on a short window would be framed for and then ease from.
   const card = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    const el = card.current
-    if (!el) return
-    const measure = (fresh = false) => deskMeasured('tools', el.offsetWidth, el.offsetHeight, fresh)
-    measure(true)
-    if (typeof ResizeObserver === 'undefined') return
-    const watch = new ResizeObserver(() => measure())
-    watch.observe(el)
-    return () => watch.disconnect()
-  }, [inside])
+  useDrawnSize(card, room !== Infinity, inside, reportTools)
 
   // In groups, most used first: a short window keeps the first and folds the rest into a menu.
   const groups: Tool[][] = [

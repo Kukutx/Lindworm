@@ -2,11 +2,11 @@ import { createElement, type FunctionComponent } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-// Drawn as on a phone: the layout's media query matches, and nothing else does.
-async function phone() {
+// Drawn as on a phone: the layout's media query matches, and nothing else does; on its side (`side`), the side sheet's too.
+async function phone(side = false) {
   vi.resetModules()
-  const { phoneQuery } = await import('../../app/layout')
-  vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === phoneQuery(), addEventListener() {}, removeEventListener() {} }))
+  const { SIDE_QUERY, phoneQuery } = await import('../../app/layout')
+  vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === phoneQuery() || (side && q === SIDE_QUERY), addEventListener() {}, removeEventListener() {} }))
   const { world } = await import('../../sim/world')
   const { primeWorld } = await import('../../sim/simulation')
   const { useStore } = await import('../../store/useStore')
@@ -117,6 +117,44 @@ describe('on a phone', () => {
     expect(card).not.toContain('Back to the yard')
     show({ inside: null })
     expect(draw(SiteDetail, { id: 'WH-01' as const })).toContain('Step inside')
+  })
+
+  it('on its side, the sheet stands at the right beside the map, with the KPI strip, the camera controls and the way out left of it', async () => {
+    const { draw, show } = await phone(true)
+    const { PhoneSheet } = await import('./PhoneSheet')
+    const { KpiCards } = await import('./KpiCards')
+    const { InsideBanner } = await import('./InsideBanner')
+    const { CameraControls } = await import('./CameraControls')
+    show({ tab: 'docks', selection: null, sheet: false, inside: 'WH-01' })
+    const sheet = draw(PhoneSheet)
+    // From 8 px under the top bar to the foot, 8 px in from the right, 44 % of the screen wide within 300 to 400 px.
+    expect(sheet).toContain('data-side="true"')
+    expect(sheet).toContain('top:64px;right:8px;left:auto;bottom:0;width:clamp(300px, 44%, 400px);max-width:none;height:auto')
+    // Collapsed to the same peek at its foot, with its handle and tabs: opened and closed the same ways.
+    expect(sheet).toContain('translateY(calc(100% - 88px))')
+    expect(sheet).toContain('aria-expanded="false"')
+    expect(sheet).toContain('role="tablist"')
+    show({ sheet: true })
+    expect(draw(PhoneSheet)).toContain('translateY(0)')
+    // The KPI strip over the map left of the sheet and the controls' lane beside it (48 px and 8 apart), no wider than
+    // over a wide bottom sheet; the controls in their column 10 px left of the sheet, level with the strip; the way
+    // out at the foot, 8 px in, and 8 px short of the controls' lane.
+    expect(draw(KpiCards)).toContain('style="right:calc(clamp(300px, 44%, 400px) + 74px);margin-inline:0;max-width:624px"')
+    expect(draw(CameraControls)).toContain('top:64px;right:calc(clamp(300px, 44%, 400px) + 18px)')
+    expect(draw(InsideBanner)).toContain('left:8px;bottom:8px;max-width:calc(100% - calc(clamp(300px, 44%, 400px) + 82px))')
+  })
+
+  it('upright, the sheet stays at the foot, and nothing stands beside it as on its side', async () => {
+    const { draw, show } = await phone()
+    const { PhoneSheet } = await import('./PhoneSheet')
+    const { KpiCards } = await import('./KpiCards')
+    const { CameraControls } = await import('./CameraControls')
+    show({ tab: 'docks', selection: null, sheet: false, inside: 'WH-01' })
+    const sheet = draw(PhoneSheet)
+    expect(sheet).not.toContain('data-side')
+    expect(sheet).toMatch(/<section[^>]*style="height:calc\([^"]*\);transform:translateY\(calc\(100% - 88px\)\)"/)
+    expect(draw(KpiCards)).not.toContain('clamp(')
+    expect(draw(CameraControls)).toMatch(/<div class="card[^"]*" style="bottom:98px;/)
   })
 
   it('the network card asks for a tap on a touch screen and a click with a mouse', async () => {

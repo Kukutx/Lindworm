@@ -5,7 +5,8 @@ import { SITE_ORDER } from '../../data/sites'
 import { t } from '../../i18n'
 import { changeOf, totalOf } from '../../sim/trend'
 import { fmtChange, fmtInt, fmtPct, fmtTime, siteStats } from '../../sim/view'
-import { useMakeWay } from '../../hooks/usePhone'
+import { besideSideCss, sideStripRight } from '../../app/layout'
+import { useMakeWay, useSideSheet } from '../../hooks/usePhone'
 import { useStore, useTick } from '../../store/useStore'
 import { cx } from './cx'
 import { ClockGlyph, CubeGlyph, TruckGlyph } from './icons'
@@ -89,6 +90,9 @@ export function KpiCards() {
   const change = changeOf(ids)
   const onTheWay = ids.reduce((a, id) => a + siteStats(id).onTheWay, 0)
   const makeWay = useMakeWay('strip')
+  // Beside a side sheet: over the map left of it, and of the camera controls standing beside it; no wider than over
+  // a wide bottom sheet.
+  const side = useSideSheet()
 
   return (
     <div
@@ -100,6 +104,7 @@ export function KpiCards() {
         'absolute top-[77px] left-[31px] z-10 flex gap-[10px] transition-[opacity,visibility] duration-200 @max-[1120px]:flex-col @max-[1120px]:gap-[8px] phone:inset-x-[8px] phone:top-[64px] phone:flex-row phone:gap-[6px] phone:@min-[736px]:mx-auto phone:@min-[736px]:max-w-[624px]',
         makeWay && 'invisible opacity-0',
       )}
+      style={side ? { right: besideSideCss(sideStripRight()), marginInline: 0, maxWidth: 624 } : undefined}
     >
       <Kpi
         index={0}
