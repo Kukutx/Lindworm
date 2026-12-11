@@ -78,6 +78,22 @@ describe('keyboard focus in the panels', () => {
     expect(pad).toBeGreaterThanOrEqual(out)
   })
 
+  it("shows the ring of a card head's buttons whole over the cover above the head, which keeps rows from showing there", async () => {
+    const { draw, show } = await fresh()
+    const { world } = await import('../../sim/world')
+    const { TruckDetail } = await import('../warehouse/details')
+    const truck = world.trucks[0]
+    show({ selection: { kind: 'truck', id: truck.id } })
+    const head = /<div data-card-head="[^"]*" class="([^"]*)"/.exec(draw(TruckDetail, { truck }))![1].split(' ')
+    // The cover is the head's own, drawn with it over the rows (the head is pinned, and stacks its own), but beneath its
+    // buttons, as a positioned box would otherwise be drawn over them and the top of their ring.
+    expect(head).toContain('sticky')
+    expect(head.some((c) => /^z-\[[1-9]\d*\]$/.test(c))).toBe(true)
+    expect(head).toContain('before:absolute')
+    expect(head).toContain('before:bottom-full')
+    expect(head.some((c) => /^before:-z-\d+$/.test(c))).toBe(true)
+  })
+
   it('draws the phone sheet handle\'s ring inside it, round the sheet\'s corners: as wide as the screen, its edges would cut it', async () => {
     const { draw, show } = await fresh(true)
     const { PhoneSheet } = await import('./PhoneSheet')
