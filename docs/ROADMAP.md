@@ -62,6 +62,15 @@ reader sees, then where the code is and when it was found.
 - Inside a hall, parked forklifts are small targets, about 15 px at the default zoom, by mouse or finger, and
   chargers cannot be picked there at all (only from a forklift's card). (`src/scene/interior/InteriorScene.tsx`:
   the forklift's own meshes are the target, chargers are part of the hall's merged shell; found 2026-12-10)
+- A reader who drags the view right off a picked item, to look elsewhere with its card still open, is taken back
+  to the pick when the phone is turned or the window resized: a turn keeps the reader's place only while the pick
+  stays in view, as 0.1.8 framed the pick on every turn. Noting whether the pick was in view before the turn (when
+  a drag ends, or against the previous window size) would keep the place in that case too. (`reframe()` in
+  `src/store/useStore.ts`; found 2026-12-11)
+- On a desktop, whether a pick stays in view after a resize is judged against the room beside the card, without
+  the panels inside it (the open network map, a hall's banner, the KPI column on narrow windows), so a pick that
+  ends up under the open map counts as in view and stays hidden. (`inRoom()` in `src/scene/camera.ts`; low; found
+  2026-12-11)
 - To check: on a phone, a free truck bay may not be pickable by tapping its painted box in the yard (picking it
   from the Docks list works; every bay has an invisible pick area). Tap a free bay at WH-02 in a 390 × 844 touch
   emulation and with a mouse. (`src/scene/Warehouse.tsx`; found 2026-12-10)
