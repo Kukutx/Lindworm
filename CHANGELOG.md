@@ -7,6 +7,73 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.8] - 2026-12-11
+
+### Changed
+
+- On a phone held on its side, or a short, wide window in the phone layout, from 600 px wide, the sheet now stands
+  at the right of the screen instead of across the foot, as map apps do sideways. It is 44 % of the screen wide
+  (300 to 400 px) and reaches from under the top bar to the foot. It opens and closes with the same handle, swipe,
+  tabs and keyboard as before.
+  - Collapsed, it rests at a middle height that still shows its tabs and first rows, and never less than its
+    88 px peek.
+  - The KPI strip, the "Back to the yard" banner and the map stand to its left.
+  - While the sheet is collapsed, the zoom and home buttons stand over it at the right edge, within reach of the
+    thumb. They move beside the sheet when it opens.
+  - The view does not move when the sheet opens or closes.
+  - Upright phones, square windows and screens under 600 px wide keep the sheet at the foot.
+- Beside the side sheet, the map uses the room to the sheet's left:
+  - a site's starting view and Reset view show the whole site, with its buildings, dock fronts and docked trucks;
+  - the network view shows every site's name and, where the screen leaves room, its buildings;
+  - halls and picked items are framed in the middle of that room, halls 4 to 28 % larger than over a sheet at the
+    foot.
+- Beside the side sheet, the KPI labels stay on one line and shorten on narrow cards ("Stock", "Docked",
+  "On time"), so on short screens such as 675 × 312 the strip stays a single row.
+- Beside the side sheet, the top bar's row spans the screen instead of the centred 640 px row, so search results,
+  notifications and the site menu start at the left edge, in line with the KPI strip. Messages such as
+  "Screenshot saved" appear over the map left of the sheet.
+- Beside the side sheet, each list row shows its progress or minutes under its status, so truck and forklift ids
+  stay whole even on a 300 px sheet, with the carrier's colour dot and, where it fits, the carrier's name. A
+  forklift's task can take two lines, and the network's five tabs fit without scrolling.
+- On a desktop, resizing the window frames a site's starting view that nobody moved again for the new window, as
+  Reset view does. A view you moved keeps its centre.
+
+### Fixed
+
+- Turning a phone re-fits a hall, or a site's starting view, that nobody moved to the new screen, whether the sheet
+  is open or closed. Stepping back out of a hall after turning the phone shows the site's starting view framed for
+  the screen as it is now. A view you moved keeps its centre.
+- Switching between the perspective and isometric views re-fits a starting view or network view nobody moved for
+  the new lens. A saved choice of isometric view is framed for it from the first moment.
+- When the KPI labels wrap and the strip grows taller, a site's starting view that nobody moved is framed again
+  under it.
+- After the phone is turned, or the window is resized into or out of the phone layout, the "Back to the yard"
+  banner and the desktop's camera tools size themselves for the layout they are shown in, so a hall is framed clear
+  of them.
+- A hall opened directly in a short desktop window is framed around the camera tools that fit there, not around all
+  of them.
+- The blue pin over a flagged pallet now acts as the pallet. Pointing at it shows the pallet's name and the pointer
+  cursor, a click or tap opens the pallet's card, a double click centres it, and a drag that starts on it picks
+  nothing. The pallet's name shows above the pin instead of covering it.
+- On a desktop window too short for the right-hand card as it is (for example 1280 × 800, 1280 × 720, or a
+  maximised 1920 × 1080 screen at 125 %), the card takes less room between its head, status line, tiles, section
+  headings and action row, so more of its rows show. At 1280 × 720 the site card shows two inventory rows instead
+  of a sliver. Rows keep their height. The card is fitted to the room left when the operations panel under it is at
+  its tallest, so its spacing stays the same on every tab of that panel and as trucks come and go. A card that fits
+  even then is left as it is, and the phone layout is unchanged.
+- On a very short desktop window (for example 1280 × 680 or 1280 × 600) the right-hand card's head stays at the top
+  while the card scrolls, so the card is always named and can be closed. At the top it shows the whole head; once
+  the rows are scrolled it takes one line, the name with its centre, follow and close buttons, so more rows show,
+  and it is whole again back at the top. The rows do not move as it changes.
+- In the dark theme the dock timeline shows each visit in its carrier's colour, lightened just enough to stand out
+  on the panel, with the truck's id readable on it. Bluepeak's navy no longer sinks into the panel or looks like
+  WareTrack's blue, and stays the darker of the two. Visits that are over still show their carrier. A deployment's
+  own carrier colours keep their hue and stay distinct, even ones that differ only in lightness, such as black and
+  a grey, including carriers a deployment adds as it starts or later. The light theme is unchanged.
+- In the dark theme every carrier's dot (the Trucks and Docks lists, a visit's details, the network map) has the
+  same colour as its timeline bars. The dots stand out on the glass card and panel, even over a light part of the
+  scene. The network map no longer draws Bluepeak's trucks in a navy that disappears into it.
+
 ## [0.1.7] - 2026-12-11
 
 ### Added
