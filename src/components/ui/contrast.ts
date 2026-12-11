@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react'
+import { CARRIERS } from '../../data/catalog'
 
 /** Dark text for light fills; the light theme's ink, so it reads the same in either theme. */
 export const DARK_TEXT = '#121a30'
@@ -46,27 +47,6 @@ export const DARK_INK = '#e9edf8'
 export const DARK_GLASS = { color: '#181f32', alpha: 0.9 } as const
 export const DARK_GLASS_LIGHTEST = mix(DARK_GLASS.color, '#ffffff', DARK_GLASS.alpha)
 
-/**
- * `color` moved toward `toward` only as far as it takes to stand out from each of `surfaces` at `least`:1 (3:1, what
- * WCAG asks of a shape that means something); a colour that already does is left as it is.
- */
-export function standOut(color: string, surfaces: readonly string[], toward: string, least = 3) {
-  for (let i = 0; i <= 100; i++) {
-    const c = mix(toward, color, i / 100)
-    if (surfaces.every((s) => contrast(c, s) >= least)) return c
-  }
-  return toward
-}
-
-/** Every dark surface a dot sits on: the opaque ones, and the glass card at its lightest. */
-const DOT_GROUNDS = [...Object.values(DARK_SURFACES), DARK_GLASS_LIGHTEST]
-
-/** A carrier's dot on the dark theme: its colour lightened toward the text only as far as it takes to show on every surface a dot sits on. */
-export const darkDot = (color: string) => standOut(color, DOT_GROUNDS, DARK_INK)
-
-/** A carrier's dot (the `carrier-dot` class, index.css): its colour, solid, and on the dark theme `darkDot`. */
-export const dotStyle = (color: string) => ({ '--dot': color, '--dot-dark': darkDot(color) }) as CSSProperties
-
 const linear = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
 const gamma = (v: number) => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055)
 
@@ -101,9 +81,12 @@ export function difference(x: string, y: string) {
   return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])
 }
 
-/** The dark surfaces a dock timeline's bar is drawn on: the operations panel (glass, at its lightest) and a phone's sheet. */
-const BAR_GROUNDS = [DARK_SURFACES['--color-card'], DARK_SURFACES['--pop'], DARK_GLASS_LIGHTEST]
-const barReads = (c: string) => BAR_GROUNDS.every((s) => contrast(c, s) >= 3) && contrast(textOn(c), c) >= 4.5
+/**
+ * Every dark surface a carrier's colour is drawn on: a timeline's bar on the operations panel (glass, at its lightest)
+ * and a phone's sheet; a dot on those, the card and a list's rows.
+ */
+const DARK_GROUNDS = [...Object.values(DARK_SURFACES), DARK_GLASS_LIGHTEST]
+const barReads = (c: string) => DARK_GROUNDS.every((s) => contrast(c, s) >= 3) && contrast(textOn(c), c) >= 4.5
 /** `color` lightened by `share` (0 to 1) toward a grey as light as the dark theme's text, in OKLab: its hue kept. */
 const lighten = (color: string, share: number) => {
   const top = oklab(DARK_INK)[0]
@@ -126,12 +109,13 @@ function oneHue(x: string, y: string) {
 }
 
 /**
- * A palette of carrier colours as a dock timeline's bars draw them on the dark theme. Each is lightened, its hue kept,
- * only as far as it takes to stand out from the panel at 3:1 with the truck's id on it in white or dark at 4.5:1
- * (`textOn`). Two that then look alike, though they do not in light (dark ones that differ in lightness), are told
+ * A palette of carrier colours as the dark theme draws them, a dock timeline's bars and the dots alike. Each is
+ * lightened, its hue kept, only as far as it takes to stand out from every surface it is drawn on at 3:1 (what WCAG
+ * asks of a shape that means something) with the truck's id on a bar in white or dark at 4.5:1 (`textOn`). Two that then look alike, though they do not in light (dark ones that differ in lightness), are told
  * apart again: the lighter one in light is lightened further. So is the lighter of two of one hue (WareTrack's blue
  * and Bluepeak's navy), so they keep their order. A visit that is over washes its colour into the panel as on the
- * light theme (`.timeline-bar--past`).
+ * light theme (`.timeline-bar--past`). Its limit: a crowd of one hue (eight blues and more) has too little lightness to
+ * share between the panel and the text's grey, and its lighter ones end up close to that grey and to each other.
  */
 export function darkBars(palette: readonly string[]) {
   const shares = palette.map((c) => {
@@ -163,3 +147,19 @@ export function darkBars(palette: readonly string[]) {
 
 /** One carrier's colour as `darkBars` draws it, on its own. */
 export const darkBar = (color: string) => darkBars([color])[0]
+
+let drawn: { colours: string; dark: Map<string, string> } | undefined
+/**
+ * A carrier's colour on the dark theme, its bars' and its dots' alike: `darkBars` of every carrier there is, worked
+ * out when first asked for and again once a carrier is added or given another colour (a deployment's own, as it
+ * starts or by an extension). A colour no carrier has is lightened on its own.
+ */
+export function darkCarrier(color: string) {
+  const palette = Object.values(CARRIERS).map((c) => c.color)
+  const colours = palette.join()
+  if (drawn?.colours !== colours) drawn = { colours, dark: new Map(darkBars(palette).map((c, k) => [palette[k], c])) }
+  return drawn.dark.get(color) ?? darkBar(color)
+}
+
+/** A carrier's dot (the `carrier-dot` class, index.css): its colour, solid, and on the dark theme `darkCarrier`. */
+export const dotStyle = (color: string) => ({ '--dot': color, '--dot-dark': darkCarrier(color) }) as CSSProperties

@@ -121,6 +121,34 @@ describe("a timeline's colours", () => {
         expect(distance(past(fill(a), 'dark'), past(fill(b), 'dark')), `${a} and ${b}, past`).toBeGreaterThan(10)
       }
   })
+
+  it("works in a deployment's own carriers, though they are registered after the timeline is loaded, and dots each in its bars' colour", async () => {
+    // As main.tsx: the app, and with it the timeline, is loaded before setUp() registers the config file's carriers,
+    // and an extension may add or change one later still.
+    const { world, DockTimeline } = await fresh()
+    const { CARRIERS: carriers, registerCarrier } = await import('../../data/catalog')
+    const { useStore } = await import('../../store/useStore')
+    const { darkBar, difference, dotStyle } = await import('./contrast')
+    Object.assign(useStore.getInitialState(), { theme: 'dark' })
+    const fills = () => {
+      const html = renderToStaticMarkup(createElement(DockTimeline, { docks: world.docks }))
+      return new Map([...html.matchAll(/aria-label="[^"·]+ · ([^"·]+) ·[^"]*"[^>]*><span class="timeline-bar [^"]*" style="--bar:(#[0-9a-f]{6})/g)].map((m) => [m[1], m[2]]))
+    }
+    // A grey and a black: each lightened on its own, all but alike (0.8 apart).
+    registerCarrier('nordline', { name: 'Grey Freight', color: '#555555' })
+    registerCarrier('cargoviva', { name: 'Black Line', color: '#000000' })
+    expect(difference(darkBar('#555555'), darkBar('#000000'))).toBeLessThan(3)
+    const before = fills()
+    expect([...before.keys()]).toEqual(expect.arrayContaining(['Grey Freight', 'Black Line']))
+    expect(difference(before.get('Grey Freight')!, before.get('Black Line')!)).toBeGreaterThanOrEqual(12)
+    // Changed later: a navy as dark as the black, kept apart from it and from the grey.
+    registerCarrier('bluepeak', { name: 'Navy Haul', color: '#0a1028' })
+    const after = fills()
+    for (const other of ['Grey Freight', 'Black Line']) expect(difference(after.get('Navy Haul')!, after.get(other)!), other).toBeGreaterThanOrEqual(10)
+    // A list's dot is drawn in the colour of its carrier's bars.
+    for (const [id, name] of [['nordline', 'Grey Freight'], ['cargoviva', 'Black Line'], ['bluepeak', 'Navy Haul'], ['waretrack', 'WareTrack']] as const)
+      expect((dotStyle(carriers[id].color) as Record<string, string>)['--dot-dark'], name).toBe(after.get(name))
+  })
 })
 
 describe("a timeline's visits", () => {

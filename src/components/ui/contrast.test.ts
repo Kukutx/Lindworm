@@ -2,7 +2,7 @@ import { createElement, type FunctionComponent } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { CARRIERS } from '../../data/catalog'
-import { DARK_GLASS, DARK_GLASS_LIGHTEST, DARK_INK, DARK_SURFACES, DARK_TEXT, LIGHT_TEXT, contrast, darkBar, darkBars, difference, dotStyle, luminance, mix, oklab, standOut, textOn } from './contrast'
+import { DARK_GLASS, DARK_GLASS_LIGHTEST, DARK_INK, DARK_SURFACES, DARK_TEXT, LIGHT_TEXT, contrast, darkBar, darkBars, darkCarrier, difference, dotStyle, luminance, mix, oklab, textOn } from './contrast'
 
 // The colour tokens of both themes, read from the stylesheet itself. From disk: an import would hand the file to the CSS pipeline, which tests leave out.
 type Fs = { readFileSync(path: URL, encoding: 'utf8'): string }
@@ -53,7 +53,7 @@ describe('text contrast (WCAG AA, 4.5:1)', () => {
     }
   })
 
-  it("draws every carrier's dot solid on the dark theme, lightened only as far as it takes to show on whatever it sits on (3:1, as for a shape)", () => {
+  it("draws every carrier's dot solid on the dark theme, in its bars' colour, which shows on whatever it sits on (3:1, as for a shape)", () => {
     // What a dot sits on there: the card (a phone's sheet is --pop), a list's selected row, the row under the
     // pointer, and a visit's details; as the stylesheet has them, and the helper's own copies of them and the text.
     const darkBlock = css.slice(css.indexOf(":root[data-theme='dark'] {")).split('}')[0]
@@ -72,25 +72,25 @@ describe('text contrast (WCAG AA, 4.5:1)', () => {
     const glass = mix(darkGlass.color, '#ffffff', darkGlass.alpha)
     expect(DARK_GLASS_LIGHTEST).toBe(glass)
     const least = (c: string) => Math.min(contrast(c, glass), ...under.map((name) => contrast(c, darkVar[name])))
-    for (const carrier of Object.values(CARRIERS)) {
+    const builtIn = Object.values(CARRIERS)
+    const bars = darkBars(builtIn.map((c) => c.color))
+    for (const [k, carrier] of builtIn.entries()) {
       const style = dotStyle(carrier.color) as Record<string, string>
-      // The light theme's dot is the carrier's colour.
+      // The light theme's dot is the carrier's colour; the dark theme's that of its bars, worked out with the others.
       expect(style['--dot'], carrier.name).toBe(carrier.color)
       const lit = style['--dot-dark']
+      expect(lit, carrier.name).toBe(bars[k])
+      expect(lit, carrier.name).toBe(darkCarrier(carrier.color))
       for (const name of under) expect(contrast(lit, darkVar[name]), `${carrier.name} on ${name}`).toBeGreaterThanOrEqual(3)
       expect(contrast(lit, glass), `${carrier.name} on the glass card over white`).toBeGreaterThanOrEqual(3)
-      // No lighter than it takes: a step of a hundredth less toward the text would not show on one of them.
-      const step = Array.from({ length: 101 }, (_, i) => i).find((i) => mix(darkVar['--color-ink'], carrier.color, i / 100) === lit)!
-      expect(step, carrier.name).toBeDefined()
-      if (step > 0) expect(least(mix(darkVar['--color-ink'], carrier.color, (step - 1) / 100)), carrier.name).toBeLessThan(3)
     }
     // Teal and orange show as they are; Bluepeak's navy was all but lost on the card.
     expect((dotStyle(CARRIERS.nordline.color) as Record<string, string>)['--dot-dark']).toBe(CARRIERS.nordline.color)
     expect((dotStyle(CARRIERS.cargoviva.color) as Record<string, string>)['--dot-dark']).toBe(CARRIERS.cargoviva.color)
     expect(contrast(CARRIERS.bluepeak.color, dark.card)).toBeLessThan(1.5)
-    // A deployment's own carrier is lightened the same way, whatever its colour.
+    // A colour no carrier has is lightened the same way on its own, whatever it is.
     expect(least((dotStyle('#000000') as Record<string, string>)['--dot-dark'])).toBeGreaterThanOrEqual(3)
-    expect(least(standOut('#000000', [...Object.values(DARK_SURFACES), glass], DARK_INK))).toBeGreaterThanOrEqual(3)
+    expect(darkCarrier('#000000')).toBe(darkBar('#000000'))
   })
 
   it('writes the selected label over the scene in full white on the brand colour, as the buttons are', () => {

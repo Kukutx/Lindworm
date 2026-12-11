@@ -7,7 +7,7 @@ import { BLOCK_HX, BLOCK_HZ, COLS, LAYOUTS, ROWS, SITES, SITE_BLOCKS, SITE_ORDER
 import { cam, flyTo } from '../../scene/camera'
 import { world } from '../../sim/world'
 import { useLang, useStore } from '../../store/useStore'
-import { darkDot } from './contrast'
+import { darkCarrier } from './contrast'
 
 // World window shown on the map (metres): x, z, width, depth.
 const VIEW = { x: -152, z: -62, w: 304, d: 292 }
@@ -49,7 +49,7 @@ export function MiniMap() {
   const toggle = useStore((s) => s.toggleMap)
   const active = useStore((s) => s.activeSite)
   const overview = useStore((s) => s.overview)
-  // A carrier's dot in the colour the lists give it: on the dark theme lightened to show (darkDot).
+  // A carrier's dot in the colour the lists give it: on the dark theme lightened to show (darkCarrier).
   const dark = useStore((s) => s.theme) === 'dark'
   const svg = useRef<SVGSVGElement>(null)
   const frame = useRef<SVGPolygonElement>(null)
@@ -60,7 +60,7 @@ export function MiniMap() {
   // The camera frame and truck dots move every animation frame, outside React.
   useEffect(() => {
     if (!open || !fits) return
-    const fill = new Map(Object.values(CARRIERS).map((c) => [c.id, dark ? darkDot(c.color) : c.color]))
+    const fill = new Map(Object.values(CARRIERS).map((c) => [c.id, dark ? darkCarrier(c.color) : c.color]))
     let id = 0
     const draw = () => {
       id = requestAnimationFrame(draw)
