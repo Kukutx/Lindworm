@@ -41,12 +41,22 @@ export const isPhone = (info: TestInfo) => info.project.name.endsWith('-phone')
 /**
  * Whether a console message or page error in `page` is in `list` for this engine, counting the `once` entries
  * since the page's document last loaded: a reload or a new address, not a change of the address within the same
- * document (history.replaceState). The load's request comes before anything the new document logs.
+ * document (history.replaceState). The load's request comes before anything the new document logs; what the old
+ * document logs between that request and the new one taking its place counts for the new load (no spec reloads the
+ * app today).
  */
 export function allowedIn(page: Page, browserName: Engine, list = ALLOWED_MESSAGES) {
   const seen = new Map<RegExp, number>()
   page.on('request', (r) => {
-    if (r.isNavigationRequest() && r.frame() === page.mainFrame()) seen.clear()
+    if (!r.isNavigationRequest()) return
+    // A navigation's request made before its frame exists (a popup's first) has no frame to ask for: not this page's load.
+    let frame
+    try {
+      frame = r.frame()
+    } catch {
+      return
+    }
+    if (frame === page.mainFrame()) seen.clear()
   })
   return (text: string) => {
     const entry = list.find((a) => a.text.test(text) && (!a.engines || a.engines.includes(browserName)))
