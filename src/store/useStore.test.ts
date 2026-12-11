@@ -524,6 +524,39 @@ describe('the view and the phone sheet', () => {
     expect([cam.x, cam.z, cam.zoom]).toEqual(goal())
   })
 
+  it("on a phone, frames a hall again for where the KPI strip's foot is measured, unless it has been moved", async () => {
+    const { useStore, cam, world } = await setUp(844, 390)
+    const { bannerMeasured, stripMeasured } = await import('./useStore')
+    const { hallFrame } = await import('../scene/camera')
+    const { HALLS } = await import('../scene/interior/plan')
+    const { measureStrip } = await import('../app/layout')
+    const sideDoors = world.docks.some((d) => d.siteId === 'WH-04' && d.heading !== 0)
+    const banner = { w: 304, h: 52 }
+    const framed = () => {
+      const f = hallFrame(HALLS.sawtooth, { sideDoors, banner })
+      return [f.x, f.z, f.zoom]
+    }
+    const goal = () => [cam.gx, cam.gz, cam.gzoom]
+    const near = (a: number[], b: number[]) => a.forEach((v, i) => expect(v).toBeCloseTo(b[i], 9))
+    try {
+      useStore.getState().enterSite('WH-04')
+      await vi.advanceTimersByTimeAsync(300)
+      bannerMeasured('WH-04', banner.w, banner.h, true)
+      const before = goal()
+      // Its labels wrapped onto a second line: the strip ends 13 px lower (App measures it).
+      stripMeasured(131)
+      near(goal(), framed())
+      expect(goal()).not.toEqual(before)
+      // Zoomed in by the reader since: left as it is when the strip's foot moves again.
+      cam.gzoom *= 1.2
+      const zoomed = goal()
+      stripMeasured(118)
+      expect(goal()).toEqual(zoomed)
+    } finally {
+      measureStrip(118)
+    }
+  })
+
   it('a hall framed again for the desktop layout holds no lift, so its bounds are not shifted by one', async () => {
     const { useStore, cam, deskHold, world, indoorSpots } = await setUp(390, 844)
     useStore.getState().enterSite('WH-01')

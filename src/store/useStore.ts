@@ -727,14 +727,17 @@ export function openView(view: ViewState) {
 
 /**
  * On a phone, where the KPI strip's foot is as drawn (its labels may wrap): what makes way for the open sheet and
- * what is lifted above it go by it. The network is framed again for the room under the strip; elsewhere the view
- * takes the lift it now asks for.
+ * what is lifted above it go by it. The network is framed again for the room under the strip, and a hall as for its
+ * other panels (`panelChanged`); elsewhere the view takes the lift it now asks for.
  */
 export function stripMeasured(foot: number) {
   if (!measureStrip(foot)) return
   const s = useStore.getState()
   if (s.overview) s.refitNetwork()
-  else s.settleSheet()
+  else {
+    if (s.inside) panelChanged(false)
+    s.settleSheet()
+  }
   // The strip's own query is read again on the next beat.
   s.bump()
 }
