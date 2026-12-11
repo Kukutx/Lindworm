@@ -5,7 +5,7 @@ import { useCardFocus } from '../../hooks/useCardFocus'
 import { useDetail } from '../../hooks/useDetail'
 import { markRunsOn } from '../../hooks/markRunsOn'
 import { deskMeasured, useStore } from '../../store/useStore'
-import { fitCard } from './cardFit'
+import { watchCard } from './cardFit'
 import { useReturnFocus } from './returnFocus'
 
 /** Right-hand card: the active site by default, or whatever is selected. */
@@ -33,14 +33,7 @@ export function DetailPanel() {
   useLayoutEffect(() => {
     const box = panel.current
     const card = box?.querySelector<HTMLElement>(`[data-card="${CSS.escape(key)}"]`)
-    const rows = card?.firstElementChild
-    if (!box || !card) return
-    fitCard(box, card, true)
-    if (typeof ResizeObserver === 'undefined') return
-    const watch = new ResizeObserver(() => fitCard(box, card))
-    watch.observe(box)
-    if (rows) watch.observe(rows)
-    return () => watch.disconnect()
+    if (box && card) return watchCard(box, card)
   }, [key])
   return (
     // Above the operations panel and the tracker where they reach under it (`--ops-room`, `--tracker-room`,

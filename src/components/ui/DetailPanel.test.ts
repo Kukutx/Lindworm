@@ -18,11 +18,20 @@ async function fresh() {
 /** The classes of every element in `html`. */
 const classLists = (html: string) => [...html.matchAll(/class="([^"]*)"/g)].map((m) => m[1].split(' '))
 
-/** A card's box with the attributes it is marked with, and a card whose height follows the tightening. */
+/**
+ * A card's box with the attributes it is marked with, in a layout `room` + 95 px tall (79 px down, 16 px clear of the
+ * foot); and a card, its rows first, whose height follows the tightening.
+ */
 function fakeBox(room: number, natural: number, tight: number) {
   const marks = new Set<string>()
+  const layout = { clientHeight: room + 95, panel: null as { offsetTop: number; offsetHeight: number } | null, asked: [] as string[] }
   const box = {
     clientHeight: room,
+    offsetTop: 79,
+    get offsetHeight() {
+      return this.clientHeight
+    },
+    parentElement: Object.assign(layout, { querySelector: (selector: string) => (layout.asked.push(selector), layout.panel) }),
     hasAttribute: (name: string) => marks.has(name),
     removeAttribute: (name: string) => void marks.delete(name),
     toggleAttribute: (name: string, on?: boolean) => {
@@ -31,8 +40,20 @@ function fakeBox(room: number, natural: number, tight: number) {
       return marks.has(name)
     },
   }
-  const card = { get scrollHeight() { return marks.has('data-short') ? tight : natural } }
-  return { box, card, marks }
+  const rows = { name: 'rows' }
+  const card = { firstElementChild: rows, lastElementChild: { name: 'end' }, get scrollHeight() { return marks.has('data-short') ? tight : natural } }
+  return { box, card, rows, marks, layout }
+}
+
+/**
+ * The window `height` px tall at 1280 px wide, as Chrome draws it: the operations panel 157 px up and `ops` px tall,
+ * the card's box from 79 px down to 12 px above it.
+ */
+function overOps(fake: ReturnType<typeof fakeBox>, height: number, ops: number) {
+  fake.layout.clientHeight = height
+  fake.layout.panel = { offsetTop: height - 157 - ops, offsetHeight: ops }
+  fake.box.clientHeight = height - 79 - (157 + ops + 12)
+  return { panel: fake.layout.panel, tallest: 202 }
 }
 
 describe('the desktop card on a short window', () => {
@@ -44,8 +65,8 @@ describe('the desktop card on a short window', () => {
     for (const room of [485, 534, 666]) expect(cardFit(room, 485).short, `${room}`).toBe(false)
     // The truck card (385 px) fits where the site card does not.
     expect(cardFit(450, 385).short).toBe(false)
-    // Tightened, it stays so until it has room to spare: the panel under it changing tabs (379, 403 and 435 px at
-    // 1280 x 800) or a row coming does not flip its spacing back and forth.
+    // Tightened, it stays so until it has room to spare: a window a few px taller or a row of its own coming and
+    // going does not flip its spacing back and forth.
     expect(LOOSEN_ROOM).toBe(24)
     expect(cardFit(379, 385).short).toBe(true)
     expect(cardFit(403, 385, true).short).toBe(true)
@@ -88,23 +109,96 @@ describe('the desktop card on a short window', () => {
     expect([...marks].sort()).toEqual(['data-low', 'data-short'])
   })
 
-  it('is measured as each card is drawn, and again as its room or its rows change', async () => {
+  it('is fitted to the room it has with the panel under it at its tallest, so the panel’s tabs and rows do not change it', async () => {
+    const { fitCard, steadyRoom } = await import('./cardFit')
+    // At 1280 x 800 the panel's tabs and their rows leave the card 435, 403 and 379 px (117, 149 and 173 px tall, as
+    // measured in Chrome); at its tallest (202 px) 350. The truck card (385 px) is tightened on every tab, one that
+    // fits in 350 on none, whichever tab it is shown on first.
+    for (const natural of [385, 340]) {
+      for (const first of [117, 149, 173]) {
+        const fake = fakeBox(0, natural, natural - 40)
+        const seen = new Set<string>()
+        for (const [k, ops] of [first, 117, 149, 173, 202, 117].entries()) {
+          const under = overOps(fake, 800, ops)
+          expect(fake.box.clientHeight + ops).toBe(552)
+          expect(steadyRoom(fake.box, under)).toBe(350)
+          fitCard(fake.box, fake.card, k === 0, under)
+          seen.add([...fake.marks].join())
+        }
+        expect([...seen], `${natural} px, first on ${first}`).toEqual([natural > 350 ? 'data-short' : ''])
+      }
+    }
+    // Where the tracker reaches further under the card than the panel does (a wide window, the panel 26 px up), the
+    // panel counts only as far as it can reach past it.
+    const wide = fakeBox(800 - 79 - 159, 485, 444)
+    wide.layout.clientHeight = 800
+    const low = { panel: { offsetTop: 800 - 26 - 117, offsetHeight: 117 }, tallest: 202 }
+    expect(steadyRoom(wide.box, low)).toBe(800 - 79 - (26 + 202 + 12))
+    expect(steadyRoom(wide.box, { ...low, tallest: 100 })).toBe(800 - 79 - 159)
+    // Without the panel, the room the box has.
+    expect(steadyRoom(wide.box)).toBe(800 - 79 - 159)
+  })
+
+  it('is fitted as each card is drawn, and again as its box or its rows change size, until it goes', async () => {
+    const { watchCard } = await import('./cardFit')
+    const observed: unknown[] = []
+    const fire: (() => void)[] = []
+    let stopped = 0
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(changed: () => void) {
+          fire.push(changed)
+        }
+        observe(target: unknown) {
+          observed.push(target)
+        }
+        disconnect() {
+          stopped++
+        }
+      },
+    )
+    try {
+      // The truck card at 1280 x 800 on the tab that leaves it the most room (435 px): fitted at once to the panel's
+      // tallest, found beside the box.
+      const fake = fakeBox(0, 385, 345)
+      overOps(fake, 800, 117)
+      type Watched = Parameters<typeof watchCard>
+      const stop = watchCard(fake.box as unknown as Watched[0], fake.card as unknown as Watched[1])
+      expect(fake.layout.asked).toEqual([':scope > [data-panel="ops"]'])
+      expect([...fake.marks]).toEqual(['data-short'])
+      // Watched: the box (its room) and the card's rows, not what follows them.
+      expect(observed).toEqual([fake.box, fake.rows])
+      // Its room grown (the panel gone): a little past it, it stays tightened; with room to spare, it is laid out as it is.
+      fake.layout.panel = null
+      fake.box.clientHeight = 400
+      fire[0]()
+      expect([...fake.marks]).toEqual(['data-short'])
+      fake.box.clientHeight = 435
+      fire[0]()
+      expect([...fake.marks]).toEqual([])
+      stop?.()
+      expect(stopped).toBe(1)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('is watched for the card shown, beside the operations panel it is fitted to', async () => {
     type Fs = { readFileSync(path: URL, encoding: 'utf8'): string }
     const fs = (globalThis as unknown as { process: { getBuiltinModule(id: 'node:fs'): Fs } }).process.getBuiltinModule('node:fs')
     const source = fs.readFileSync(new URL('./DetailPanel.tsx', import.meta.url), 'utf8')
-    const at = source.indexOf('fitCard(box, card, true)')
-    const effect = source.slice(source.lastIndexOf('useLayoutEffect(', at), source.indexOf('}, [key])', at))
-    expect(effect).toContain('querySelector<HTMLElement>(`[data-card="${CSS.escape(key)}"]`)')
-    expect(effect).toMatch(/fitCard\(box, card, true\)\s+if \(typeof ResizeObserver/)
-    expect(effect).toContain('new ResizeObserver(() => fitCard(box, card))')
-    expect(effect).toContain('watch.observe(box)')
-    expect(effect).toContain('watch.observe(rows)')
-    // The card's box is what the cards' parts ask about (`group/card`).
+    const at = source.indexOf('if (box && card) return watchCard(box, card)\n  }, [key])')
+    expect(at).toBeGreaterThan(0)
+    expect(source.slice(source.lastIndexOf('useLayoutEffect(', at), at)).toContain('const card = box?.querySelector<HTMLElement>(`[data-card="${CSS.escape(key)}"]`)')
+    // The card's box is what the cards' parts ask about (`group/card`), in the layout beside the operations panel.
     vi.resetModules()
     const { primeWorld } = await import('../../sim/simulation')
     primeWorld()
     const { DetailPanel } = await import('./DetailPanel')
+    const { OpsPanel } = await import('./OpsPanel')
     expect(renderToStaticMarkup(createElement(DetailPanel))).toMatch(/^<div class="group\/card absolute /)
+    expect(renderToStaticMarkup(createElement(OpsPanel))).toMatch(/^<div data-panel="ops" [^>]*class="card /)
   })
 
   it('takes room out of the spacing of every card’s parts, never adds any, and leaves the rows as they are', async () => {
