@@ -39,7 +39,7 @@ It builds the app into `dist-browsers/`, serves it on port 4179 (set `CHECK_PORT
 server when the run ends, failed or not. The tests in `e2e/` run in Chromium (your Google Chrome, if it is
 installed), Firefox and WebKit, each at 1440 x 900 and as a 390 x 844 touch phone, one browser at a time, so the
 computer stays usable: the runner and the server run below normal priority, and the browsers start so (on Windows,
-Chrome and Firefox may set their page processes back to normal). It takes six to nine minutes on an 8-core Windows
+Chrome and Firefox may set their page processes back to normal). It takes three to six minutes on an 8-core Windows
 PC, more while the computer is busy, and ends with a line per browser and screen. It uses the default settings: your own
 `public/waretrack.config.json`, `.env` files and `VITE_*` variables are left out.
 
