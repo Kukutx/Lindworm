@@ -104,7 +104,9 @@ describe("a timeline's colours", () => {
       expect(contrast(b.fill, card.dark), `${b.carrier} on the dark panel`).toBeGreaterThanOrEqual(3)
       expect(contrast(b.fill, DARK_GLASS_LIGHTEST), `${b.carrier} on the glass panel over white`).toBeGreaterThanOrEqual(3)
       if (b.kind === 'past') {
-        // Washed out, it is still apart from the panel, as on the light theme; Bluepeak's was 1.08:1.
+        // Washed out, it is still apart from the panel, as on the light theme; Bluepeak's was 1.08:1. Checked on the
+        // opaque panel only: the wash is mixed into the card's colour (`.timeline-bar--past`), so where the glass panel
+        // shows white behind it, it is fainter (1.2 to 1.3:1). Its id, in the secondary text, reads on it (contrast.test).
         expect(contrast(past(b.fill, 'dark'), card.dark), `${b.carrier}, past`).toBeGreaterThanOrEqual(leastLight)
         expect(b.text).toBeUndefined()
       } else expect(b.text, b.carrier).toBe(textOn(b.fill))

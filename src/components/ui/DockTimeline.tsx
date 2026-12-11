@@ -7,9 +7,13 @@ import { fmtTime, visitText } from '../../sim/view'
 import { findTruck, world } from '../../sim/world'
 import { useStore } from '../../store/useStore'
 import type { Dock } from '../../types'
-import { darkBar, dotStyle, textOn } from './contrast'
+import { darkBar, darkBars, dotStyle, textOn } from './contrast'
 import { cx } from './cx'
 import { barPlace, barsFor, visitDrawn, type Bar } from './timeline'
+
+/** The carriers' colours as the dark theme draws their bars, worked out together so that none look alike (darkBars). */
+const CARRIER_COLOURS = Object.values(CARRIERS).map((c) => c.color)
+const DARK_BARS = new Map(darkBars(CARRIER_COLOURS).map((c, k) => [CARRIER_COLOURS[k], c]))
 
 /** Minutes shown either side of now. */
 const BACK = 70
@@ -31,7 +35,7 @@ export function DockTimeline({ docks, legend = true }: { docks: Dock[]; legend?:
   const select = useStore((s) => s.select)
   const setHover = useStore((s) => s.setHover)
   const selection = useStore((s) => s.selection)
-  // On the dark theme a carrier's colour is lightened to show on the dark panel (darkBar).
+  // On the dark theme a carrier's colour is lightened to show on the dark panel (DARK_BARS).
   const dark = useStore((s) => s.theme) === 'dark'
   // The visit that is over whose details are open under its bay, by its bar's key: one at a time.
   const [open, setOpen] = useState<string | null>(null)
@@ -123,7 +127,7 @@ export function DockTimeline({ docks, legend = true }: { docks: Dock[]; legend?:
             const past = b.kind === 'past'
             const booked = b.kind === 'booked'
             const { style, cut } = barPlace(b, shown, t0, SPAN)
-            const fill = dark ? darkBar(b.color) : b.color
+            const fill = dark ? (DARK_BARS.get(b.color) ?? darkBar(b.color)) : b.color
             // Square where it runs off the chart.
             const square = cut === 'left' ? 'rounded-l-none phone:rounded-l-none' : cut === 'right' ? 'rounded-r-none phone:rounded-r-none' : null
             return (

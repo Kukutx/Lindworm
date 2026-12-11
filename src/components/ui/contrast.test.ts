@@ -2,7 +2,7 @@ import { createElement, type FunctionComponent } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { CARRIERS } from '../../data/catalog'
-import { DARK_GLASS, DARK_GLASS_LIGHTEST, DARK_INK, DARK_SURFACES, DARK_TEXT, LIGHT_TEXT, contrast, darkBar, dotStyle, mix, standOut, textOn } from './contrast'
+import { DARK_GLASS, DARK_GLASS_LIGHTEST, DARK_INK, DARK_SURFACES, DARK_TEXT, LIGHT_TEXT, contrast, darkBar, darkBars, difference, dotStyle, luminance, mix, oklab, standOut, textOn } from './contrast'
 
 // The colour tokens of both themes, read from the stylesheet itself. From disk: an import would hand the file to the CSS pipeline, which tests leave out.
 type Fs = { readFileSync(path: URL, encoding: 'utf8'): string }
@@ -43,9 +43,10 @@ describe('text contrast (WCAG AA, 4.5:1)', () => {
   })
 
   it.each(Object.entries(themes))('holds for the dock timeline’s bars in the %s theme', (theme, c) => {
-    for (const carrier of Object.values(CARRIERS)) {
-      // On now and booked visits the id sits on the carrier's colour, the dark theme's lightened (darkBar).
-      const fill = theme === 'dark' ? darkBar(carrier.color) : carrier.color
+    const lit = darkBars(Object.values(CARRIERS).map((c) => c.color))
+    for (const [k, carrier] of Object.values(CARRIERS).entries()) {
+      // On now and booked visits the id sits on the carrier's colour, the dark theme's lightened (darkBars).
+      const fill = theme === 'dark' ? lit[k] : carrier.color
       expect(contrast(textOn(fill), fill), carrier.name).toBeGreaterThanOrEqual(AA)
       // Past visits are the colour washed into the card, with the theme's secondary text.
       expect(contrast(c['ink-2'], mix(fill, c.card, pastShare)), `${carrier.name}, past`).toBeGreaterThanOrEqual(AA)
@@ -103,6 +104,51 @@ describe('text contrast (WCAG AA, 4.5:1)', () => {
     expect(textOn('#f07a26')).toBe(DARK_TEXT)
     expect(contrast('#ffffff', '#000000')).toBeCloseTo(21)
     expect(contrast('#777777', '#777777')).toBe(1)
+  })
+})
+
+describe("a deployment's own carriers on the dark theme's timeline", () => {
+  // Dark colours that differ mostly in lightness (black, a dark brown and a grey; two navies), among others of their hues.
+  const palette = { black: '#000000', brown: '#351c15', purple: '#4d148c', navy: '#002664', 'navy 2': '#003369', blue: '#061ab1', bluepeak: '#1d2f7c', waretrack: '#2f5bea', green: '#0b5d1e', red: '#8b0000', grey: '#555555' }
+  const names = Object.keys(palette)
+  const colours = Object.values(palette)
+  const bars = darkBars(colours)
+  const of = (name: keyof typeof palette) => bars[names.indexOf(name)]
+
+  it('stands each out from the panel with its id readable, its hue kept', () => {
+    for (const [k, bar] of bars.entries()) {
+      for (const ground of [dark.card, DARK_GLASS_LIGHTEST]) expect(contrast(bar, ground), names[k]).toBeGreaterThanOrEqual(3)
+      expect(contrast(textOn(bar), bar), names[k]).toBeGreaterThanOrEqual(AA)
+      // Toward grey along its own hue: off it by no more than rounding to #rrggbb makes.
+      const [, a, b] = oklab(colours[k])
+      const [, a2, b2] = oklab(bar)
+      const chroma = Math.hypot(a, b)
+      if (chroma < 0.001) continue
+      expect(Math.abs(a * b2 - b * a2) / chroma, `${names[k]} off its hue`).toBeLessThan(0.003)
+      expect(a * a2 + b * b2, `${names[k]} turned round`).toBeGreaterThanOrEqual(0)
+    }
+  })
+
+  it('keeps apart those that are apart in light, the lighter one lighter', () => {
+    // Each lightened on its own only as far as it must, they end up alike: black and the grey all but the same.
+    expect(difference(darkBar(palette.black), darkBar(palette.grey))).toBeLessThan(3)
+    for (let i = 0; i < colours.length; i++)
+      for (let j = i + 1; j < colours.length; j++)
+        expect(difference(bars[i], bars[j]), `${names[i]} and ${names[j]}`).toBeGreaterThanOrEqual(Math.min(10, difference(colours[i], colours[j])))
+    for (const [lo, hi] of [['black', 'brown'], ['brown', 'grey'], ['navy', 'navy 2']] as const) expect(luminance(of(hi)), `${hi} over ${lo}`).toBeGreaterThan(luminance(of(lo)))
+  })
+
+  it('keeps the lighter of a light and a dark colour of one hue lighter: WareTrack’s blue over Bluepeak’s navy', () => {
+    const builtIn = Object.values(CARRIERS)
+    const lit = Object.fromEntries(darkBars(builtIn.map((c) => c.color)).map((c, k) => [builtIn[k].id, c]))
+    expect(oklab(lit.waretrack)[0] - oklab(lit.bluepeak)[0]).toBeGreaterThanOrEqual(0.05)
+    // Bluepeak's only as light as it must be; teal and orange as they are.
+    expect(lit.bluepeak).toBe(darkBar(CARRIERS.bluepeak.color))
+    expect(lit.nordline).toBe(CARRIERS.nordline.color)
+    expect(lit.cargoviva).toBe(CARRIERS.cargoviva.color)
+    // In the host's palette too: WareTrack's blue over a navy, and a dark red over a dark brown.
+    expect(oklab(of('waretrack'))[0] - oklab(of('navy'))[0]).toBeGreaterThanOrEqual(0.05)
+    expect(oklab(of('red'))[0] - oklab(of('brown'))[0]).toBeGreaterThanOrEqual(0.05)
   })
 })
 
