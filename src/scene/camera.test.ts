@@ -677,36 +677,93 @@ describe('the view on stepping into a hall', () => {
     return { banner: measured ? banner : undefined, free, panels: boxes.map(([name, [l, r, t, b]]) => ({ name, box: { left: l, right: r, top: t, bottom: b } })) }
   }
 
-  it("keeps a phone's hall, the sheet collapsed, within the screen and 8 px clear of its panels, as a real camera shows it through either lens", async () => {
+  /**
+   * How deep the hall reaches into the 8 px a phone's panels keep clear around them, in px: as far as each panel, grown
+   * by those 8 px, must shrink on every side for the hall to clear it; 0 where it is clear of them.
+   */
+  const deepest = (shapes: [number, number][][], panels: { box: { left: number; right: number; top: number; bottom: number } }[]) => {
+    let most = 0
+    for (const { box } of panels) {
+      const grown = { left: box.left - 8, right: box.right + 8, top: box.top - 8, bottom: box.bottom + 8 }
+      const clear = (d: number) => grown.right - grown.left <= 2 * d || grown.bottom - grown.top <= 2 * d || shapes.every((s) => apart(s, { left: grown.left + d, right: grown.right - d, top: grown.top + d, bottom: grown.bottom - d }) >= -0.05)
+      if (clear(0)) continue
+      let [lo, hi] = [0, 400]
+      for (let i = 0; i < 16; i++) {
+        const d = (lo + hi) / 2
+        if (clear(d)) hi = d
+        else lo = d
+      }
+      most = Math.max(most, hi)
+    }
+    return most
+  }
+
+  it("keeps a phone's hall, the sheet collapsed, within the screen and 8 px clear of its panels at its floor or larger, else at the floor with the least of it under them, as a real camera shows it through either lens", async () => {
     const { inPhoneLayout } = await import('../app/layout')
-    const { hallFrame } = await import('./camera')
-    let checked = 0
-    // The owner's phone, common and the smallest ones, upright and on their side; the banner measured, and before.
-    for (const perspective of [true, false])
-      for (const query of ['', '?features=-kpi', '?features=-kpi,-topbar', '?features=-controls', '?ui=compact'])
-        for (const [w, h] of [[312, 675], [320, 568], [360, 640], [390, 844], [844, 390], [640, 360]] as const) {
-          await desk(w, h, true, query)
-          expect(inPhoneLayout()).toBe(true)
-          for (const site of Object.keys(STYLES) as (keyof typeof STYLES)[]) for (const measured of [true, false]) {
-            const { banner, free, panels } = await phoneDrawn(w, h, site, measured)
-            const { spec, sideDoors } = await hallOf(site)
+    const { hallBounds } = await import('./interior/plan')
+    const { hallFrame, phoneHallFloor, INDOOR } = await import('./camera')
+    let [checked, covered] = [0, 0]
+    // The owner's phone, common and the smallest ones, upright and on their side, and short ones on their side (a 360 x
+    // 640 phone with the address bar showing: 640 x 280); the banner measured, and before. The isometric lens with
+    // every panel.
+    const sizes = [[312, 675], [320, 568], [360, 640], [390, 844], [844, 390], [640, 360], [640, 280], [600, 300], [568, 320], [800, 304], [667, 331], [844, 340], [915, 360]] as const
+    for (const [perspective, query] of [...['', '?features=-kpi', '?features=-kpi,-topbar', '?features=-controls', '?ui=compact'].map((q) => [true, q] as const), [false, ''] as const])
+      for (const [w, h] of sizes) {
+        await desk(w, h, true, query)
+        expect(inPhoneLayout()).toBe(true)
+        for (const site of Object.keys(STYLES) as (keyof typeof STYLES)[]) for (const measured of [true, false]) {
+          const { banner, free, panels } = await phoneDrawn(w, h, site, measured)
+          const { spec, sideDoors } = await hallOf(site)
+          const look = async (g: { x: number; z: number; zoom: number; az: number }) => {
             cam.perspective = perspective
-            const f = hallFrame(spec, { sideDoors, banner })
-            cam.perspective = true
             // As the phone holds the hall it steps into: in the middle, the sheet collapsed.
-            const shapes = await shown(f, site, w, h, perspective, NO_HOLD)
-            const at = `${site} at ${w} x ${h} ${query || 'with every panel'}${perspective ? '' : ', isometric'}${measured ? '' : ', the banner not yet measured'}`
-            for (const { name, box } of panels) for (const shape of shapes) expect(apart(shape, box), `${at}: the ${name}`).toBeGreaterThan(8 - 0.05)
-            // No larger than the design; smaller only as it must be: with the banner drawn, filling its room across or down.
-            const design = Math.min(864 / spec.width, 666 / spec.depth)
-            expect(f.zoom, at).toBeLessThanOrEqual(design + 1e-9)
+            const shapes = await shown(g, site, w, h, perspective, NO_HOLD)
+            cam.perspective = true
+            return shapes
+          }
+          cam.perspective = perspective
+          const f = hallFrame(spec, { sideDoors, banner })
+          cam.perspective = true
+          const shapes = await look(f)
+          const at = `${site} at ${w} x ${h} ${query || 'with every panel'}${perspective ? '' : ', isometric'}${measured ? '' : ', the banner not yet measured'}`
+          // Within the screen, 8 px in, always.
+          const edges = panels.filter(({ name }) => / edge|foot/.test(name))
+          const over = panels.filter((p) => !edges.includes(p))
+          const inScreen = (s: [number, number][][]) => edges.every(({ box }) => s.every((shape) => apart(shape, box) > 8 - 0.05))
+          expect(inScreen(shapes), at).toBe(true)
+          // No larger than the design, and no smaller than the phone's floor.
+          const design = Math.min(864 / spec.width, 666 / spec.depth)
+          const floor = phoneHallFloor(w, h) * design
+          expect(f.zoom, at).toBeLessThanOrEqual(design + 1e-9)
+          expect(f.zoom, at).toBeGreaterThanOrEqual(floor - 1e-9)
+          const under = deepest(shapes, over)
+          // Above the floor, clear of each panel.
+          if (f.zoom > floor + 1e-9) expect(under, at).toBeLessThan(0.1)
+          if (under < 0.1) {
+            // Clear, and smaller than the design only as it must be: with the banner drawn, filling its room across or
+            // down where only the strip and the sheet bound it (not a short phone's banner and controls).
             const [xs, ys] = [0, 1].map((k) => shapes.flat().map((p) => p[k]))
             const fill = Math.max((Math.max(...xs) - Math.min(...xs)) / free.across, (Math.max(...ys) - Math.min(...ys)) / free.down)
-            if (measured && f.zoom < design - 1e-9) expect(fill, at).toBeGreaterThan(0.85)
-            checked++
+            if (measured && h >= 360 && f.zoom < design - 1e-9) expect(fill, at).toBeGreaterThan(0.85)
+          } else if (perspective && measured) {
+            // At the floor and under a panel: no move from there, within the screen and the hall's bounds, leaves less
+            // of it under them.
+            covered++
+            const b = hallBounds(spec, sideDoors)
+            for (const px of [1, 3, 12, 36])
+              for (let k = 0; k < 8; k++) {
+                const step = px / (f.zoom * frameScale(w, h))
+                const g = { ...f, x: f.x + Math.cos((k * Math.PI) / 4) * step, z: f.z + Math.sin((k * Math.PI) / 4) * step }
+                if (g.x - INDOOR.x < b.x0 || g.x - INDOOR.x > b.x1 || g.z - INDOOR.z < b.z0 || g.z - INDOOR.z > b.z1) continue
+                const there = await look(g)
+                if (inScreen(there)) expect(deepest(there, over), `${at}, moved ${px} px`).toBeGreaterThan(under - 0.5)
+              }
           }
+          checked++
         }
-    expect(checked).toBe(2 * 5 * 6 * 5 * 2)
+      }
+    expect(checked).toBe(6 * 13 * 5 * 2)
+    expect(covered).toBeGreaterThan(10)
   }, 60_000)
 })
 
@@ -729,6 +786,15 @@ describe('the least move that clears the panels', () => {
     expect(move[0]).toBeCloseTo(0, 6)
     expect(move[1]).toBeCloseTo(-20, 6)
     expect(clearMove([[[0, 0], [10, 10]]], { left: 0, right: 20, top: 0, bottom: 20 }, [{ left: -50, right: 50, top: -50, bottom: 50 }], [])).toBeNull()
+  })
+
+  it('finds the least move where two panels meet, nearer than any clear point the nearest of their sides offers alone', async () => {
+    const { clearMove } = await import('./camera')
+    // A point under two crossed panels: each side 30 px away runs under the other panel, the nearest point clear
+    // on a side alone is 44 px off, and the corners where they meet are 42.4 px off.
+    const move = clearMove([[[0, 0]]], room, [{ left: -30, right: 30, top: -200, bottom: 200 }, { left: -44, right: 200, top: -30, bottom: 30 }], [])!
+    expect(Math.abs(move[0])).toBeCloseTo(30, 6)
+    expect(Math.abs(move[1])).toBeCloseTo(30, 6)
   })
 })
 
