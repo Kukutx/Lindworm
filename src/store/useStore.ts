@@ -584,6 +584,12 @@ export const useStore = create<UIState>((set, get) => ({
     const { follow, selection } = get()
     // The rig follows it where the world has it, or inside a hall where the hall has it.
     followOnly(!follow && selection ? selection : null)
+    // Let go, the view is still on it, where it has got to: framed there, as a pick is, until it is moved off it
+    // (a drag that lets go pans it next).
+    if (follow && selection) {
+      const [x, z] = heldPoint()
+      framedPick = { x, z }
+    }
     set({ follow: !follow })
   },
 

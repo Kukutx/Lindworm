@@ -52,7 +52,7 @@ import { Bar, Chip, IconButton, Row, Thumb } from '../ui/primitives'
 /* ---------------------------------------------------------------- */
 // A card's head (`data-card-head`) is pinned at the top while a short card scrolls, so its name and buttons stay in
 // reach. Opaque, as the action row at the foot is, and covering the scroller's top padding too, so no row shows above
-// it. Not on a window under 500 px tall (a phone on its side), where the sheet is so short that a pinned head would
+// it (under its buttons, whose focus ring shows whole over that cover). Not on a window under 500 px tall (a phone on its side), where the sheet is so short that a pinned head would
 // leave a row or two to read. There the head, the status line and the action row are a little tighter too, so the
 // row under the status line (a truck's or a forklift's meter) shows whole above the action row.
 // The desktop card does the same by the room it has (DetailPanel.tsx): tighter where its rows would not all show
@@ -61,7 +61,7 @@ import { Bar, Chip, IconButton, Row, Thumb } from '../ui/primitives'
 // under the name are still read out. What it gives up goes above what follows it, so the rows do not move (as a margin
 // of the head itself, Chrome took it off the scroll's reach).
 const HEAD =
-  'sticky top-0 z-[2] flex items-start gap-[10px] border-b border-line bg-(--pop) pb-[11px] before:absolute before:inset-x-0 before:bottom-full before:h-[14px] before:bg-(--pop) [@media(max-height:499.98px)]:static [@media(max-height:499.98px)]:pb-[8px] [@media(max-height:499.98px)]:before:hidden group-data-[short]/card:pb-[8px] group-data-[tucked]/card:items-center group-data-[tucked]/card:[&+*]:mt-(--head-tuck)'
+  'sticky top-0 z-[2] flex items-start gap-[10px] border-b border-line bg-(--pop) pb-[11px] before:absolute before:inset-x-0 before:bottom-full before:-z-1 before:h-[14px] before:bg-(--pop) [@media(max-height:499.98px)]:static [@media(max-height:499.98px)]:pb-[8px] [@media(max-height:499.98px)]:before:hidden group-data-[short]/card:pb-[8px] group-data-[tucked]/card:items-center group-data-[tucked]/card:[&+*]:mt-(--head-tuck)'
 /** What a tucked head leaves out: its picture, and, still read out, the lines above and under its name. */
 const TUCKED_OFF = 'group-data-[tucked]/card:hidden'
 const TUCKED_UNSEEN = 'group-data-[tucked]/card:sr-only'

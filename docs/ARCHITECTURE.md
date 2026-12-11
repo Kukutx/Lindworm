@@ -257,10 +257,12 @@ outside React: UI code nudges the goal values (`flyTo`, `zoomBy`, `rotateBy`, `p
   desktop home view (and the opening view) puts in the middle of the view what it shows in the middle of the
   room beside the card. Framing a pick, centring, following, turning (Q, E, the rotate buttons, a right-drag,
   a two-finger twist and the tour's slow turn all turn about that point, so a pick stays where it is:
-  `rotateBy()` for the goal, `turnBy()` for the live view and the goal at once), the hall's pan limit and its
-  entry view all go by it. A window that changes size, a phone turned, frames the pick again once it settles
-  (about 0.2 s), where it now is, while the view is still where the pick was framed (turning the view or the
-  sheet opening keeps it there); otherwise, a view moved off the pick too, it keeps what was in the middle of
+  `rotateBy()` for the goal, `turnBy()` for the live view and the goal at once), zooming (the wheel, + and -,
+  the buttons and a pinch zoom about it too, `zoomBy()`), the hall's pan limit and its entry view all go by
+  it. A window that changes size, a phone turned, frames the pick again once it settles (about 0.2 s), where
+  it now is, while the view is still where the pick was framed (turning or zooming the view, or the sheet
+  opening, keeps it there; letting go of a followed pick by Stop following or F frames it where it was then,
+  a drag that lets go of it moves the view); otherwise, a view moved off the pick too, it keeps what was in the middle of
   the free room (`framePick()`, `asPicked()` in `src/store/useStore.ts`); the network view is fitted again, at the
   heading it has. A phone's keyboard that resizes the page does not: coming up over a field
   being typed in it leaves the view as the reader set it, and going down again (typed in still or not) the
