@@ -260,8 +260,8 @@ export const SIDE_WIDTH_CSS = `clamp(${SIDE_SHEET.least}px, ${SIDE_SHEET.share *
 export const besideSideCss = (plus = 0) => `calc(${SIDE_WIDTH_CSS} + ${SIDE_SHEET.edge + SIDE_SHEET.gap + plus}px)`
 /** The side sheet's choice within the phone layout, as a media query, for following rotation and resizing. */
 export const SIDE_QUERY = `(orientation: landscape) and (min-width: ${SIDE_FROM}px)`
-/** Whether a phone layout this wide and tall holds its sheet at the side: as `SIDE_QUERY` says, a square counting as on its side. */
-export const isSideSheet = (width: number, height: number) => width >= height && width >= SIDE_FROM
+/** Whether a phone layout this wide and tall holds its sheet at the side: as `SIDE_QUERY` says, a square counting as upright. */
+export const isSideSheet = (width: number, height: number) => width > height && width >= SIDE_FROM
 /** Whether the page holds its sheet at the side now: the phone layout, on its side (`SIDE_QUERY`). */
 export const inSideSheet = () =>
   inPhoneLayout() && (mediaQuery(SIDE_QUERY)?.matches ?? (typeof window !== 'undefined' && isSideSheet(window.innerWidth, window.innerHeight)))

@@ -140,11 +140,11 @@ describe('the two layouts', () => {
   })
 
   it('on a phone on its side, hold the sheet at the right from 600 px wide, its share of the screen within 300 to 400 px', () => {
-    // Phones on their side (the owner's at 125 %, 740 x 360, 844 x 390, 932 x 430), wide short windows, and a square,
-    // which the media query takes for on its side.
-    for (const [w, h] of [[667, 375], [740, 360], [844, 390], [932, 430], [1024, 500], [1280, 450], [700, 700]]) expect(isSideSheet(w, h), `${w}x${h}`).toBe(true)
-    // Upright, and too narrow for the map to keep room beside it (a 320 x 568 phone on its side): at the foot.
-    for (const [w, h] of [[312, 675], [390, 844], [568, 320], [599, 300], [700, 701]]) expect(isSideSheet(w, h), `${w}x${h}`).toBe(false)
+    // Phones on their side (the owner's at 125 %, 740 x 360, 844 x 390, 932 x 430) and wide short windows.
+    for (const [w, h] of [[667, 375], [740, 360], [844, 390], [932, 430], [1024, 500], [1280, 450], [701, 700]]) expect(isSideSheet(w, h), `${w}x${h}`).toBe(true)
+    // Upright, a square (which the media query takes for upright), and too narrow for the map to keep room beside it
+    // (a 320 x 568 phone on its side): at the foot.
+    for (const [w, h] of [[312, 675], [390, 844], [700, 700], [568, 320], [599, 300]]) expect(isSideSheet(w, h), `${w}x${h}`).toBe(false)
     expect(SIDE_QUERY).toBe('(orientation: landscape) and (min-width: 600px)')
     expect([sideWidth(600), sideWidth(667), sideWidth(844), sideWidth(1280)]).toEqual([300, 300, 0.44 * 844, 400])
     expect(SIDE_WIDTH_CSS).toBe('clamp(300px, 44%, 400px)')
