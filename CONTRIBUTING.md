@@ -171,7 +171,9 @@ Tests live next to the code as `*.test.ts` (under `src/`, `server/` and `sdk/`) 
 environment, so keep logic that deserves a test free of the DOM and of three.js where you can;
 `src/scene/interior/plan.ts`, `resolveConfig` in `src/app/config.ts` and `server/mcpCore.ts` are the models.
 The simulation modules are singletons: a test that needs a clean world calls `vi.resetModules()` and imports
-them again (see `fresh()` in `src/sim/commands.test.ts`).
+them again (see `fresh()` in `src/sim/commands.test.ts`). A test has vitest's 5 s. A file that imports the
+component tree afresh to draw it takes seconds on a busy machine, and says so at its top with
+`vi.setConfig({ testTimeout: 20_000, hookTimeout: 20_000 })`, as `src/components/ui/panels.test.ts` does.
 
 What needs a real page (where the focus goes, what an engine draws, what a screen reader is told) is tested in
 `e2e/` with Playwright, as described in [The check in real browsers](#the-check-in-real-browsers). Check the
