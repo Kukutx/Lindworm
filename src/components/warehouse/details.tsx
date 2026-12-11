@@ -55,10 +55,20 @@ import { Bar, Chip, IconButton, Row, Thumb } from '../ui/primitives'
 // it. Not on a window under 500 px tall (a phone on its side), where the sheet is so short that a pinned head would
 // leave a row or two to read. There the head, the status line and the action row are a little tighter too, so the
 // row under the status line (a truck's or a forklift's meter) shows whole above the action row.
+// The desktop card does the same by the room it has (DetailPanel.tsx): tighter where its rows would not all show
+// (`data-short`). Where that room is a phone sheet's (`data-low`) its head, pinned all the same, takes one line once
+// the rows are scrolled (`data-tucked`, cardFit.ts): the name and the buttons. The picture goes, the lines above and
+// under the name are still read out. What it gives up goes above what follows it, so the rows do not move (as a margin
+// of the head itself, Chrome took it off the scroll's reach).
 const HEAD =
-  'sticky top-0 z-[2] flex items-start gap-[10px] border-b border-line bg-(--pop) pb-[11px] before:absolute before:inset-x-0 before:bottom-full before:h-[14px] before:bg-(--pop) [@media(max-height:499.98px)]:static [@media(max-height:499.98px)]:pb-[8px] [@media(max-height:499.98px)]:before:hidden'
+  'sticky top-0 z-[2] flex items-start gap-[10px] border-b border-line bg-(--pop) pb-[11px] before:absolute before:inset-x-0 before:bottom-full before:h-[14px] before:bg-(--pop) [@media(max-height:499.98px)]:static [@media(max-height:499.98px)]:pb-[8px] [@media(max-height:499.98px)]:before:hidden group-data-[short]/card:pb-[8px] group-data-[tucked]/card:items-center group-data-[tucked]/card:[&+*]:mt-(--head-tuck)'
+/** What a tucked head leaves out: its picture, and, still read out, the lines above and under its name. */
+const TUCKED_OFF = 'group-data-[tucked]/card:hidden'
+const TUCKED_UNSEEN = 'group-data-[tucked]/card:sr-only'
+const EYEBROW = `truncate text-[9.5px] font-bold tracking-[0.07em] text-brand-ink uppercase phone:text-[10.5px] ${TUCKED_UNSEEN}`
+const TITLE = 'mt-[4px] truncate text-[15px] font-bold tracking-[-0.01em] text-ink group-data-[tucked]/card:mt-0'
 // Two lines where one is too short, as with larger text on a phone: a driver and plate are read whole.
-const SUB = 'tnum mt-[4px] line-clamp-2 text-[11px] leading-[1.3] text-mute phone:text-[11.5px]'
+const SUB = `tnum mt-[4px] line-clamp-2 text-[11px] leading-[1.3] text-mute phone:text-[11.5px] ${TUCKED_UNSEEN}`
 
 /**
  * A "Maya Reyes · KTR-4410" line that wraps between its parts, never inside one (a plate at its hyphen), each
@@ -83,10 +93,10 @@ function Header({ thumb, eyebrow, title, sub, follow, closable = true }: { thumb
   return (
     <div data-card-head className={HEAD}>
       {/* Narrow phones (360 and 375 px are common) give its room to the words beside the buttons: a driver and plate. */}
-      <Thumb k={thumb} size={42} className="@max-[380px]:hidden" />
+      <Thumb k={thumb} size={42} className={`@max-[380px]:hidden ${TUCKED_OFF}`} />
       <div className="min-w-0 flex-1 pt-[1px] leading-none">
-        <div className="truncate text-[9.5px] font-bold tracking-[0.07em] text-brand-ink uppercase phone:text-[10.5px]">{eyebrow}</div>
-        <div className="mt-[4px] truncate text-[15px] font-bold tracking-[-0.01em] text-ink">{title}</div>
+        <div className={EYEBROW}>{eyebrow}</div>
+        <div className={TITLE}>{title}</div>
         <div className={SUB}>
           <Parts text={sub} />
         </div>
@@ -114,7 +124,7 @@ function Header({ thumb, eyebrow, title, sub, follow, closable = true }: { thumb
 
 function StatusLine({ status, children }: { status: Status; children: string }) {
   return (
-    <div className="flex items-center gap-[9px] pt-[11px] pb-[9px] [@media(max-height:499.98px)]:pt-[8px] [@media(max-height:499.98px)]:pb-[6px]">
+    <div className="flex items-center gap-[9px] pt-[11px] pb-[9px] [@media(max-height:499.98px)]:pt-[8px] [@media(max-height:499.98px)]:pb-[6px] group-data-[short]/card:pt-[8px] group-data-[short]/card:pb-[6px]">
       <Chip tone={status.tone} className="h-[24px] shrink-0 px-[9px] text-[11.5px]">
         {status.label}
       </Chip>
@@ -139,7 +149,7 @@ function Actions({ children, hint }: { children: ReactNode; hint?: string }) {
   // A read-only view offers no actions at all, rather than buttons that refuse.
   if (!has('actions')) return null
   return (
-    <div className="card-foot flex items-center gap-[9px] pt-[9px] [@media(max-height:499.98px)]:pt-[6px]">
+    <div className="card-foot flex items-center gap-[9px] pt-[9px] [@media(max-height:499.98px)]:pt-[6px] group-data-[short]/card:pt-[6px]">
       {children}
       {hint && <span className="line-clamp-2 min-w-0 flex-1 text-[10.5px] leading-[1.3] text-mute phone:text-[11.5px]">{hint}</span>}
     </div>
@@ -197,10 +207,11 @@ function Tile({ label, children, bar, tone }: { label: string; children: ReactNo
   return (
     // A figure whose unit does not fit beside it takes the unit to the next line whole; the bars of a row of tiles
     // stay level at the foot.
-    <div className="flex flex-col rounded-[11px] bg-tile px-[9px] pt-[8px] pb-[8px]">
-      <div className="text-[10px] text-mute phone:text-[11px]">{label}</div>
-      <div className="tnum mt-[3px] flex flex-wrap items-baseline gap-x-[4px] gap-y-[3px] text-[14px] leading-none font-bold text-ink">{children}</div>
-      {bar !== undefined && <div className="mt-auto pt-[7px]"><Bar value={bar} tone={tone} /></div>}
+    // On a short desktop card, tighter.
+    <div className="flex flex-col rounded-[11px] bg-tile px-[9px] pt-[8px] pb-[8px] group-data-[short]/card:pt-[5px] group-data-[short]/card:pb-[6px]">
+      <div className="text-[10px] text-mute phone:text-[11px] group-data-[short]/card:leading-[13px]">{label}</div>
+      <div className="tnum mt-[3px] flex flex-wrap items-baseline gap-x-[4px] gap-y-[3px] text-[14px] leading-none font-bold text-ink group-data-[short]/card:mt-[1px]">{children}</div>
+      {bar !== undefined && <div className="mt-auto pt-[7px] group-data-[short]/card:pt-[5px]"><Bar value={bar} tone={tone} /></div>}
     </div>
   )
 }
@@ -215,7 +226,7 @@ function EnterButton({ id }: { id: SiteId }) {
   // On a phone the banner above the sheet is the way out, always in view; the card does not repeat it.
   if (here && phone) return null
   return (
-    <div className="card-foot pt-[9px] phone:pt-[12px]">
+    <div className="card-foot pt-[9px] phone:pt-[12px] group-data-[short]/card:pt-[6px]">
       <button
         onClick={() => (here ? exit() : enter(id))}
         className={cx(
@@ -266,7 +277,7 @@ export function SiteDetail({ id }: { id: SiteId }) {
         </Tile>
       </div>
 
-      <div className="mt-[11px] flex items-baseline justify-between pb-[3px]">
+      <div className="mt-[11px] flex items-baseline justify-between pb-[3px] group-data-[short]/card:mt-[8px] group-data-[short]/card:leading-[15px]">
         <span className="text-[11.5px] font-bold text-ink">{t('Inventory')}</span>
         <span className="text-[10px] text-mute phone:text-[11px]">{t('units')}</span>
       </div>
@@ -281,7 +292,7 @@ export function SiteDetail({ id }: { id: SiteId }) {
         </div>
       ))}
 
-      <div className="mt-[9px] flex items-baseline justify-between pb-[2px]">
+      <div className="mt-[9px] flex items-baseline justify-between pb-[2px] group-data-[short]/card:mt-[7px] group-data-[short]/card:leading-[15px]">
         <span className="text-[11.5px] font-bold text-ink">{t('Forklift fleet')}</span>
         <span className="tnum text-[10px] text-mute phone:text-[11px]">{t('{a}/{b} working', { a: s.working, b: s.forklifts.length })}</span>
       </div>
@@ -314,10 +325,10 @@ export function NetworkDetail() {
   return (
     <>
       <div data-card-head className={HEAD}>
-        <span className="grid h-[42px] w-[42px] shrink-0 place-items-center rounded-[11px] bg-[#303a55] text-[11px] font-bold tracking-[0.04em] text-white">ALL</span>
+        <span className={`grid h-[42px] w-[42px] shrink-0 place-items-center rounded-[11px] bg-[#303a55] text-[11px] font-bold tracking-[0.04em] text-white ${TUCKED_OFF}`}>ALL</span>
         <div className="min-w-0 flex-1 pt-[1px] leading-none">
-          <div className="truncate text-[9.5px] font-bold tracking-[0.07em] text-brand-ink uppercase phone:text-[10.5px]">{t('Network · {n} sites', { n: all.length })}</div>
-          <div className="mt-[4px] truncate text-[15px] font-bold tracking-[-0.01em] text-ink">{t('Network overview')}</div>
+          <div className={EYEBROW}>{t('Network · {n} sites', { n: all.length })}</div>
+          <div className={TITLE}>{t('Network overview')}</div>
           <div className={SUB}>
             {t(touch ? '{region} · tap a site to open it' : '{region} · click a site to open it', { region: t(REGION) })}
           </div>
@@ -336,7 +347,7 @@ export function NetworkDetail() {
           <span className="text-[11px] font-medium whitespace-nowrap text-mute">{t('/ {n} in use', { n: bays })}</span>
         </Tile>
       </div>
-      <div className="mt-[11px] flex items-baseline justify-between pb-[3px]">
+      <div className="mt-[11px] flex items-baseline justify-between pb-[3px] group-data-[short]/card:mt-[8px] group-data-[short]/card:leading-[15px]">
         <span className="text-[11.5px] font-bold text-ink">{t('Sites')}</span>
         <span className="text-[10px] text-mute phone:text-[11px]">{t('fill')}</span>
       </div>

@@ -3,6 +3,9 @@
  * 站点名、承运商、人名、泊位编号等属于业务数据，保持原样。
  */
 export const zh: Record<string, string> = {
+  // 横屏侧栏：窄 KPI 卡片的短标签
+  Stock: '库存',
+  Docked: '靠泊',
   // 顶栏
   'Search sites, trucks…': '搜索站点、卡车…',
   'Search sites, trucks, forklifts, pallets and shipments': '搜索站点、卡车、叉车、托盘和运单',

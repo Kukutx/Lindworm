@@ -283,9 +283,14 @@ body {
     outline: 1px solid var(--glass-edge);
     outline-offset: -1px;
   }
+  /* Beside the map on a phone on its side: its shadow falls round it, as a card's does. */
+  .sheet[data-side] {
+    box-shadow: var(--shadow-pop);
+  }
 
   /* A carrier's colour as a dot (`--dot`). On the dark theme a dark carrier's dot would sink into the card and its
-     rows: there it takes `--dot-dark`, its colour lightened only as far as it takes to show (dotStyle, contrast.ts). */
+     rows: there it takes `--dot-dark`, the colour its timeline bars have there, lightened to show and kept apart from
+     the other carriers' (dotStyle, contrast.ts). */
   .carrier-dot {
     background: var(--dot);
   }

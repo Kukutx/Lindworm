@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { PHONE_CONTROLS_WIDE, PHONE_PEEK, PHONE_TOP, phoneLift, uiScale } from '../app/layout'
+import { PHONE_CONTROLS_WIDE, PHONE_PEEK, PHONE_TOP, isSideSheet, phoneLift, uiScale } from '../app/layout'
 import { ELEVATION, NO_HOLD, cam, deskHold, frameScale, holdAt, holdInHall, panBy, sheetHold, siteInView, type Hold } from './camera'
 import { toolsHeight, toolsThatFit } from '../components/ui/toolbar'
 import { declutter } from './declutter'
@@ -234,6 +234,69 @@ describe('home and network views on a phone', () => {
           expect(sy, where).toBeGreaterThanOrEqual(PHONE_TOP + 15)
           expect(sy, where).toBeLessThanOrEqual(h - PHONE_PEEK - 15)
         }
+      }
+    }
+  })
+
+  it('on a phone on its side, keeps every building whole and the trucks at its bays left of the sheet and under the KPI strip, as the lens draws them, filling the room', async () => {
+    const { SITES, SITE_ORDER, TRUCK } = await import('../data/sites')
+    const { world } = await import('../sim/world')
+    const { primeWorld } = await import('../sim/simulation')
+    primeWorld()
+    const { siteFrame, phoneBox } = await import('./camera')
+    const { SIDE_QUERY, phoneQuery } = await import('../app/layout')
+    for (const [w, h] of [
+      [667, 375],
+      [675, 312],
+      [740, 360],
+      [844, 390],
+      [932, 430],
+      [1024, 500],
+      [1280, 450],
+    ]) {
+      vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
+      vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === phoneQuery() || q === SIDE_QUERY }))
+      const box = phoneBox(false)
+      for (const id of SITE_ORDER) {
+        const s = SITES[id]
+        const bays = world.docks.filter((d) => d.siteId === id)
+        const f = siteFrame(s, bays, world.chargers.filter((c) => c.siteId === id))
+        const px = f.zoom * frameScale(w, h)
+        const distance = h / (2 * px * Math.tan((15 * Math.PI) / 360))
+        const drawn = (p: number[]) => {
+          const [x, z, y] = p
+          const near = ((x - f.x) * Math.sin(f.az) + (z - f.z) * Math.cos(f.az)) * Math.cos(ELEVATION) + y * Math.sin(ELEVATION)
+          const [sx, sy] = onScreen(f, p, w, h)
+          const k = distance / (distance - near)
+          return [w / 2 + (sx - w / 2) * k, h / 2 + (sy - h / 2) * k]
+        }
+        const { c, s: size } = s.bounds
+        const points = [-1, 1].flatMap((dx) =>
+          [-1, 1].flatMap((dz) => [0, c[1] + size[1] / 2].map((y) => [s.origin[0] + c[0] + (dx * size[0]) / 2, s.origin[1] + c[2] + (dz * size[2]) / 2, y])),
+        )
+        // Each truck at its bay as drawn (models.ts: 8.8 m long, 2.5 wide), its wheels as well as its roof.
+        for (const b of bays)
+          for (const end of [-1, 1])
+            for (const by of [-1.25, 1.25])
+              for (const y of [0, TRUCK.height])
+                points.push([b.x + (end * TRUCK.length * Math.sin(b.heading)) / 2 + by * Math.cos(b.heading), b.z + (end * TRUCK.length * Math.cos(b.heading)) / 2 - by * Math.sin(b.heading), y])
+        const xs: number[] = []
+        const ys: number[] = []
+        for (const p of points) {
+          const [sx, sy] = drawn(p)
+          const where = `${id} at ${w}x${h}: ${p.map((v) => v.toFixed(1))}`
+          // Within the frame's own margin (16 px a side) of the room left of the sheet, under the KPI strip.
+          expect(sx, where).toBeGreaterThanOrEqual(box.left + 15)
+          expect(sx, where).toBeLessThanOrEqual(box.right - 15)
+          expect(sy, where).toBeGreaterThanOrEqual(box.top + 15)
+          expect(sy, where).toBeLessThanOrEqual(box.bottom - 15)
+          xs.push(sx)
+          ys.push(sy)
+        }
+        // Filling the room across or down (the forklifts on their chargers, framed too, may bind it), unless at the
+        // desktop's own view of it.
+        const fill = Math.max((Math.max(...xs) - Math.min(...xs)) / (box.right - box.left - 32), (Math.max(...ys) - Math.min(...ys)) / (box.bottom - box.top - 32))
+        if (f.zoom < s.zoom - 1e-6) expect(fill, `${id} at ${w}x${h}`).toBeGreaterThan(0.85)
       }
     }
   })
@@ -655,8 +718,38 @@ describe('the view on stepping into a hall', () => {
    * the screen; until it is `measured`, that widest).
    */
   const PHONE_BANNER = { 'WH-01': 250.7, 'WH-02': 249, 'WH-03': 286.8, 'WH-04': 304, 'WH-05': 307.9 } as const
+  /**
+   * On its side (wider than tall, 600 px or more): the sheet at the right instead, 44 % of the screen wide (300 to 400
+   * px), 8 px in, from 8 px under the top bar to the foot, open or collapsed; the camera controls in their column 10
+   * px left of it, level with the KPI strip (64 px down, 6 without the top bar), where the screen leaves 146 px for them
+   * above its foot's 8; and the banner at the foot, 8 px in and up, at most to 8 px short of the controls' lane.
+   */
+  const sideDrawn = async (w: number, h: number, site: keyof typeof STYLES, measured: boolean) => {
+    const { has } = await import('../app/config')
+    const side = Math.min(400, Math.max(300, 0.44 * w))
+    const sheet = w - 8 - side
+    const up = has('topbar') ? 0 : 58
+    const boxes: [string, number[]][] = [
+      ['left edge', [-1e4, 0, -1e4, 1e4]],
+      ['right edge', [w, 1e4, -1e4, 1e4]],
+      ['top edge', [-1e4, 1e4, -1e4, 0]],
+      ['foot', [-1e4, 1e4, h, 1e4]],
+      ['sheet', [sheet, w - 8, 64 - up, h]],
+    ]
+    const top = has('kpi') ? 118 : has('topbar') ? 56 : 0
+    if (top) boxes.push([has('kpi') ? 'KPI strip' : 'top bar', [0, w, 0, top]])
+    const controls = has('controls') && h - 8 - (64 - up) >= 146
+    if (controls) boxes.push(['camera controls', [sheet - 10 - 48, sheet - 10, 64 - up, 64 - up + 146]])
+    const most = sheet - 8 - (has('controls') ? 48 + 8 : 0) - 8
+    const banner = { w: measured ? Math.min(PHONE_BANNER[site], most) : most, h: 52 }
+    boxes.push(['banner', [8, 8 + banner.w, h - 8 - 52, h - 8]])
+    // The room between the left edge, what stands at the top, the sheet and the foot, each 8 px off.
+    const free = { across: sheet - 16, down: h - 8 - (top + 8) }
+    return { banner: measured ? banner : undefined, free, panels: boxes.map(([name, [l, r, t, b]]) => ({ name, box: { left: l, right: r, top: t, bottom: b } })) }
+  }
   const phoneDrawn = async (w: number, h: number, site: keyof typeof STYLES, measured: boolean) => {
     const { has } = await import('../app/config')
+    if (isSideSheet(w, h)) return sideDrawn(w, h, site, measured)
     const boxes: [string, number[]][] = [
       ['left edge', [-1e4, 0, -1e4, 1e4]],
       ['right edge', [w, 1e4, -1e4, 1e4]],
@@ -701,7 +794,7 @@ describe('the view on stepping into a hall', () => {
   it("keeps a phone's hall, the sheet collapsed, within the screen and 8 px clear of its panels at its floor or larger, else at the floor with the least of it under them, as a real camera shows it through either lens", async () => {
     const { inPhoneLayout } = await import('../app/layout')
     const { hallBounds } = await import('./interior/plan')
-    const { hallFrame, phoneHallFloor, INDOOR } = await import('./camera')
+    const { hallFrame, phoneHallFloor, sideHold, INDOOR } = await import('./camera')
     let [checked, covered] = [0, 0]
     // The owner's phone, common and the smallest ones, upright and on their side, and short ones on their side (a 360 x
     // 640 phone with the address bar showing: 640 x 280); the banner measured, and before.
@@ -716,8 +809,9 @@ describe('the view on stepping into a hall', () => {
             const { spec, sideDoors } = await hallOf(site)
             const look = async (g: { x: number; z: number; zoom: number; az: number }) => {
               cam.perspective = perspective
-              // As the phone holds the hall it steps into: in the middle, the sheet collapsed.
-              const shapes = await shown(g, site, w, h, perspective, NO_HOLD)
+              // As the phone holds the hall it steps into: in the middle, the sheet collapsed; beside a side sheet, in
+              // the middle of the room left of it.
+              const shapes = await shown(g, site, w, h, perspective, isSideSheet(w, h) ? sideHold() : NO_HOLD)
               cam.perspective = true
               return shapes
             }
@@ -743,10 +837,18 @@ describe('the view on stepping into a hall', () => {
             if (f.zoom > floor + 1e-9) expect(under, at).toBeLessThan(0.1)
             if (under < 0.1) {
               // Clear, and smaller than the design only as it must be: with the banner drawn, filling its room across or
-              // down where only the strip and the sheet bound it (not a short phone's banner and controls).
+              // down where only the strip and the sheet bound it (not a short phone's banner and controls, nor the
+              // banner and controls beside a side sheet, which bound it there: the side sheet's own test below).
               const [xs, ys] = [0, 1].map((k) => shapes.flat().map((p) => p[k]))
               const fill = Math.max((Math.max(...xs) - Math.min(...xs)) / free.across, (Math.max(...ys) - Math.min(...ys)) / free.down)
-              if (measured && h >= 360 && f.zoom < design - 1e-9) expect(fill, at).toBeGreaterThan(0.85)
+              if (measured && h >= 360 && f.zoom < design - 1e-9 && !isSideSheet(w, h)) expect(fill, at).toBeGreaterThan(0.85)
+              // Beside a side sheet, where the banner and the controls bound it too: about as large as they let it be
+              // in the middle of its room (no more than 7 % short, measured), 8 % closer showing it off the screen or
+              // under one of them.
+              if (perspective && measured && f.zoom < design - 1e-9 && isSideSheet(w, h)) {
+                const closer = await look({ ...f, zoom: f.zoom * 1.08 })
+                expect(!inScreen(closer) || deepest(closer, over) >= 0.1, `${at}: 8 % closer`).toBe(true)
+              }
             } else if (perspective && measured) {
               // At the floor and under a panel: no move from there, within the screen and the hall's bounds, leaves less
               // of it under them.
@@ -767,6 +869,46 @@ describe('the view on stepping into a hall', () => {
     expect(checked).toBe(2 * 5 * 13 * 5 * 2)
     expect(covered).toBeGreaterThan(10)
   }, 60_000)
+
+  it("frames a hall beside a phone's side sheet in the middle of the room it leaves, and larger than over a bottom sheet", async () => {
+    const { SIDE_QUERY, inPhoneLayout, inSideSheet, phoneTop, sideRoomRight } = await import('../app/layout')
+    const { hallFrame, phoneBox, sideHold } = await import('./camera')
+    /** A touch screen this size in the phone layout, its sheet at the side or, as before, at the foot. */
+    const at = (w: number, h: number, side: boolean) => {
+      vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
+      vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === SIDE_QUERY ? side : q === '(pointer: coarse)' ? true : undefined }))
+      expect(inPhoneLayout()).toBe(true)
+      expect(inSideSheet()).toBe(side)
+    }
+    // [width, height, least gain]: phones on their side (the owner's at 125 %, 740 x 360, 844 x 390, 932 x 430) and
+    // wide short windows; the room left of the sheet is narrower than a bottom sheet's, and taller (measured against a
+    // bottom sheet with its own camera controls, at the right edge over its peek).
+    for (const [w, h, gain] of [
+      [667, 375, 1.05],
+      [740, 360, 1.07],
+      [844, 390, 1.04],
+      [932, 430, 1.04],
+      [1024, 500, 1.1],
+      [1280, 450, 1.25],
+    ] as const) {
+      at(w, h, true)
+      // The room: left of the sheet, under the KPI strip, to the foot; the view held in its middle, open or collapsed.
+      expect(phoneBox(true)).toEqual({ left: 0, right: sideRoomRight(w), top: phoneTop(), bottom: h })
+      expect(phoneBox(false)).toEqual(phoneBox(true))
+      const fs = frameScale(w, h)
+      expect(w / 2 - sideHold().side * fs).toBeCloseTo(sideRoomRight(w) / 2, 9)
+      expect(h / 2 - sideHold().up * fs * Math.sin(ELEVATION)).toBeCloseTo((phoneTop() + h) / 2, 9)
+      for (const site of Object.keys(STYLES) as (keyof typeof STYLES)[]) {
+        const { spec, sideDoors } = await hallOf(site)
+        const banner = { w: PHONE_BANNER[site], h: 52 }
+        at(w, h, true)
+        const beside = hallFrame(spec, { sideDoors, banner }).zoom
+        at(w, h, false)
+        const over = hallFrame(spec, { sideDoors, banner }).zoom
+        expect(beside / over, `${site} at ${w} x ${h}`).toBeGreaterThanOrEqual(gain)
+      }
+    }
+  })
 })
 
 describe('the least move that clears the panels', () => {
@@ -1055,6 +1197,64 @@ describe('the network view beside the panels', () => {
         expect(p.sides, `${where}: off the screen`).toBeLessThanOrEqual(1e-6)
         expect(p.controls, `${where}: under the camera controls`).toBeLessThanOrEqual(most + 1e-6)
       }
+    }
+  })
+
+  it("on a phone on its side, open or collapsed, keeps every name pill left of the side sheet, under the KPI strip and off the camera controls, and each site's buildings above the screen's foot", async () => {
+    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const { overviewFrame } = await import('./camera')
+    const { SIDE_QUERY, phoneQuery, sideWidth } = await import('../app/layout')
+    // [width, height, px a name may run under the strip, px of the buildings' front that may run off the foot]: the
+    // owner's 675 x 312 leaves 194 px under the strip, too few for the five names even at the rig's farthest zoom,
+    // where they share what is left over and the lowest site runs off the foot; at 740 x 360 the view starts within
+    // 6 % of that zoom (1.59 against 1.5), and even there the names and WH-05's front do not fit together: its front
+    // runs 6 px off the foot. The names come first.
+    for (const [w, h, under, off] of [
+      [667, 375, 0, -8],
+      [675, 312, 6, 40],
+      [740, 360, 0, 8],
+      [844, 390, 0, -8],
+      [932, 430, 0, -8],
+      [1280, 450, 0, -8],
+    ])
+      for (const open of [false, true]) {
+        vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
+        vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === phoneQuery() || q === SIDE_QUERY }))
+        const f = overviewFrame(
+          SITE_ORDER.map((id) => SITES[id]),
+          open,
+          PILLS.own,
+        )
+        for (const { id, pill, controls } of await pillsAt(f, w, h, open)) {
+          const where = `${id} at ${w}x${h}${open ? ', sheet open' : ''}`
+          expect(pill.top, `${where}: under the KPI strip`).toBeGreaterThanOrEqual(118 - under - 1e-6)
+          expect(pill.bottom, `${where}: off the foot`).toBeLessThanOrEqual(h + under + 1e-6)
+          expect(pill.left, `${where}: off the left`).toBeGreaterThanOrEqual(-1e-6)
+          expect(pill.right, `${where}: under the sheet`).toBeLessThanOrEqual(w - 8 - sideWidth(w) + 1e-6)
+          expect(controls, `${where}: under the camera controls`).toBeLessThanOrEqual(1e-6)
+          // Its buildings' front, as the lens draws it, 8 px above the screen's foot (nothing else stands there).
+          const { c, s } = SITES[id].bounds
+          const [ox, oz] = SITES[id].origin
+          const corners = [-1, 1].flatMap((dx) => [-1, 1].map((dz) => [ox + c[0] + (dx * s[0]) / 2, oz + c[2] + (dz * s[2]) / 2, 0]))
+          expect(Math.max(...corners.map((p) => throughLens(f, p, w, h)[1])), `${where}: its buildings above the foot`).toBeLessThanOrEqual(h + off + 1e-6)
+        }
+      }
+  })
+
+  it('on a phone on its side, frames the network the same with the sheet open or collapsed, so opening it moves nothing', async () => {
+    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const { overviewFrame } = await import('./camera')
+    const { SIDE_QUERY, phoneQuery } = await import('../app/layout')
+    for (const [w, h] of [
+      [667, 375],
+      [675, 312],
+      [844, 390],
+      [1280, 450],
+    ]) {
+      vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
+      vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === phoneQuery() || q === SIDE_QUERY }))
+      const [collapsed, open] = [false, true].map((o) => overviewFrame(SITE_ORDER.map((id) => SITES[id]), o, PILLS.own))
+      expect(open, `${w}x${h}`).toEqual(collapsed)
     }
   })
 

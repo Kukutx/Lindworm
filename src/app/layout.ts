@@ -238,6 +238,78 @@ export const CONTROLS_QUERY = below(CONTROLS_BELOW)
 /** On a phone: how much of the sheet shows while it is collapsed, in px. */
 export const PHONE_PEEK = 88
 
+/* ---- The side sheet ---- */
+
+/**
+ * A phone layout wider than it is tall and at least this wide (a phone on its side, a wide short window) holds the
+ * sheet at the right, beside the map, as map apps hold theirs on a phone on its side: there a bottom sheet would leave
+ * the map a strip between the KPI strip and the sheet, and show a row or two of what it holds. On the right, where the
+ * desktop's card and the camera controls stand, with the KPI strip and the hall's banner on the left as there.
+ */
+export const SIDE_FROM = 600
+/**
+ * The side sheet: `share` of the screen wide, `least` to `most` px, `edge` px in from the right, from the top bar's
+ * foot (and 8 px) down to the screen's foot; what stands beside it keeps `gap` px from it.
+ */
+export const SIDE_SHEET = { share: 0.44, least: 300, most: 400, edge: 8, gap: 10 } as const
+/** The side sheet's width, in px, on a screen `w` px wide. */
+export const sideWidth = (w: number) => Math.min(SIDE_SHEET.most, Math.max(SIDE_SHEET.least, SIDE_SHEET.share * w))
+/** The side sheet's width as CSS, of the panels' layer (as wide as the screen in the phone layout). */
+export const SIDE_WIDTH_CSS = `clamp(${SIDE_SHEET.least}px, ${SIDE_SHEET.share * 100}%, ${SIDE_SHEET.most}px)`
+/** CSS for how far from the right edge what stands beside the side sheet ends: its width, its edge and the gap. */
+export const besideSideCss = (plus = 0) => `calc(${SIDE_WIDTH_CSS} + ${SIDE_SHEET.edge + SIDE_SHEET.gap + plus}px)`
+/** The side sheet's choice within the phone layout, as a media query, for following rotation and resizing. */
+export const SIDE_QUERY = `(orientation: landscape) and (min-width: ${SIDE_FROM}px)`
+/** Whether a phone layout this wide and tall holds its sheet at the side: as `SIDE_QUERY` says, a square counting as upright. */
+export const isSideSheet = (width: number, height: number) => width > height && width >= SIDE_FROM
+/** Whether the page holds its sheet at the side now: the phone layout, on its side (`SIDE_QUERY`). */
+export const inSideSheet = () =>
+  inPhoneLayout() && (mediaQuery(SIDE_QUERY)?.matches ?? (typeof window !== 'undefined' && isSideSheet(window.innerWidth, window.innerHeight)))
+/** With the side sheet: the right edge of the room it leaves the map, in px: its own left edge, less the gap. */
+export const sideRoomRight = (w: number) => w - SIDE_SHEET.edge - sideWidth(w) - SIDE_SHEET.gap
+/** With the side sheet: how far the KPI strip ends from the right edge, in px, past the camera controls' lane where they are drawn. */
+export const sideStripRight = (on: (feature: Feature) => boolean = has) => (on('controls') ? PHONE_CONTROLS_CARD.across + 8 : 0)
+
+/** With the side sheet: where it and what stands beside it at the top start, in px down the screen: 8 under the top bar, or 6 without it (its room is the panels'). */
+export const sideTop = (on: (feature: Feature) => boolean = has) => PHONE_TOP_SHORT - lifted(on)
+
+/**
+ * With the side sheet collapsed: how far below its open top it rests, in px, the head of what it holds in view (as a
+ * map's sheet does on its side), under the camera controls standing over it at the outer edge, and a 10 px gap.
+ */
+export const SIDE_REST = PHONE_CONTROLS_CARD.long + 10
+/**
+ * With the side sheet collapsed: whether the camera controls stand over it at the screen's outer edge, where `room`
+ * px from their top to the screen's foot leave it at least its least peek under them; else beside it, as when open.
+ */
+export const controlsOuter = (room: number) => room - PHONE_PEEK >= SIDE_REST
+
+/**
+ * With the side sheet: where the camera controls stand, in px from the top left, as PhoneControls places them, level
+ * with the KPI strip (8 px under the top bar): in a column beside the sheet while it is `open`, or where there is no
+ * room over it; collapsed, over it at the outer edge, where the thumb is; null where the screen is too short for the
+ * column above the banner's place, or they are not drawn. Framing keeps the room they take beside it, open or not.
+ */
+export function sideControls(w: number, h: number, on: (feature: Feature) => boolean = has, open = true) {
+  const top = sideTop(on)
+  if (!on('controls') || h - 8 - top < PHONE_CONTROLS_CARD.long) return null
+  const right = open || !controlsOuter(h - top) ? sideRoomRight(w) : w - PHONE_CONTROLS_CARD.edge
+  return { left: right - PHONE_CONTROLS_CARD.across, right, top, bottom: top + PHONE_CONTROLS_CARD.long }
+}
+
+/**
+ * With the side sheet: how far above the middle of the screen a selection should sit, in px (below it where
+ * negative), to be in the middle of the room left of the sheet, under what stands at the top; with `above`, how far
+ * its name pill rises, lower where that room is short, so the pill clears the top panels, though never so low that it
+ * leaves the screen.
+ */
+export const sideLift = (height: number, above = 0) => {
+  const top = phoneTop()
+  const middle = height / 2 - (top + height) / 2
+  if (!above) return middle
+  return Math.min(middle, Math.max(height / 2 - top - above, height / 2 - (height - 12)))
+}
+
 /** Takes the KPI strip's foot as the page measured it, in px; says whether it moved. */
 export function measureStrip(foot: number) {
   if (!(foot > 0) || Math.abs(foot - stripFoot) < 0.5) return false
@@ -264,9 +336,11 @@ export const phoneTop = (height = Infinity, on: (feature: Feature) => boolean = 
  * On a phone, where the camera controls stand, in px from the top left, as PhoneControls places them: at the
  * right edge, 10 px above the sheet, `open` or collapsed; in a column where the strip between what stands at
  * the top (the KPI strip, or the top bar where it makes way) and them has room for one, else in a row. Null
- * where they make way beside the open sheet, have no room even for a row, or are not drawn.
+ * where they make way beside the open sheet, have no room even for a row, or are not drawn. With the side sheet
+ * (`side`, as the page holds it), as `sideControls` places them.
  */
-export function phoneControls(width: number, height: number, open: boolean, on: (feature: Feature) => boolean = has) {
+export function phoneControls(width: number, height: number, open: boolean, on: (feature: Feature) => boolean = has, side = inSideSheet()) {
+  if (side) return sideControls(width, height, on, open)
   if (!on('controls') || (open && height < CONTROLS_BELOW)) return null
   const foot = (open ? height * (1 - PHONE_SHEET) : height - PHONE_PEEK) - 10
   // PhoneControls measures from the strip's designed foot, not the measured one, in the panels' layer, which

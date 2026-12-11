@@ -9,6 +9,7 @@ import type { EntityRef, Truck } from '../../types'
 import { useOps, type Ops } from '../../hooks/useOps'
 import { markRunsOn } from '../../hooks/markRunsOn'
 import { useRoomAbove } from '../../hooks/useRoomAbove'
+import { useSideSheet } from '../../hooks/usePhone'
 import { DockTimeline, TimelineKey } from './DockTimeline'
 import { dotStyle } from './contrast'
 import { DockGlyph } from './icons'
@@ -18,7 +19,11 @@ import { pickKey } from './returnFocus'
 import { tabKeys } from './roving'
 import { tabCount } from './opsTabs'
 
-function Line({ to, head, sub, children, status, tail }: { to: EntityRef; head: string; sub?: string; children: ReactNode; status: Status; tail: ReactNode }) {
+/**
+ * One row. `stack` (beside a side sheet, about 300 px wide) stands the figure under the chip, so the row's text
+ * keeps the room for a truck's id, its carrier's dot and where it is.
+ */
+function Line({ to, head, sub, children, status, tail, stack = false }: { to: EntityRef; head: string; sub?: string; children: ReactNode; status: Status; tail: ReactNode; stack?: boolean }) {
   const select = useStore((s) => s.select)
   const setHover = useStore((s) => s.setHover)
   const selection = useStore((s) => s.selection)
@@ -36,23 +41,61 @@ function Line({ to, head, sub, children, status, tail }: { to: EntityRef; head: 
         {sub && <span className="mt-[2px] block truncate text-[9.5px] text-mute phone:mt-[4px] phone:text-[10.5px]">{sub}</span>}
       </span>
       <span className="tnum flex min-w-0 flex-1 items-center gap-[7px] truncate text-[11.5px] text-ink-2 phone:text-[12px]">{children}</span>
-      <Chip tone={status.tone} className="w-[70px] shrink-0 !px-0">
-        {status.label}
-      </Chip>
-      <span className="tnum w-[64px] shrink-0 pl-[8px] text-[10.5px] text-ink-2 phone:w-[50px] phone:pl-[6px] phone:text-[11px]">{tail}</span>
+      {stack ? (
+        <span className="flex w-[70px] shrink-0 flex-col items-center gap-[4px]">
+          <Chip tone={status.tone} className="w-full !px-0">
+            {status.label}
+          </Chip>
+          {tail != null && <span className="tnum text-[11px] leading-none text-ink-2">{tail}</span>}
+        </span>
+      ) : (
+        <>
+          <Chip tone={status.tone} className="w-[70px] shrink-0 !px-0">
+            {status.label}
+          </Chip>
+          <span className="tnum w-[64px] shrink-0 pl-[8px] text-[10.5px] text-ink-2 phone:w-[50px] phone:pl-[6px] phone:text-[11px]">{tail}</span>
+        </>
+      )}
       {/* A phone's rows are plainly tappable; the room goes to the text. */}
       <ChevronRight size={14} strokeWidth={2.3} className="shrink-0 text-ink phone:hidden" />
     </button>
   )
 }
 
-// The narrowest phones keep the room for the truck's id.
-const Dot = ({ color }: { color: string }) => <span className="carrier-dot h-[6px] w-[6px] shrink-0 rounded-full @max-[360px]:hidden" style={dotStyle(color)} />
+// The narrowest phones keep the room for the truck's id; a stacked row (`keep`) has room for both.
+const Dot = ({ color, keep = false }: { color: string; keep?: boolean }) => <span className={cx('carrier-dot h-[6px] w-[6px] shrink-0 rounded-full', !keep && '@max-[360px]:hidden')} style={dotStyle(color)} />
+
+/** A truck's id, and its carrier's name after it where the row has room for the whole name; where not, it drops out. */
+function TruckName({ id, carrier, stack }: { id: string; carrier: string; stack: boolean }) {
+  if (!stack)
+    return (
+      <span className="truncate text-ink">
+        {id}
+        <span className="@max-[360px]:hidden"> · {carrier}</span>
+      </span>
+    )
+  // One line high and wrapping: a name too long for the room goes to the hidden second line, whole.
+  return (
+    <span className="flex h-[1lh] min-w-0 flex-wrap overflow-hidden text-ink">
+      <span className="whitespace-nowrap">{id}</span>
+      <span className="whitespace-nowrap">{` · ${carrier}`}</span>
+    </span>
+  )
+}
 
 /** A bar and what it measures: "2/6 pallets", over two lines where the column is too narrow for one. */
 /** A bar with its figure under it; `short`, where given, stands in for the figure on a phone, whose cell is too
  * narrow for the unit, and screen readers still hear the whole figure. */
-function Progress({ value, text, short }: { value: number; text: string; short?: string }) {
+function Progress({ value, text, short, stack = false }: { value: number; text: string; short?: string; stack?: boolean }) {
+  // Under a chip: a shorter bar with the figure beside it, on one line.
+  if (stack)
+    return (
+      <span className="flex items-center gap-[5px]">
+        <Bar value={value} tone="green" className="w-[28px]" />
+        <span aria-hidden="true">{short ?? text}</span>
+        <span className="sr-only">{text}</span>
+      </span>
+    )
   return (
     <span className="block">
       <Bar value={value} tone="green" className="w-[46px]" />
@@ -73,10 +116,14 @@ function Progress({ value, text, short }: { value: number; text: string; short?:
 
 const minutes = (tr: Truck) => t('{n} min', { n: truckMinutesLeft(tr) })
 
+/** Text with each id in it (TRK-2104, FL-03, WH-01) kept on one line where the text wraps. */
+const keepIds = (text: string) => text.split(/([A-Z]+-\d+)/).map((part, i) => (i % 2 ? <span key={i} className="whitespace-nowrap">{part}</span> : part))
+
 /** The rows of one tab. */
 export function OpsList({ tab, ops: { s, trucks }, legend = true }: { tab: OpsTab; ops: Ops; legend?: boolean }) {
   // A bay's or a forklift's site is named under it only where the list holds several sites.
   const several = new Set(s.docks.map((d) => d.siteId)).size > 1
+  const stack = useSideSheet()
   return (
     <>
       {tab === 'docks' && (
@@ -91,15 +138,13 @@ export function OpsList({ tab, ops: { s, trucks }, legend = true }: { tab: OpsTa
                 head={d.label}
                 sub={several ? d.siteId : undefined}
                 status={dockStatus(d)}
-                tail={!tr || tr.phase === 'docking' ? null : tr.phase === 'working' ? <Progress value={tr.done / tr.total} text={palletCount(tr.done, tr.total)} short={palletFraction(tr.done, tr.total)} /> : minutes(tr)}
+                stack={stack}
+                tail={!tr || tr.phase === 'docking' ? null : tr.phase === 'working' ? <Progress value={tr.done / tr.total} text={palletCount(tr.done, tr.total)} short={palletFraction(tr.done, tr.total)} stack={stack} /> : minutes(tr)}
               >
                 {tr ? (
                   <>
-                    <Dot color={CARRIERS[tr.carrier].color} />
-                    <span className="truncate text-ink">
-                      {tr.id}
-                      <span className="@max-[360px]:hidden"> · {CARRIERS[tr.carrier].name}</span>
-                    </span>
+                    <Dot color={CARRIERS[tr.carrier].color} keep={stack} />
+                    <TruckName id={tr.id} carrier={CARRIERS[tr.carrier].name} stack={stack} />
                   </>
                 ) : (
                   // The chip beside it says whether the bay is free or closed; a narrow phone has room for two words.
@@ -115,8 +160,9 @@ export function OpsList({ tab, ops: { s, trucks }, legend = true }: { tab: OpsTa
 
       {tab === 'forklifts' &&
         s.forklifts.map((f) => (
-          <Line key={f.id} to={{ kind: 'forklift', id: f.id }} head={f.id} sub={several ? f.siteId : undefined} status={forkliftStatus(f)} tail={<Progress value={f.battery / 100} text={fmtPct(f.battery)} />}>
-            <span className="truncate text-ink">{forkliftActivity(f)}</span>
+          <Line key={f.id} to={{ kind: 'forklift', id: f.id }} head={f.id} sub={several ? f.siteId : undefined} status={forkliftStatus(f)} stack={stack} tail={<Progress value={f.battery / 100} text={fmtPct(f.battery)} stack={stack} />}>
+            {/* Stacked, the row is high enough for two lines, so a truck's id in it reads whole. */}
+            <span className={stack ? 'line-clamp-2 leading-[1.25] whitespace-normal text-ink' : 'truncate text-ink'}>{stack ? keepIds(forkliftActivity(f)) : forkliftActivity(f)}</span>
           </Line>
         ))}
 
@@ -129,12 +175,13 @@ export function OpsList({ tab, ops: { s, trucks }, legend = true }: { tab: OpsTa
               head={tr.id}
               sub={CARRIERS[tr.carrier].name}
               status={truckStatus(tr)}
+              stack={stack}
               tail={
                 // The chip names the state; this column holds a measure, and docking or leaving has none.
-                tr.phase === 'working' ? <Progress value={tr.done / tr.total} text={palletCount(tr.done, tr.total)} short={palletFraction(tr.done, tr.total)} /> : tr.phase === 'docking' || tr.phase === 'departing' ? null : minutes(tr)
+                tr.phase === 'working' ? <Progress value={tr.done / tr.total} text={palletCount(tr.done, tr.total)} short={palletFraction(tr.done, tr.total)} stack={stack} /> : tr.phase === 'docking' || tr.phase === 'departing' ? null : minutes(tr)
               }
             >
-              <Dot color={CARRIERS[tr.carrier].color} />
+              <Dot color={CARRIERS[tr.carrier].color} keep={stack} />
               <span className="truncate text-ink">
                 {tr.phase === 'working' || tr.phase === 'docking'
                   ? several
@@ -164,6 +211,7 @@ export function OpsPanel() {
   return (
     <motion.div
       ref={panel}
+      data-panel="ops"
       initial={{ opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.55, delay: 0.45, ease: [0.22, 1, 0.36, 1] }}

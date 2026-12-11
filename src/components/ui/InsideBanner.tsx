@@ -2,9 +2,9 @@ import { motion } from 'framer-motion'
 import { ArrowLeft } from 'lucide-react'
 import { useLayoutEffect, useRef } from 'react'
 import { has } from '../../app/config'
-import { PHONE_PEEK, phoneSheetCss } from '../../app/layout'
+import { PHONE_PEEK, besideSideCss, phoneSheetCss, sideStripRight } from '../../app/layout'
 import { SITES } from '../../data/sites'
-import { usePhone } from '../../hooks/usePhone'
+import { usePhone, useSideSheet } from '../../hooks/usePhone'
 import { t } from '../../i18n'
 import { bannerMeasured, useLang, useStore } from '../../store/useStore'
 import { textOn } from './contrast'
@@ -12,9 +12,11 @@ import { cx } from './cx'
 
 /**
  * Says where you are while inside a building, and takes you back out. On a
- * phone it sits above the bottom sheet, beside the camera controls; on a narrow
- * desktop it gives way to the operations panel beside it, or to the right-hand
- * column without one (layout.test.ts): "· Inside" first, the site's name last.
+ * phone it sits above the bottom sheet, beside the camera controls; beside a
+ * side sheet at the foot, left of the camera controls' lane, as on a desktop;
+ * on a narrow desktop it gives way to the operations panel beside it, or to the
+ * right-hand column without one (layout.test.ts): "· Inside" first, the site's
+ * name last.
  */
 export function InsideBanner() {
   useLang()
@@ -22,6 +24,7 @@ export function InsideBanner() {
   const exit = useStore((s) => s.exitSite)
   const sheet = useStore((s) => s.sheet)
   const phone = usePhone()
+  const side = useSideSheet()
   const box = useRef<HTMLDivElement>(null)
   // The hall is framed clear of the banner as drawn (its width, in px of the layout, as the panels are laid out):
   // measured as it is first drawn, with the hall, and again as it changes (another language, the fonts coming in,
@@ -35,7 +38,7 @@ export function InsideBanner() {
     const watch = new ResizeObserver(() => measure())
     watch.observe(el)
     return () => watch.disconnect()
-  }, [inside, phone])
+  }, [inside, phone, side])
   if (!inside) return null
   const site = SITES[inside]
   return (
@@ -48,7 +51,7 @@ export function InsideBanner() {
         'card pointer-events-auto absolute bottom-[157px] left-[31px] z-10 flex h-[38px] touch:h-[52px] items-center gap-[9px] !rounded-[12px] pr-[13px] pl-[5px] phone:h-[52px] phone:max-w-[calc(100%-72px)] phone:!rounded-[14px] phone:pl-[4px] phone:transition-[bottom] phone:duration-300',
         has('operations') ? 'max-w-[calc(100%-495px)]' : 'max-w-[calc(100%-449px)]',
       )}
-      style={phone ? { left: 8, bottom: sheet ? phoneSheetCss(10) : PHONE_PEEK + 10 } : undefined}
+      style={side ? { left: 8, bottom: 8, maxWidth: `calc(100% - ${besideSideCss(sideStripRight() + 8)})` } : phone ? { left: 8, bottom: sheet ? phoneSheetCss(10) : PHONE_PEEK + 10 } : undefined}
     >
       <button className="flex h-[28px] touch:h-[44px] touch:rounded-[11px] shrink-0 items-center gap-[6px] rounded-[8px] bg-brand px-[10px] text-[11.5px] font-semibold text-white transition-colors hover:bg-brand-600 phone:h-[44px] phone:rounded-[11px] phone:px-[12px] phone:text-[12.5px]" onClick={exit}>
         <ArrowLeft size={13} strokeWidth={2.5} />

@@ -306,10 +306,12 @@ outside React: UI code nudges the goal values (`flyTo`, `zoomBy`, `rotateBy`, `p
   `src/index.css`, which Tailwind v4 turns into utilities (`bg-card`, `text-ink`, `border-line`). The dark
   theme is a second set of values under `:root[data-theme='dark']`; `App.tsx` sets the attribute from the
   store. The scene follows through `src/scene/theme.ts`: the models keep their colours and only the lighting
-  changes. A carrier's dot keeps the carrier's colour on the light theme; on the dark one a dark colour is
-  lightened toward the text colour only as far as it takes to reach 3:1 on every surface the dot sits on, the
-  card, a chosen and a hovered row and a visit's details (`standOut()` and `DARK_SURFACES` in
-  `src/components/ui/contrast.ts`, set as `--dot-dark`).
+  changes. A carrier's colour is its own on the light theme. On the dark one every carrier's colour is worked out
+  together, once and again when a carrier is added or recoloured: each is lightened toward a grey, its hue kept,
+  until it reaches 3:1 on every surface it sits on (the card and the glass panels, a chosen and a hovered row, a
+  visit's details) with a timeline bar's id readable at 4.5:1, and colours that would end up alike are kept apart.
+  The timeline's bars, the lists' dots and the network map all use it (`darkCarrier()`, `darkBars()` and
+  `DARK_SURFACES` in `src/components/ui/contrast.ts`; a dot takes it as `--dot-dark`).
 - **Layers.** The scene's element in `App.tsx` is `isolate`d, so the labels drei's `Html` draws in it
   (site cards, name pills, whatever their z-index) stay under every panel and menu of the interface. They
   are drawn through `SceneHtml` (`src/scene/SceneHtml.tsx`), which waits for the canvas to connect its
@@ -319,7 +321,10 @@ outside React: UI code nudges the goal values (`flyTo`, `zoomBy`, `rotateBy`, `p
   most and only as far as its height leaves the panels room (`desktopRoom()`); a narrower one never scales it down (`src/hooks/useUiScale.ts`): below about 1360 px the panels restack
   through container queries instead. The operations panel and the shipment tracker publish the room they
   take at the foot (`--ops-room`, `--tracker-room`, `src/hooks/useRoomAbove.ts`), so the detail card and the
-  camera controls above them stop there and scroll or fold.
+  camera controls above them stop there and scroll or fold. The detail card is fitted to the room it would
+  have with the operations panel at its tallest (`cardFit.ts`), so a tab or a row of that panel never changes it:
+  tighter spacing where it would not show whole as it is, and, where the room is low, a pinned head that takes one
+  line once its rows are scrolled (`tuckHead`).
 - **Phones and tablets.** Windows narrower than 760 px, touch screens narrower than 1024 px (a tablet
   held upright, a phone on its side) and windows too short for the desktop's panels (a short embed, a window
   over docked developer tools) get a layout of their own, unscaled (`src/app/layout.ts`). How short is
@@ -341,7 +346,15 @@ outside React: UI code nudges the goal values (`flyTo`, `zoomBy`, `rotateBy`, `p
   height), and the controls too below about 500 px (`CONTROLS_BELOW`, `useMakeWay()`); the strip then runs
   from the top bar. Where a column of camera controls does not fit, they stand in a row above the sheet, or
   make way. The sheet follows the finger while it is dragged (past an 8 px slop, vertical moves only) and is
-  as wide as the screen until 640 px leaves 48 px of map either side (from 736 px), then 640 px, centred. A touch screen that gets the desktop layout (a tablet on its side) gets
+  as wide as the screen until 640 px leaves 48 px of map either side (from 736 px), then 640 px, centred. On its side (landscape, from 600 px wide: `SIDE_QUERY`, `inSideSheet()`) the sheet
+  stands at the right instead, 44 % of the screen and 300 to 400 px wide (`SIDE_SHEET`), from under the top bar to
+  the foot; collapsed it rests at a middle height (`SIDE_REST`), never below its peek, and the camera controls
+  stand over it at the outer edge until it opens (`sideControls()`). The KPI strip, the banner, popovers and
+  toasts stand in the room to its left, and the camera frames into that room alike with the sheet open or
+  collapsed (`sideHold()`; `siteFrame()` fits a yard through the lens), so opening it never moves the view; its
+  lists put a row's figure under its status so ids stay whole at 300 px. When the layout flips (a turned phone,
+  the side sheet coming or going) `useReframeOnLayout()` frames a view nobody moved again, and the panels mark the
+  layout before any layout effect measures them (`useMarkLayout()`). A touch screen that gets the desktop layout (a tablet on its side) gets
   44 px targets through the `touch:` variant; controls that would crowd a card if drawn at 44 px (a card's head buttons, its actions and links, the map button, the operations tabs) keep their mouse size and take taps in an invisible 44 px box (`hit-area`, `src/index.css`), and the clock's speed, the theme and the language move into
   the More menu there.
 - **Configuration and features.** `src/app/config.ts` settles the settings once at start-up from four
@@ -548,7 +561,7 @@ operation tools are the same `OPERATION_TOOLS` the view offers. `npm run build:m
 Tests are Vitest suites in a Node environment (`vitest.config.ts`, which includes `src/**/*.test.ts`,
 `server/**/*.test.ts`, `sdk/**/*.test.ts` and `e2e/**/*.test.ts`); the logic under test has no DOM in it, and the few tests that
 need a `window` stub one. The simulation modules are singletons, so tests that need a clean world reset the
-module registry and import them afresh. There are 51 test files with 460 tests:
+module registry and import them afresh. There are 56 test files with 500 tests:
 
 | File | Covers |
 | --- | --- |
@@ -587,10 +600,14 @@ module registry and import them afresh. There are 51 test files with 460 tests:
 | `src/app/layout.test.ts` | The two layouts: desktop scaling up only as far as the window leaves room, the phone layout for narrow windows and touch screens, counting only the panels drawn, the lift into the strip above the sheet, the KPI strip giving way where its measured foot meets the controls, and measured with the phone's styles; what stands at the top of a phone (the KPI strip, the top bar or nothing) and the room the camera controls have without the top bar; a touch screen's larger desktop controls and where the phone's camera controls stand; no re-framing for a keyboard that resizes the page over a field being typed in, a settle as it goes down; the pointer hooks following their media queries |
 | `src/components/ui/phone.test.ts` | The phone layout drawn to markup: top bar, More menu, the sheet's tabs and a selection's details, the compact view, the way out of a hall, the network card's wording |
 | `src/components/ui/sheet.test.ts` | The phone sheet: opening on a selection and going back after, drags and pulls that open or collapse it, following the finger past the slop, tabs |
+| `src/hooks/layoutChange.test.ts` | A change of layout (the sheet moving to the side or back, the phone layout coming or going) frames the view again at once, and nothing else does |
+| `src/hooks/measureOrder.test.ts` | Panels measured with the styles of the layout they are drawn in: the layout marked before any layout effect runs |
 | `src/components/ui/timeline.test.ts` | The dock timeline: trucks and whole bay ids, the key, a half-hour mark left out where the "now" label would cover it, opening a truck that has left |
 | `src/components/ui/toolbar.test.ts` | Camera controls on a short window: tools folded into a menu once they do not fit, zoom always kept, never fewer tools in more room |
 | `src/components/ui/roving.test.ts` | Arrow keys, Home and End among items in a column or a row, kept from the camera; a tab strip shows the tab moved to and keeps Up and Down; Esc in search clears, then leaves |
 | `src/components/ui/chrome.test.ts` | The interface chrome: focus rings inside scrolling lists, site plates out of the Tab order, key hints and names in More tools and the shortcut list, the More menus' speed label and clock, the sheet's width and handle, the solid top bar on the low tier, the shadow at a list's foot, search rows, the focus given back on closing a card, 44 px touch targets, camera controls in a column, a row or out of the way, hatched booked bars; the keyboard shortcuts offered while a mouse or trackpad is there; the language switch's names; the carrier dots' colour; the wide phone layout's row; the camera controls beside the card or at the edge; the banner, card and controls measured as drawn |
+| `src/components/ui/DetailPanel.test.ts` | The desktop card on a short window: tightened only where it would not show whole, decided on its height without the tightening, fitted to the room it has with the operations panel at its tallest whatever the panel's tab, fitted again as its box or rows change size, spacing taken out and never added, and, where the room is low and the head is pinned, a head that takes one line once the rows are scrolled and is whole again near the top, the rows kept in place and the card's own head measured when it is shown |
+| `src/components/ui/MiniMap.test.ts` | The network map's truck dots, frame by frame, in the colour the lists give their carrier as it is then, on either theme |
 | `src/components/ui/DockTimeline.test.ts` | A visit that is over opens its details from its bar, a live or booked one its truck; the details come right after their bar for the keyboard, and every bar keeps its place in the page as they open and close, so a focused bar keeps the focus; they say who, when and how far, offer the truck while it is about, and close when their visit is no longer drawn; no effect hands a scroll call's answer to React; a visit the chart's edge cuts runs off it at least 16 px wide, 4 px short of the bar beside it |
 | `src/components/ui/ShipmentTracker.test.ts` | The tracker's step says what it counts ("Loading 2/6 pallets") |
 | `src/components/warehouse/details.test.ts` | The cards' wording: what each count counts, a forklift at its charger, the charge buttons' hints, the Follow icon, wrapping sublines, the pinned head |
@@ -599,6 +616,7 @@ module registry and import them afresh. There are 51 test files with 460 tests:
 | `src/hooks/markRunsOn.test.ts` | A card marked while rows run on below its pinned actions, not while less than a row (`SHADE_ROOM`) shows under its head, and let go when it goes |
 | `src/hooks/useUiScale.test.ts` | The interface scale: smaller for a finger's controls on a wide, short window, and measured again when the pointer changes between a finger and a mouse or the window is resized |
 | `src/scene/camera.test.ts` | Centring where the panels leave room, the view held inside a hall (the room left of the panel on a desktop, above the sheet on a phone), which site is in view, the phone's home and network views; turning about the framed point, the entry view in the same share of the room, the network view fitted clear of the panels with cards and pills as wide as the page draws them (the KPI column, long names, the open map, a touch screen's panels; on a phone pills lifted clear of one another, under the KPI strip, above the sheet and off the controls, and up into the room the strip leaves where it or the top bar is not drawn), the least move that clears them, turning at once about the framed point, the side doors' apron, no shift without a right-hand card, a goal that is not a number not taken; a right-drag and a two-finger twist turning it about the framed point; a hall's view on stepping in, through a real camera and either lens, at many desktop and phone sizes: the floor, its walls and racking 8 px clear of every panel drawn over it (the banner, the card and the camera tools as measured), within the hall's bounds (each edge pinned), the design kept where it is clear already and never larger |
+| `src/scene/Pallet.test.ts` | A staged pallet picked from the location pin over it as from the pallet itself, through the scene's own pointer events, and named above its pin, not over it |
 | `src/scene/SceneHtml.test.ts` | `SceneHtml` draws nothing until the canvas has connected its events, then the `Html`; HTML in the scene drawn only through it |
 | `src/scene/declutter.test.ts` | Labels that would cover each other lifted clear, the lowest kept on its anchor |
 | `src/scene/interior/picked.test.ts` | A pick marked inside the hall: placed only once the hall knows where, framed round a forklift and its load, turned with the wall, shown through the racks only for forklifts |
