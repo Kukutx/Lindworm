@@ -72,6 +72,7 @@ export type Size = readonly [w: number, h: number, d: number]
  * it where the thing stands, every frame, and says false while it is not there.
  * With `through`, the part of it that something else hides shows through that
  * as a faint shape: for what can go out of sight, such as a forklift among racks.
+ * `lift` raises the pill further, over something that stands above the thing.
  */
 export function Marker({
   place,
@@ -79,12 +80,14 @@ export function Marker({
   text,
   selected,
   through = false,
+  lift = 0,
 }: {
   place: (out: Pose) => boolean
   size: Size
   text: readonly [string, string] | null
   selected: boolean
   through?: boolean
+  lift?: number
 }) {
   const box = useRef<THREE.Group>(null)
   const anchor = useRef<THREE.Group>(null)
@@ -109,7 +112,7 @@ export function Marker({
     if (!ok) return
     box.current.position.set(at.x, at.y + h / 2 + 0.03, at.z)
     box.current.rotation.y = at.heading
-    anchor.current.position.set(at.x, at.y + h + 0.25, at.z)
+    anchor.current.position.set(at.x, at.y + h + 0.25 + lift, at.z)
   })
 
   return (

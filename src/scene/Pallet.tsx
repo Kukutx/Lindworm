@@ -13,6 +13,8 @@ import { PALLET_SIZE, palletGeo, pinGeo } from './models'
 const pinMat = new THREE.MeshStandardMaterial({ color: '#2f6bf6', roughness: 0.45 })
 const eyeMat = new THREE.MeshBasicMaterial({ color: '#ffffff' })
 const eyeGeo = new THREE.CircleGeometry(0.2, 24)
+/** How far above its pallet's top a location pin reaches at the top of its bob, in metres: what a pill naming the pallet clears. */
+export const PIN_TOP = 2.7
 
 /** A staged pallet. Flagged ones carry a floating location marker. */
 export function Pallet({ data, index }: { data: PalletData; index: number }) {

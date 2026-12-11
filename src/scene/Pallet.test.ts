@@ -96,4 +96,33 @@ describe('a staged pallet in the yard', () => {
     await act(async () => root.unmount())
     vi.unstubAllGlobals()
   })
+
+  it('is named above its pin when picked or pointed at, not over it', async () => {
+    const { PIN_TOP } = await import('./Pallet')
+    const { PALLET_SIZE, pinGeo } = await import('./models')
+    const { PRODUCTS } = await import('../data/catalog')
+    const { primeWorld } = await import('../sim/simulation')
+    const { world } = await import('../sim/world')
+    const { poseOf } = await import('../sim/view')
+    primeWorld()
+    const data = world.pallets.find((p) => p.pin)!
+    const top = PALLET_SIZE[PRODUCTS[data.product].look][1]
+    // The pin's highest point: its group 0.28 m over the pallet, bobbing up to 0.14 + 0.13 m, the pin drawn 1.42 times its size.
+    const geo = pinGeo()
+    geo.computeBoundingBox()
+    const reach = 0.28 + 0.14 + 0.13 + geo.boundingBox!.max.y * 1.42
+    expect(reach).toBeLessThanOrEqual(PIN_TOP)
+    expect(reach).toBeGreaterThan(PIN_TOP - 0.1)
+    // The pill's anchor (Marker: the pose's foot, its height, 0.25 m, and the lift the highlight gives a flagged pallet).
+    type Fs = { readFileSync(path: URL, encoding: 'utf8'): string }
+    const fs = (globalThis as unknown as { process: { getBuiltinModule(id: 'node:fs'): Fs } }).process.getBuiltinModule('node:fs')
+    const marker = fs.readFileSync(new URL('./Marker.tsx', import.meta.url), 'utf8')
+    const overlays = fs.readFileSync(new URL('./Overlays.tsx', import.meta.url), 'utf8')
+    expect(marker).toContain('anchor.current.position.set(at.x, at.y + h + 0.25 + lift, at.z)')
+    expect(overlays).toContain("const lift = target.kind === 'pallet' && findPallet(target.id)?.pin ? PIN_TOP - 0.4 : 0")
+    expect(overlays).toContain('lift={lift} />')
+    const pose = { x: 0, y: 0, z: 0, heading: 0, w: 1, h: 1, d: 1 }
+    expect(poseOf({ kind: 'pallet', id: data.id }, pose)).toBe(true)
+    expect(pose.y + pose.h + 0.25 + (PIN_TOP - 0.4)).toBeGreaterThanOrEqual(top + PIN_TOP)
+  })
 })

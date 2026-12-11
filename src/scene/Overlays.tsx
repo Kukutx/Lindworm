@@ -6,7 +6,7 @@ import { textOn } from '../components/ui/contrast'
 import { usePhone } from '../hooks/usePhone'
 import { SITES, SITE_ORDER } from '../data/sites'
 import { labelOf, poseOf, type Pose } from '../sim/view'
-import { findDock, findTruck } from '../sim/world'
+import { findDock, findPallet, findTruck } from '../sim/world'
 import { useStore, useTick } from '../store/useStore'
 import type { EntityRef, PathLeg, SiteId } from '../types'
 import { cam } from './camera'
@@ -14,6 +14,7 @@ import { declutter, type Box } from './declutter'
 import { glowTexture } from './materials'
 import { Marker, type Size } from './Marker'
 import { pinGeo } from './models'
+import { PIN_TOP } from './Pallet'
 import { cardLine } from './plates'
 import { SceneHtml } from './SceneHtml'
 
@@ -26,7 +27,9 @@ const same = (a: EntityRef | null, b: EntityRef | null) => a?.kind === b?.kind &
 function Highlight({ target, selected }: { target: EntityRef; selected: boolean }) {
   useTick()
   const size = useMemo<Size>(() => (poseOf(target, pose) ? [pose.w, pose.h, pose.d] : [1, 1, 1]), [target])
-  return <Marker place={(out) => poseOf(target, out)} size={size} text={labelOf(target)} selected={selected} />
+  // A flagged pallet's pin stands over it: its name goes above the pin, not over it (the pill sits 0.45 m above the pallet).
+  const lift = target.kind === 'pallet' && findPallet(target.id)?.pin ? PIN_TOP - 0.4 : 0
+  return <Marker place={(out) => poseOf(target, out)} size={size} text={labelOf(target)} selected={selected} lift={lift} />
 }
 
 /* ---------------------------------------------------------------- */
