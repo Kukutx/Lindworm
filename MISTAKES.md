@@ -1,5 +1,9 @@
 # Mistakes and what to do instead
 
+- 2026-12-10 (round 7): a lane ran `git stash` / `pop` in its worktree to compare lint counts while another lane
+  worked in a worktree of the same repository. The stash list is shared by every worktree, so a `pop` can apply
+  another lane's entry (nothing was lost this time; the coordinator caught it). Instead: never stash in a
+  worktree; set work aside by committing on the branch, and run old code in a detached worktree of your own.
 - 2026-12-10: a desktop card's "more below" fade stayed on even when the card fitted or was scrolled to its
   end (64ce998, found by the focused code review; the scroller's padding was counted twice). The browser
   check had looked only where the fade must show (the phone sheet), and the unit test was built on the

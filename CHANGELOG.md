@@ -7,6 +7,49 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-12-11
+
+### Added
+
+- `npm run check:browsers` builds the app with its default settings and checks it in Chromium, Firefox and WebKit,
+  on a desktop and on a touch phone: it loads without errors, the 3D view draws and keeps its WebGL context,
+  picking from the top bar and the lists opens their cards, the phone sheet opens and closes, the dark theme and
+  Chinese apply, the keyboard focus stays on the timeline's bars and returns to a list's row, and the main states,
+  the timeline with a chosen truck among them, pass the WCAG 2.2 A and AA rules of axe-core. It takes 3 to 6
+  minutes (CONTRIBUTING.md).
+
+### Changed
+
+- In the phone layout on a wide screen (a touch laptop, a short desktop window, a phone on its side, a tablet held
+  upright) the top bar's row and the KPI strip are as wide as the sheet, 640 px, and centred over it, instead of
+  stretching across the screen; the site menu, notifications and search results span that row. Screens narrower
+  than 736 px are unchanged.
+- Without the right-hand card (`features=-detail`) the camera tools stand at the right edge, above the operations
+  panel, and the network view uses the room the card would take.
+
+### Fixed
+
+- On the timeline a visit the chart's edge cuts is drawn at least 16 px wide, square where it runs off the edge,
+  and never thinner than any other bar, so it can be pointed at, tapped and seen when focused; it still opens its
+  details, and leaves 4 px before the next visit.
+- In the dark theme a dark carrier colour such as Bluepeak's navy is lightened just enough to stand out on the card
+  and on a chosen or hovered row, so every carrier's dot (the Trucks and Docks lists, a visit's details) reads as a
+  solid dot; a deployment's own carrier colours are treated the same way, and the light theme is unchanged.
+- A site's code on its own colour (the top bar's chip, the site menu, the network card, the site cards on the
+  network map, the banner inside a hall) is written in white or dark, whichever reads, as on the teal Eastport
+  Cold Chain; the chips' colour fades a little less, so white stays readable across the whole chip.
+- Stepping into a hall shows the whole hall, its walls and the top of its racking, at least 8 px clear of the top
+  bar, the KPI cards, the operations panel, the shipment tracker, the camera tools, the right-hand card and the
+  "Back to the yard" banner, measured as drawn in each language; on large screens the hall is a little smaller to
+  stay clear. On a phone the hall stays inside the screen, clear of the KPI strip, the sheet, the camera controls
+  and the banner, instead of running past the right edge; on a phone held on its side it is shown smaller, but
+  never below a readable size: where even that cannot clear the panels, as little of it as possible lies under
+  them. The hall is framed again when the KPI strip's labels wrap.
+- On a 2-in-1 the camera tools' "Keyboard shortcuts" button comes and goes with the keyboard and trackpad,
+  without a reload.
+- Screen readers and voice control: the phone's site chooser is named by the words it shows; the language switch
+  says which language is on, and "中" is marked as Chinese.
+
 ## [0.1.6] - 2026-12-10
 
 ### Changed

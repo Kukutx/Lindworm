@@ -2,6 +2,7 @@ import { addAfterEffect, useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState, type Ref } from 'react'
 import * as THREE from 'three'
 import { reducedMotion, swing } from '../app/motion'
+import { textOn } from '../components/ui/contrast'
 import { usePhone } from '../hooks/usePhone'
 import { SITES, SITE_ORDER } from '../data/sites'
 import { labelOf, poseOf, type Pose } from '../sim/view'
@@ -299,7 +300,8 @@ export function SitePlate({ id, card, on, plate, onOpen }: { id: SiteId; card: b
     return (
       <button ref={plate} tabIndex={-1} className="site-card" onClick={onOpen}>
         <span className="site-card__head">
-          <i style={{ background: s.accent }}>{id}</i>
+          {/* White or dark on the site's colour, whichever reads. */}
+          <i style={{ background: s.accent, color: textOn(s.accent) }}>{id}</i>
           <b>{s.name}</b>
         </span>
         <span className="site-card__bar">

@@ -1,9 +1,9 @@
-import { has } from '../app/config'
-import { CONTROLS_BELOW, KPI_COLUMN_BELOW, OPS_ON_TRACKER_BELOW, PHONE_CONTROLS_WIDE, PHONE_PEEK, PHONE_SHEET, TOP_BAR, deskSizes, inPhoneLayout, phoneControls, phoneLift, phoneTop, phoneTopFoot, touchScreen, uiScale } from '../app/layout'
+import { config, has } from '../app/config'
+import { CONTROLS_BELOW, DESK_RIGHT, KPI_COLUMN_BELOW, OPS_ON_TRACKER_BELOW, PHONE_CONTROLS_WIDE, PHONE_PEEK, PHONE_SHEET, TOP_BAR, TRACKER_UNDER_BELOW, deskSizes, inPhoneLayout, phoneControls, phoneLift, phoneTop, phoneTopFoot, touchScreen, uiScale } from '../app/layout'
 import { SITES, SITE_ORDER, TRUCK } from '../data/sites'
 import type { EntityRef, SiteId } from '../types'
 import { declutter } from './declutter'
-import type { HallSpec } from './interior/plan'
+import { WALL, hallBounds, rackBlock, rackHeight, type HallSpec } from './interior/plan'
 import type { PlateSize } from './plates'
 
 /** Isometric rig constants. Elevation is fixed so the scene can never flip. */
@@ -89,14 +89,16 @@ export function phoneBox(open: boolean): Box {
 /**
  * On a desktop, the part of the window its panels leave over the scene, as far as the deployment
  * draws them: left of the right-hand column (the camera controls and the card, 410 px from the edge;
- * 423 on a touch screen, whose controls are 50 px wide), under the KPI cards where they stand in a row
- * (else the top bar) and above the shipment tracker.
+ * 423 on a touch screen, whose controls are 50 px wide; without the card, the controls alone at the
+ * edge, 26 px in, with 8 px to keep clear), under the KPI cards where they stand in a row (else the
+ * top bar) and above the shipment tracker.
  */
 function deskBox(w = window.innerWidth, h = window.innerHeight): Box {
   const ui = uiScale(w, undefined, h)
   const row = has('kpi') && w / ui >= KPI_COLUMN_BELOW
   const top = (row ? 146 : 64) - (has('topbar') ? 0 : TOP_BAR) + 8
-  const right = has('controls') ? (touchScreen() ? 423 : 410) : has('detail') ? 410 : 16
+  const rail = touchScreen() ? 50 : 37
+  const right = has('detail') ? 410 + (has('controls') ? rail - 37 : 0) : has('controls') ? 26 + rail + 8 : 16
   const bottom = has('tracker') ? 26 + 121 + 8 : 16
   return { left: 16 * ui, right: w - right * ui, top: top * ui, bottom: h - bottom * ui }
 }
@@ -108,19 +110,21 @@ function deskBox(w = window.innerWidth, h = window.innerHeight): Box {
  * the tracker below `OPS_ON_TRACKER_BELOW`, else at the foot; up to 202 px tall, 266 on a touch screen,
  * `DESK_SIZES`); and the network map
  * (MiniMap: 31 px in, its foot 157 px up), 210 by 224 px when `mapOpen`, else its 36 px button, drawn
- * where the open map would fit 8 px under the KPI cards or the top bar.
+ * where the open map would fit 8 px under the KPI cards or the top bar; inside a hall, the `banner` that leads
+ * back out in its place (InsideBanner: 31 px in, its foot 157 px up, as wide and tall as given).
  */
-function deskPanels(w = window.innerWidth, h = window.innerHeight, mapOpen = false): Box[] {
+function deskPanels(w = window.innerWidth, h = window.innerHeight, mapOpen = false, banner: { w: number; h: number } | null = null, gap = 8): Box[] {
   const ui = uiScale(w, undefined, h)
   const up = has('topbar') ? 0 : TOP_BAR
   const column = has('kpi') && w / ui < KPI_COLUMN_BELOW
   const panels: Box[] = []
-  if (column) panels.push({ left: 0, right: (31 + 212 + 8) * ui, top: 0, bottom: (300 - up + 8) * ui })
-  if (has('operations')) panels.push({ left: w - (26 + 430 + 8) * ui, right: w, top: h - ((w / ui < OPS_ON_TRACKER_BELOW ? 157 : 26) + deskSizes().ops + 8) * ui, bottom: h })
+  if (column) panels.push({ left: 0, right: (31 + 212 + gap) * ui, top: 0, bottom: (300 - up + gap) * ui })
+  if (has('operations')) panels.push({ left: w - (26 + 430 + gap) * ui, right: w, top: h - ((w / ui < OPS_ON_TRACKER_BELOW ? 157 : 26) + deskSizes().ops + gap) * ui, bottom: h })
   const foot = h / ui - 157
-  if (has('minimap') && foot - 224 >= (has('kpi') ? (column ? 300 : 146) : 64) - up + 8) {
+  if (banner) panels.push({ left: 0, right: (31 + banner.w + gap) * ui, top: (foot - banner.h - gap) * ui, bottom: (foot + gap) * ui })
+  else if (has('minimap') && foot - 224 >= (has('kpi') ? (column ? 300 : 146) : 64) - up + 8) {
     const [mw, mh] = mapOpen ? [210, 224] : [36, 36]
-    panels.push({ left: 0, right: (31 + mw + 8) * ui, top: (foot - mh - 8) * ui, bottom: (foot + 8) * ui })
+    panels.push({ left: 0, right: (31 + mw + gap) * ui, top: (foot - mh - gap) * ui, bottom: (foot + gap) * ui })
   }
   return panels
 }
@@ -416,21 +420,321 @@ function roomBeside(w: number, h: number): [number, number] {
   return [(middle - box.left) / fs, (box.right - middle) / fs]
 }
 
+/** The px a hall's view keeps clear of the panels drawn over it, as the network's view does. */
+const HALL_GAP = 8
+
+/** The banner inside a hall is taken as this wide (px of the 1440 layout) until it is drawn and measured: wider than the sites' own names draw it. */
+const BANNER_GUESS = 400
+
+/** A panel's size as drawn, in px of the layout (a phone's own px). */
+type Size = { w: number; h: number }
+
+/**
+ * On a desktop inside a hall, the panels drawn over the room, each with `HALL_GAP` to keep clear: the top bar (64 px
+ * tall); the KPI cards (77 px down, 69 tall, 31 px in: in a row of three 212 px wide and 10 apart, else the column of
+ * `deskPanels`); the shipment tracker (31 px in and 26 px up, 860 px wide or 62 px less than the layout, 121 tall);
+ * those of `deskPanels` with the `banner` that leads back out, unless the deployment draws no panels at all; and the
+ * right-hand column (`DESK_RIGHT`), the card and the camera controls beside it, as wide and tall as they are drawn
+ * (`card`, `tools`), or until they are measured as tall as their room, down to 12 px above the operations panel at
+ * its tallest or the tracker where it reaches under them.
+ */
+function hallPanels(w: number, h: number, banner: Size, tools?: Size, card?: Size): Box[] {
+  const ui = uiScale(w, undefined, h)
+  const L = w / ui
+  const up = has('topbar') ? 0 : TOP_BAR
+  const panels = deskPanels(w, h, false, config.ui === 'none' ? null : banner, HALL_GAP)
+  if (has('topbar')) panels.push({ left: 0, right: w, top: 0, bottom: (64 + HALL_GAP) * ui })
+  if (has('kpi') && L >= KPI_COLUMN_BELOW) panels.push({ left: 0, right: (31 + 3 * 212 + 2 * 10 + HALL_GAP) * ui, top: 0, bottom: (146 - up + HALL_GAP) * ui })
+  if (has('tracker')) panels.push({ left: 0, right: (31 + Math.min(860, L - 62) + HALL_GAP) * ui, top: h - (26 + 121 + HALL_GAP) * ui, bottom: h })
+  const top = DESK_RIGHT.top - up
+  const under = Math.max(has('operations') ? (L < OPS_ON_TRACKER_BELOW ? 157 : 26) + deskSizes().ops + 12 : 0, has('tracker') && L < TRACKER_UNDER_BELOW ? 26 + 121 + 12 : 0, 16)
+  const room = h / ui - under - top
+  const column = (right: number, size: Size) => ({ left: w - (right + size.w + HALL_GAP) * ui, right: w - (right - HALL_GAP) * ui, top: (top - HALL_GAP) * ui, bottom: (top + size.h + HALL_GAP) * ui })
+  if (has('detail')) panels.push(column(DESK_RIGHT.edge, card ?? { w: DESK_RIGHT.card, h: room }))
+  if (has('controls')) panels.push(column(DESK_RIGHT.edge + (has('detail') ? DESK_RIGHT.card + DESK_RIGHT.gap : 0), tools ?? { w: touchScreen() ? 50 : 37, h: room }))
+  return panels
+}
+
+/**
+ * On a phone inside a hall, with the sheet as stepping in leaves it (collapsed): the `room` it keeps to, `HALL_GAP`
+ * within the screen's edges, and the `panels` it keeps that clear of where it can: what stands at the top (the KPI
+ * strip as measured, or the top bar: `phoneTopFoot`); the sheet's peek (`PHONE_PEEK`); the camera controls
+ * (`phoneControls`); and the banner that leads back out (InsideBanner: 8 px in and 10 above the sheet, as wide and
+ * tall as it is drawn, or until it is measured as wide as it may be, 72 px less than the screen, and 52 tall),
+ * unless the deployment draws no panels at all.
+ */
+function phonePanels(w: number, h: number, banner?: Size): { room: Box; panels: Box[] } {
+  const [g, far] = [HALL_GAP, 1e5]
+  const panels: Box[] = [
+    { left: -far, right: far, top: -far, bottom: Math.max(phoneTopFoot(), 0) + g },
+    { left: -far, right: far, top: h - PHONE_PEEK - g, bottom: far },
+  ]
+  const controls = phoneControls(w, h, false)
+  if (controls) panels.push({ left: controls.left - g, right: controls.right + g, top: controls.top - g, bottom: controls.bottom + g })
+  if (config.ui !== 'none') {
+    const b = banner ?? { w: w - 72, h: 52 }
+    const foot = h - PHONE_PEEK - 10
+    panels.push({ left: -far, right: 8 + b.w + g, top: foot - b.h - g, bottom: foot + g })
+  }
+  return { room: { left: g, right: w - g, top: g, bottom: h - g }, panels }
+}
+
+/** The px of a phone's screen the design's width (864 px of the 1440 layout) takes at least inside a hall, to stay readable. */
+export const PHONE_HALL_LEAST = 130
+
+/**
+ * The least share of its design a phone shows a hall at (`PHONE_HALL_LEAST`), however short the room the panels
+ * leave: the same size on screen on any phone.
+ */
+export const phoneHallFloor = (w: number, h: number) => Math.min(1, PHONE_HALL_LEAST / (864 * frameScale(w, h)))
+
+type Pt = readonly [number, number]
+const cross = (o: Pt, a: Pt, b: Pt) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+/** The convex hull of `points`, its corners in order. */
+function hullOf(points: readonly Pt[]): Pt[] {
+  const sorted = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1])
+  if (sorted.length < 3) return sorted
+  const half = (list: Pt[]) => {
+    const out: Pt[] = []
+    for (const p of list) {
+      while (out.length >= 2 && cross(out[out.length - 2], out[out.length - 1], p) <= 0) out.pop()
+      out.push(p)
+    }
+    out.pop()
+    return out
+  }
+  return [...half(sorted), ...half([...sorted].reverse())]
+}
+
+/** Whether `v` lies inside the convex polygon `poly` (as `hullOf` gives it) by more than a sliver. */
+function within(poly: readonly Pt[], v: Pt) {
+  if (poly.length < 3) return false
+  for (let i = 0; i < poly.length; i++) {
+    const [a, b] = [poly[i], poly[(i + 1) % poly.length]]
+    if (cross(a, b, v) <= 1e-6 * Math.hypot(b[0] - a[0], b[1] - a[1])) return false
+  }
+  return true
+}
+
+/**
+ * The least move (across and down the screen, in px) that keeps every one of `shapes` (convex shapes on
+ * screen, given by their corners) off every one of `panels` and within `room`, and meets every one of `limits`
+ * ([a, b, c]: a·x + b·y ≤ c); null where none does. Shapes that do not fit in `room` one way are centred on it that
+ * way. A shape lies over a panel for the moves inside one convex polygon (the panel less the shape, a Minkowski
+ * difference), so the least move clear of them all is no move, the nearest point of one of those polygons' sides
+ * or of a limit's line, or where two of them cross.
+ */
+export function clearMove(shapes: readonly (readonly Pt[])[], room: Box, panels: readonly Box[], limits: readonly (readonly [number, number, number])[]): Pt | null {
+  const all = shapes.flat()
+  const fit = (least: number, most: number): [number, number] => (least <= most ? [least, most] : [(least + most) / 2, (least + most) / 2])
+  const [x0, x1] = fit(room.left - Math.min(...all.map((p) => p[0])), room.right - Math.max(...all.map((p) => p[0])))
+  const [y0, y1] = fit(room.top - Math.min(...all.map((p) => p[1])), room.bottom - Math.max(...all.map((p) => p[1])))
+  const lines = [...limits, [-1, 0, -x0], [1, 0, x1], [0, -1, -y0], [0, 1, y1]] as const
+  // Only the polygons that reach into the room's moves can stand in the way.
+  const blocks = shapes
+    .flatMap((shape) =>
+      panels.map((p) => hullOf(([[p.left, p.top], [p.right, p.top], [p.right, p.bottom], [p.left, p.bottom]] as const).flatMap(([px, py]) => shape.map(([sx, sy]): Pt => [px - sx, py - sy])))),
+    )
+    .filter((poly) => poly.some(([x]) => x > x0) && poly.some(([x]) => x < x1) && poly.some(([, y]) => y > y0) && poly.some(([, y]) => y < y1))
+  const ok = (v: Pt) => lines.every(([a, b, c]) => a * v[0] + b * v[1] <= c + 1e-6) && !blocks.some((poly) => within(poly, v))
+  // The sides as segments, the limits as lines through the room's moves.
+  const span = 4 * (Math.abs(x0) + Math.abs(x1) + Math.abs(y0) + Math.abs(y1)) + 1e4
+  const sides: [Pt, Pt][] = blocks.flatMap((poly) => poly.map((p, i): [Pt, Pt] => [p, poly[(i + 1) % poly.length]]))
+  for (const [a, b, c] of lines) {
+    const n = Math.hypot(a, b)
+    const at: Pt = [(a * c) / (n * n), (b * c) / (n * n)]
+    sides.push([
+      [at[0] - (b / n) * span, at[1] + (a / n) * span],
+      [at[0] + (b / n) * span, at[1] - (a / n) * span],
+    ])
+  }
+  const found: Pt[] = [[0, 0]]
+  for (const [a, b] of sides) {
+    const [dx, dy] = [b[0] - a[0], b[1] - a[1]]
+    const t = Math.max(0, Math.min(1, -(a[0] * dx + a[1] * dy) / (dx * dx + dy * dy || 1)))
+    found.push([a[0] + t * dx, a[1] + t * dy])
+  }
+  // Where two sides cross is on both, so it is a move only where both reach into the room's moves, and nearer than the
+  // nearest move found so far only where both come nearer.
+  const length = (v: Pt) => Math.hypot(v[0], v[1])
+  const first = found.filter(ok).reduce((r, v) => Math.min(r, length(v)), Infinity)
+  const reaches = ([a, b]: [Pt, Pt]) => Math.max(a[0], b[0]) >= x0 - 1e-3 && Math.min(a[0], b[0]) <= x1 + 1e-3 && Math.max(a[1], b[1]) >= y0 - 1e-3 && Math.min(a[1], b[1]) <= y1 + 1e-3
+  const near = sides.filter((side, i) => length(found[i + 1]) <= first + 1e-9 && reaches(side))
+  for (let i = 0; i < near.length; i++)
+    for (let j = i + 1; j < near.length; j++) {
+      const [a, b] = near[i]
+      const [c, d] = near[j]
+      const den = (b[0] - a[0]) * (d[1] - c[1]) - (b[1] - a[1]) * (d[0] - c[0])
+      if (Math.abs(den) < 1e-12) continue
+      const t = ((c[0] - a[0]) * (d[1] - c[1]) - (c[1] - a[1]) * (d[0] - c[0])) / den
+      const u = ((c[0] - a[0]) * (b[1] - a[1]) - (c[1] - a[1]) * (b[0] - a[0])) / den
+      if (t >= -1e-9 && t <= 1 + 1e-9 && u >= -1e-9 && u <= 1 + 1e-9) found.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])])
+    }
+  return found.sort((a, b) => a[0] ** 2 + a[1] ** 2 - b[0] ** 2 - b[1] ** 2).find(ok) ?? null
+}
+
+/**
+ * What a hall's view keeps clear of the panels, as boxes (x, z and height, in metres, the hall's own): the floor and
+ * its walls to the top of their cap, and the racking's block to the top of its uprights.
+ */
+function hallShapes(spec: HallSpec, sideDoors: boolean): number[][][] {
+  const out = WALL.t / 2 + 0.02
+  const racks = rackBlock(spec, sideDoors)
+  const box = (x0: number, x1: number, z0: number, z1: number, top: number) => [x0, x1].flatMap((x) => [z0, z1].flatMap((z) => [0, top].map((y) => [INDOOR.x + x, INDOOR.z + z, y])))
+  return [
+    box(-spec.width / 2 - out, spec.width / 2 + out, -spec.depth / 2 - out, spec.depth / 2 + out, WALL.h + WALL.cap),
+    box(racks.x0, racks.x1, racks.z0, racks.z1, rackHeight(spec.levels)),
+  ]
+}
+
+/**
+ * A hall's bounds (`hallBounds`, in its own metres) as limits on a move of the view, in px across and down the screen
+ * as `clearMove` takes them: a move takes the framed point, `mid` metres along the screen at the heading `az` with
+ * `px` to the metre, the other way, and each row [a, b, c] (a * across + b * down <= c) keeps it within one edge of
+ * the bounds, x0, x1, z0 and z1 in turn.
+ */
+export function boundsLimits(b: { x0: number; x1: number; z0: number; z1: number }, az: number, px: number, mid: { across: number; down: number }) {
+  const [sin, cos, sinE] = [Math.sin(az), Math.cos(az), Math.sin(ELEVATION)]
+  const at = onGround(mid.across, mid.down, az)
+  const [x, z] = [at.x - INDOOR.x, at.z - INDOOR.z]
+  const [ax, bx, az0, bz] = [cos, sin / sinE, -sin, cos / sinE]
+  return [
+    [ax, bx, (x - b.x0) * px],
+    [-ax, -bx, (b.x1 - x) * px],
+    [az0, bz, (z - b.z0) * px],
+    [-az0, -bz, (b.z1 - z) * px],
+  ] as const
+}
+
 /**
  * The view on stepping into a hall: its middle, 3 m towards the doors, at the heading the yard
  * opens at, as close as the 1440 x 900 design shows the whole floor. A smaller desktop window
  * shows it smaller, so that it takes the same share of the room beside the right-hand card as
- * there, rather than lying under the card.
+ * there, rather than lying under the card. Where the floor, its walls or its racking would then lie
+ * under a panel drawn over that room or within 8 px of it (`hallPanels`: the top bar, the KPI cards, the
+ * tracker, the operations panel, the right-hand card and the camera controls (`card`, `tools`), and the
+ * `banner` that leads back out, each as wide and tall as it is drawn; `BANNER_GUESS` wide until it is), the
+ * view moves the least that clears them, no further than the room or where the hall already reached, and
+ * keeps what it frames within the hall's bounds (`hallBounds`, with its `sideDoors`), as the view inside is
+ * held; it shows the hall smaller where no move does. A phone shows the design within the screen's edges and
+ * clear of its panels (`phonePanels`) by the same least move, and where none does, as large as one does, though
+ * no smaller than its floor (`phoneHallFloor`); where none does even there, at the floor with the least of the hall
+ * under the panels.
  */
-export function hallFrame(spec: HallSpec) {
+export function hallFrame(spec: HallSpec, { sideDoors = false, banner, tools, card }: { sideDoors?: boolean; banner?: Size; tools?: Size; card?: Size } = {}) {
   const design = Math.min((1440 * 0.6) / spec.width, (900 * 0.74) / spec.depth)
+  const centre = { x: INDOOR.x, z: INDOOR.z + 3, az: HOME_AZIMUTH }
+  const w = window.innerWidth
+  const h = window.innerHeight
+  const phone = inPhoneLayout()
+  const fs = frameScale(w, h)
+  const az = centre.az
+  const [sin, cos, sinE, cosE] = [Math.sin(az), Math.cos(az), Math.sin(ELEVATION), Math.cos(ELEVATION)]
+  const onPhone = phone ? phonePanels(w, h, banner) : null
+  const panels = onPhone ? onPhone.panels : hallPanels(w, h, banner ?? { w: BANNER_GUESS, h: deskSizes().banner }, tools, card)
+  const shapes = hallShapes(spec, sideDoors)
+  const set = alongScreen([[centre.x, centre.z, 0]], az)
+  const home = { across: set.across[0], down: set.down[0] }
+  // Where the framed point stands on screen: left of the card where one is drawn, by the hold the rig adds to it;
+  // on a phone, whose collapsed sheet holds none, in the middle.
+  const side = phone ? 0 : deskHold(w, h).side * fs
+  // The shapes' corners on screen through the rig's lens, at a zoom and with the framed point at `mid`.
+  const place = (px: number, mid: { across: number; down: number }) => {
+    const distance = h / (2 * px * Math.tan((FOV * Math.PI) / 360))
+    const middle = (mid.down / sinE) * cosE
+    return shapes.map((corners) => {
+      const { across, down } = alongScreen(corners, az)
+      return corners.map(([x, z, y], i): Pt => {
+        const near = (x * sin + z * cos) * cosE + y * sinE
+        const k = cam.perspective ? distance / (distance - (near - middle)) : 1
+        return [w / 2 + ((across[i] - mid.across) * px - side) * k, h / 2 + (down[i] - mid.down) * px * k]
+      })
+    })
+  }
+  const b = hallBounds(spec, sideDoors)
+  const limits = (px: number, mid: { across: number; down: number }) => boundsLimits(b, az, px, mid)
+  // On a phone the design, within the screen's edges (`phonePanels`); on a desktop its share of the room beside the
+  // card, in that room or where the hall already reached.
   let share = 1
-  if (!inPhoneLayout()) {
-    const [left, right] = roomBeside(window.innerWidth, window.innerHeight)
+  let room: Box = onPhone?.room ?? { left: -1e4, right: w + 1e4, top: -1e4, bottom: h + 1e4 }
+  if (!onPhone) {
+    const [left, right] = roomBeside(w, h)
     const [l0, r0] = roomBeside(1440, 900)
     share = Math.max(0.2, Math.min(1, left / l0, right / r0))
+    const first = extent(place(design * share * fs, home).flatMap((s) => s.map(([x, y]) => ({ left: x, right: x, top: y, bottom: y }))))
+    const box = deskBox(w, h)
+    room = { left: Math.min(box.left, first.left), right: Math.max(box.right, first.right), top: Math.min(box.top, first.top), bottom: Math.max(box.bottom, first.bottom) }
   }
-  return { x: INDOOR.x, z: INDOOR.z + 3, zoom: design * share, az: HOME_AZIMUTH }
+  // Whether the shapes on screen lie within a box (to a fiftieth of a px).
+  const inside = (on: readonly (readonly Pt[])[], box: Box) => on.every((s) => s.every(([x, y]) => x >= box.left - 0.02 && x <= box.right + 0.02 && y >= box.top - 0.02 && y <= box.bottom + 0.02))
+  // At a share, the view moved the least from the design's own middle that keeps clear of `avoid`, and whether
+  // one does: moving changes what the lens enlarges, so a few tries, each the least further move from there.
+  const settleAt = (at: number, avoid = panels) => {
+    const px = design * at * fs
+    const mid = { ...home }
+    for (let i = 0; i < 12; i++) {
+      const move = clearMove(place(px, mid), room, avoid, limits(px, mid))
+      if (!move) break
+      // A phone's hall is clear only within the screen's edges (its room), which a larger one cannot be.
+      if (Math.hypot(move[0], move[1]) < 0.01) return { mid, clear: !onPhone || inside(place(px, mid), room) }
+      mid.across -= move[0] / px
+      mid.down -= move[1] / px
+    }
+    return { mid, clear: false }
+  }
+  // On a phone, at a share, the view moved the least that leaves the least of the hall under a panel: clear of the
+  // screen's edges and of each panel drawn over it made smaller by as little as clears them, by halves.
+  const leastUnder = (at: number) => {
+    const inset = (d: number) => panels.map((p) => ({ left: p.left + d, right: p.right - d, top: p.top + d, bottom: p.bottom - d })).filter((p) => p.left < p.right && p.top < p.bottom)
+    let [clear, under] = [0, h / 2]
+    let got = settleAt(at, inset(under))
+    // Wider than the screen even so: in the hall at least.
+    if (!got.clear) return settleAt(at, [])
+    for (let i = 0; i < 11; i++) {
+      const d = (clear + under) / 2
+      const next = settleAt(at, inset(d))
+      if (next.clear) [under, got] = [d, next]
+      else clear = d
+    }
+    return got
+  }
+  let got = settleAt(share)
+  if (!got.clear && onPhone) {
+    // On a phone, the largest share from its floor up that clears the panels, by halves; at the floor, where none
+    // does, with the least of it under them.
+    let [low, high] = [phoneHallFloor(w, h), share]
+    got = settleAt(low)
+    if (got.clear)
+      for (let i = 0; i < 10; i++) {
+        const between = (low + high) / 2
+        const next = settleAt(between)
+        if (next.clear) [low, got] = [between, next]
+        else high = between
+      }
+    else got = leastUnder(low)
+    share = low
+  } else if (!got.clear) {
+    // As large as clears the panels: a step smaller at a time, then the largest between the last two steps.
+    let over = share
+    while (!got.clear && share > 0.2) {
+      over = share
+      share = Math.max(0.2, share * 0.96)
+      got = settleAt(share)
+    }
+    if (got.clear)
+      for (let i = 0; i < 6; i++) {
+        const between = (share + over) / 2
+        const next = settleAt(between)
+        if (next.clear) [share, got] = [between, next]
+        else over = between
+      }
+    // As small as the view goes and still under a panel: in the room and the hall at least.
+    else got = settleAt(share, [])
+  }
+  const move = onGround(got.mid.across - home.across, got.mid.down - home.down, az)
+  const [x, z] = [centre.x + move.x - INDOOR.x, centre.z + move.z - INDOOR.z]
+  return { x: INDOOR.x + Math.max(b.x0, Math.min(b.x1, x)), z: INDOOR.z + Math.max(b.z0, Math.min(b.z1, z)), zoom: design * share, az }
 }
 
 /**

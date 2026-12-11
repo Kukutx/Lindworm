@@ -2,14 +2,14 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { Camera, DoorOpen, Ellipsis, House, Keyboard, LogOut, Maximize, Minimize, Minus, Play, Plus, RotateCcw, RotateCw, Square } from 'lucide-react'
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { has } from '../../app/config'
-import { PHONE_PEEK, PHONE_TOP, PHONE_TOP_SHORT, phoneSheetCss, useTouchScreen } from '../../app/layout'
+import { DESK_RIGHT, PHONE_PEEK, PHONE_TOP, PHONE_TOP_SHORT, phoneSheetCss, useFinePointer, useTouchScreen } from '../../app/layout'
 import { useMakeWay, usePhone } from '../../hooks/usePhone'
 import { usePopover } from '../../hooks/usePopover'
 import { useUiScale } from '../../hooks/useUiScale'
 import { t } from '../../i18n'
 import { rotateBy, zoomBy } from '../../scene/camera'
 import { captureScene } from '../../scene/capture'
-import { useLang, useStore } from '../../store/useStore'
+import { deskMeasured, useLang, useStore } from '../../store/useStore'
 import { cx } from './cx'
 import { TOOL, TOUCH_BUTTON, phoneToolsFit, toolsThatFit, withoutKey } from './toolbar'
 
@@ -133,9 +133,6 @@ export function CameraControls() {
   return usePhone() ? <PhoneControls /> : <DeskControls />
 }
 
-// A mouse or trackpad suggests a keyboard too; a touch-only tablet has no use for the shortcut list.
-const keyboard = typeof matchMedia === 'function' && matchMedia('(any-pointer: fine)').matches
-
 interface Tool {
   key: string
   title: string
@@ -178,9 +175,24 @@ function DeskControls() {
   const perspective = projection === 'perspective'
   // A touch screen's buttons are a finger's size (`touch:`), so fewer fit; a 2-in-1 can change between the two.
   const touch = useTouchScreen()
+  // A mouse or trackpad suggests a keyboard too; a touch-only tablet has no use for the shortcut list.
+  const keyboard = useFinePointer()
   const [fullscreen, toggleFullscreen] = useFullscreen()
   const place = useRef<HTMLDivElement>(null)
   const room = useHeight(place)
+  // A hall is framed clear of the column as drawn: measured as it is drawn, with a hall stepped into at once, and again
+  // as it changes (fewer tools in a shorter room).
+  const card = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = card.current
+    if (!el) return
+    const measure = (fresh = false) => deskMeasured('tools', el.offsetWidth, el.offsetHeight, fresh)
+    measure(true)
+    if (typeof ResizeObserver === 'undefined') return
+    const watch = new ResizeObserver(() => measure())
+    watch.observe(el)
+    return () => watch.disconnect()
+  }, [inside])
 
   // In groups, most used first: a short window keeps the first and folds the rest into a menu.
   const groups: Tool[][] = [
@@ -233,10 +245,16 @@ function DeskControls() {
   let left = shown
 
   return (
-    // The column ends above the operations panel; what does not fit goes into a menu at its foot,
-    // which opens over the panels beside it.
-    <div ref={place} className="pointer-events-none absolute top-[79px] right-[373px] bottom-[max(var(--ops-room,16px),var(--tracker-room,16px))] z-20 w-[37px] touch:w-[50px]">
+    // Beside the card, 10 px from it; without one, at the edge where the card would be, over the operations
+    // panel. The column ends above that panel; what does not fit goes into a menu at its foot, which opens over
+    // the panels beside it.
+    <div
+      ref={place}
+      className="pointer-events-none absolute bottom-[max(var(--ops-room,16px),var(--tracker-room,16px))] z-20 w-[37px] touch:w-[50px]"
+      style={{ top: DESK_RIGHT.top, right: DESK_RIGHT.edge + (has('detail') ? DESK_RIGHT.card + DESK_RIGHT.gap : 0) }}
+    >
       <motion.div
+        ref={card}
         initial={{ opacity: 0, x: 10 }}
         animate={{ opacity: 1, x: 0 }}
         transition={{ duration: 0.5, delay: 0.3, ease: [0.22, 1, 0.36, 1] }}

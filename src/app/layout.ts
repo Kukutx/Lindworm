@@ -39,6 +39,13 @@ export const DESK_SIZES = {
   touch: { column: 148, ops: 266, banner: 52 },
 } as const
 
+/**
+ * The desktop's right-hand column, in px of the layout, as DetailPanel and CameraControls place it: the card `edge`
+ * in from the right and `card` wide, the camera controls `gap` left of it (at the edge where no card is drawn), both
+ * `top` down; each as tall as it is drawn, down to 12 px above the operations panel or the tracker under it.
+ */
+export const DESK_RIGHT = { top: 79, edge: 26, card: 337, gap: 10 } as const
+
 /** The desktop's panel sizes for a pointer: a finger's where `touch`. */
 export const deskSizes = (touch = touchScreen()) => DESK_SIZES[touch ? 'touch' : 'mouse']
 
@@ -99,12 +106,15 @@ export function mediaQuery(text: string): MediaQueryList | null {
 /** Whether the main pointer is a finger. */
 export const touchScreen = () => mediaQuery('(pointer: coarse)')?.matches ?? false
 
-/** Calls `changed` when the main pointer changes between a finger and a mouse (a 2-in-1 turned into a tablet); returns the way to stop. */
-export const followPointer = (changed: () => void) => {
-  const list = mediaQuery('(pointer: coarse)')
+/** Calls `changed` whenever a media query's answer changes; returns the way to stop. */
+const follow = (text: string) => (changed: () => void) => {
+  const list = mediaQuery(text)
   list?.addEventListener('change', changed)
   return () => list?.removeEventListener('change', changed)
 }
+
+/** Calls `changed` when the main pointer changes between a finger and a mouse (a 2-in-1 turned into a tablet); returns the way to stop. */
+export const followPointer = follow('(pointer: coarse)')
 
 /**
  * `touchScreen()` as React state: a component sized for the pointer (the desktop's camera controls, whose
@@ -112,6 +122,14 @@ export const followPointer = (changed: () => void) => {
  * tablet, where its styles change with it.
  */
 export const useTouchScreen = () => useSyncExternalStore(followPointer, touchScreen, touchScreen)
+
+/** Whether any pointer is a mouse or a trackpad, which suggests a keyboard too. */
+export const finePointer = () => mediaQuery('(any-pointer: fine)')?.matches ?? false
+
+const followFinePointer = follow('(any-pointer: fine)')
+
+/** `finePointer()` as React state, following a 2-in-1 whose keyboard and trackpad come off or go back on. */
+export const useFinePointer = () => useSyncExternalStore(followFinePointer, finePointer, finePointer)
 
 /** Whether a window this wide, and this tall, gets the phone layout. */
 export const isPhoneLayout = (width: number, touch = touchScreen(), height = Infinity, on: (feature: Feature) => boolean = has) =>

@@ -284,6 +284,15 @@ body {
     outline-offset: -1px;
   }
 
+  /* A carrier's colour as a dot (`--dot`). On the dark theme a dark carrier's dot would sink into the card and its
+     rows: there it takes `--dot-dark`, its colour lightened only as far as it takes to show (dotStyle, contrast.ts). */
+  .carrier-dot {
+    background: var(--dot);
+  }
+  :root[data-theme='dark'] .carrier-dot {
+    background: var(--dot-dark, var(--dot));
+  }
+
   /* A truck's time on a bay. Booked visits are hatched: expected, not yet real. */
   .timeline-bar {
     background: var(--bar);

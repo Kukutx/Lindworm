@@ -7,9 +7,9 @@ import { fmtTime, visitText } from '../../sim/view'
 import { findTruck, world } from '../../sim/world'
 import { useStore } from '../../store/useStore'
 import type { Dock } from '../../types'
-import { textOn } from './contrast'
+import { dotStyle, textOn } from './contrast'
 import { cx } from './cx'
-import { barsFor, type Bar } from './timeline'
+import { barPlace, barsFor, visitDrawn, type Bar } from './timeline'
 
 /** Minutes shown either side of now. */
 const BACK = 70
@@ -61,7 +61,6 @@ export function DockTimeline({ docks, legend = true }: { docks: Dock[]; legend?:
     const bay = openBay.current
     if (bay) for (const el of chart.current?.querySelectorAll<HTMLButtonElement>('[data-bay]') ?? []) if (el.dataset.bay === bay) el.focus()
   }, [open, drawn])
-  const width = (from: number, to: number) => `${((Math.min(t0 + SPAN, to) - Math.max(t0, from)) / SPAN) * 100}%`
 
   // Grid lines on the half hour.
   const ticks: number[] = []
@@ -121,6 +120,9 @@ export function DockTimeline({ docks, legend = true }: { docks: Dock[]; legend?:
             // open their truck, whose card has them.
             const past = b.kind === 'past'
             const booked = b.kind === 'booked'
+            const { style, cut } = barPlace(b, shown, t0, SPAN)
+            // Square where it runs off the chart.
+            const square = cut === 'left' ? 'rounded-l-none phone:rounded-l-none' : cut === 'right' ? 'rounded-r-none phone:rounded-r-none' : null
             return (
               <button
                 key={b.key}
@@ -130,6 +132,7 @@ export function DockTimeline({ docks, legend = true }: { docks: Dock[]; legend?:
                 }}
                 title={b.title}
                 aria-label={b.title}
+                data-cut={cut ?? undefined}
                 aria-expanded={past ? open === b.key : undefined}
                 aria-controls={past && open === b.key ? detailsId : undefined}
                 onClick={() => {
@@ -140,12 +143,13 @@ export function DockTimeline({ docks, legend = true }: { docks: Dock[]; legend?:
                 onKeyDown={escape}
                 onPointerEnter={() => setHover(b.ref)}
                 onPointerLeave={() => setHover(null)}
-                className={cx('@container z-[1] flex h-[18px] items-center rounded-[4px] phone:rounded-[5px]', ON_ROW, above)}
-                style={{ left: pct(b.from), width: width(b.from, b.to), minWidth: 3 }}
+                className={cx('@container z-[1] flex h-[18px] items-center rounded-[4px] phone:rounded-[5px]', ON_ROW, above, square)}
+                style={style}
               >
                 <span
                   className={cx(
                     'timeline-bar block h-[18px] w-full overflow-hidden rounded-[4px] px-[4px] text-left text-[10.5px] leading-[18px] font-semibold whitespace-nowrap phone:h-[24px] phone:rounded-[5px] phone:leading-[24px]',
+                    square,
                     past && 'timeline-bar--past',
                     booked && 'timeline-bar--booked',
                     (chosen || open === b.key) && 'ring-2 ring-brand ring-offset-1 ring-offset-card',
@@ -215,11 +219,6 @@ export function DockTimeline({ docks, legend = true }: { docks: Dock[]; legend?:
   )
 }
 
-/** Whether the visit whose details are open is drawn on one of the rows (a past visit, inside the window). */
-export function visitDrawn(open: string | null, rows: readonly (readonly Bar[])[]): boolean {
-  return open !== null && rows.some((row) => row.some((b) => b.key === open && b.kind === 'past'))
-}
-
 /**
  * A visit that is over, opened from its bar: the truck and its carrier, when it was on the bay and how far its
  * work got, and the truck itself while it is still about. The bar's tooltip says the same to a mouse; this is
@@ -246,7 +245,7 @@ export function VisitDetails({ id, className, dock, bar, onClose, onKeyDown }: {
       className={cx('relative z-[2] my-[4px] flex items-center gap-[9px] rounded-[10px] border border-line-2 bg-(--pop) py-[6px] pr-[4px] pl-[10px] shadow-seg phone:my-[6px] phone:py-[4px]', className)}
       style={{ marginLeft: -LABEL_W }}
     >
-      <span className="h-[8px] w-[8px] shrink-0 rounded-full" style={{ background: bar.color }} aria-hidden />
+      <span className="carrier-dot h-[8px] w-[8px] shrink-0 rounded-full" style={dotStyle(bar.color)} aria-hidden />
       <span className="min-w-0 flex-1 leading-[1.35]">
         <span className="tnum block truncate text-[11px] font-semibold text-ink phone:text-[12px]">
           {visit.truckId} · {CARRIERS[visit.carrier].name}

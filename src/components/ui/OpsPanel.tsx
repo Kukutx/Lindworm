@@ -10,6 +10,7 @@ import { useOps, type Ops } from '../../hooks/useOps'
 import { markRunsOn } from '../../hooks/markRunsOn'
 import { useRoomAbove } from '../../hooks/useRoomAbove'
 import { DockTimeline, TimelineKey } from './DockTimeline'
+import { dotStyle } from './contrast'
 import { DockGlyph } from './icons'
 import { cx } from './cx'
 import { Bar, Chip } from './primitives'
@@ -46,7 +47,7 @@ function Line({ to, head, sub, children, status, tail }: { to: EntityRef; head: 
 }
 
 // The narrowest phones keep the room for the truck's id.
-const Dot = ({ color }: { color: string }) => <span className="h-[6px] w-[6px] shrink-0 rounded-full @max-[360px]:hidden" style={{ background: color }} />
+const Dot = ({ color }: { color: string }) => <span className="carrier-dot h-[6px] w-[6px] shrink-0 rounded-full @max-[360px]:hidden" style={dotStyle(color)} />
 
 /** A bar and what it measures: "2/6 pallets", over two lines where the column is too narrow for one. */
 /** A bar with its figure under it; `short`, where given, stands in for the figure on a phone, whose cell is too

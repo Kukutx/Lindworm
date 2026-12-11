@@ -14,6 +14,7 @@ import type { EntityKind, SiteId } from '../../types'
 import { Avatar, Logo } from './icons'
 import { MoreMenu } from './MoreMenu'
 import { Notifications } from './Notifications'
+import { LIGHT_TEXT, mix, textOn } from './contrast'
 import { cx } from './cx'
 import { Bar } from './primitives'
 import { escapeStep, moveFocus } from './roving'
@@ -104,31 +105,34 @@ function PhoneBar() {
   }, [])
 
   return (
-    <header className="pointer-events-auto absolute inset-x-0 top-0 z-30 top-bar flex h-[56px] items-center gap-[2px] border-b border-edge px-[6px] shadow-[0_1px_0_rgb(26_40_92/0.04),0_6px_22px_-12px_rgb(31_50_120/0.28)]">
-      {searching ? (
-        <>
-          <GlobalSearch phone onClose={closeSearch} />
-          <BarButton label={t('Close search')} onClick={() => closeSearch(true)}>
-            <X size={20} strokeWidth={2} />
-          </BarButton>
-        </>
-      ) : (
-        <>
-          {/* Below 340 px the mark gives its room to the site's line ("78% full · 1 docked" at 125 % text); the name stays for screen readers. */}
-          <span className="grid h-[44px] w-[36px] shrink-0 place-items-center @max-[360px]:w-[32px] @max-[339px]:hidden" aria-hidden="true">
-            <Logo size={26} />
-          </span>
-          <span className="sr-only">{config.brand.name}</span>
-          <SiteSelector phone />
-          {has('search') && (
-            <BarButton ref={searchButton} label={t('Search')} onClick={() => setSearching(true)}>
-              <Search size={20} strokeWidth={2} />
+    <header className="pointer-events-auto absolute inset-x-0 top-0 z-30 top-bar h-[56px] border-b border-edge shadow-[0_1px_0_rgb(26_40_92/0.04),0_6px_22px_-12px_rgb(31_50_120/0.28)]">
+      {/* On a wide screen the bar's row is the sheet's width, centred over it (PhoneSheet), and its menus span the row. */}
+      <div className="relative mx-auto flex h-full items-center gap-[2px] px-[6px] @min-[736px]:max-w-[640px]">
+        {searching ? (
+          <>
+            <GlobalSearch phone onClose={closeSearch} />
+            <BarButton label={t('Close search')} onClick={() => closeSearch(true)}>
+              <X size={20} strokeWidth={2} />
             </BarButton>
-          )}
-          {has('notifications') && <Notifications phone />}
-          <MoreMenu />
-        </>
-      )}
+          </>
+        ) : (
+          <>
+            {/* Below 340 px the mark gives its room to the site's line ("78% full · 1 docked" at 125 % text); the name stays for screen readers. */}
+            <span className="grid h-[44px] w-[36px] shrink-0 place-items-center @max-[360px]:w-[32px] @max-[339px]:hidden" aria-hidden="true">
+              <Logo size={26} />
+            </span>
+            <span className="sr-only">{config.brand.name}</span>
+            <SiteSelector phone />
+            {has('search') && (
+              <BarButton ref={searchButton} label={t('Search')} onClick={() => setSearching(true)}>
+                <Search size={20} strokeWidth={2} />
+              </BarButton>
+            )}
+            {has('notifications') && <Notifications phone />}
+            <MoreMenu />
+          </>
+        )}
+      </div>
     </header>
   )
 }
@@ -138,12 +142,15 @@ function LangToggle() {
   const lang = useStore((s) => s.lang)
   const setLang = useStore((s) => s.setLang)
   // Every language the deployment has, built in or added.
-  const options = languages().map((l): [Lang, string] => [l.code, l.label])
+  const options = languages().map((l): [Lang, string, string] => [l.code, l.label, l.locale])
   return (
     <div className="ml-[10px] flex h-[28px] items-center rounded-full bg-seg p-[2px] @max-[1300px]:hidden touch:hidden" role="group" aria-label={t('Language')}>
-      {options.map(([code, label]) => (
+      {options.map(([code, label, locale]) => (
         <button
           key={code}
+          // Which one is on, for a screen reader too; each name in its own language, so it is read in that voice.
+          aria-pressed={lang === code}
+          lang={locale}
           onClick={() => setLang(code)}
           className={cx('h-[24px] rounded-full px-[8px] text-[10.5px] font-semibold transition-colors', lang === code ? 'bg-raised text-brand-ink shadow-seg' : 'text-ink-2 hover:text-ink')}
         >
@@ -170,13 +177,22 @@ function ThemeToggle() {
 /* ---------------------------------------------------------------- */
 /*  Site selector                                                     */
 /* ---------------------------------------------------------------- */
-function SiteChip({ id, big, className }: { id: SiteId | 'ALL'; big?: boolean; className?: string }) {
+/** The alpha of a site chip's colour at the far end of its gradient: a light fade, so that its code reads on the whole chip. */
+const CHIP_FADE = 0xf0
+
+/** A site's code on the site's colour, or the network's. */
+export function SiteChip({ id, big, className }: { id: SiteId | 'ALL'; big?: boolean; className?: string }) {
   const color = id === 'ALL' ? '#303a55' : SITES[id].accent
   return (
     <span
       // At least the width of "WH-01"; a longer id widens it rather than wrapping.
-      className={cx('grid min-w-[38px] shrink-0 place-items-center rounded-[8px] px-[4px] font-bold tracking-[0.01em] whitespace-nowrap text-white', big ? 'h-[32px] text-[10.5px]' : 'h-[26px] text-[10.5px]', className)}
-      style={{ background: `linear-gradient(160deg, ${color}, ${color}dd)`, boxShadow: `0 2px 6px -2px ${color}99` }}
+      className={cx('grid min-w-[38px] shrink-0 place-items-center rounded-[8px] px-[4px] font-bold tracking-[0.01em] whitespace-nowrap', big ? 'h-[32px] text-[10.5px]' : 'h-[26px] text-[10.5px]', className)}
+      style={{
+        background: `linear-gradient(160deg, ${color}, ${color}${CHIP_FADE.toString(16)})`,
+        // White or dark, whichever reads on the chip's lighter end, where it fades into a white surface.
+        color: textOn(mix(color, LIGHT_TEXT, CHIP_FADE / 255)),
+        boxShadow: `0 2px 6px -2px ${color}99`,
+      }}
     >
       {id}
     </span>
@@ -227,8 +243,9 @@ function SiteSelector({ phone = false }: { phone?: boolean }) {
           onClick={() => setOpen((o) => !o)}
           aria-expanded={open}
           aria-controls="site-menu"
-          aria-label={`${t('Choose site')} · ${overview ? t('Network overview') : stats.site.name}`}
         >
+          {/* Named by what it shows, so that the words on it reach it by voice too (WCAG 2.5.3), after what it is for. */}
+          <span className="sr-only">{`${t('Choose site')} · `}</span>
           {current}
           <ChevronDown size={16} strokeWidth={2.2} className={cx('shrink-0 text-ink-2 transition-transform duration-200', open && 'rotate-180')} />
         </button>

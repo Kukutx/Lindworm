@@ -76,6 +76,32 @@ describe('the menus and the shortcut list', () => {
     expect([named('Q'), named('E'), named('H')]).toEqual(['Rotate left', 'Rotate right', 'Reset view'])
   })
 
+  it('offers the keyboard shortcuts while a mouse or trackpad is there, following a 2-in-1 as it changes', async () => {
+    let fine = true
+    vi.resetModules()
+    vi.stubGlobal('matchMedia', (text: string) => ({
+      get matches() {
+        return text === '(any-pointer: fine)' && fine
+      },
+      addEventListener() {},
+      removeEventListener() {},
+    }))
+    try {
+      const { primeWorld } = await import('../../sim/simulation')
+      const { CameraControls } = await import('./CameraControls')
+      primeWorld()
+      const draw = () => renderToStaticMarkup(createElement(CameraControls))
+      expect(draw()).toContain('aria-label="Keyboard shortcuts (?)"')
+      // Its keyboard taken off, the same page: the tool goes, and comes back with it.
+      fine = false
+      expect(draw()).not.toContain('Keyboard shortcuts')
+      fine = true
+      expect(draw()).toContain('aria-label="Keyboard shortcuts (?)"')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('label the clock\'s speed in the desktop\'s More menu, as the theme and the language are', async () => {
     const { draw } = await fresh()
     const { MenuItems } = await import('./MoreMenu')
@@ -108,9 +134,47 @@ describe('the top bar', () => {
     expect(low).toContain('backdrop-filter: none')
     expect(css).not.toMatch(/backdrop-blur/)
   })
+
+  it('says which language is on, and writes each language\'s name in that language, in the bar and in the More menu', async () => {
+    const { draw, show } = await fresh()
+    const { TopBar } = await import('./TopBar')
+    const { MenuItems } = await import('./MoreMenu')
+    show({ lang: 'en' })
+    const choices = (html: string) => {
+      const group = html.slice(html.indexOf('aria-label="Language"'))
+      return [...group.matchAll(/<button([^>]*)>(?:<span[^>]*>)?(EN|中)</g)].slice(0, 2).map((m) => ({ label: m[2], pressed: /aria-pressed="(\w+)"/.exec(m[1])?.[1], lang: /\blang="([^"]+)"/.exec(m[1])?.[1] }))
+    }
+    const want = [
+      { label: 'EN', pressed: 'true', lang: 'en' },
+      { label: '中', pressed: 'false', lang: 'zh-CN' },
+    ]
+    expect(choices(draw(TopBar))).toEqual(want)
+    expect(choices(draw(MenuItems, { onDone: () => {}, desk: true }))).toEqual(want)
+  })
 })
 
 describe('the dark theme', () => {
+  it("draws the lists' carrier dots with the colour it gives them (dotStyle, index.css)", async () => {
+    const { draw, show } = await fresh()
+    const { OpsPanel } = await import('./OpsPanel')
+    for (const tab of ['trucks', 'docks'] as const) {
+      show({ tab })
+      const dots = draw(OpsPanel).match(/<span class="[^"]*rounded-full[^"]*" style="[^"]*"/g) ?? []
+      expect(dots.length, tab).toBeGreaterThan(0)
+      for (const dot of dots) expect(dot, tab).toMatch(/^<span class="carrier-dot [^"]*" style="--dot:#[0-9a-f]{6};--dot-dark:#[0-9a-f]{6}"/)
+    }
+    // The rows a dot sits on are the surfaces its colour is worked out for (DARK_SURFACES): the chosen row brand-50,
+    // the others the hover colour under the pointer.
+    const { DARK_SURFACES } = await import('./contrast')
+    expect(Object.keys(DARK_SURFACES)).toEqual(expect.arrayContaining(['--color-brand-50', '--color-hover']))
+    show({ tab: 'trucks' })
+    const pick = /data-pick="(\w+):([^"]+)"/.exec(draw(OpsPanel))!
+    show({ tab: 'trucks', selection: { kind: pick[1], id: pick[2] } })
+    const rows = draw(OpsPanel).match(/<button data-pick="[^"]*" class="[^"]*"/g) ?? []
+    expect(rows.length).toBeGreaterThan(1)
+    for (const row of rows) expect(row.split(/[\s"]+/).filter((c) => c === 'bg-brand-50' || c === 'hover:bg-hover'), row).toEqual([row.includes(`data-pick="${pick[1]}:${pick[2]}"`) ? 'bg-brand-50' : 'hover:bg-hover'])
+  })
+
   it('hatches a booked bar with light stripes, which show on its dark panel whatever the carrier\'s colour', () => {
     expect(css).toMatch(/\.timeline-bar--booked \{[^}]*color-mix\(in srgb, var\(--bar\) 62%, var\(--hatch\)\)/)
     const dark = css.slice(css.indexOf(":root[data-theme='dark'] {"))
@@ -245,6 +309,25 @@ describe('the phone sheet', () => {
     expect(section.filter((c) => c.endsWith('max-w-[640px]'))).toHaveLength(1)
   })
 
+  it("lines up the top bar's row and the KPI strip with it on a wide screen, so the layout is not a phone's stretched", async () => {
+    const { draw, show } = await fresh(true)
+    const { PhoneSheet } = await import('./PhoneSheet')
+    const { TopBar } = await import('./TopBar')
+    const { KpiCards } = await import('./KpiCards')
+    show({ tab: 'docks', selection: null })
+    const classes = (html: string, tag: RegExp) => html.match(tag)![1].split(' ')
+    const [, from, width] = draw(PhoneSheet).match(/<section class="sheet [^"]*@min-\[(\d+)px\]:max-w-\[(\d+)px\]/)!.map(Number)
+    // The bar spans the screen; its row is the sheet's width from where the sheet is, centred, and its menus span the row.
+    const header = classes(draw(TopBar), /<header class="([^"]*)"/)
+    const row = classes(draw(TopBar), /<header[^>]*><div class="([^"]*)"/)
+    expect(header).toContain('inset-x-0')
+    expect(header.some((c) => /^(px|flex|gap)/.test(c))).toBe(false)
+    expect(row).toEqual(expect.arrayContaining(['relative', 'mx-auto', 'flex', 'px-[6px]', `@min-[${from}px]:max-w-[${width}px]`]))
+    // The strip keeps the 8 px it has from a phone's edges inside that width.
+    const strip = classes(draw(KpiCards), /<div data-kpi="true" class="([^"]*)"/)
+    expect(strip).toEqual(expect.arrayContaining(['phone:inset-x-[8px]', `phone:@min-[${from}px]:mx-auto`, `phone:@min-[${from}px]:max-w-[${width - 16}px]`]))
+  })
+
   it('has a handle a finger can take: 36 px, and 8 more above the sheet', async () => {
     const { draw } = await fresh(true)
     const { PhoneSheet } = await import('./PhoneSheet')
@@ -260,5 +343,53 @@ describe('the phone camera controls', () => {
     // A phone on its side, 312 px tall at 125 % text, with the sheet collapsed: 312 - 128 - 98.
     expect(phoneToolsFit(312 - 128 - 98)).toBe('row')
     expect(phoneToolsFit(PHONE_TOOLS.row - 1)).toBe('none')
+  })
+})
+
+describe('the desktop camera controls', () => {
+  it('stand beside the card, and without one at the edge where it would be, over the operations panel', async () => {
+    const { draw } = await fresh()
+    const { CameraControls } = await import('./CameraControls')
+    const { config, resolveConfig } = await import('../../app/config')
+    const column = () => draw(CameraControls).match(/^<div class="[^"]*" style="([^"]*)"/)![1]
+    // The card is 26 px in from the right and 337 wide (DetailPanel); the operations panel 26 px in too (OpsPanel).
+    expect(column()).toBe('top:79px;right:373px')
+    const was = { ...config.features }
+    try {
+      Object.assign(config.features, resolveConfig({}, {}, '?features=-detail').features)
+      expect(column()).toBe('top:79px;right:26px')
+    } finally {
+      Object.assign(config.features, was)
+    }
+  })
+})
+
+describe('the panels a hall is framed clear of as drawn', () => {
+  // Text checks: the tests have no DOM to lay them out in (the store's side: useStore.test.ts).
+  const effectOf = (file: string, deps: string) => {
+    const source = fs.readFileSync(new URL(file, import.meta.url), 'utf8')
+    const at = source.indexOf(`}, ${deps})`)
+    return { source, effect: source.slice(source.lastIndexOf('useLayoutEffect(', at), at) }
+  }
+  const measures = (effect: string, call: string, el: string) => {
+    expect(effect).toContain(`const measure = (fresh = false) => ${call}`)
+    expect(effect).toContain('measure(true)')
+    expect(effect).toMatch(new RegExp(`new ResizeObserver\\(\\(\\) => measure\\(\\)\\)[\\s\\S]*watch\\.observe\\(${el}\\)`))
+  }
+
+  it('measure the banner as it is drawn with the hall, in either layout, and again as it changes', () => {
+    const { source, effect } = effectOf('./InsideBanner.tsx', '[inside, phone]')
+    expect(effect).toContain('if (!inside || !el) return')
+    measures(effect, 'bannerMeasured(inside, el.offsetWidth, el.offsetHeight, fresh)', 'el')
+    expect(source).toMatch(/<motion\.div\s+ref=\{box\}/)
+  })
+
+  it("measure the desktop's camera controls and its right-hand card as drawn, at once with a hall stepped into, and again as they change", () => {
+    const tools = effectOf('./CameraControls.tsx', '[inside]')
+    measures(tools.effect, "deskMeasured('tools', el.offsetWidth, el.offsetHeight, fresh)", 'el')
+    expect(tools.source).toMatch(/<motion\.div\s+ref=\{card\}\s+initial=\{\{ opacity: 0, x: 10 \}\}\s+animate=\{\{ opacity: 1, x: 0 \}\}\s+transition=\{\{ duration: 0\.5, delay: 0\.3/)
+    const card = effectOf('./DetailPanel.tsx', '[key, inside]')
+    expect(card.effect).toContain('panel.current?.querySelector<HTMLElement>(`[data-card="${CSS.escape(key)}"]`)')
+    measures(card.effect, "deskMeasured('card', card.offsetWidth, card.offsetHeight, fresh)", 'card')
   })
 })

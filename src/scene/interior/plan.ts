@@ -44,6 +44,10 @@ export const RACK = {
   /** Height of the first beam above the floor. */
   first: 0.15,
 }
+/** How tall the racking's uprights stand: 0.25 m over the top beam (InteriorScene). */
+export const rackHeight = (levels: number) => RACK.first + levels * RACK.level + 0.25
+/** The perimeter wall, cut down to waist height: its height and thickness, and the cap along its top, 0.04 m wider each side (InteriorScene). */
+export const WALL = { h: 1.3, t: 0.36, cap: 0.08 }
 /** Depth of the staging floor behind the doors, and of the cross aisle beyond it. */
 export const STAGING = 9
 export const CROSS_AISLE = 3.6
@@ -152,6 +156,24 @@ const spread = (count: number, from: number, to: number, maxPitch: number) => {
 }
 
 /**
+ * Where a hall's racking stands: `count` double rows `pitch` apart from `left` (an aisle first), each `bays` bays
+ * long from `z0` to `z1`, between the service strip and the right wall (or a cross-dock's staging floor before its
+ * side doors), from near the back wall to the cross aisle; its steel from `x0` to `x1`.
+ */
+export function rackBlock(spec: HallSpec, sideDoors: boolean) {
+  const { width: W, depth: D } = spec
+  const z1 = D / 2 - STAGING - CROSS_AISLE
+  const from = -W / 2 + SERVICE
+  const to = W / 2 - (sideDoors ? STAGING + CROSS_AISLE : 1.2)
+  const double = RACK.depth * 2 + RACK.flue
+  const pitch = double + RACK.aisle
+  const count = Math.max(1, Math.floor((to - from - RACK.aisle) / pitch))
+  const bays = Math.max(1, Math.floor((z1 - (-D / 2 + 1.4)) / RACK.bay))
+  const left = (from + to) / 2 - (count * pitch + RACK.aisle) / 2
+  return { double, pitch, count, bays, left, z0: z1 - bays * RACK.bay, z1, x0: left + RACK.aisle, x1: left + count * pitch }
+}
+
+/**
  * Lays a hall out for a site. `docks` and `chargers` are the site's own, so
  * every door and charger indoors is one the rest of the system knows by id.
  */
@@ -174,19 +196,7 @@ export function planInterior(siteId: SiteId, docks: { id: string; label: string;
 
   // Racking: double rows running away from the doors, an aisle either side of each.
   const crossZ = D / 2 - STAGING - CROSS_AISLE / 2
-  const z1 = D / 2 - STAGING - CROSS_AISLE
-  const z0 = -D / 2 + 1.4
-  const x0 = -W / 2 + SERVICE
-  const x1 = W / 2 - (side.length ? STAGING + CROSS_AISLE : 1.2)
-  const double = RACK.depth * 2 + RACK.flue
-  const pitch = double + RACK.aisle
-  const count = Math.max(1, Math.floor((x1 - x0 - RACK.aisle) / pitch))
-  const bays = Math.max(1, Math.floor((z1 - z0) / RACK.bay))
-  const length = bays * RACK.bay
-  const rz1 = z1
-  const rz0 = z1 - length
-  const blockWidth = count * pitch + RACK.aisle
-  const left = (x0 + x1) / 2 - blockWidth / 2
+  const { double, pitch, count, bays, left, z0: rz0, z1: rz1 } = rackBlock(spec, side.length > 0)
 
   const rows: RackRow[] = []
   const aisles: Aisle[] = []

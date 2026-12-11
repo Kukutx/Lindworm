@@ -29,7 +29,13 @@ describe('on a phone', () => {
     expect(html).toContain('aria-label="More"')
     expect(html).toContain('aria-label="Search"')
     expect(html).toContain('aria-label="Notifications · ')
-    expect(html).toContain(`aria-label="Choose site · ${world.sites['WH-01'].name}"`)
+    // The site chooser is named by what it shows, after what it is for, so the words on it reach it by voice (WCAG 2.5.3).
+    const chooser = html.match(/<button[^>]*aria-controls="site-menu"[^>]*>([\s\S]*?)<\/button>/)!
+    expect(chooser[0]).not.toMatch(/<button[^>]*aria-label=/)
+    const { siteLine, siteStats } = await import('../../sim/view')
+    const stats = siteStats('WH-01')
+    const name = chooser[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+    expect(name).toBe(`Choose site · WH-01 ${world.sites['WH-01'].name} ${siteLine(stats.pct, stats.docked)}`)
     // The brand is the mark alone, still named for a screen reader.
     expect(html).toContain('<span class="sr-only">WareTrack</span>')
     // What the menu holds is not in the bar itself.

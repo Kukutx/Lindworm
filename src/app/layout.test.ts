@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import app from '../App.tsx?raw'
 import camera from '../components/ui/CameraControls.tsx?raw'
+import detail from '../components/ui/DetailPanel.tsx?raw'
 import banner from '../components/ui/InsideBanner.tsx?raw'
 import kpis from '../components/ui/KpiCards.tsx?raw'
 import minimap from '../components/ui/MiniMap.tsx?raw'
@@ -219,7 +220,10 @@ describe('the two layouts', () => {
     // operations panel where it is drawn (430 px wide, 26 px from the edge), else of the camera controls.
     expect(ops).toContain(' right-[26px] bottom-[26px] z-10 w-[430px] ')
     expect(banner).toContain(`has('operations') ? 'max-w-[calc(100%-${31 + 430 + 26 + 8}px)]' : 'max-w-[calc(100%-${31 + 410 + 8}px)]'`)
-    expect(camera).toContain('top-[79px]')
+    // The right-hand column stands where the layout says (DESK_RIGHT), which the hall's view keeps clear of (camera.ts).
+    expect(camera).toContain("style={{ top: DESK_RIGHT.top, right: DESK_RIGHT.edge + (has('detail') ? DESK_RIGHT.card + DESK_RIGHT.gap : 0) }}")
+    expect(detail).toContain('style={{ top: DESK_RIGHT.top, right: DESK_RIGHT.edge }}')
+    expect(detail).toContain('style={{ width: DESK_RIGHT.card }}')
   })
 
   it('follow the media query the styles follow, and the width rule without one', () => {
@@ -371,5 +375,52 @@ describe('the two layouts', () => {
     expect(at(200)).toBeCloseTo(sheetTop - 12)
     // A tall screen has the room: the middle of the strip, as before.
     expect(phoneLift(844, 52)).toBe(phoneLift(844))
+  })
+})
+
+describe('the pointer, as React state', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.doUnmock('react')
+    vi.resetModules()
+  })
+
+  it.each([
+    ['useFinePointer', '(any-pointer: fine)'],
+    ['useTouchScreen', '(pointer: coarse)'],
+  ] as const)('%s follows %s as it changes, and stops when the component goes', async (hook, query) => {
+    // A 2-in-1 whose keyboard comes off: the query's answer changes, and its list says so.
+    let matches = true
+    const listeners = new Map<string, Set<() => void>>()
+    vi.stubGlobal('matchMedia', (text: string) => ({
+      get matches() {
+        return text === query && matches
+      },
+      addEventListener: (_: string, f: () => void) => listeners.set(text, (listeners.get(text) ?? new Set()).add(f)),
+      removeEventListener: (_: string, f: () => void) => listeners.get(text)?.delete(f),
+    }))
+    // What the hook hands React: how to subscribe, and how to read.
+    let subscribe: (changed: () => void) => () => void = () => () => {}
+    let read = () => false
+    vi.resetModules()
+    vi.doMock('react', async (importOriginal) => ({
+      ...(await importOriginal<typeof import('react')>()),
+      useSyncExternalStore: (s: typeof subscribe, get: typeof read) => {
+        subscribe = s
+        read = get
+        return get()
+      },
+    }))
+    const layout = await import('./layout')
+    expect(layout[hook]()).toBe(true)
+    const changed = vi.fn()
+    const stop = subscribe(changed)
+    expect(listeners.get(query)?.size).toBe(1)
+    matches = false
+    for (const f of listeners.get(query)!) f()
+    expect(changed).toHaveBeenCalledTimes(1)
+    expect(read()).toBe(false)
+    stop()
+    expect(listeners.get(query)?.size).toBe(0)
   })
 })

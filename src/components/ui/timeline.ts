@@ -68,3 +68,43 @@ export function barsFor(dock: Dock, now: number): Bar[] {
   for (const bar of bars) bar.tag = ids.get(short(bar.label))!.size > 1 ? bar.label : short(bar.label)
   return bars
 }
+
+/**
+ * The least width, in px, of a bar the chart's edge cuts: its end shows, and the circle of 24 px round its middle
+ * (WCAG 2.5.8) clears its bay's name, which ends 4 px before the chart.
+ */
+export const CUT_LEAST = 16
+
+/** The least width, in px, of any bar: a short visit is still seen, and the keyboard's ring has a bar to go round. */
+export const BAR_LEAST = 3
+
+/**
+ * The px a cut bar stops short of the bar beside it, so the two read as two: at its least width, its middle is then
+ * 12 px from that bar too.
+ */
+export const CUT_GAP = 4
+
+type Span = Pick<Bar, 'from' | 'to'>
+
+/**
+ * Where a visit from `from` to `to` (clock minutes) is drawn on a chart of the `span` minutes from `t0`, as CSS, and
+ * which edge of the chart cuts it. A bar inside the chart runs from its start to its end, at least `BAR_LEAST` px wide.
+ * One the edge cuts runs off it, its corners there square, and is at least `CUT_LEAST` px wide, as a calendar draws a
+ * short event, so that it is not a sliver. It stops `CUT_GAP` px short of the bar beside it on its `row` (at the left
+ * edge the next to start, at the right the last to end before it), if that is nearer, but is never narrower than any bar.
+ */
+export function barPlace({ from, to }: Span, row: readonly Span[], t0: number, span: number) {
+  const share = (minutes: number) => (Math.max(0, Math.min(span, minutes)) / span) * 100
+  const width = `${((Math.min(t0 + span, to) - Math.max(t0, from)) / span) * 100}%`
+  const cut: 'left' | 'right' | null = from < t0 && to < t0 + span ? 'left' : to > t0 + span && from > t0 ? 'right' : null
+  const beside = cut === 'left' ? Math.min(...row.filter((o) => o.from > from).map((o) => o.from)) : Math.max(...row.filter((o) => o.to < to).map((o) => o.to))
+  const room = !Number.isFinite(beside) ? null : cut === 'left' ? share(beside - t0) : share(t0 + span - beside)
+  const least = !cut ? BAR_LEAST : room === null ? `${CUT_LEAST}px` : `clamp(${BAR_LEAST}px, calc(${room}% - ${CUT_GAP}px), ${CUT_LEAST}px)`
+  const style = cut === 'right' ? { right: 0, width, minWidth: least } : { left: `${share(from - t0)}%`, width, minWidth: least }
+  return { style, cut }
+}
+
+/** Whether the visit whose details are open is drawn on one of the rows (a past visit, inside the window). */
+export function visitDrawn(open: string | null, rows: readonly (readonly Bar[])[]): boolean {
+  return open !== null && rows.some((row) => row.some((b) => b.key === open && b.kind === 'past'))
+}

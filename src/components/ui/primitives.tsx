@@ -73,13 +73,14 @@ export function Row({ label, children, link }: { label: string; children: ReactN
  * A choice of a few options for a touch screen: each option is 44 px tall to
  * tap, its pill drawn a little inside that.
  */
-export function Segmented<T extends string | number>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: ReactNode; title?: string }[]; onChange: (value: T) => void }) {
+export function Segmented<T extends string | number>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: ReactNode; title?: string; lang?: string }[]; onChange: (value: T) => void }) {
   return (
     <div role="group" aria-label={label} className="flex h-[44px] rounded-[12px] bg-seg">
       {options.map((o) => {
         const on = o.value === value
         return (
-          <button key={o.value} title={o.title} aria-label={o.title} aria-pressed={on} onClick={() => onChange(o.value)} className="flex h-full min-w-[44px] flex-1 p-[3px]">
+          // `lang`: an option written in another language than the page's (a language's own name).
+          <button key={o.value} title={o.title} aria-label={o.title} aria-pressed={on} lang={o.lang} onClick={() => onChange(o.value)} className="flex h-full min-w-[44px] flex-1 p-[3px]">
             <span
               className={cx(
                 'tnum flex h-full w-full items-center justify-center gap-[6px] rounded-[9px] px-[8px] text-[12.5px] font-semibold whitespace-nowrap transition-colors',

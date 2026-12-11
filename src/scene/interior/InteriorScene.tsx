@@ -16,9 +16,9 @@ import { Marker } from '../Marker'
 import { SceneHtml } from '../SceneHtml'
 import { C, decalMat, mats, tagDecal, trailerDecal } from '../materials'
 import { BOX, FORK_REACH, FORK_TRAVEL, forkliftBodyGeo, forkliftForksGeo, palletGeo, trailerDecalGeo, truckGeo } from '../models'
-import { DOOR, RACK, REVERSE, SERVICE, STAGING, planInterior, stockZones, zoneAt, zoneFill, type Door, type InteriorPlan } from './plan'
+import { DOOR, RACK, REVERSE, SERVICE, STAGING, WALL, planInterior, rackHeight, stockZones, zoneAt, zoneFill, type Door, type InteriorPlan } from './plan'
 
-const WALL = { h: 1.3, t: 0.36, color: '#dde2ee' }
+const WALL_COLOR = '#dde2ee'
 const LOAD_COLOR: Record<PalletLook, string> = { cardboard: C.tan, blue: '#3f6cf0', white: '#f1f2f6' }
 // A bay's lamp indoors takes the tone of its status, as the lamp over the same door outside does.
 const LIGHT: Record<Tone, string> = { green: '#22c55e', blue: '#3b82f6', amber: '#f59e0b', red: '#ef4444', grey: '#9aa2b6' }
@@ -74,8 +74,8 @@ function buildShell(plan: InteriorPlan) {
     if (to - from < 0.05) return
     const [w, d] = alongX ? [to - from, WALL.t] : [WALL.t, to - from]
     const [x, z] = alongX ? [(from + to) / 2, fixed] : [fixed, (from + to) / 2]
-    k.box(w, WALL.h, d, WALL.color, x, WALL.h / 2, z)
-    k.box(w + 0.04, 0.08, d + 0.04, C.blue, x, WALL.h + 0.04, z)
+    k.box(w, WALL.h, d, WALL_COLOR, x, WALL.h / 2, z)
+    k.box(w + 0.04, WALL.cap, d + 0.04, C.blue, x, WALL.h + WALL.cap / 2, z)
   }
   const wall = (from: number, to: number, fixed: number, alongX: boolean, gaps: number[]) => {
     let at = from
@@ -122,7 +122,7 @@ function buildShell(plan: InteriorPlan) {
   }
 
   // Racking steel: an upright at every bay line on both faces, two beams per level.
-  const height = RACK.first + levels * RACK.level + 0.25
+  const height = rackHeight(levels)
   for (const row of plan.rows) {
     const length = row.z1 - row.z0
     for (let b = 0; b <= row.bays; b++) {
