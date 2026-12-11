@@ -186,16 +186,16 @@ describe('translations', () => {
     vi.resetModules()
     const i18n = await import('./index')
     const loose = (messages: Record<string, unknown>) => messages as Record<string, string>
-    i18n.registerLanguage('en', { messages: loose({ '{n} sites': null, 'Stock on hand': 42 }) })
+    i18n.registerLanguage('en', { messages: loose({ '{n} sites': null, 'Stock on hand': 42, '{n} units|one': null }) })
     i18n.registerLanguage('zh', { messages: loose({ '{n} units': null, '{n} pallets staged|other': 7 }) })
+    // Such an entry changes nothing: the wording it would have replaced stays, a built-in singular included.
     i18n.setLang('en')
     expect([1, 2].map((n) => i18n.t('{n} sites', { n }, n))).toEqual(['1 site', '2 sites'])
+    expect([1, 2].map((n) => i18n.t('{n} units', { n }, n))).toEqual(['1 unit', '2 units'])
     expect(i18n.t('Stock on hand')).toBe('Stock on hand')
     for (const name of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) expect(i18n.t(name)).toBe(name)
-    // In another language the entry gives way to English, as a missing one does.
     i18n.setLang('zh')
-    expect([1, 2].map((n) => i18n.t('{n} units', { n }, n))).toEqual(['1 unit', '2 units'])
-    // A form that is not text leaves the plain wording.
+    expect([1, 2].map((n) => i18n.t('{n} units', { n }, n))).toEqual(['1 件', '2 件'])
     expect(i18n.t('{n} pallets staged', { n: 2 }, 2)).toBe('备货 2 托盘')
     expect(i18n.t('constructor')).toBe('constructor')
   })
