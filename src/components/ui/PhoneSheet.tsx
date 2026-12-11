@@ -238,8 +238,9 @@ export function PhoneSheet() {
                     // One cut off at the edge comes fully into view.
                     e.currentTarget.scrollIntoView({ inline: 'nearest', block: 'nearest' })
                   }}
-                  // Narrow phones (360 px is common) keep five tabs in view by closing them up.
-                  className={cx('relative flex h-[44px] min-w-[48px] shrink-0 grow items-center justify-center gap-[5px] px-[9px] text-[12.5px] font-semibold whitespace-nowrap transition-colors @max-[380px]/sheet:px-[6px]', on ? 'text-ink' : 'text-ink-2')}
+                  // Narrow phones (360 px is common) keep five tabs in view by closing them up, and a side sheet at its
+                  // narrowest (300 px) the network's five, "Network" first.
+                  className={cx('relative flex h-[44px] min-w-[48px] shrink-0 grow items-center justify-center gap-[5px] px-[9px] text-[12.5px] font-semibold whitespace-nowrap transition-colors @max-[380px]/sheet:px-[6px] @max-[320px]/sheet:px-[5px]', on ? 'text-ink' : 'text-ink-2')}
                 >
                   {item.label}
                   {/* The narrowest screens keep the names whole and leave the counts to the lists. */}
