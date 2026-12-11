@@ -39,6 +39,12 @@ export function mix(a: string, b: string, share: number) {
 export const DARK_SURFACES = { '--color-card': '#1a2236', '--color-brand-50': '#202c52', '--color-hover': '#27314a', '--pop': '#1a2236' } as const
 /** The dark theme's text (`--color-ink`), which a dot is lightened toward. */
 export const DARK_INK = '#e9edf8'
+/**
+ * The dark theme's glass (`--glass`): the colour of a card that is not opaque (the desktop's card and operations panel),
+ * at this alpha over the scene behind it. Over a white part of the scene it is at its lightest (`DARK_GLASS_LIGHTEST`).
+ */
+export const DARK_GLASS = { color: '#181f32', alpha: 0.9 } as const
+export const DARK_GLASS_LIGHTEST = mix(DARK_GLASS.color, '#ffffff', DARK_GLASS.alpha)
 
 /**
  * `color` moved toward `toward` only as far as it takes to stand out from each of `surfaces` at `least`:1 (3:1, what
@@ -52,8 +58,28 @@ export function standOut(color: string, surfaces: readonly string[], toward: str
   return toward
 }
 
+/** Every dark surface a dot sits on: the opaque ones, and the glass card at its lightest. */
+const DOT_GROUNDS = [...Object.values(DARK_SURFACES), DARK_GLASS_LIGHTEST]
+
 /**
  * A carrier's dot (the `carrier-dot` class, index.css): its colour, solid, and on the dark theme that colour
  * lightened toward the text only as far as it takes to show on every surface a dot sits on, so it keeps its hue.
  */
-export const dotStyle = (color: string) => ({ '--dot': color, '--dot-dark': standOut(color, Object.values(DARK_SURFACES), DARK_INK) }) as CSSProperties
+export const dotStyle = (color: string) => ({ '--dot': color, '--dot-dark': standOut(color, DOT_GROUNDS, DARK_INK) }) as CSSProperties
+
+/** The dark surfaces a dock timeline's bar is drawn on: the operations panel (glass, at its lightest) and a phone's sheet. */
+const BAR_GROUNDS = [DARK_SURFACES['--color-card'], DARK_SURFACES['--pop'], DARK_GLASS_LIGHTEST]
+
+/**
+ * A carrier's colour as a dock timeline's bar draws it on the dark theme: lightened toward the text, as a dot is, as far
+ * as it takes to stand out from the panel at 3:1 with the truck's id on it in white or dark at 4.5:1 (`textOn`). A visit
+ * that is over washes it into the panel as on the light theme (`.timeline-bar--past`). Bluepeak's navy, and WareTrack's
+ * blue washed out, sank into the dark panel and looked alike.
+ */
+export function darkBar(color: string) {
+  for (let i = 0; i <= 100; i++) {
+    const c = mix(DARK_INK, color, i / 100)
+    if (BAR_GROUNDS.every((s) => contrast(c, s) >= 3) && contrast(textOn(c), c) >= 4.5) return c
+  }
+  return DARK_INK
+}

@@ -1,6 +1,7 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { CARRIERS } from '../../data/catalog'
 
 // The timeline reads the world and its bay history, so each test loads its own, in English.
 async function fresh() {
@@ -54,6 +55,69 @@ describe("a timeline's bars", () => {
     // Across the whole chart, or within it: no edge cuts it.
     expect(barPlace(visit(-5, 105), [], 0, 100).cut).toBeNull()
     expect(barPlace(visit(0, 100), [], 0, 100).cut).toBeNull()
+  })
+})
+
+/** CIE76 colour difference between two `#rrggbb` colours, in CIELAB (D65). */
+function distance(a: string, b: string) {
+  const lab = (hex: string) => {
+    const n = Number.parseInt(hex.slice(1, 7), 16)
+    const [r, g, bl] = [16, 8, 0].map((shift) => {
+      const v = ((n >> shift) & 255) / 255
+      return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
+    })
+    const f = (t: number) => (t > 216 / 24389 ? Math.cbrt(t) : ((24389 / 27) * t + 16) / 116)
+    const [x, y, z] = [(0.4124 * r + 0.3576 * g + 0.1805 * bl) / 0.95047, 0.2126 * r + 0.7152 * g + 0.0722 * bl, (0.0193 * r + 0.1192 * g + 0.9505 * bl) / 1.08883].map(f)
+    return [116 * y - 16, 500 * (x - y), 200 * (y - z)]
+  }
+  const [p, q] = [lab(a), lab(b)]
+  return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])
+}
+
+describe("a timeline's colours", () => {
+  it('show the carrier on the dark theme too: each bar stands out from the panel, its id reads, and visits that are over stay apart from it', async () => {
+    const { world, DockTimeline } = await fresh()
+    const { useStore } = await import('../../store/useStore')
+    const { DARK_GLASS_LIGHTEST, contrast, mix, textOn } = await import('./contrast')
+    // The panel's colour and a visit that is over, as the stylesheet has them (contrast.test holds these to it).
+    const card = { light: '#ffffff', dark: '#1a2236' }
+    const past = (fill: string, theme: 'light' | 'dark') => mix(fill, card[theme], 0.34)
+    // Every bay of every site, so each carrier's visits are among them.
+    const draw = (theme: 'light' | 'dark') => {
+      // As the store is read when drawn on a server: its first state.
+      Object.assign(useStore.getInitialState(), { theme })
+      const html = renderToStaticMarkup(createElement(DockTimeline, { docks: world.docks }))
+      return [...html.matchAll(/aria-label="[^"·]+ · ([^"·]+) ·[^"]*"[^>]*><span class="timeline-bar ([^"]*)" style="--bar:(#[0-9a-f]{6})(?:;color:(#[0-9a-f]{6}))?"/g)].map(
+        ([, carrier, cls, fill, text]) => ({ carrier, kind: cls.includes('--past') ? 'past' : cls.includes('--booked') ? 'booked' : 'now', fill, text }),
+      )
+    }
+    const light = draw('light')
+    const dark = draw('dark')
+    expect(dark.length).toBe(light.length)
+    expect(new Set(dark.map((b) => b.carrier))).toEqual(new Set(Object.values(CARRIERS).map((c) => c.name)))
+    // The light theme draws each carrier's own colour, as before.
+    for (const b of light) expect(b.fill, b.carrier).toBe(Object.values(CARRIERS).find((c) => c.name === b.carrier)!.color)
+    // The lightest a visit that is over stands out from the panel on the light theme, which reads.
+    const leastLight = Math.min(...light.filter((b) => b.kind === 'past').map((b) => contrast(past(b.fill, 'light'), card.light)))
+    for (const b of dark) {
+      // A shape that means something stands out at 3:1 (WCAG 1.4.11), on the opaque panel and on the glass one over white.
+      expect(contrast(b.fill, card.dark), `${b.carrier} on the dark panel`).toBeGreaterThanOrEqual(3)
+      expect(contrast(b.fill, DARK_GLASS_LIGHTEST), `${b.carrier} on the glass panel over white`).toBeGreaterThanOrEqual(3)
+      if (b.kind === 'past') {
+        // Washed out, it is still apart from the panel, as on the light theme; Bluepeak's was 1.08:1.
+        expect(contrast(past(b.fill, 'dark'), card.dark), `${b.carrier}, past`).toBeGreaterThanOrEqual(leastLight)
+        expect(b.text).toBeUndefined()
+      } else expect(b.text, b.carrier).toBe(textOn(b.fill))
+    }
+    // No two carriers alike, washed out or not: at least as far apart (CIE76) as the light theme's closest two, the
+    // washed-out WareTrack and Bluepeak (13.4), less a little.
+    const fill = (name: string) => dark.find((b) => b.carrier === name)!.fill
+    const names = Object.values(CARRIERS).map((c) => c.name)
+    for (const a of names)
+      for (const b of names.filter((n) => n > a)) {
+        expect(distance(fill(a), fill(b)), `${a} and ${b}`).toBeGreaterThan(10)
+        expect(distance(past(fill(a), 'dark'), past(fill(b), 'dark')), `${a} and ${b}, past`).toBeGreaterThan(10)
+      }
   })
 })
 

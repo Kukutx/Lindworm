@@ -2,7 +2,7 @@ import { createElement, type FunctionComponent } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { CARRIERS } from '../../data/catalog'
-import { DARK_INK, DARK_SURFACES, DARK_TEXT, LIGHT_TEXT, contrast, dotStyle, mix, standOut, textOn } from './contrast'
+import { DARK_GLASS, DARK_GLASS_LIGHTEST, DARK_INK, DARK_SURFACES, DARK_TEXT, LIGHT_TEXT, contrast, darkBar, dotStyle, mix, standOut, textOn } from './contrast'
 
 // The colour tokens of both themes, read from the stylesheet itself. From disk: an import would hand the file to the CSS pipeline, which tests leave out.
 type Fs = { readFileSync(path: URL, encoding: 'utf8'): string }
@@ -12,6 +12,11 @@ const tokens = (block: string) => Object.fromEntries([...block.matchAll(/--color
 const light = tokens(css.slice(css.indexOf('@theme'), css.indexOf(':root {')))
 const dark = { ...light, ...tokens(css.slice(css.indexOf(":root[data-theme='dark']"))) }
 const themes = { light, dark }
+/** The dark theme's glass (`--glass`), as the stylesheet has it: its colour and its alpha. */
+const glassRule = /--glass: rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\)/.exec(css.slice(css.indexOf(":root[data-theme='dark'] {")))!
+const darkGlass = { color: `#${glassRule.slice(1, 4).map((v) => Number(v).toString(16).padStart(2, '0')).join('')}`, alpha: Number(glassRule[4]) }
+/** The share of a carrier's colour in a visit that is over (`.timeline-bar--past`), washed into the card. */
+const pastShare = Number(/\.timeline-bar--past \{\s*background: color-mix\(in srgb, var\(--bar\) (\d+)%, var\(--color-card\)\)/.exec(css)![1]) / 100
 
 const AA = 4.5
 
@@ -37,12 +42,13 @@ describe('text contrast (WCAG AA, 4.5:1)', () => {
     expect(contrast(LIGHT_TEXT, c['bad-strong']), 'white on the bell’s red count').toBeGreaterThanOrEqual(AA)
   })
 
-  it.each(Object.entries(themes))('holds for the dock timeline’s bars in the %s theme', (_, c) => {
+  it.each(Object.entries(themes))('holds for the dock timeline’s bars in the %s theme', (theme, c) => {
     for (const carrier of Object.values(CARRIERS)) {
-      // On now and booked visits the id sits on the carrier's own colour.
-      expect(contrast(textOn(carrier.color), carrier.color), carrier.name).toBeGreaterThanOrEqual(AA)
+      // On now and booked visits the id sits on the carrier's colour, the dark theme's lightened (darkBar).
+      const fill = theme === 'dark' ? darkBar(carrier.color) : carrier.color
+      expect(contrast(textOn(fill), fill), carrier.name).toBeGreaterThanOrEqual(AA)
       // Past visits are the colour washed into the card, with the theme's secondary text.
-      expect(contrast(c['ink-2'], mix(carrier.color, c.card, 0.34)), `${carrier.name}, past`).toBeGreaterThanOrEqual(AA)
+      expect(contrast(c['ink-2'], mix(fill, c.card, pastShare)), `${carrier.name}, past`).toBeGreaterThanOrEqual(AA)
     }
   })
 
@@ -59,13 +65,19 @@ describe('text contrast (WCAG AA, 4.5:1)', () => {
     expect(rule(":root[data-theme='dark'] .carrier-dot")).toMatch(/background: var\(--dot-dark, var\(--dot\)\);/)
     // No rim: one drawn outside the dot is cut off where a list clips its row's text, and rings a dark dot like a hole.
     expect(css).not.toMatch(/\.carrier-dot \{[^}]*box-shadow/)
-    const least = (c: string) => Math.min(...under.map((name) => contrast(c, darkVar[name])))
+    // …and the desktop's cards, which are glass: at their lightest over a white part of the scene, where a dot lightened
+    // only for the opaque surfaces measured 2.87:1.
+    expect(DARK_GLASS).toEqual(darkGlass)
+    const glass = mix(darkGlass.color, '#ffffff', darkGlass.alpha)
+    expect(DARK_GLASS_LIGHTEST).toBe(glass)
+    const least = (c: string) => Math.min(contrast(c, glass), ...under.map((name) => contrast(c, darkVar[name])))
     for (const carrier of Object.values(CARRIERS)) {
       const style = dotStyle(carrier.color) as Record<string, string>
       // The light theme's dot is the carrier's colour.
       expect(style['--dot'], carrier.name).toBe(carrier.color)
       const lit = style['--dot-dark']
       for (const name of under) expect(contrast(lit, darkVar[name]), `${carrier.name} on ${name}`).toBeGreaterThanOrEqual(3)
+      expect(contrast(lit, glass), `${carrier.name} on the glass card over white`).toBeGreaterThanOrEqual(3)
       // No lighter than it takes: a step of a hundredth less toward the text would not show on one of them.
       const step = Array.from({ length: 101 }, (_, i) => i).find((i) => mix(darkVar['--color-ink'], carrier.color, i / 100) === lit)!
       expect(step, carrier.name).toBeDefined()
@@ -76,7 +88,8 @@ describe('text contrast (WCAG AA, 4.5:1)', () => {
     expect((dotStyle(CARRIERS.cargoviva.color) as Record<string, string>)['--dot-dark']).toBe(CARRIERS.cargoviva.color)
     expect(contrast(CARRIERS.bluepeak.color, dark.card)).toBeLessThan(1.5)
     // A deployment's own carrier is lightened the same way, whatever its colour.
-    expect(least(standOut('#000000', Object.values(DARK_SURFACES), DARK_INK))).toBeGreaterThanOrEqual(3)
+    expect(least((dotStyle('#000000') as Record<string, string>)['--dot-dark'])).toBeGreaterThanOrEqual(3)
+    expect(least(standOut('#000000', [...Object.values(DARK_SURFACES), glass], DARK_INK))).toBeGreaterThanOrEqual(3)
   })
 
   it('writes the selected label over the scene in full white on the brand colour, as the buttons are', () => {
