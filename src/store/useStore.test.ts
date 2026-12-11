@@ -398,6 +398,70 @@ describe('the view and the phone sheet', () => {
     near(goal(), framed(620))
   })
 
+  it("on a desktop, frames a hall for its own site's banner only, and leaves a view a pick or a followed truck holds as it is when the banner changes", async () => {
+    const { useStore, cam, world, indoorSpots, deskHold, holdAt } = await setUp(1280, 800)
+    const { bannerMeasured, framePlaced } = await import('./useStore')
+    const { hallFrame } = await import('../scene/camera')
+    const { HALLS } = await import('../scene/interior/plan')
+    const { shownInHall } = await import('../scene/interior/picked')
+    const framed = (banner?: { w: number; h: number }) => {
+      const f = hallFrame(HALLS.cold, { sideDoors: world.docks.some((d) => d.siteId === 'WH-03' && d.heading !== 0), banner })
+      const [dx, dz] = holdAt(deskHold(), f.zoom, f.az)
+      return [f.x + dx, f.z + dz, f.zoom]
+    }
+    const goal = () => [cam.gx, cam.gz, cam.gzoom]
+    const near = (a: number[], b: number[]) => a.forEach((v, i) => expect(v).toBeCloseTo(b[i], 9))
+    const step = async (id: 'WH-03' | 'WH-05') => {
+      useStore.getState().enterSite(id)
+      await vi.advanceTimersByTimeAsync(300)
+    }
+    // Another hall's banner, measured there, is not taken for this one's: it is framed as wide as banners are taken to be.
+    expect(framed({ w: 620, h: 38 })).not.toEqual(framed())
+    // The two widths the name takes in two languages frame it apart.
+    expect(framed({ w: 371, h: 38 })).not.toEqual(framed({ w: 336, h: 38 }))
+    await step('WH-05')
+    bannerMeasured('WH-05', 620, 38, true)
+    await step('WH-03')
+    near(goal(), framed())
+    bannerMeasured('WH-03', 371, 38, true)
+    near(goal(), framed({ w: 371, h: 38 }))
+    const whole = goal()
+    // A pick waiting for the hall to place it (a link opened inside on one): the banner changing then (the fonts
+    // coming in) frames nothing, and the pick is framed where the hall places it, at the zoom it had.
+    const forklift = world.forklifts.find((f) => f.siteId === 'WH-03')!
+    useStore.getState().select({ kind: 'forklift', id: forklift.id })
+    expect(goal()).toEqual(whole)
+    bannerMeasured('WH-03', 336, 38)
+    expect(goal()).toEqual(whole)
+    indoorSpots.set(`forklift:${forklift.id}`, { x: 6, z: -4 })
+    framePlaced()
+    const picked = goal()
+    expect(picked).not.toEqual(whole)
+    expect(picked[2]).toBe(whole[2])
+    // Framed, it stays framed (another language).
+    bannerMeasured('WH-03', 371, 38)
+    expect(goal()).toEqual(picked)
+    // A truck at a door followed before the hall has placed it: the view stays and the truck stays followed.
+    const truck = world.trucks.find((t) => t.siteId === 'WH-03' && shownInHall({ kind: 'truck', id: t.id }))!
+    useStore.getState().goHome()
+    useStore.getState().select({ kind: 'truck', id: truck.id })
+    useStore.getState().toggleFollow()
+    const held = goal()
+    bannerMeasured('WH-03', 336, 38)
+    expect(goal()).toEqual(held)
+    expect(cam.follow).toEqual({ kind: 'truck', id: truck.id })
+    expect(useStore.getState().follow).toBe(true)
+    // However the camera comes to follow something, a pick with it or not, the view moves with that alone.
+    useStore.getState().select(null)
+    useStore.getState().goHome()
+    const followed = goal()
+    cam.follow = { kind: 'truck', id: truck.id }
+    bannerMeasured('WH-03', 371, 38)
+    expect(goal()).toEqual(followed)
+    cam.follow = null
+    indoorSpots.clear()
+  })
+
   it('a hall framed again for the desktop layout holds no lift, so its bounds are not shifted by one', async () => {
     const { useStore, cam, deskHold, world, indoorSpots } = await setUp(390, 844)
     useStore.getState().enterSite('WH-01')
