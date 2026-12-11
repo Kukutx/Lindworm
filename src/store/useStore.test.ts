@@ -707,6 +707,60 @@ describe('framing what is picked, or in view, for the room the panels leave', ()
     expect(cam.gzoom).toBe(zoomed)
   })
 
+  it('a turned phone frames a hall or a site\'s home nobody moved whole again for its new room, the sheet open or not', async () => {
+    const { useStore, cam, world, holdAt, hallFrame } = await setUp(390, 844)
+    const { restHold, siteFrame } = await import('../scene/camera')
+    const { HALLS } = await import('../scene/interior/plan')
+    const { SITES } = await import('../data/sites')
+    const held = () => {
+      const [dx, dz] = holdAt(cam.hold)
+      return [cam.gx - dx, cam.gz - dz, cam.gzoom]
+    }
+    const near = (a: number[], b: number[]) => a.forEach((v, i) => expect(v).toBeCloseTo(b[i], 9))
+    // A home view is framed for the room as the sheet collapsed leaves it: the point it holds there.
+    const home = (id: 'WH-01') => {
+      const f = siteFrame(SITES[id], world.docks.filter((d) => d.siteId === id), world.chargers.filter((c) => c.siteId === id))
+      const [dx, dz] = holdAt(restHold(), f.zoom, f.az)
+      return [f.x - dx, f.z - dz, f.zoom]
+    }
+    const hall = () => {
+      const f = hallFrame(HALLS[SITES['WH-02'].style], { sideDoors: world.docks.some((d) => d.siteId === 'WH-02' && d.heading !== 0) })
+      return [f.x, f.z, f.zoom]
+    }
+    // Upright, the sheet opened over the hall (which moves the view up above it), then turned on its side and back.
+    useStore.getState().enterSite('WH-02', true)
+    useStore.getState().setSheet(true)
+    for (const [w, h] of [
+      [844, 390],
+      [390, 844],
+      [740, 360],
+    ]) {
+      vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
+      useStore.getState().reframe()
+      near(held(), hall())
+    }
+    // Back out in the yard, on a site's home, the same.
+    useStore.getState().exitSite()
+    await vi.advanceTimersByTimeAsync(300)
+    useStore.getState().goToSite('WH-01')
+    useStore.getState().setSheet(true)
+    for (const [w, h] of [
+      [390, 844],
+      [844, 390],
+      [312, 675],
+    ]) {
+      vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
+      useStore.getState().reframe()
+      near(held(), home('WH-01'))
+    }
+    // Moved by the reader: the point in the middle of the room kept, at the zoom it had.
+    cam.gx += 4
+    const [x, z, zoom] = held()
+    vi.stubGlobal('window', { innerWidth: 675, innerHeight: 312 })
+    useStore.getState().reframe()
+    near(held(), [x, z, zoom])
+  })
+
   it('a resized desktop window keeps what was in the middle of the room beside the card there', async () => {
     const { useStore, cam, deskHold, middle, near } = await setUp(1440, 900)
     useStore.getState().goToSite('WH-03')
