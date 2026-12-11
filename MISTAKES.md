@@ -16,3 +16,10 @@
   in the middle of the screen hid that it ran off the edge at a real rack. Markup tests and the centred
   placement all passed. Instead: check focus in a browser (`document.activeElement` after each key and
   click), and measure overlays on the real element at real anchor positions, the screen's edges included.
+- 2026-12-11: helpers outlived their rounds. A server started for round 3 with nohup (port 48178) and
+  round 4's vite (48190) were never stopped; eleven `until grep ...` wait loops, waiting for lines from runs
+  that had ended (round 5, finished reviews), waited up to a day; seven `tail -F` from expired watches went
+  on following dead logs. They held ports and showed as 29 tasks in the owner's session. Instead: give every
+  wait loop an end (a time limit, and the run's exit as well as its success line); start servers as tracked
+  background tasks, not with nohup or `&`; and when a round or a review ends, stop every server and watcher
+  it started, checked by listing the processes that still point at its folders.
