@@ -306,10 +306,12 @@ outside React: UI code nudges the goal values (`flyTo`, `zoomBy`, `rotateBy`, `p
   `src/index.css`, which Tailwind v4 turns into utilities (`bg-card`, `text-ink`, `border-line`). The dark
   theme is a second set of values under `:root[data-theme='dark']`; `App.tsx` sets the attribute from the
   store. The scene follows through `src/scene/theme.ts`: the models keep their colours and only the lighting
-  changes. A carrier's dot keeps the carrier's colour on the light theme; on the dark one a dark colour is
-  lightened toward the text colour only as far as it takes to reach 3:1 on every surface the dot sits on, the
-  card, a chosen and a hovered row and a visit's details (`standOut()` and `DARK_SURFACES` in
-  `src/components/ui/contrast.ts`, set as `--dot-dark`).
+  changes. A carrier's colour is its own on the light theme. On the dark one every carrier's colour is worked out
+  together, once and again when a carrier is added or recoloured: each is lightened toward a grey, its hue kept,
+  until it reaches 3:1 on every surface it sits on (the card and the glass panels, a chosen and a hovered row, a
+  visit's details) with a timeline bar's id readable at 4.5:1, and colours that would end up alike are kept apart.
+  The timeline's bars, the lists' dots and the network map all use it (`darkCarrier()`, `darkBars()` and
+  `DARK_SURFACES` in `src/components/ui/contrast.ts`; a dot takes it as `--dot-dark`).
 - **Layers.** The scene's element in `App.tsx` is `isolate`d, so the labels drei's `Html` draws in it
   (site cards, name pills, whatever their z-index) stay under every panel and menu of the interface. They
   are drawn through `SceneHtml` (`src/scene/SceneHtml.tsx`), which waits for the canvas to connect its

@@ -39,7 +39,7 @@ export function mix(a: string, b: string, share: number) {
  * a dot's colour is worked out while either theme is shown; a test holds them to the stylesheet.
  */
 export const DARK_SURFACES = { '--color-card': '#1a2236', '--color-brand-50': '#202c52', '--color-hover': '#27314a', '--pop': '#1a2236' } as const
-/** The dark theme's text (`--color-ink`), which a dot is lightened toward. */
+/** The dark theme's text (`--color-ink`): how light the grey is that a carrier's colour is lightened toward there (darkBars). */
 export const DARK_INK = '#e9edf8'
 /**
  * The dark theme's glass (`--glass`): the colour of a card that is not opaque (the desktop's card and operations panel),
