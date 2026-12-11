@@ -264,7 +264,8 @@ outside React: UI code nudges the goal values (`flyTo`, `zoomBy`, `rotateBy`, `p
   opening, keeps it there; letting go of a followed pick by Stop following or F frames it where it was then,
   a drag that lets go of it moves the view); otherwise, a view moved off the pick too, it keeps what was in the middle of
   the free room (`framePick()`, `asPicked()` in `src/store/useStore.ts`), as long as the pick stays in that room
-  for the new window, its name pill under the top panels (`inRoom()` in `src/scene/camera.ts`); a phone turned on
+  for the new window, its name pill under the top panels, as the lens draws it (`inRoom()` in
+  `src/scene/camera.ts`; the perspective lens draws what is nearer the viewer larger); a phone turned on
   its side shows more of the ground about that point, and a pick that would leave the room is framed again. The
   network view is fitted again, at the heading it has. A phone's keyboard that resizes the page does not: coming up over a field
   being typed in it leaves the view as the reader set it, and going down again (typed in still or not) the

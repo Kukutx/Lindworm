@@ -519,14 +519,21 @@ export function inRoom(x: number, z: number, open: boolean, above = PILL) {
   const w = window.innerWidth
   const h = window.innerHeight
   const box = inPhoneLayout() ? phoneBox(open) : deskBox(w, h)
-  // By the rig's axes, at the goal.
+  // By the rig's axes, at the goal: across the screen, and towards the viewer along the ground.
   const px = cam.gzoom * frameScale(w, h)
   const [sin, cos] = [Math.sin(cam.gaz), Math.cos(cam.gaz)]
-  const sx = w / 2 + ((x - cam.gx) * cos - (z - cam.gz) * sin) * px
-  const sy = h / 2 + ((x - cam.gx) * sin + (z - cam.gz) * cos) * Math.sin(ELEVATION) * px
+  const across = (x - cam.gx) * cos - (z - cam.gz) * sin
+  const toward = (x - cam.gx) * sin + (z - cam.gz) * cos
+  // Through the perspective lens what is nearer the viewer is drawn larger (as `overviewFrame` takes it).
+  const distance = h / (2 * px * Math.tan((FOV * Math.PI) / 360))
+  const depth = distance - toward * Math.cos(ELEVATION)
+  if (cam.perspective && depth <= 0) return false
+  const lens = cam.perspective ? distance / depth : 1
+  const sx = w / 2 + across * px * lens
+  const sy = h / 2 + toward * Math.sin(ELEVATION) * px * lens
   // A pill's height (PILL less the 7 px under it).
   const edge = PILL - 7
-  return sx >= box.left + edge && sx <= box.right - edge && sy - above >= box.top && sy <= box.bottom - edge
+  return sx >= box.left + edge && sx <= box.right - edge && sy - above * lens >= box.top && sy <= box.bottom - edge
 }
 
 /**

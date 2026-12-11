@@ -512,6 +512,39 @@ describe('zooming the view', () => {
   })
 })
 
+describe('a pick in the room the panels leave', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    cam.perspective = true
+  })
+
+  it('stands clear of its sides, its pill under the top panels, as the lens draws it: nearer the viewer, further out', async () => {
+    const { inRoom } = await import('./camera')
+    const { sideRoomRight, phoneTop } = await import('../app/layout')
+    // A phone on its side, the side sheet at the right; the view headed so that a pick's x runs across the screen and
+    // its z towards the viewer.
+    vi.stubGlobal('window', { innerWidth: 844, innerHeight: 390 })
+    Object.assign(cam, { gx: 0, gz: 0, gzoom: 27.6, gaz: 0 })
+    const px = 27.6 * frameScale(844, 390)
+    /** The ground point the flat lens draws at (sx, sy). */
+    const at = (sx: number, sy: number): [number, number] => [(sx - 422) / px, (sy - 195) / (px * Math.sin(ELEVATION))]
+    const right = sideRoomRight(844)
+    for (const perspective of [false, true]) {
+      cam.perspective = perspective
+      expect(inRoom(...at(right / 2, 260), true, 40), `${perspective}`).toBe(true)
+      // Past the side sheet's edge, or with its pill under the top panels.
+      expect(inRoom(...at(right - 10, 260), true, 40), `${perspective}`).toBe(false)
+      expect(inRoom(...at(right / 2, phoneTop() + 30), true, 40), `${perspective}`).toBe(false)
+    }
+    // Low by the left edge: 47 px in through the flat lens, but drawn larger, nearer the viewer, out past the edge
+    // through the perspective one (where a truck dragged to the edge of an upright phone stood once it was turned).
+    cam.perspective = false
+    expect(inRoom(...at(47, 313), true, 0)).toBe(true)
+    cam.perspective = true
+    expect(inRoom(...at(47, 313), true, 0)).toBe(false)
+  })
+})
+
 describe('the view on stepping into a hall', () => {
   afterEach(() => vi.unstubAllGlobals())
 
