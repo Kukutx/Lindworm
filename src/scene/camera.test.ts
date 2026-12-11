@@ -599,7 +599,7 @@ describe('the view on stepping into a hall', () => {
 
   it('keeps the design where it is that clear already, and is no larger than it anywhere', async () => {
     const { HOME_AZIMUTH, hallFrame, INDOOR } = await import('./camera')
-    let kept = 0
+    let [kept, keptLarger] = [0, 0]
     for (const query of FEATURES)
       for (const [w, h] of [[1440, 900], [1920, 1080], [2560, 1440]] as const) {
         await desk(w, h, false, query)
@@ -610,15 +610,19 @@ describe('the view on stepping into a hall', () => {
           const f = hallFrame(spec, { sideDoors, banner, tools, card })
           expect(f.zoom).toBeLessThanOrEqual(design.zoom + 1e-9)
           const shapes = await shown(design, site, w, h)
-          // Clear as the view keeps clear: off each panel grown by 8 px each way (square at its corners).
+          // Clear as the view keeps clear: off each panel grown by 8 px each way (square at its corners). A larger window
+          // in a compact deployment shows the design's own size too, and keeps its place where the card is drawn shorter
+          // than its room.
           const grown = (b: { left: number; right: number; top: number; bottom: number }) => ({ left: b.left - 8, right: b.right + 8, top: b.top - 8, bottom: b.bottom + 8 })
-          if (w === 1440 && panels.every(({ box }) => shapes.every((s) => apart(s, grown(box)) >= 0))) {
-            expect(f, `${site} ${query}`).toEqual(design)
+          if ((w === 1440 || (query === '?ui=compact' && Math.abs(f.zoom - design.zoom) < 1e-9)) && panels.every(({ box }) => shapes.every((s) => apart(s, grown(box)) >= 0))) {
+            expect(f, `${site} ${query} at ${w} x ${h}`).toEqual(design)
             kept++
+            if (w === 2560) keptLarger++
           }
         }
       }
     expect(kept).toBeGreaterThan(0)
+    expect(keptLarger).toBeGreaterThan(0)
   })
 
   it('shows the floor in no larger a share of the room beside the card on a narrower desktop than designed at 1440 x 900', async () => {
