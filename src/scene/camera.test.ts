@@ -444,17 +444,19 @@ describe('the view on stepping into a hall', () => {
 
   /**
    * What a real three.js camera, set as the rig sets it, shows of a hall from a view: the floor with its walls, and
-   * the racking, each as the outline of its box on screen.
+   * the racking, each as the outline of its box on screen; through the perspective lens, or the isometric one.
    */
-  const shown = async (f: { x: number; z: number; zoom: number; az: number }, site: keyof typeof STYLES, w: number, h: number) => {
+  const shown = async (f: { x: number; z: number; zoom: number; az: number }, site: keyof typeof STYLES, w: number, h: number, perspective = true) => {
     const THREE = await import('three')
     const { WALL, rackBlock, rackHeight } = await import('./interior/plan')
     const { FOV, INDOOR } = await import('./camera')
     const { spec, sideDoors } = await hallOf(site)
     const [hx, hz] = holdAt(deskHold(w, h), f.zoom, f.az)
     const px = f.zoom * frameScale(w, h)
-    const distance = h / (2 * px * Math.tan((FOV * Math.PI) / 360))
-    const camera = new THREE.PerspectiveCamera(FOV, w / h, Math.max(2, distance * 0.2), distance * 5 + 600)
+    // The isometric lens sits as far back as the rig puts it (any distance shows the same picture).
+    const distance = perspective ? h / (2 * px * Math.tan((FOV * Math.PI) / 360)) : 420
+    const camera = perspective ? new THREE.PerspectiveCamera(FOV, w / h, Math.max(2, distance * 0.2), distance * 5 + 600) : new THREE.OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, 1, 1600)
+    if (camera instanceof THREE.OrthographicCamera) camera.zoom = px
     const [lx, lz] = [f.x + hx, f.z + hz]
     camera.position.set(lx + Math.sin(f.az) * Math.cos(ELEVATION) * distance, Math.sin(ELEVATION) * distance, lz + Math.cos(f.az) * Math.cos(ELEVATION) * distance)
     camera.lookAt(lx, 0, lz)
@@ -520,12 +522,12 @@ describe('the view on stepping into a hall', () => {
   const SIZES = [[1024, 600], [1024, 768], [1280, 720], [1280, 800], [1366, 768], [1440, 900], [1600, 700], [1920, 1080], [2560, 1440]] as const
   const FEATURES = ['', '?features=-detail', '?features=-operations', '?features=-detail,-operations', '?ui=compact']
 
-  it('keeps the floor, its walls and its racking 8 px clear of every panel drawn over the room, as a real camera shows them, and frames a point in the hall', async () => {
+  it('keeps the floor, its walls and its racking 8 px clear of every panel drawn over the room, as a real camera shows them through either lens, and frames a point in the hall', async () => {
     const { inPhoneLayout } = await import('../app/layout')
     const { hallBounds } = await import('./interior/plan')
     const { hallFrame, INDOOR } = await import('./camera')
     let checked = 0
-    for (const touch of [false, true])
+    for (const [perspective, touch] of [[true, false], [true, true], [false, false], [false, true]] as const)
       for (const query of FEATURES)
         for (const [w, h] of SIZES) {
           await desk(w, h, touch, query)
@@ -534,9 +536,11 @@ describe('the view on stepping into a hall', () => {
           for (const site of Object.keys(STYLES) as (keyof typeof STYLES)[]) {
             const { banner, panels } = await drawn(w, h, touch, site)
             const { spec, sideDoors } = await hallOf(site)
+            cam.perspective = perspective
             const f = hallFrame(spec, { sideDoors, banner })
-            const shapes = await shown(f, site, w, h)
-            const at = `${site} at ${w} x ${h}${touch ? ' (touch)' : ''} ${query || 'with every panel'}`
+            cam.perspective = true
+            const shapes = await shown(f, site, w, h, perspective)
+            const at = `${site} at ${w} x ${h}${touch ? ' (touch)' : ''} ${query || 'with every panel'}${perspective ? '' : ', isometric'}`
             for (const { name, box } of panels) for (const shape of shapes) expect(apart(shape, box), `${at}: the ${name}`).toBeGreaterThan(8 - 0.05)
             // Within the bounds the view inside is held to (holdInHall), so this is the view drawn.
             const b = hallBounds(spec, sideDoors)
@@ -547,8 +551,36 @@ describe('the view on stepping into a hall', () => {
             checked++
           }
         }
-    expect(checked).toBeGreaterThan(FEATURES.length * SIZES.length * 5)
+    expect(checked).toBeGreaterThan(2 * FEATURES.length * SIZES.length * 5)
   }, 60_000)
+
+  it("holds what is framed within the hall's bounds: each edge a limit on a move that binds just where the framed point would cross it", async () => {
+    const { HOME_AZIMUTH, INDOOR, boundsLimits } = await import('./camera')
+    const b = { x0: -34, x1: 55, z0: -22, z1: 43 }
+    const [az, px] = [HOME_AZIMUTH, 6.5]
+    const [sin, cos, sinE] = [Math.sin(az), Math.cos(az), Math.sin(ELEVATION)]
+    // Along the screen and back to the ground, worked out here on its own.
+    const along = (x: number, z: number) => ({ across: x * cos - z * sin, down: (x * sin + z * cos) * sinE })
+    const ground = (across: number, down: number) => ({ x: across * cos + (down / sinE) * sin, z: -across * sin + (down / sinE) * cos })
+    let seed = 7
+    const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+    const alone = [0, 0, 0, 0]
+    for (let i = 0; i < 600; i++) {
+      const [x, z] = [b.x0 + rand() * (b.x1 - b.x0), b.z0 + rand() * (b.z1 - b.z0)]
+      const mid = along(INDOOR.x + x, INDOOR.z + z)
+      const move = [(rand() - 0.5) * 900, (rand() - 0.5) * 900]
+      // A move takes the framed point the other way.
+      const p = ground(mid.across - move[0] / px, mid.down - move[1] / px)
+      const [gx, gz] = [p.x - INDOOR.x, p.z - INDOOR.z]
+      const within = [gx >= b.x0, gx <= b.x1, gz >= b.z0, gz <= b.z1]
+      boundsLimits(b, az, px, mid).forEach(([a, c, most], k) => {
+        expect(a * move[0] + c * move[1] <= most, `edge ${['x0', 'x1', 'z0', 'z1'][k]} from (${x}, ${z})`).toBe(within[k])
+        if (!within[k] && within.filter(Boolean).length === 3) alone[k]++
+      })
+    }
+    // Each edge was crossed, and it alone, many times over.
+    for (const n of alone) expect(n).toBeGreaterThan(10)
+  })
 
   it('keeps the design where it is that clear already, and is no larger than it anywhere', async () => {
     const { HOME_AZIMUTH, hallFrame, INDOOR } = await import('./camera')

@@ -539,6 +539,25 @@ function hallShapes(spec: HallSpec, sideDoors: boolean): number[][][] {
 }
 
 /**
+ * A hall's bounds (`hallBounds`, in its own metres) as limits on a move of the view, in px across and down the screen
+ * as `clearMove` takes them: a move takes the framed point, `mid` metres along the screen at the heading `az` with
+ * `px` to the metre, the other way, and each row [a, b, c] (a * across + b * down <= c) keeps it within one edge of
+ * the bounds, x0, x1, z0 and z1 in turn.
+ */
+export function boundsLimits(b: { x0: number; x1: number; z0: number; z1: number }, az: number, px: number, mid: { across: number; down: number }) {
+  const [sin, cos, sinE] = [Math.sin(az), Math.cos(az), Math.sin(ELEVATION)]
+  const at = onGround(mid.across, mid.down, az)
+  const [x, z] = [at.x - INDOOR.x, at.z - INDOOR.z]
+  const [ax, bx, az0, bz] = [cos, sin / sinE, -sin, cos / sinE]
+  return [
+    [ax, bx, (x - b.x0) * px],
+    [-ax, -bx, (b.x1 - x) * px],
+    [az0, bz, (z - b.z0) * px],
+    [-az0, -bz, (b.z1 - z) * px],
+  ] as const
+}
+
+/**
  * The view on stepping into a hall: its middle, 3 m towards the doors, at the heading the yard
  * opens at, as close as the 1440 x 900 design shows the whole floor. A smaller desktop window
  * shows it smaller, so that it takes the same share of the room beside the right-hand card as
@@ -579,18 +598,8 @@ export function hallFrame(spec: HallSpec, { sideDoors = false, banner }: { sideD
       })
     })
   }
-  // A move of the view takes the framed point the other way: within the hall's bounds, as limits on the move.
   const b = hallBounds(spec, sideDoors)
-  const limits = (px: number, mid: { across: number; down: number }) => {
-    const [x, z] = [mid.across * cos + (mid.down / sinE) * sin - INDOOR.x, -mid.across * sin + (mid.down / sinE) * cos - INDOOR.z]
-    const [ax, bx, az0, bz] = [cos, sin / sinE, -sin, cos / sinE]
-    return [
-      [ax, bx, (x - b.x0) * px],
-      [-ax, -bx, (b.x1 - x) * px],
-      [az0, bz, (z - b.z0) * px],
-      [-az0, -bz, (b.z1 - z) * px],
-    ] as const
-  }
+  const limits = (px: number, mid: { across: number; down: number }) => boundsLimits(b, az, px, mid)
   let share = Math.max(0.2, Math.min(1, left / l0, right / r0))
   const first = extent(place(design * share * fs, home).flatMap((s) => s.map(([x, y]) => ({ left: x, right: x, top: y, bottom: y }))))
   const box = deskBox(w, h)
