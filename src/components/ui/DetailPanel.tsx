@@ -5,20 +5,8 @@ import { useCardFocus } from '../../hooks/useCardFocus'
 import { useDetail } from '../../hooks/useDetail'
 import { markRunsOn } from '../../hooks/markRunsOn'
 import { deskMeasured, useStore } from '../../store/useStore'
+import { fitCard } from './cardFit'
 import { useReturnFocus } from './returnFocus'
-
-/**
- * The room, in px, below which the card is laid out tighter (`data-short`, read by the cards' parts in details.tsx as
- * `group-data-[short]/card:`), so that more of its rows show between its head and its action row: on a window as
- * short as 1280 x 800, not on 1366 x 768, where every card shows whole as it is (the site card, the tallest, takes
- * 485 px).
- */
-export const SHORT_CARD = 440
-/**
- * The room below which the card's head scrolls with its rows (`data-low`), as on a phone on its side: pinned, it
- * would leave a row or two to read.
- */
-export const LOW_CARD = 260
 
 /** Right-hand card: the active site by default, or whatever is selected. */
 export function DetailPanel() {
@@ -40,20 +28,20 @@ export function DetailPanel() {
     watch.observe(card)
     return () => watch.disconnect()
   }, [key, inside])
-  // The room the window leaves the card, whatever it holds: its box runs from its top to above the panels under it.
+  // Tighter where the card shown would not fit the room its box leaves it (cardFit): decided anew as it is drawn, and
+  // again as the room (the box, from its top to above the panels under it) or the card's rows change.
   useLayoutEffect(() => {
     const box = panel.current
-    if (!box) return
-    const measure = () => {
-      box.toggleAttribute('data-short', box.clientHeight < SHORT_CARD)
-      box.toggleAttribute('data-low', box.clientHeight < LOW_CARD)
-    }
-    measure()
+    const card = box?.querySelector<HTMLElement>(`[data-card="${CSS.escape(key)}"]`)
+    const rows = card?.firstElementChild
+    if (!box || !card) return
+    fitCard(box, card, true)
     if (typeof ResizeObserver === 'undefined') return
-    const watch = new ResizeObserver(measure)
+    const watch = new ResizeObserver(() => fitCard(box, card))
     watch.observe(box)
+    if (rows) watch.observe(rows)
     return () => watch.disconnect()
-  }, [])
+  }, [key])
   return (
     // Above the operations panel and the tracker where they reach under it (`--ops-room`, `--tracker-room`,
     // set by them), or the foot of the window; scrolling within.
