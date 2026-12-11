@@ -2,6 +2,9 @@ import { createElement, type FunctionComponent } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+// Draws panels from a fresh import of the component tree: seconds on a busy machine, more than vitest's 5 s.
+vi.setConfig({ testTimeout: 20_000, hookTimeout: 20_000 })
+
 // Drawn as on a phone: the layout's media query matches, and nothing else does; on its side (`side`), the side sheet's too.
 async function phone(side = false) {
   vi.resetModules()

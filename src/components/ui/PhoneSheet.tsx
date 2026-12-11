@@ -201,10 +201,11 @@ export function PhoneSheet() {
       onClick={tapClosed}
     >
       <div ref={head} className="shrink-0">
-        {/* 36 px tall, and 8 more above the sheet's edge, where nothing else lies: a finger's 44 px, as the tabs. */}
+        {/* 36 px tall, and 8 more above the sheet's edge, where nothing else lies: a finger's 44 px, as the tabs. Its
+            ring is drawn inside, round the sheet's corners: as wide as the screen, the screen's edges would cut it. */}
         <button
           data-sheet-handle
-          className="relative flex h-[36px] w-full touch-none items-center justify-center before:absolute before:inset-x-0 before:-top-[8px] before:h-[8px] before:content-['']"
+          className="relative flex h-[36px] w-full touch-none items-center justify-center rounded-t-[20px] before:absolute before:inset-x-0 before:-top-[8px] before:h-[8px] before:content-[''] focus-visible:-outline-offset-2"
           aria-expanded={open}
           aria-controls="sheet-body"
           aria-label={open ? t('Show less') : t('Show more')}
@@ -274,7 +275,9 @@ export function PhoneSheet() {
           // No bottom padding here, but a spacer at the end: a card's action row pinned at the foot then meets the edge.
           // A little less room under a card's action row on a phone on its side, where every row counts (details.tsx).
           'thin-scroll relative min-h-0 flex-1 overscroll-contain px-[14px] [--foot-gap:12px] [@media(max-height:499.98px)]:[--foot-gap:8px]',
-          strip ? 'pt-[6px]' : 'pt-[4px]',
+          // A card's head pins at the top padding as its rows scroll: the keyboard reaching its buttons there leaves the
+          // rows where they are, as it would not with more room asked for above (the 4 px still hold their ring whole).
+          strip ? 'pt-[6px]' : 'pt-[4px] scroll-pt-[4px]',
           open ? 'overflow-y-auto' : 'touch-none overflow-hidden',
           // Collapsed under the tabs there is nothing to read, so nothing half shows; on its side the head of it shows.
           !open && strip && !side && 'invisible',

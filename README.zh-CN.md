@@ -335,7 +335,7 @@ server/           协议的 HTTP 实现（路由、Vite 开发插件、独立的
                   以及 MCP 服务器（mcpCore.ts、mcp.ts）
 public/           原样提供的文件：图标、部署配置示例及其 JSON Schema
 embed-demo.html   一个模拟的宿主页面，通过 SDK 嵌入视图
-docs/             架构说明、集成指南、扩展说明、性能说明、OpenAPI 描述、截图
+docs/             架构说明、集成指南、扩展说明、性能说明、未来计划、OpenAPI 描述、截图
 ```
 
 | 文档（均为英文） | 内容 |
@@ -344,11 +344,12 @@ docs/             架构说明、集成指南、扩展说明、性能说明、Op
 | [docs/INTEGRATION.md](docs/INTEGRATION.md) | 后端协议、配置、嵌入、工具、MCP 服务器 |
 | [docs/EXTENDING.md](docs/EXTENDING.md) | 不改源码时部署能加入什么，不能加入什么 |
 | [docs/PERFORMANCE.md](docs/PERFORMANCE.md) | 一帧的开销、渲染档位、测过什么以及怎么自己测 |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | 已知缺陷、待定问题和还没做的想法 |
 | [docs/openapi.yaml](docs/openapi.yaml) | 参考 API 的 OpenAPI 3.1 描述 |
 
 ## 现状
 
-版本 0.1.8，见 [CHANGELOG.md](CHANGELOG.md)。演示模式和对接参考后端两种方式都已完整可用。目前还做不到的：
+版本 0.1.9，见 [CHANGELOG.md](CHANGELOG.md)。演示模式和对接参考后端两种方式都已完整可用。目前还做不到的：
 
 - 参考后端是一个仿真，没有身份认证，没有持久化，也没有真实数据。
 - 构建产物认识五个站点。部署可以给它们改名、关掉其中几个，但不能新增、移动或重新布局：站点的几何信息
@@ -375,6 +376,8 @@ docs/             架构说明、集成指南、扩展说明、性能说明、Op
   保持原样。
 - 浏览器控制台每次加载都会出现 `THREE.Clock` 的弃用警告。它来自 @react-three/fiber（9.8.2 仍在使用），
   不是本项目的代码。
+
+已知缺陷、待定问题和还没做的想法见 [docs/ROADMAP.md](docs/ROADMAP.md)（英文）。
 
 ## 参与贡献
 

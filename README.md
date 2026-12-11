@@ -358,7 +358,7 @@ server/           HTTP face of the contract (routes, the Vite dev plugin, the st
                   static-file resolution) and the MCP server (mcpCore.ts, mcp.ts)
 public/           files served as they are: icons, the example deployment config and its JSON Schema
 embed-demo.html   a stand-in host page that embeds the view through the SDK
-docs/             architecture, integration, extending, performance, OpenAPI description, screenshots
+docs/             architecture, integration, extending, performance, future work, OpenAPI description, screenshots
 ```
 
 | Document | What it covers |
@@ -367,11 +367,12 @@ docs/             architecture, integration, extending, performance, OpenAPI des
 | [docs/INTEGRATION.md](docs/INTEGRATION.md) | The backend contract, configuration, embedding, tools, the MCP server |
 | [docs/EXTENDING.md](docs/EXTENDING.md) | What a deployment can add without changing the source, and what it cannot |
 | [docs/PERFORMANCE.md](docs/PERFORMANCE.md) | What a frame costs, the rendering tiers, what was measured and how to measure |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | Known defects, open questions and ideas not done yet |
 | [docs/openapi.yaml](docs/openapi.yaml) | The reference API as OpenAPI 3.1 |
 
 ## Status
 
-Version 0.1.8; see [CHANGELOG.md](CHANGELOG.md). The view works end to end in demo mode and against the
+Version 0.1.9; see [CHANGELOG.md](CHANGELOG.md). The view works end to end in demo mode and against the
 reference backend. What it is not, yet:
 
 - The reference backend is a simulation. It has no authentication, no persistence and no real data.
@@ -404,6 +405,8 @@ reference backend. What it is not, yet:
   a place that stays clear is found.
 - The browser console shows a deprecation warning for `THREE.Clock` on every load. It comes from
   @react-three/fiber, which still uses it in 9.8.2, not from this code.
+
+Known defects, open questions and ideas not done yet are in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Contributing
 

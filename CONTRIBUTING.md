@@ -171,7 +171,9 @@ Tests live next to the code as `*.test.ts` (under `src/`, `server/` and `sdk/`) 
 environment, so keep logic that deserves a test free of the DOM and of three.js where you can;
 `src/scene/interior/plan.ts`, `resolveConfig` in `src/app/config.ts` and `server/mcpCore.ts` are the models.
 The simulation modules are singletons: a test that needs a clean world calls `vi.resetModules()` and imports
-them again (see `fresh()` in `src/sim/commands.test.ts`).
+them again (see `fresh()` in `src/sim/commands.test.ts`). A test has vitest's 5 s. A file that imports the
+component tree afresh to draw it takes seconds on a busy machine, and says so at its top with
+`vi.setConfig({ testTimeout: 20_000, hookTimeout: 20_000 })`, as `src/components/ui/panels.test.ts` does.
 
 What needs a real page (where the focus goes, what an engine draws, what a screen reader is told) is tested in
 `e2e/` with Playwright, as described in [The check in real browsers](#the-check-in-real-browsers). Check the
@@ -193,8 +195,11 @@ deployment config's schema and example in `public/` (`src/app/config.test.ts`).
    (`t(done ? 'Loaded' : 'Loading')`). That is how the test finds it.
 4. If the text reaches `t()` through a variable instead (a status value, a catalogue name), add it to
    `dataKeys` in `src/i18n/i18n.test.ts`, or the test will report the Chinese entry as unused.
-5. Run `npm test`. The translation suite checks for missing entries, unused entries and mismatched
-   placeholders.
+5. If it counts something, write the key in the plural, pass the number as the third argument
+   (`t('{n} units', { n }, n)`; a fraction passes its whole), and add the singular to `src/i18n/en.ts` under the
+   key and `|one` (`'{n} units|one': '{n} unit'`).
+6. Run `npm test`. The translation suite checks for missing entries, unused entries, mismatched
+   placeholders, counts without an English singular and counts passed without their number.
 
 ### Add an alert rule
 

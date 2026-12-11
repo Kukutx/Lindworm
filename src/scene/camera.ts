@@ -511,6 +511,32 @@ const PILL = 7 + 24
 export const pillAbove = (height: number, zoom = cam.gzoom) => (height + 0.25) * Math.cos(ELEVATION) * zoom * frameScale(window.innerWidth, window.innerHeight) + PILL
 
 /**
+ * Whether a pick at the ground point (x, z) stands in the room the panels leave (`phoneBox` for the sheet `open` or
+ * not, or the desktop's) once the view has come to its goal, its name pill rising `above` px over it under the top
+ * panels, and a pill's height clear of the other sides.
+ */
+export function inRoom(x: number, z: number, open: boolean, above = PILL) {
+  const w = window.innerWidth
+  const h = window.innerHeight
+  const box = inPhoneLayout() ? phoneBox(open) : deskBox(w, h)
+  // By the rig's axes, at the goal: across the screen, and towards the viewer along the ground.
+  const px = cam.gzoom * frameScale(w, h)
+  const [sin, cos] = [Math.sin(cam.gaz), Math.cos(cam.gaz)]
+  const across = (x - cam.gx) * cos - (z - cam.gz) * sin
+  const toward = (x - cam.gx) * sin + (z - cam.gz) * cos
+  // Through the perspective lens what is nearer the viewer is drawn larger (as `overviewFrame` takes it).
+  const distance = h / (2 * px * Math.tan((FOV * Math.PI) / 360))
+  const depth = distance - toward * Math.cos(ELEVATION)
+  if (cam.perspective && depth <= 0) return false
+  const lens = cam.perspective ? distance / depth : 1
+  const sx = w / 2 + across * px * lens
+  const sy = h / 2 + toward * Math.sin(ELEVATION) * px * lens
+  // A pill's height (PILL less the 7 px under it).
+  const edge = PILL - 7
+  return sx >= box.left + edge && sx <= box.right - edge && sy - above * lens >= box.top && sy <= box.bottom - edge
+}
+
+/**
  * On a desktop, the room left and right of where a pick is framed, as far as the box its panels
  * leave, in px of the 1440 design; for a window `w` by `h`.
  */
@@ -964,8 +990,16 @@ export function flyTo(x: number, z: number, zoom?: number, az?: number) {
   }
 }
 
+/**
+ * Zooms the view about the middle of the room the panels leave, where a pick is framed, as `rotateBy` turns it: a
+ * wheel, the +/- keys and buttons, and a pinch leave that point where it is. No further out than a hall lets it be.
+ */
 export const zoomBy = (factor: number) => {
-  cam.gzoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, cam.gzoom * factor))
+  const [ax, az] = holdAt(cam.hold)
+  cam.gzoom = Math.max(ZOOM_MIN, cam.bounds?.zoomMin ?? ZOOM_MIN, Math.min(ZOOM_MAX, cam.gzoom * factor))
+  const [bx, bz] = holdAt(cam.hold)
+  cam.gx += bx - ax
+  cam.gz += bz - az
 }
 
 /** Turns the view about the middle of the room the panels leave, where a pick is framed, not about the screen's. */

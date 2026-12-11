@@ -62,6 +62,25 @@ describe('what the interface says', () => {
     expect(distanceText(-3)).toBe('0 metres to go')
   })
 
+  it('words a count of one in the singular, in the cards, the feed and the alerts', () => {
+    const { i18n, palletsMoved, palletCount, distanceText, eventText, alertText } = ctx
+    // A fraction agrees with its whole.
+    expect(palletsMoved('outbound', 0, 1)).toBe('0/1 pallet loaded')
+    expect(palletsMoved('inbound', 1, 2)).toBe('1/2 pallets unloaded')
+    expect(palletCount(1, 1)).toBe('1/1 pallet')
+    expect(distanceText(1)).toBe('1 metre to go')
+    const left = (done: number) => eventText({ code: 'truck.left', params: { truck: 'TRK-2104', dock: 'Bay 1', site: 'WH-02', done, flow: 'outbound' } } as never)
+    expect(left(1)).toBe('TRK-2104 left Bay 1 · WH-02 — 1 pallet loaded')
+    expect(left(2)).toBe('TRK-2104 left Bay 1 · WH-02 — 2 pallets loaded')
+    expect(eventText({ code: 'truck.early', params: { truck: 'TRK-2104', done: 0, total: 1 } } as never)).toBe('TRK-2104 cleared to leave early · 0/1 pallet moved')
+    const low = { code: 'stock.low', params: { product: 'gloves', site: 'WH-02', units: 1 } } as never
+    expect([eventText(low), alertText(low)]).toEqual(['Nitrile Gloves stock is low at WH-02 · 1 unit', 'Nitrile Gloves stock is low at WH-02 · 1 unit'])
+    // Chinese has the one form.
+    i18n.setLang('zh')
+    expect(palletsMoved('inbound', 1, 1)).toBe('已卸车 1/1 托盘')
+    expect(distanceText(1)).toBe('还有 1 米')
+  })
+
   it("writes every figure in the reader's language", () => {
     const { i18n, weightText, energyText, palletCount, distanceText, siteLine } = ctx
     expect(energyText(32.68)).toBe('32.7 kWh')

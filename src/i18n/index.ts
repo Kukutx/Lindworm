@@ -1,3 +1,4 @@
+import { en } from './en'
 import { zh } from './zh'
 
 /**
@@ -6,7 +7,9 @@ import { zh } from './zh'
  * English text is the key (gettext style): `t('Stock on hand')` returns the
  * string itself in English and its entry from the current language's
  * dictionary otherwise, falling back to English when an entry is missing.
- * `{name}` placeholders are filled from the second argument. Data that would
+ * `{name}` placeholders are filled from the second argument, and a count given
+ * as the third picks the language's form for that number ("1 pallet", "2
+ * pallets"). Data that would
  * come from a backend — site names, carrier names, people, bay labels — is
  * shown as it is.
  *
@@ -29,7 +32,12 @@ const registry = new Map<Lang, LanguageInfo>([
   ['en', { code: 'en', label: 'EN', locale: 'en' }],
   ['zh', { code: 'zh', label: '中', locale: 'zh-CN' }],
 ])
-const dictionaries = new Map<Lang, Record<string, string>>([['zh', { ...zh }]])
+/** The wording each language comes with, before a deployment adds to it. */
+const BUILT_IN = new Map<Lang, Readonly<Record<string, string>>>([
+  ['en', en],
+  ['zh', zh],
+])
+const dictionaries = new Map<Lang, Record<string, string>>([...BUILT_IN].map(([code, words]) => [code, { ...words }]))
 
 export const languages = (): LanguageInfo[] => [...registry.values()]
 export const isLang = (value: unknown): value is Lang => typeof value === 'string' && registry.has(value)
@@ -37,12 +45,29 @@ export const isLang = (value: unknown): value is Lang => typeof value === 'strin
 /**
  * Adds a language, or adds to one that exists. `messages` maps the English
  * source strings to their translation; strings it leaves out fall back to
- * English, so a language can be added a panel at a time.
+ * English, so a language can be added a panel at a time. A count's forms are
+ * keyed by its plural category after a bar, as `Intl.PluralRules` names them
+ * for the locale ("{n} pallets|one", "|few", "|many"); the plain key serves
+ * any number without a form of its own. A count given new wording loses the
+ * built-in forms of its old wording (English's singular) unless they are given
+ * too; forms a deployment gave are its own and stay. An entry that is not text
+ * changes nothing, as if it were not there.
  */
 export function registerLanguage(code: Lang, options: { label?: string; locale?: string; messages?: Record<string, string> }) {
   const known = registry.get(code)
   registry.set(code, { code, label: options.label ?? known?.label ?? code.toUpperCase(), locale: options.locale ?? known?.locale ?? code })
-  if (options.messages) dictionaries.set(code, { ...dictionaries.get(code), ...options.messages })
+  if (!options.messages) return
+  const merged = { ...dictionaries.get(code) }
+  const builtIn = BUILT_IN.get(code)
+  // Only text is taken: a deployment's file is not checked value by value, and a null must not erase the wording.
+  const given: Record<string, string> = Object.fromEntries(Object.entries(options.messages).filter(([, text]) => typeof text === 'string'))
+  // A count reworded drops the built-in forms that went with its old wording (English's singular), unless they are
+  // reworded too. The same wording again (a tool's export of English as it is) changes nothing.
+  for (const [key, text] of Object.entries(given)) {
+    if (key.includes('|') || text === (merged[key] ?? (code === 'en' ? key : undefined))) continue
+    for (const form of Object.keys(merged)) if (form.startsWith(`${key}|`) && !(form in given) && merged[form] === builtIn?.[form]) delete merged[form]
+  }
+  dictionaries.set(code, Object.assign(merged, given))
 }
 
 function saved(): Lang | null {
@@ -93,12 +118,31 @@ export function restoreLang(fallback?: Lang): Lang {
 }
 
 /**
- * Fills a string's placeholders. A number is written as the reader's language writes it ("7,200" in English,
- * "7.200" in German), as a message format does; anything else as it is.
+ * The text shown for a key: the current language's, else English's, else the key itself. With a count, a form for
+ * that number comes first where the language has one: `{key}|one`, `|few` and so on, as its plural rules name them
+ * (`Intl.PluralRules`). English's key is its plural, and its singulars are in `en.ts`.
  */
-export function t(text: string, params?: Record<string, string | number>): string {
-  // English is the key, so its dictionary is empty unless a deployment has reworded something.
-  const s = dictionaries.get(lang)?.[text] ?? text
+function phrase(text: string, count?: number): string {
+  for (const code of lang === 'en' ? ['en'] : [lang, 'en']) {
+    const dictionary = dictionaries.get(code)
+    if (!dictionary) continue
+    // Only text counts: a deployment's file may hold anything, and a key such as "constructor" names the object's own.
+    const form = count === undefined ? undefined : dictionary[`${text}|${pluralOf(code, count)}`]
+    if (typeof form === 'string') return form
+    const plain = dictionary[text]
+    if (typeof plain === 'string') return plain
+  }
+  return text
+}
+
+/**
+ * Fills a string's placeholders. A number is written as the reader's language writes it ("7,200" in English,
+ * "7.200" in German), as a message format does; anything else as it is. `count` is the number the words agree
+ * with, where they count something: `t('{n} pallets would stay behind', { n }, n)` reads "1 pallet would stay
+ * behind" for one. A fraction agrees with its whole: `t('{a}/{b} pallets', { a, b }, b)`.
+ */
+export function t(text: string, params?: Record<string, string | number>, count?: number): string {
+  const s = phrase(text, count)
   return params ? s.replace(/\{(\w+)\}/g, (_, k: string) => (typeof params[k] === 'number' ? formatNumber(params[k]) : String(params[k] ?? ''))) : s
 }
 
@@ -106,8 +150,10 @@ export function t(text: string, params?: Record<string, string | number>): strin
 /*  Numbers and times in the reader's language                        */
 /* ---------------------------------------------------------------- */
 
+const localeOf = (code: Lang) => registry.get(code)?.locale ?? code
+
 /** The BCP 47 locale of the language shown, which numbers and times are written in. */
-export const locale = () => registry.get(lang)?.locale ?? lang
+export const locale = () => localeOf(lang)
 
 /** A figure a backend left out or sent as no number at all: shown as an empty field is, not as "NaN" or an error. */
 const NONE = '—'
@@ -115,6 +161,7 @@ const NONE = '—'
 // Formatters are costly to make and are asked for on every tick: one per locale and style.
 const numberFormats = new Map<string, Intl.NumberFormat>()
 const timeFormats = new Map<string, Intl.DateTimeFormat>()
+const pluralRules = new Map<string, Intl.PluralRules>()
 
 function cached<T>(cache: Map<string, T>, key: string, make: (tag: string) => T): T {
   let format = cache.get(key)
@@ -133,6 +180,9 @@ function cached<T>(cache: Map<string, T>, key: string, make: (tag: string) => T)
   }
   return format
 }
+
+/** The plural category a language puts a count in: English says "one" for 1 and "other" for 0, 2 or 1.5. */
+const pluralOf = (code: Lang, count: number) => cached(pluralRules, localeOf(code), (tag) => new Intl.PluralRules(tag)).select(count)
 
 /**
  * A number as the reader's language writes it: its digits, grouping and decimal mark ("7,200" and "1.5" in

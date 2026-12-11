@@ -457,6 +457,94 @@ describe('turning the view', () => {
   })
 })
 
+describe('zooming the view', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    cam.hold = NO_HOLD
+    cam.bounds = null
+  })
+
+  it('zooms about the middle of the room the panels leave, by the wheel, the buttons and a pinch, no further out than a hall lets it', async () => {
+    const { steer } = await import('./interaction')
+    const { zoomBy } = await import('./camera')
+    vi.stubGlobal('window', Object.assign(new EventTarget(), { innerWidth: 760, innerHeight: 900 }))
+    const canvas = new EventTarget() as HTMLElement
+    const pointer = (type: string, at: { x: number; y: number; id: number }) =>
+      Object.assign(new Event(type), { pointerType: 'touch', pointerId: at.id, button: 0, shiftKey: false, clientX: at.x, clientY: at.y })
+    const held = () => {
+      const [dx, dz] = holdAt(cam.hold, cam.gzoom, cam.gaz)
+      return [cam.gx - dx, cam.gz - dz]
+    }
+    const gestures = {
+      // A notch of the wheel towards the screen.
+      wheel: () => canvas.dispatchEvent(Object.assign(new Event('wheel', { cancelable: true }), { deltaY: -100 })),
+      button: () => zoomBy(1.3),
+      // Two fingers 100 px apart, drawn to 130 px as the second goes 0.3 rad round the first.
+      pinch: () => {
+        canvas.dispatchEvent(pointer('pointerdown', { x: 300, y: 400, id: 1 }))
+        canvas.dispatchEvent(pointer('pointerdown', { x: 400, y: 400, id: 2 }))
+        window.dispatchEvent(pointer('pointermove', { x: 300 + 130 * Math.cos(0.3), y: 400 + 130 * Math.sin(0.3), id: 2 }))
+        window.dispatchEvent(pointer('pointerup', { x: 300, y: 400, id: 2 }))
+        window.dispatchEvent(pointer('pointerup', { x: 300, y: 400, id: 1 }))
+      },
+    }
+    const stop = steer(canvas)
+    try {
+      for (const [name, gesture] of Object.entries(gestures)) {
+        Object.assign(cam, { x: 10, z: 5, az: 0.4, gx: 10, gz: 5, gzoom: 20, gaz: 0.4, hold: deskHold(), follow: null, dragging: false })
+        const [x, z] = held()
+        gesture()
+        expect(cam.gzoom, name).toBeGreaterThan(21)
+        expect(held()[0], name).toBeCloseTo(x)
+        expect(held()[1], name).toBeCloseTo(z)
+      }
+    } finally {
+      stop()
+    }
+    // Inside a hall, zoomed out against its limit: the point stays as the rig holds the view over the hall.
+    Object.assign(cam, { gx: 10, gz: 5, gzoom: 20, gaz: 0.4, hold: deskHold(), bounds: { x0: -50, x1: 50, z0: -50, z1: 50, zoomMin: 18 } })
+    const [x, z] = held()
+    zoomBy(0.5)
+    holdInHall()
+    expect(cam.gzoom).toBeCloseTo(18)
+    expect(held()[0]).toBeCloseTo(x)
+    expect(held()[1]).toBeCloseTo(z)
+  })
+})
+
+describe('a pick in the room the panels leave', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    cam.perspective = true
+  })
+
+  it('stands clear of its sides, its pill under the top panels, as the lens draws it: nearer the viewer, further out', async () => {
+    const { inRoom } = await import('./camera')
+    const { sideRoomRight, phoneTop } = await import('../app/layout')
+    // A phone on its side, the side sheet at the right; the view headed so that a pick's x runs across the screen and
+    // its z towards the viewer.
+    vi.stubGlobal('window', { innerWidth: 844, innerHeight: 390 })
+    Object.assign(cam, { gx: 0, gz: 0, gzoom: 27.6, gaz: 0 })
+    const px = 27.6 * frameScale(844, 390)
+    /** The ground point the flat lens draws at (sx, sy). */
+    const at = (sx: number, sy: number): [number, number] => [(sx - 422) / px, (sy - 195) / (px * Math.sin(ELEVATION))]
+    const right = sideRoomRight(844)
+    for (const perspective of [false, true]) {
+      cam.perspective = perspective
+      expect(inRoom(...at(right / 2, 260), true, 40), `${perspective}`).toBe(true)
+      // Past the side sheet's edge, or with its pill under the top panels.
+      expect(inRoom(...at(right - 10, 260), true, 40), `${perspective}`).toBe(false)
+      expect(inRoom(...at(right / 2, phoneTop() + 30), true, 40), `${perspective}`).toBe(false)
+    }
+    // Low by the left edge: 47 px in through the flat lens, but drawn larger, nearer the viewer, out past the edge
+    // through the perspective one (where a truck dragged to the edge of an upright phone stood once it was turned).
+    cam.perspective = false
+    expect(inRoom(...at(47, 313), true, 0)).toBe(true)
+    cam.perspective = true
+    expect(inRoom(...at(47, 313), true, 0)).toBe(false)
+  })
+})
+
 describe('the view on stepping into a hall', () => {
   afterEach(() => vi.unstubAllGlobals())
 

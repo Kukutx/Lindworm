@@ -2,6 +2,9 @@ import { createElement, type FunctionComponent } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+// Draws panels from a fresh import of the component tree: seconds on a busy machine, more than vitest's 5 s.
+vi.setConfig({ testTimeout: 20_000, hookTimeout: 20_000 })
+
 // Each test draws the cards over a world of its own, in English.
 async function fresh() {
   vi.resetModules()
@@ -94,6 +97,25 @@ describe('the detail cards', () => {
     expect(card).toContain(`Truck bays ${s.docked} / ${s.docks.length} in use`)
     expect(card).toContain(`${s.docked} docked · ${s.onTheWay} inbound · `)
     expect(card).toMatch(/\d+ pallets? staged/)
+  })
+
+  it('says how many pallets an early departure would leave behind, one or more', () => {
+    const { world, draw, text, TruckDetail } = ctx
+    const tr = world.trucks.find((t) => t.phase === 'working' && t.total >= 3)!
+    Object.assign(tr, { done: tr.total - 1 })
+    expect(text(draw(TruckDetail, { truck: tr }))).toContain('Depart now 1 pallet would stay behind')
+    Object.assign(tr, { done: tr.total - 2 })
+    expect(text(draw(TruckDetail, { truck: tr }))).toContain('Depart now 2 pallets would stay behind')
+  })
+
+  it("words a site's figures for the day by their number, one or more", () => {
+    // Early in the day a live backend sends one of each: "Outbound today 1 trucks" read wrong.
+    const { world, draw, text, SiteDetail } = ctx
+    const id = world.docks[0].siteId
+    Object.assign(world.sites[id], { outboundToday: 1, putAwaysToday: 1 })
+    expect(text(draw(SiteDetail, { id }))).toContain('Outbound today 1 truck Put-aways today 1 pallet ')
+    Object.assign(world.sites[id], { outboundToday: 2, putAwaysToday: 0 })
+    expect(text(draw(SiteDetail, { id }))).toContain('Outbound today 2 trucks Put-aways today 0 pallets ')
   })
 
   it("shows a truck's work and load as what they are, in kg and whole km/h", () => {

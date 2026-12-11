@@ -4,6 +4,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { openerStep } from './returnFocus'
 import { PHONE_TOOLS, phoneToolsFit, withoutKey } from './toolbar'
 
+// Draws panels from a fresh import of the component tree: seconds on a busy machine, more than vitest's 5 s.
+vi.setConfig({ testTimeout: 20_000, hookTimeout: 20_000 })
+
 // The style sheet as shipped, read from disk.
 type Fs = { readFileSync(path: URL, encoding: 'utf8'): string }
 const fs = (globalThis as unknown as { process: { getBuiltinModule(id: 'node:fs'): Fs } }).process.getBuiltinModule('node:fs')
@@ -42,6 +45,67 @@ describe('keyboard focus in the panels', () => {
     expect(draw(PhoneSheet)).toMatch(/role="tablist"[^>]*class="[^"]*\binset-focus\b[^"]*overflow-x-auto/)
   })
 
+  it('brings what the keyboard reaches in a scrolling list or card into view with room for its ring, as the sheet body and the card scroll', async () => {
+    // The ring every control has: its width and how far out it is drawn.
+    const base = css.slice(css.indexOf('@layer base {'))
+    const ring = /:focus-visible \{\s*outline: (\d+)px solid var\(--color-brand\);\s*outline-offset: (\d+)px;/.exec(base)!
+    const out = Number(ring[1]) + Number(ring[2])
+    // In the components layer, ahead of the list whose foot keeps more for its shadow (`.fade-more`), which then wins.
+    const layer = css.slice(css.indexOf('@layer components {'))
+    const room = /\.thin-scroll \{\s*scroll-padding-block: (\d+)px;\s*\}/.exec(layer)
+    expect(room, 'scroll padding on the scrolling lists and cards').not.toBeNull()
+    expect(Number(room![1])).toBeGreaterThan(out)
+    expect(layer.indexOf('.fade-more {')).toBeGreaterThan(layer.indexOf('.thin-scroll {'))
+    // The phone sheet's body (its lists and a card) and the desktop's card are such scrollers.
+    const { draw, show } = await fresh(true)
+    const { PhoneSheet } = await import('./PhoneSheet')
+    show({ tab: 'docks', selection: null, sheet: true })
+    expect(draw(PhoneSheet)).toMatch(/id="sheet-body"[^>]*class="thin-scroll /)
+    const { DetailPanel } = await import('./DetailPanel')
+    expect(renderToStaticMarkup(createElement(DetailPanel))).toMatch(/class="card thin-scroll [^"]*overflow-y-auto/)
+  })
+
+  it("leaves a phone card's rows where they are as the keyboard reaches its pinned head, which keeps its ring whole there", async () => {
+    const base = css.slice(css.indexOf('@layer base {'))
+    const ring = /:focus-visible \{\s*outline: (\d+)px solid var\(--color-brand\);\s*outline-offset: (\d+)px;/.exec(base)!
+    const out = Number(ring[1]) + Number(ring[2])
+    const { draw, show } = await fresh(true)
+    const { world } = await import('../../sim/world')
+    const { PhoneSheet } = await import('./PhoneSheet')
+    show({ selection: { kind: 'truck', id: world.trucks[0].id }, sheet: true })
+    const body = /id="sheet-body"[^>]*class="([^"]*)"/.exec(draw(PhoneSheet))![1].split(' ')
+    // The head pins at the body's top padding: no more room is asked for above what is reached than that, and it holds the ring.
+    const pad = Number(/^pt-\[(\d+)px\]$/.exec(body.find((c) => c.startsWith('pt-'))!)![1])
+    const room = body.find((c) => c.startsWith('scroll-pt-'))
+    expect(room).toBe(`scroll-pt-[${pad}px]`)
+    expect(pad).toBeGreaterThanOrEqual(out)
+  })
+
+  it("shows the ring of a card head's buttons whole over the cover above the head, which keeps rows from showing there", async () => {
+    const { draw, show } = await fresh()
+    const { world } = await import('../../sim/world')
+    const { TruckDetail } = await import('../warehouse/details')
+    const truck = world.trucks[0]
+    show({ selection: { kind: 'truck', id: truck.id } })
+    const head = /<div data-card-head="[^"]*" class="([^"]*)"/.exec(draw(TruckDetail, { truck }))![1].split(' ')
+    // The cover is the head's own, drawn with it over the rows (the head is pinned, and stacks its own), but beneath its
+    // buttons, as a positioned box would otherwise be drawn over them and the top of their ring.
+    expect(head).toContain('sticky')
+    expect(head.some((c) => /^z-\[[1-9]\d*\]$/.test(c))).toBe(true)
+    expect(head).toContain('before:absolute')
+    expect(head).toContain('before:bottom-full')
+    expect(head.some((c) => /^before:-z-\d+$/.test(c))).toBe(true)
+  })
+
+  it('draws the phone sheet handle\'s ring inside it, round the sheet\'s corners: as wide as the screen, its edges would cut it', async () => {
+    const { draw, show } = await fresh(true)
+    const { PhoneSheet } = await import('./PhoneSheet')
+    show({ tab: 'docks', selection: null })
+    const handle = /<button data-sheet-handle="[^"]*" class="([^"]*)"/.exec(draw(PhoneSheet))![1].split(' ')
+    expect(handle).toEqual(expect.arrayContaining(['w-full', 'rounded-t-[20px]', 'focus-visible:-outline-offset-2']))
+    expect(draw(PhoneSheet)).toMatch(/<section class="sheet [^"]*rounded-t-\[20px\]/)
+  })
+
   it('leaves the site plates on the map out of the Tab order, still buttons with their names', async () => {
     await fresh()
     const { SitePlate } = await import('../../scene/Overlays')
@@ -51,6 +115,41 @@ describe('keyboard focus in the panels', () => {
       expect(html).toMatch(/^<button tabindex="-1"/)
       expect(html).toContain(`>${SITES['WH-02'].name}<`)
     }
+  })
+})
+
+describe('the operations list on a desktop', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it("keeps a two-digit load on one line beside the chip, a truck's id and its carrier's name whole, and a forklift's task its room", async () => {
+    const { draw, show } = await fresh()
+    const { OpsPanel } = await import('./OpsPanel')
+    const px = (cls: string, name: string) => Number(new RegExp(`(?:^|\\s)${name}-\\[(\\d+(?:\\.\\d+)?)px\\]`).exec(cls)?.[1] ?? 0)
+    /** A row's cells as drawn: its bay or id, its text, its chip and its figure; then a 14 px chevron. */
+    const columns = (tab: 'docks' | 'forklifts', kind: string, has: string) => {
+      show({ tab, selection: null })
+      const html = draw(OpsPanel)
+      const panel = /data-panel="ops"[^>]*class="([^"]*)"/.exec(html)![1]
+      const [, row, cells] = [...html.matchAll(new RegExp(`<button data-pick="${kind}:[^"]*" class="([^"]*)">(.*?)</button>`, 'g'))].find((m) => m[2].includes(has))!
+      const classes = [...cells.matchAll(/class="([^"]*)"/g)].map((m) => m[1])
+      const head = classes[0]
+      const chip = classes.find((c) => /\brounded-md\b/.test(c) && /\bw-\[/.test(c))!
+      const tail = classes.find((c) => /^tnum shrink-0 /.test(c))!
+      expect(head).toMatch(/^w-\[\d+px\] shrink-0/)
+      const inner = px(panel, 'w') - 2 * px(panel, 'px') - px(row, 'pl') - px(row, 'pr')
+      return { cells, figure: px(tail, 'w') - px(tail, 'pl'), text: inner - px(head, 'w') - px(chip, 'w') - px(tail, 'w') - 14 - 4 * px(row, 'gap') }
+    }
+    // Measured on the page (Inter at 10.5 and 11.5 px): "18/18 pallets" (any two digits each side) 66.4 px, Chinese
+    // "18/18 托盘" 54.8; "TRK-2051 · WareTrack", the longest built-in carrier, 125.7, after a 6 px dot and a 7 px gap.
+    const bay = columns('docks', 'dock', 'pallets')
+    expect(bay.figure).toBeGreaterThanOrEqual(66.4)
+    expect(bay.text).toBeGreaterThanOrEqual(125.7 + 6 + 7)
+    // And never over two lines, whatever a backend's figures (it may spill into the gap before the chevron).
+    expect(bay.cells).toMatch(/<span class="mt-\[3px\] block leading-\[1\.1\] whitespace-nowrap">/)
+    // A forklift's charge ("100%", 30.8 px) leaves its task the room it had: "在 Bay 1 为 TRK-2051 装车" is 148 px.
+    const forklift = columns('forklifts', 'forklift', '%')
+    expect(forklift.figure).toBeGreaterThanOrEqual(30.8)
+    expect(forklift.text).toBeGreaterThanOrEqual(148)
   })
 })
 

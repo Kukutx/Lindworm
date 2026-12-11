@@ -4,3 +4,6 @@ Read `MISTAKES.md` before starting a task, and add an entry after a new mistake:
 date and evidence, and what to do instead. Remove an entry once a rule or a tool covers it.
 
 `npm run check` runs the type check, lint, tests and build; `docs/ARCHITECTURE.md` maps the code.
+
+Work not done yet is in `docs/ROADMAP.md`. Check an item against the code before starting it, and remove it in
+the commit that fixes it.

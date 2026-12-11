@@ -257,10 +257,17 @@ outside React: UI code nudges the goal values (`flyTo`, `zoomBy`, `rotateBy`, `p
   desktop home view (and the opening view) puts in the middle of the view what it shows in the middle of the
   room beside the card. Framing a pick, centring, following, turning (Q, E, the rotate buttons, a right-drag,
   a two-finger twist and the tour's slow turn all turn about that point, so a pick stays where it is:
-  `rotateBy()` for the goal, `turnBy()` for the live view and the goal at once), the hall's pan limit and its
-  entry view all go by it. A window that changes size, a phone turned, frames the pick again once it settles
-  (about 0.2 s), or keeps what was in the middle of the free room; the network view is fitted again, at the
-  heading it has. A phone's keyboard that resizes the page does not: coming up over a field
+  `rotateBy()` for the goal, `turnBy()` for the live view and the goal at once), zooming (the wheel, + and -,
+  the buttons and a pinch zoom about it too, `zoomBy()`), the hall's pan limit and its entry view all go by
+  it. A window that changes size, a phone turned, frames the pick again once it settles (about 0.2 s), where
+  it now is, while the view is still where the pick was framed (turning or zooming the view, or the sheet
+  opening, keeps it there; letting go of a followed pick by Stop following or F frames it where it was then,
+  a drag that lets go of it moves the view); otherwise, a view moved off the pick too, it keeps what was in the middle of
+  the free room (`framePick()`, `asPicked()` in `src/store/useStore.ts`), as long as the pick stays in that room
+  for the new window, its name pill under the top panels, as the lens draws it (`inRoom()` in
+  `src/scene/camera.ts`; the perspective lens draws what is nearer the viewer larger); a phone turned on
+  its side shows more of the ground about that point, and a pick that would leave the room is framed again. The
+  network view is fitted again, at the heading it has. A phone's keyboard that resizes the page does not: coming up over a field
   being typed in it leaves the view as the reader set it, and going down again (typed in still or not) the
   view only settles, keeping what is in the middle (`resizeFollower()` in `src/app/layout.ts`).
 - A window with no room (under 50 px either way, `noRoom()`: an embed hidden, collapsed, or squeezed to a
@@ -375,7 +382,8 @@ outside React: UI code nudges the goal values (`flyTo`, `zoomBy`, `rotateBy`, `p
   skipped (`MotionConfig` in `App.tsx`), and a block at the end of `src/index.css` cuts CSS animations and
   transitions to nothing. Vehicles still move, because that is the data. A `:focus-visible` rule keeps
   keyboard focus visible everywhere; inside a scrolling list marked `inset-focus` the ring is drawn inside
-  its row, where the list would cut it off. The tab strips are one Tab stop each, moved through with the
+  its row, where the list would cut it off, and a scrolling list or card (`thin-scroll`) brings what the keyboard
+  reaches into view 6 px short of its edges, so the ring shows whole there too. The tab strips are one Tab stop each, moved through with the
   arrows, Home and End, which also move between the rows of the site menu and the notifications
   (`src/components/ui/roving.ts`) and then do not pan the camera; Up and Down on a focused tab strip stay
   with it too. Site names and cards on the map are not Tab stops: the site menu and the keys 1–5 reach every
@@ -392,11 +400,16 @@ outside React: UI code nudges the goal values (`flyTo`, `zoomBy`, `rotateBy`, `p
 
 ## Internationalisation
 
-`src/i18n/index.ts` exports `t(text, params?)`. The English string is the key, gettext style:
+`src/i18n/index.ts` exports `t(text, params?, count?)`. The English string is the key, gettext style:
 `t('Stock on hand')` returns the string itself in English and its entry from the current language's
 dictionary otherwise, falling back to English when an entry is missing. `{name}` placeholders are filled
 from the second argument: a number is written in the language's locale (`formatNumber`: `7,200` in English,
-`7.200` in German), anything else as it is, so pass a string to keep a number raw (an id, a year).
+`7.200` in German), anything else as it is, so pass a string to keep a number raw (an id, a year). A string
+that counts something takes the number as the third argument (`t('{n} pallets would stay behind', { n }, n)`;
+a fraction its whole), and the language's plural rules (`Intl.PluralRules`) pick its form for that number,
+an entry under the key, a bar and the category (`'{n} pallets would stay behind|one'`), or else the key's own.
+English's key is its plural; its singulars are in `src/i18n/en.ts`. Chinese has one form. Only text is
+taken: an entry of another type in a deployment's file changes nothing, as if it were not there.
 
 English and Chinese are built in (`src/i18n/zh.ts`). Languages are held in a registry: `registerLanguage`
 adds one, or lays more entries over one that exists, and the language switch lists whatever is registered.
@@ -412,9 +425,11 @@ Three decisions keep translation tractable:
   (`eventText`, `alertText`), so they follow the interface language and a backend never sends prose.
 - Business data (site names, carriers, people, bay labels) is shown as it comes and is not translated.
 
-`src/i18n/i18n.test.ts` reads the source files as text and fails if a string passed to `t()` has no Chinese
-entry, if an entry is unused, if the placeholders of an entry differ from its key, if Chinese runs into Latin
-letters or digits without a space, or if the example configuration translates a string nothing uses.
+`src/i18n/i18n.test.ts` reads the calls of `t()` in the source with the TypeScript compiler, so not those in a
+comment, and fails if a string passed to `t()` has no Chinese entry, if an entry is unused, if the placeholders
+of an entry differ from its key, if Chinese runs into Latin letters or digits without a space, if a count (a
+placeholder before a plural noun) has no English singular, if a string with an English singular is passed
+without its number, or if the example configuration translates a string nothing uses.
 
 ## The interior
 
@@ -561,7 +576,7 @@ operation tools are the same `OPERATION_TOOLS` the view offers. `npm run build:m
 Tests are Vitest suites in a Node environment (`vitest.config.ts`, which includes `src/**/*.test.ts`,
 `server/**/*.test.ts`, `sdk/**/*.test.ts` and `e2e/**/*.test.ts`); the logic under test has no DOM in it, and the few tests that
 need a `window` stub one. The simulation modules are singletons, so tests that need a clean world reset the
-module registry and import them afresh. There are 56 test files with 500 tests:
+module registry and import them afresh. There are 56 test files with 522 tests:
 
 | File | Covers |
 | --- | --- |
@@ -583,7 +598,7 @@ module registry and import them afresh. There are 56 test files with 500 tests:
 | `server/static.test.ts` | Static-file resolution: real files, the app-shell fallback, and that no path escapes the served folder. Response headers: `nosniff`, the referrer policy, and `frame-ancestors`, including a bad list failing closed |
 | `src/scene/quality.test.ts` | The rendering tiers and the governor: the pixel-ratio cap per tier, the latest visibility change; it leaves a smooth view alone, steps down within seconds when frames are slow, ignores pauses and its own hitches, climbs back one tier at a time, respects its ceiling, and backs off after a step up that does not hold |
 | `src/scene/capability.test.ts` | Detecting WebGL2 without throwing |
-| `src/store/useStore.test.ts` | "Try again" leaves the building the scene failed in; the view and the phone sheet: lifting what is in view above the open sheet and back, across layout flips, in and out of a hall; picks and centring inside, on a phone and a desktop; a pick placed late framed once, or let go; re-framing after a resize or a turned phone, not while the window has no room (a dot or a line too), the view the reader set kept through a hide and a show, and an embed opened with no size framed for its link once shown (a site, its hall and the way out, a pick at its zoom, a truck followed); the network clear of the desktop's map as it opens and closes; Follow and H inside a hall, and a followed truck let go when it leaves through its door; a link straight into a hall and its way out, and from one hall into another; a yard pallet picked from inside, and a truck on its way; the network framed again for a new language, the phone's KPI strip, fonts that came in late (those its own measuring started too) and a resize at the heading it has, the first three only while the reader has not moved it; the opening view (`openView`) and a site's home without the right-hand card; notices that pass and that stay; a hall framed again for its banner, card and camera tools as drawn: at once as they are drawn with it, eased as they change, for its own site only, and not over a pick, a followed truck or a view the reader moved |
+| `src/store/useStore.test.ts` | "Try again" leaves the building the scene failed in; the view and the phone sheet: lifting what is in view above the open sheet and back, across layout flips, in and out of a hall; picks and centring inside, on a phone and a desktop; a pick placed late framed once, or let go; re-framing after a resize or a turned phone (a pick only while the view is still on it, after a zoom, a twist or Stop following too, and a view dragged off it keeping its middle while the pick stays in view, in the yard and in a hall), not while the window has no room (a dot or a line too), the view the reader set kept through a hide and a show, and an embed opened with no size framed for its link once shown (a site, its hall and the way out, a pick at its zoom, a truck followed); the network clear of the desktop's map as it opens and closes; Follow and H inside a hall, and a followed truck let go when it leaves through its door; a link straight into a hall and its way out, and from one hall into another; a yard pallet picked from inside, and a truck on its way; the network framed again for a new language, the phone's KPI strip, fonts that came in late (those its own measuring started too) and a resize at the heading it has, the first three only while the reader has not moved it; the opening view (`openView`) and a site's home without the right-hand card; notices that pass and that stay; a hall framed again for its banner, card and camera tools as drawn: at once as they are drawn with it, eased as they change, for its own site only, and not over a pick, a followed truck or a view the reader moved |
 | `src/app/startup.test.ts` | A start-up that fails still shows the view |
 | `src/app/motion.test.ts` | Lights and pins hold still when the system asks for less motion |
 | `server/http.test.ts` | The reference server over HTTP: commands from programs and its own pages, cross-site refusals, the byte cap, an unreadable file answered without a crash, the SDK's cross-origin header on the resolved path, the bind address and `CORS_ORIGIN` |
@@ -595,7 +610,7 @@ module registry and import them afresh. There are 56 test files with 500 tests:
 | `src/components/warehouse/action.test.ts` | Operator buttons: mounted again after StrictMode, a refusal or a failure reported and the button released |
 | `src/app/extensions.test.ts` | What a deployment adds: carriers and products with defaults and checks, an added carrier driving in the demo, languages and rewording, alert thresholds, a custom alert rule, a rule that throws, a custom tool, and one broken extension not stopping the others |
 | `src/sim/sites.test.ts` | A deployment with some of the sites: the world is built for those only, ids keep their meaning, alerts and search stay within them, an unknown selection keeps every site, and the opening scene is rebuilt identically |
-| `src/i18n/i18n.test.ts` | Translation coverage, unused entries, placeholders, spacing between Chinese and Latin text, fallback, the example configuration's keys in use; numbers, percentages and times in the language's locale, English figures for a locale the browser does not know, a dash for a figure that is not a number |
+| `src/i18n/i18n.test.ts` | Translation coverage, unused entries, placeholders, spacing between Chinese and Latin text, fallback, the example configuration's keys in use; numbers, percentages and times in the language's locale, English figures for a locale the browser does not know, a dash for a figure that is not a number; a count's form for its number in English, Chinese and a language with more forms, an English singular for every count and its number passed at every call (comments ignored), a reworded count without its old singular, one listed unchanged with it, a deployment's own forms kept when it rewords the plain one, and entries that are not text ignored |
 | `src/app/firstPaint.test.ts` | The first paint: one inline script sets the theme before the stylesheet paints, as the app picks it; the phone bar's colour; the loading bar |
 | `src/app/layout.test.ts` | The two layouts: desktop scaling up only as far as the window leaves room, the phone layout for narrow windows and touch screens, counting only the panels drawn, the lift into the strip above the sheet, the KPI strip giving way where its measured foot meets the controls, and measured with the phone's styles; what stands at the top of a phone (the KPI strip, the top bar or nothing) and the room the camera controls have without the top bar; a touch screen's larger desktop controls and where the phone's camera controls stand; no re-framing for a keyboard that resizes the page over a field being typed in, a settle as it goes down; the pointer hooks following their media queries |
 | `src/components/ui/phone.test.ts` | The phone layout drawn to markup: top bar, More menu, the sheet's tabs and a selection's details, the compact view, the way out of a hall, the network card's wording |
@@ -605,17 +620,17 @@ module registry and import them afresh. There are 56 test files with 500 tests:
 | `src/components/ui/timeline.test.ts` | The dock timeline: trucks and whole bay ids, the key, a half-hour mark left out where the "now" label would cover it, opening a truck that has left |
 | `src/components/ui/toolbar.test.ts` | Camera controls on a short window: tools folded into a menu once they do not fit, zoom always kept, never fewer tools in more room |
 | `src/components/ui/roving.test.ts` | Arrow keys, Home and End among items in a column or a row, kept from the camera; a tab strip shows the tab moved to and keeps Up and Down; Esc in search clears, then leaves |
-| `src/components/ui/chrome.test.ts` | The interface chrome: focus rings inside scrolling lists, site plates out of the Tab order, key hints and names in More tools and the shortcut list, the More menus' speed label and clock, the sheet's width and handle, the solid top bar on the low tier, the shadow at a list's foot, search rows, the focus given back on closing a card, 44 px touch targets, camera controls in a column, a row or out of the way, hatched booked bars; the keyboard shortcuts offered while a mouse or trackpad is there; the language switch's names; the carrier dots' colour; the wide phone layout's row; the camera controls beside the card or at the edge; the banner, card and controls measured as drawn |
+| `src/components/ui/chrome.test.ts` | The interface chrome: focus rings inside scrolling lists, site plates out of the Tab order, key hints and names in More tools and the shortcut list, the More menus' speed label and clock, the sheet's width and handle, the solid top bar on the low tier, the shadow at a list's foot, search rows, the focus given back on closing a card, 44 px touch targets, camera controls in a column, a row or out of the way, hatched booked bars; the keyboard shortcuts offered while a mouse or trackpad is there; the language switch's names; the carrier dots' colour; the wide phone layout's row; the camera controls beside the card or at the edge; the banner, card and controls measured as drawn; room for the ring where a list or card scrolls a control into view, the sheet handle's ring inside it, and the operations list's load on one line; a phone card's rows left in place as the keyboard reaches its pinned head, whose buttons' ring shows whole over its cover |
 | `src/components/ui/DetailPanel.test.ts` | The desktop card on a short window: tightened only where it would not show whole, decided on its height without the tightening, fitted to the room it has with the operations panel at its tallest whatever the panel's tab, fitted again as its box or rows change size, spacing taken out and never added, and, where the room is low and the head is pinned, a head that takes one line once the rows are scrolled and is whole again near the top, the rows kept in place and the card's own head measured when it is shown |
 | `src/components/ui/MiniMap.test.ts` | The network map's truck dots, frame by frame, in the colour the lists give their carrier as it is then, on either theme |
 | `src/components/ui/DockTimeline.test.ts` | A visit that is over opens its details from its bar, a live or booked one its truck; the details come right after their bar for the keyboard, and every bar keeps its place in the page as they open and close, so a focused bar keeps the focus; they say who, when and how far, offer the truck while it is about, and close when their visit is no longer drawn; no effect hands a scroll call's answer to React; a visit the chart's edge cuts runs off it at least 16 px wide, 4 px short of the bar beside it |
 | `src/components/ui/ShipmentTracker.test.ts` | The tracker's step says what it counts ("Loading 2/6 pallets") |
-| `src/components/warehouse/details.test.ts` | The cards' wording: what each count counts, a forklift at its charger, the charge buttons' hints, the Follow icon, wrapping sublines, the pinned head |
-| `src/sim/wording.test.ts` | The counting vocabulary: docked, inbound, in use, pallets moved, speeds, weights and distances, the low-stock line for plural names |
+| `src/components/warehouse/details.test.ts` | The cards' wording: what each count counts, one truck or pallet today in the singular, a forklift at its charger, the charge buttons' hints, the Follow icon, wrapping sublines, the pinned head |
+| `src/sim/wording.test.ts` | The counting vocabulary: docked, inbound, in use, pallets moved, speeds, weights and distances, the low-stock line for plural names, a count of one in the singular |
 | `src/sim/view.test.ts` | Site roll-ups: a forklift on its way back to charge is not working |
 | `src/hooks/markRunsOn.test.ts` | A card marked while rows run on below its pinned actions, not while less than a row (`SHADE_ROOM`) shows under its head, and let go when it goes |
 | `src/hooks/useUiScale.test.ts` | The interface scale: smaller for a finger's controls on a wide, short window, and measured again when the pointer changes between a finger and a mouse or the window is resized |
-| `src/scene/camera.test.ts` | Centring where the panels leave room, the view held inside a hall (the room left of the panel on a desktop, above the sheet on a phone), which site is in view, the phone's home and network views; turning about the framed point, the entry view in the same share of the room, the network view fitted clear of the panels with cards and pills as wide as the page draws them (the KPI column, long names, the open map, a touch screen's panels; on a phone pills lifted clear of one another, under the KPI strip, above the sheet and off the controls, and up into the room the strip leaves where it or the top bar is not drawn), the least move that clears them, turning at once about the framed point, the side doors' apron, no shift without a right-hand card, a goal that is not a number not taken; a right-drag and a two-finger twist turning it about the framed point; a hall's view on stepping in, through a real camera and either lens, at many desktop and phone sizes: the floor, its walls and racking 8 px clear of every panel drawn over it (the banner, the card and the camera tools as measured), within the hall's bounds (each edge pinned), the design kept where it is clear already and never larger |
+| `src/scene/camera.test.ts` | Centring where the panels leave room, the view held inside a hall (the room left of the panel on a desktop, above the sheet on a phone), which site is in view, the phone's home and network views; turning and zooming about the framed point (wheel, buttons and pinch, no further out than a hall allows), whether a pick stands in the room the panels leave through either lens, the entry view in the same share of the room, the network view fitted clear of the panels with cards and pills as wide as the page draws them (the KPI column, long names, the open map, a touch screen's panels; on a phone pills lifted clear of one another, under the KPI strip, above the sheet and off the controls, and up into the room the strip leaves where it or the top bar is not drawn), the least move that clears them, turning at once about the framed point, the side doors' apron, no shift without a right-hand card, a goal that is not a number not taken; a right-drag and a two-finger twist turning it about the framed point; a hall's view on stepping in, through a real camera and either lens, at many desktop and phone sizes: the floor, its walls and racking 8 px clear of every panel drawn over it (the banner, the card and the camera tools as measured), within the hall's bounds (each edge pinned), the design kept where it is clear already and never larger |
 | `src/scene/Pallet.test.ts` | A staged pallet picked from the location pin over it as from the pallet itself, through the scene's own pointer events, and named above its pin, not over it |
 | `src/scene/SceneHtml.test.ts` | `SceneHtml` draws nothing until the canvas has connected its events, then the `Html`; HTML in the scene drawn only through it |
 | `src/scene/declutter.test.ts` | Labels that would cover each other lifted clear, the lowest kept on its anchor |

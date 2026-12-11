@@ -678,6 +678,111 @@ describe('framing what is picked, or in view, for the room the panels leave', ()
     }
   })
 
+  it('a turned phone or a resized window keeps the middle of a view the reader moved off the pick while it stays in view, and frames it again once it is centred', async () => {
+    const { useStore, cam, world, middle, near, onScreen, placeOf, rotateBy, deskHold, panBy, frameScale } = await setUp(390, 844)
+    const { sideRoomRight } = await import('../app/layout')
+    /** A drag by (dx, dy) px, as the rig has the view where its goal is. */
+    const drag = (dx: number, dy: number) => {
+      Object.assign(cam, { x: cam.gx, z: cam.gz, zoom: cam.gzoom, az: cam.gaz, scale: frameScale(window.innerWidth, window.innerHeight) })
+      panBy(dx, dy)
+    }
+    /** Where the pick stands across the window. */
+    const across = () => {
+      const p = placeOf(ref)
+      return onScreen(p.x, p.z, p.y)[0]
+    }
+    const forklift = world.forklifts.find((f) => f.siteId === 'WH-02')!
+    const ref = { kind: 'forklift' as const, id: forklift.id }
+    const turn = (w: number, h: number) => {
+      vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
+      useStore.getState().reframe()
+    }
+    /** Whether the pick stands in the middle of the room left of the side sheet, on a phone on its side. */
+    const framedBeside = () => {
+      const p = placeOf(ref)
+      return Math.abs(onScreen(p.x, p.z, p.y)[0] - sideRoomRight(window.innerWidth) / 2) < 1e-6
+    }
+    useStore.getState().select(ref)
+    useStore.getState().setSheet(true)
+    // Turned about the pick, and the sheet closed and opened again: the view is still on the pick, which drives on.
+    rotateBy(Math.PI / 4)
+    useStore.getState().setSheet(false)
+    useStore.getState().setSheet(true)
+    forklift.x += 4
+    turn(844, 390)
+    expect(framedBeside()).toBe(true)
+    // Framed there again as it is turned back, where it has got to by then.
+    forklift.x += 2
+    turn(390, 844)
+    near(middle(), placeOf(ref))
+    // Moved off it by the reader: what is in the middle of the room stays there, turned and turned back, the pick in
+    // view all along (left of the side sheet on its side).
+    drag(-40, 30)
+    const moved = middle()
+    turn(844, 390)
+    near(middle(), moved)
+    expect(framedBeside()).toBe(false)
+    expect(across()).toBeGreaterThan(24)
+    turn(675, 312)
+    near(middle(), moved)
+    expect(across()).toBeGreaterThan(24)
+    turn(390, 844)
+    near(middle(), moved)
+    // Dragged to the edge of the window, still in sight upright: on its side, which shows more of the ground about the
+    // middle, that would leave the pick out of the room, so it is framed again, as before.
+    drag(30 - across(), 0)
+    expect(across()).toBeCloseTo(30)
+    turn(844, 390)
+    expect(framedBeside()).toBe(true)
+    turn(390, 844)
+    // Centred on it again (Centre on this): framed again as it turns, where it has got to.
+    drag(-40, 30)
+    useStore.getState().focusSelection()
+    forklift.z += 3
+    turn(844, 390)
+    expect(framedBeside()).toBe(true)
+    // A desktop window alike: a pick moved off keeps the middle of the room beside the card while it stays in it ...
+    turn(1440, 900)
+    drag(-120, 40)
+    const off = middle()
+    turn(1280, 720)
+    expect(cam.hold).toEqual(deskHold())
+    near(middle(), off)
+    // ... and is framed again where the window narrows past it.
+    drag(-300, 0)
+    const far = middle()
+    turn(1440, 900)
+    near(middle(), far)
+    turn(760, 900)
+    near(middle(), placeOf(ref))
+  })
+
+  it('a turned phone or a resized window frames a pick again after a twist or a zoom, which leave it where it is', async () => {
+    const { useStore, cam, world, middle, near, placeOf, turnBy, zoomBy } = await setUp(390, 844)
+    const forklift = world.forklifts.find((f) => f.siteId === 'WH-02')!
+    const ref = { kind: 'forklift' as const, id: forklift.id }
+    const turn = (w: number, h: number) => {
+      vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
+      useStore.getState().reframe()
+    }
+    useStore.getState().select(ref)
+    useStore.getState().setSheet(true)
+    // A twist above the open sheet, as two fingers make one: drawn 1 % apart as they go round.
+    zoomBy(1.01)
+    turnBy(0.3)
+    forklift.x += 4
+    turn(844, 390)
+    near(middle(), placeOf(ref))
+    // A desktop window: a notch of the wheel, then resized; the zoom it was given is kept.
+    turn(1440, 900)
+    zoomBy(Math.exp(100 * 0.0011))
+    const zoom = cam.gzoom
+    forklift.z += 3
+    turn(1280, 720)
+    near(middle(), placeOf(ref))
+    expect(cam.gzoom).toBeCloseTo(zoom)
+  })
+
   it('a turned phone frames a hall it has not moved in whole again for the room it has now, and keeps one it has', async () => {
     const { useStore, cam, world, holdAt, hallFrame } = await setUp(390, 844)
     const { HALLS } = await import('../scene/interior/plan')
@@ -905,9 +1010,10 @@ describe('framing what is picked, or in view, for the room the panels leave', ()
     const { useStore, cam, INDOOR, world, indoorSpots, holdAt, deskHold, overviewFrame, at, near } = await setUp(1440, 900)
     useStore.getState().enterSite('WH-01', true)
     const forklift = world.forklifts.find((f) => f.siteId === 'WH-01')!
-    indoorSpots.set(`forklift:${forklift.id}`, { x: 10, z: -4 })
+    indoorSpots.set(`forklift:${forklift.id}`, { x: 4, z: 2 })
     useStore.getState().select({ kind: 'forklift', id: forklift.id })
-    cam.gx += 12
+    // It drives on; nobody moves the view.
+    indoorSpots.set(`forklift:${forklift.id}`, { x: 10, z: -4 })
     vi.stubGlobal('window', { innerWidth: 760, innerHeight: 900 })
     useStore.getState().reframe()
     const [dx, dz] = holdAt(deskHold())
@@ -921,6 +1027,88 @@ describe('framing what is picked, or in view, for the room the panels leave', ()
     const f = overviewFrame(SITE_ORDER.map((id) => SITES[id]))
     near(at(), f)
     expect(cam.gzoom).toBeCloseTo(f.zoom)
+  })
+
+  it('a resized window keeps the middle of a hall view the reader moved off the pick, within the hall, while the pick stays in view', async () => {
+    const { useStore, cam, INDOOR, world, indoorSpots, holdInHall, middle, near, panBy, frameScale } = await setUp(1440, 900)
+    const resize = (w: number, h: number) => {
+      vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
+      useStore.getState().reframe()
+      // As the rig holds the view over the hall.
+      holdInHall()
+    }
+    const drag = (dx: number, dy: number) => {
+      Object.assign(cam, { x: cam.gx, z: cam.gz, zoom: cam.gzoom, az: cam.gaz, scale: frameScale(window.innerWidth, window.innerHeight) })
+      panBy(dx, dy)
+      holdInHall()
+    }
+    useStore.getState().enterSite('WH-01', true)
+    const forklift = world.forklifts.find((f) => f.siteId === 'WH-01')!
+    const key = `forklift:${forklift.id}`
+    indoorSpots.set(key, { x: 4, z: 2 })
+    useStore.getState().select({ kind: 'forklift', id: forklift.id })
+    // Dragged off it a little; then it drives on a little.
+    drag(-80, 40)
+    const moved = middle()
+    indoorSpots.set(key, { x: 5, z: 1 })
+    for (const [w, h] of [
+      [1280, 720],
+      [1440, 900],
+    ]) {
+      resize(w, h)
+      near(middle(), moved)
+      expect(Math.hypot(middle().x - (INDOOR.x + 5), middle().z - (INDOOR.z + 1))).toBeGreaterThan(1)
+    }
+    // Dragged far to the side, then the window narrowed past the pick: framed again where the hall has it.
+    drag(-420, 0)
+    resize(760, 900)
+    near(middle(), { x: INDOOR.x + 5, z: INDOOR.z + 1 })
+    indoorSpots.clear()
+  })
+
+  it('a pick let go of by Stop following or F is framed again where it has got to; one a drag lets go of keeps the middle', async () => {
+    const { useStore, cam, world, middle, near, placeOf } = await setUp(390, 844)
+    const { trackFollow } = await import('./useStore')
+    const { steer } = await import('../scene/interaction')
+    const forklift = world.forklifts.find((f) => f.siteId === 'WH-02')!
+    const ref = { kind: 'forklift' as const, id: forklift.id }
+    const turn = (w: number, h: number) => {
+      vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
+      useStore.getState().reframe()
+    }
+    useStore.getState().select(ref)
+    useStore.getState().setSheet(true)
+    useStore.getState().toggleFollow()
+    // Followed as it drives, then let go of; it drives on.
+    forklift.x += 3
+    trackFollow()
+    useStore.getState().toggleFollow()
+    expect(cam.follow).toBeNull()
+    forklift.x += 4
+    turn(844, 390)
+    near(middle(), placeOf(ref))
+    turn(390, 844)
+    near(middle(), placeOf(ref))
+    // Followed again and let go of by a drag, which ends the follow and pans: what the drag left in the middle stays.
+    useStore.getState().toggleFollow()
+    forklift.z += 2
+    trackFollow()
+    Object.assign(cam, { x: cam.gx, z: cam.gz, zoom: cam.gzoom, az: cam.gaz, dragging: false })
+    vi.stubGlobal('window', Object.assign(new EventTarget(), { innerWidth: 390, innerHeight: 844 }))
+    const canvas = new EventTarget() as HTMLElement
+    const pointer = (type: string, x: number, y: number) =>
+      Object.assign(new Event(type), { pointerType: 'mouse', pointerId: 1, button: 0, shiftKey: false, clientX: x, clientY: y })
+    const stop = steer(canvas)
+    canvas.dispatchEvent(pointer('pointerdown', 200, 300))
+    window.dispatchEvent(pointer('pointermove', 240, 270))
+    window.dispatchEvent(pointer('pointerup', 240, 270))
+    stop()
+    expect(cam.follow).toBeNull()
+    expect(useStore.getState().follow).toBe(false)
+    const moved = middle()
+    forklift.x += 4
+    turn(844, 390)
+    near(middle(), moved)
   })
 
   it('follows a truck or forklift inside a hall as in the yard, until it is let go or the hall is left', async () => {
