@@ -275,7 +275,9 @@ export function PhoneSheet() {
           // No bottom padding here, but a spacer at the end: a card's action row pinned at the foot then meets the edge.
           // A little less room under a card's action row on a phone on its side, where every row counts (details.tsx).
           'thin-scroll relative min-h-0 flex-1 overscroll-contain px-[14px] [--foot-gap:12px] [@media(max-height:499.98px)]:[--foot-gap:8px]',
-          strip ? 'pt-[6px]' : 'pt-[4px]',
+          // A card's head pins at the top padding as its rows scroll: the keyboard reaching its buttons there leaves the
+          // rows where they are, as it would not with more room asked for above (the 4 px still hold their ring whole).
+          strip ? 'pt-[6px]' : 'pt-[4px] scroll-pt-[4px]',
           open ? 'overflow-y-auto' : 'touch-none overflow-hidden',
           // Collapsed under the tabs there is nothing to read, so nothing half shows; on its side the head of it shows.
           !open && strip && !side && 'invisible',

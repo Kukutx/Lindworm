@@ -62,6 +62,22 @@ describe('keyboard focus in the panels', () => {
     expect(renderToStaticMarkup(createElement(DetailPanel))).toMatch(/class="card thin-scroll [^"]*overflow-y-auto/)
   })
 
+  it("leaves a phone card's rows where they are as the keyboard reaches its pinned head, which keeps its ring whole there", async () => {
+    const base = css.slice(css.indexOf('@layer base {'))
+    const ring = /:focus-visible \{\s*outline: (\d+)px solid var\(--color-brand\);\s*outline-offset: (\d+)px;/.exec(base)!
+    const out = Number(ring[1]) + Number(ring[2])
+    const { draw, show } = await fresh(true)
+    const { world } = await import('../../sim/world')
+    const { PhoneSheet } = await import('./PhoneSheet')
+    show({ selection: { kind: 'truck', id: world.trucks[0].id }, sheet: true })
+    const body = /id="sheet-body"[^>]*class="([^"]*)"/.exec(draw(PhoneSheet))![1].split(' ')
+    // The head pins at the body's top padding: no more room is asked for above what is reached than that, and it holds the ring.
+    const pad = Number(/^pt-\[(\d+)px\]$/.exec(body.find((c) => c.startsWith('pt-'))!)![1])
+    const room = body.find((c) => c.startsWith('scroll-pt-'))
+    expect(room).toBe(`scroll-pt-[${pad}px]`)
+    expect(pad).toBeGreaterThanOrEqual(out)
+  })
+
   it('draws the phone sheet handle\'s ring inside it, round the sheet\'s corners: as wide as the screen, its edges would cut it', async () => {
     const { draw, show } = await fresh(true)
     const { PhoneSheet } = await import('./PhoneSheet')
