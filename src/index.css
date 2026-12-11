@@ -284,8 +284,8 @@ body {
     outline-offset: -1px;
   }
 
-  /* A carrier's colour as a dot (`--dot`). On the dark theme a dark carrier's dot would sink into the card: there it
-     takes `--dot-dark`, its colour lightened only as far as it takes to show (dotStyle, contrast.ts). */
+  /* A carrier's colour as a dot (`--dot`). On the dark theme a dark carrier's dot would sink into the card and its
+     rows: there it takes `--dot-dark`, its colour lightened only as far as it takes to show (dotStyle, contrast.ts). */
   .carrier-dot {
     background: var(--dot);
   }

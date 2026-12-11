@@ -31,24 +31,29 @@ export function mix(a: string, b: string, share: number) {
   return `#${[16, 8, 0].map((s) => c(s).toString(16).padStart(2, '0')).join('')}`
 }
 
-/** The dark theme's card and text (index.css): what a carrier's dot sits on there, and is lightened toward. */
-export const DARK_CARD = '#1a2236'
+/**
+ * The dark theme's colours (index.css) that a carrier's dot is drawn on: the card (a phone's sheet is `--pop`), a
+ * list's selected row and the row under the pointer (OpsPanel), and a visit's details (DockTimeline). Constants, as
+ * a dot's colour is worked out while either theme is shown; a test holds them to the stylesheet.
+ */
+export const DARK_SURFACES = { '--color-card': '#1a2236', '--color-brand-50': '#202c52', '--color-hover': '#27314a', '--pop': '#1a2236' } as const
+/** The dark theme's text (`--color-ink`), which a dot is lightened toward. */
 export const DARK_INK = '#e9edf8'
 
 /**
- * `color` moved toward `toward` only as far as it takes to stand out from `surface` at `least`:1 (3:1, what WCAG
- * asks of a shape that means something); a colour that already does is left as it is.
+ * `color` moved toward `toward` only as far as it takes to stand out from each of `surfaces` at `least`:1 (3:1, what
+ * WCAG asks of a shape that means something); a colour that already does is left as it is.
  */
-export function standOut(color: string, surface: string, toward: string, least = 3) {
+export function standOut(color: string, surfaces: readonly string[], toward: string, least = 3) {
   for (let i = 0; i <= 100; i++) {
     const c = mix(toward, color, i / 100)
-    if (contrast(c, surface) >= least) return c
+    if (surfaces.every((s) => contrast(c, s) >= least)) return c
   }
   return toward
 }
 
 /**
  * A carrier's dot (the `carrier-dot` class, index.css): its colour, solid, and on the dark theme that colour
- * lightened toward the text only as far as it takes to show on the card, so it keeps its hue.
+ * lightened toward the text only as far as it takes to show on every surface a dot sits on, so it keeps its hue.
  */
-export const dotStyle = (color: string) => ({ '--dot': color, '--dot-dark': standOut(color, DARK_CARD, DARK_INK) }) as CSSProperties
+export const dotStyle = (color: string) => ({ '--dot': color, '--dot-dark': standOut(color, Object.values(DARK_SURFACES), DARK_INK) }) as CSSProperties

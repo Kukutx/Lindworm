@@ -183,8 +183,9 @@ describe("a timeline's visits", () => {
     const html = () => renderToStaticMarkup(createElement(VisitDetails, { id: 'v', dock, bar, onClose: () => {}, onKeyDown: () => {} }))
     const draw = () => html().replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
     const text = draw()
-    // The carrier's dot, with its colour for the dark theme (dotStyle).
+    // The carrier's dot, with its colour for the dark theme (dotStyle), on the popover's colour it is worked out for.
     expect(html()).toMatch(new RegExp(`<span class="carrier-dot [^"]*" style="--dot:${bar.color};--dot-dark:#[0-9a-f]{6}"`))
+    expect(html()).toMatch(/^<div [^>]*class="[^"]* bg-\(--pop\) /)
     expect(text).toContain(`${visit.truckId} · `)
     expect(text).toMatch(new RegExp(`\\d\\d:\\d\\d–\\d\\d:\\d\\d · ${visit.pallets}/${visit.total} pallets (un)?loaded`))
     expect(html()).toContain('aria-label="Close"')

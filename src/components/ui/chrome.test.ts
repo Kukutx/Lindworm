@@ -163,6 +163,16 @@ describe('the dark theme', () => {
       expect(dots.length, tab).toBeGreaterThan(0)
       for (const dot of dots) expect(dot, tab).toMatch(/^<span class="carrier-dot [^"]*" style="--dot:#[0-9a-f]{6};--dot-dark:#[0-9a-f]{6}"/)
     }
+    // The rows a dot sits on are the surfaces its colour is worked out for (DARK_SURFACES): the chosen row brand-50,
+    // the others the hover colour under the pointer.
+    const { DARK_SURFACES } = await import('./contrast')
+    expect(Object.keys(DARK_SURFACES)).toEqual(expect.arrayContaining(['--color-brand-50', '--color-hover']))
+    show({ tab: 'trucks' })
+    const pick = /data-pick="(\w+):([^"]+)"/.exec(draw(OpsPanel))!
+    show({ tab: 'trucks', selection: { kind: pick[1], id: pick[2] } })
+    const rows = draw(OpsPanel).match(/<button data-pick="[^"]*" class="[^"]*"/g) ?? []
+    expect(rows.length).toBeGreaterThan(1)
+    for (const row of rows) expect(row.split(/[\s"]+/).filter((c) => c === 'bg-brand-50' || c === 'hover:bg-hover'), row).toEqual([row.includes(`data-pick="${pick[1]}:${pick[2]}"`) ? 'bg-brand-50' : 'hover:bg-hover'])
   })
 
   it('hatches a booked bar with light stripes, which show on its dark panel whatever the carrier\'s colour', () => {

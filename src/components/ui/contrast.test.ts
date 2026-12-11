@@ -2,7 +2,7 @@ import { createElement, type FunctionComponent } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { CARRIERS } from '../../data/catalog'
-import { DARK_CARD, DARK_INK, DARK_TEXT, LIGHT_TEXT, contrast, dotStyle, mix, standOut, textOn } from './contrast'
+import { DARK_INK, DARK_SURFACES, DARK_TEXT, LIGHT_TEXT, contrast, dotStyle, mix, standOut, textOn } from './contrast'
 
 // The colour tokens of both themes, read from the stylesheet itself. From disk: an import would hand the file to the CSS pipeline, which tests leave out.
 type Fs = { readFileSync(path: URL, encoding: 'utf8'): string }
@@ -46,31 +46,37 @@ describe('text contrast (WCAG AA, 4.5:1)', () => {
     }
   })
 
-  it("draws every carrier's dot solid on the dark theme, lightened only as far as it takes to show on the card (3:1, as for a shape)", () => {
-    // The theme's card and text as the stylesheet has them.
-    expect([DARK_CARD, DARK_INK]).toEqual([dark.card, dark.ink])
+  it("draws every carrier's dot solid on the dark theme, lightened only as far as it takes to show on whatever it sits on (3:1, as for a shape)", () => {
+    // What a dot sits on there: the card (a phone's sheet is --pop), a list's selected row, the row under the
+    // pointer, and a visit's details; as the stylesheet has them, and the helper's own copies of them and the text.
+    const darkBlock = css.slice(css.indexOf(":root[data-theme='dark'] {")).split('}')[0]
+    const darkVar = Object.fromEntries([...darkBlock.matchAll(/(--[\w-]+):\s*(#[0-9a-f]{6})\b/gi)].map((m) => [m[1], m[2]]))
+    const under = ['--color-card', '--color-brand-50', '--color-hover', '--pop']
+    expect(Object.keys(DARK_SURFACES).sort()).toEqual([...under].sort())
+    for (const [name, hex] of Object.entries({ ...DARK_SURFACES, '--color-ink': DARK_INK })) expect(hex, name).toBe(darkVar[name])
     const rule = (selector: string) => css.slice(css.indexOf(`${selector} {`)).split('}')[0]
     expect(rule('.carrier-dot')).toMatch(/background: var\(--dot\);/)
     expect(rule(":root[data-theme='dark'] .carrier-dot")).toMatch(/background: var\(--dot-dark, var\(--dot\)\);/)
     // No rim: one drawn outside the dot is cut off where a list clips its row's text, and rings a dark dot like a hole.
     expect(css).not.toMatch(/\.carrier-dot \{[^}]*box-shadow/)
+    const least = (c: string) => Math.min(...under.map((name) => contrast(c, darkVar[name])))
     for (const carrier of Object.values(CARRIERS)) {
       const style = dotStyle(carrier.color) as Record<string, string>
       // The light theme's dot is the carrier's colour.
       expect(style['--dot'], carrier.name).toBe(carrier.color)
       const lit = style['--dot-dark']
-      expect(contrast(lit, dark.card), carrier.name).toBeGreaterThanOrEqual(3)
-      // No lighter than it takes: a step of a hundredth less toward the text would not show.
-      const step = Array.from({ length: 101 }, (_, i) => i).find((i) => mix(dark.ink, carrier.color, i / 100) === lit)!
+      for (const name of under) expect(contrast(lit, darkVar[name]), `${carrier.name} on ${name}`).toBeGreaterThanOrEqual(3)
+      // No lighter than it takes: a step of a hundredth less toward the text would not show on one of them.
+      const step = Array.from({ length: 101 }, (_, i) => i).find((i) => mix(darkVar['--color-ink'], carrier.color, i / 100) === lit)!
       expect(step, carrier.name).toBeDefined()
-      if (step > 0) expect(contrast(mix(dark.ink, carrier.color, (step - 1) / 100), dark.card), carrier.name).toBeLessThan(3)
+      if (step > 0) expect(least(mix(darkVar['--color-ink'], carrier.color, (step - 1) / 100)), carrier.name).toBeLessThan(3)
     }
     // Teal and orange show as they are; Bluepeak's navy was all but lost on the card.
     expect((dotStyle(CARRIERS.nordline.color) as Record<string, string>)['--dot-dark']).toBe(CARRIERS.nordline.color)
     expect((dotStyle(CARRIERS.cargoviva.color) as Record<string, string>)['--dot-dark']).toBe(CARRIERS.cargoviva.color)
     expect(contrast(CARRIERS.bluepeak.color, dark.card)).toBeLessThan(1.5)
     // A deployment's own carrier is lightened the same way, whatever its colour.
-    expect(contrast(standOut('#000000', dark.card, dark.ink), dark.card)).toBeGreaterThanOrEqual(3)
+    expect(least(standOut('#000000', Object.values(DARK_SURFACES), DARK_INK))).toBeGreaterThanOrEqual(3)
   })
 
   it('writes the selected label over the scene in full white on the brand colour, as the buttons are', () => {
