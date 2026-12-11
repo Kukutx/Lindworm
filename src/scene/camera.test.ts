@@ -704,65 +704,65 @@ describe('the view on stepping into a hall', () => {
     const { hallFrame, phoneHallFloor, INDOOR } = await import('./camera')
     let [checked, covered] = [0, 0]
     // The owner's phone, common and the smallest ones, upright and on their side, and short ones on their side (a 360 x
-    // 640 phone with the address bar showing: 640 x 280); the banner measured, and before. The isometric lens with
-    // every panel.
+    // 640 phone with the address bar showing: 640 x 280); the banner measured, and before.
     const sizes = [[312, 675], [320, 568], [360, 640], [390, 844], [844, 390], [640, 360], [640, 280], [600, 300], [568, 320], [800, 304], [667, 331], [844, 340], [915, 360]] as const
-    for (const [perspective, query] of [...['', '?features=-kpi', '?features=-kpi,-topbar', '?features=-controls', '?ui=compact'].map((q) => [true, q] as const), [false, ''] as const])
-      for (const [w, h] of sizes) {
-        await desk(w, h, true, query)
-        expect(inPhoneLayout()).toBe(true)
-        for (const site of Object.keys(STYLES) as (keyof typeof STYLES)[]) for (const measured of [true, false]) {
-          const { banner, free, panels } = await phoneDrawn(w, h, site, measured)
-          const { spec, sideDoors } = await hallOf(site)
-          const look = async (g: { x: number; z: number; zoom: number; az: number }) => {
+    for (const perspective of [true, false])
+      for (const query of ['', '?features=-kpi', '?features=-kpi,-topbar', '?features=-controls', '?ui=compact'])
+        for (const [w, h] of sizes) {
+          await desk(w, h, true, query)
+          expect(inPhoneLayout()).toBe(true)
+          for (const site of Object.keys(STYLES) as (keyof typeof STYLES)[]) for (const measured of [true, false]) {
+            const { banner, free, panels } = await phoneDrawn(w, h, site, measured)
+            const { spec, sideDoors } = await hallOf(site)
+            const look = async (g: { x: number; z: number; zoom: number; az: number }) => {
+              cam.perspective = perspective
+              // As the phone holds the hall it steps into: in the middle, the sheet collapsed.
+              const shapes = await shown(g, site, w, h, perspective, NO_HOLD)
+              cam.perspective = true
+              return shapes
+            }
             cam.perspective = perspective
-            // As the phone holds the hall it steps into: in the middle, the sheet collapsed.
-            const shapes = await shown(g, site, w, h, perspective, NO_HOLD)
+            const f = hallFrame(spec, { sideDoors, banner })
             cam.perspective = true
-            return shapes
+            const shapes = await look(f)
+            const at = `${site} at ${w} x ${h} ${query || 'with every panel'}${perspective ? '' : ', isometric'}${measured ? '' : ', the banner not yet measured'}`
+            // Within the screen, 8 px in, always.
+            const edges = panels.filter(({ name }) => / edge|foot/.test(name))
+            const over = panels.filter((p) => !edges.includes(p))
+            const inScreen = (s: [number, number][][]) => edges.every(({ box }) => s.every((shape) => apart(shape, box) > 8 - 0.05))
+            expect(inScreen(shapes), at).toBe(true)
+            // No larger than the design, and no smaller than the phone's floor.
+            const design = Math.min(864 / spec.width, 666 / spec.depth)
+            const floor = phoneHallFloor(w, h) * design
+            expect(f.zoom, at).toBeLessThanOrEqual(design + 1e-9)
+            expect(f.zoom, at).toBeGreaterThanOrEqual(floor - 1e-9)
+            const under = deepest(shapes, over)
+            // Above the floor, clear of each panel.
+            if (f.zoom > floor + 1e-9) expect(under, at).toBeLessThan(0.1)
+            if (under < 0.1) {
+              // Clear, and smaller than the design only as it must be: with the banner drawn, filling its room across or
+              // down where only the strip and the sheet bound it (not a short phone's banner and controls).
+              const [xs, ys] = [0, 1].map((k) => shapes.flat().map((p) => p[k]))
+              const fill = Math.max((Math.max(...xs) - Math.min(...xs)) / free.across, (Math.max(...ys) - Math.min(...ys)) / free.down)
+              if (measured && h >= 360 && f.zoom < design - 1e-9) expect(fill, at).toBeGreaterThan(0.85)
+            } else if (perspective && measured) {
+              // At the floor and under a panel: no move from there, within the screen and the hall's bounds, leaves less
+              // of it under them.
+              covered++
+              const b = hallBounds(spec, sideDoors)
+              for (const px of [1, 3, 12, 36])
+                for (let k = 0; k < 8; k++) {
+                  const step = px / (f.zoom * frameScale(w, h))
+                  const g = { ...f, x: f.x + Math.cos((k * Math.PI) / 4) * step, z: f.z + Math.sin((k * Math.PI) / 4) * step }
+                  if (g.x - INDOOR.x < b.x0 || g.x - INDOOR.x > b.x1 || g.z - INDOOR.z < b.z0 || g.z - INDOOR.z > b.z1) continue
+                  const there = await look(g)
+                  if (inScreen(there)) expect(deepest(there, over), `${at}, moved ${px} px`).toBeGreaterThan(under - 0.5)
+                }
+            }
+            checked++
           }
-          cam.perspective = perspective
-          const f = hallFrame(spec, { sideDoors, banner })
-          cam.perspective = true
-          const shapes = await look(f)
-          const at = `${site} at ${w} x ${h} ${query || 'with every panel'}${perspective ? '' : ', isometric'}${measured ? '' : ', the banner not yet measured'}`
-          // Within the screen, 8 px in, always.
-          const edges = panels.filter(({ name }) => / edge|foot/.test(name))
-          const over = panels.filter((p) => !edges.includes(p))
-          const inScreen = (s: [number, number][][]) => edges.every(({ box }) => s.every((shape) => apart(shape, box) > 8 - 0.05))
-          expect(inScreen(shapes), at).toBe(true)
-          // No larger than the design, and no smaller than the phone's floor.
-          const design = Math.min(864 / spec.width, 666 / spec.depth)
-          const floor = phoneHallFloor(w, h) * design
-          expect(f.zoom, at).toBeLessThanOrEqual(design + 1e-9)
-          expect(f.zoom, at).toBeGreaterThanOrEqual(floor - 1e-9)
-          const under = deepest(shapes, over)
-          // Above the floor, clear of each panel.
-          if (f.zoom > floor + 1e-9) expect(under, at).toBeLessThan(0.1)
-          if (under < 0.1) {
-            // Clear, and smaller than the design only as it must be: with the banner drawn, filling its room across or
-            // down where only the strip and the sheet bound it (not a short phone's banner and controls).
-            const [xs, ys] = [0, 1].map((k) => shapes.flat().map((p) => p[k]))
-            const fill = Math.max((Math.max(...xs) - Math.min(...xs)) / free.across, (Math.max(...ys) - Math.min(...ys)) / free.down)
-            if (measured && h >= 360 && f.zoom < design - 1e-9) expect(fill, at).toBeGreaterThan(0.85)
-          } else if (perspective && measured) {
-            // At the floor and under a panel: no move from there, within the screen and the hall's bounds, leaves less
-            // of it under them.
-            covered++
-            const b = hallBounds(spec, sideDoors)
-            for (const px of [1, 3, 12, 36])
-              for (let k = 0; k < 8; k++) {
-                const step = px / (f.zoom * frameScale(w, h))
-                const g = { ...f, x: f.x + Math.cos((k * Math.PI) / 4) * step, z: f.z + Math.sin((k * Math.PI) / 4) * step }
-                if (g.x - INDOOR.x < b.x0 || g.x - INDOOR.x > b.x1 || g.z - INDOOR.z < b.z0 || g.z - INDOOR.z > b.z1) continue
-                const there = await look(g)
-                if (inScreen(there)) expect(deepest(there, over), `${at}, moved ${px} px`).toBeGreaterThan(under - 0.5)
-              }
-          }
-          checked++
         }
-      }
-    expect(checked).toBe(6 * 13 * 5 * 2)
+    expect(checked).toBe(2 * 5 * 13 * 5 * 2)
     expect(covered).toBeGreaterThan(10)
   }, 60_000)
 })
