@@ -1,3 +1,4 @@
+import ts from 'typescript'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PRODUCTS } from '../data/catalog'
 import { REGION, SITES } from '../data/sites'
@@ -11,23 +12,30 @@ const sources = import.meta.glob<string>(['../**/*.{ts,tsx}', '!../**/*.test.ts'
 
 const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort()
 
-/** String literals passed straight to t(): t('…'), t("…"), including both arms of t(cond ? '…' : '…'). */
-function usedKeys() {
-  const keys = new Map<string, string>()
-  const literal = /'((?:[^'\\\n]|\\.)*)'/g
+/**
+ * Every call of t() in the source, read as the compiler reads it (so not one in a comment): the string literals it
+ * passes, t('…') or both arms of t(cond ? '…' : '…'), and whether it passes a count.
+ */
+function calls() {
+  const found: { key: string; file: string; counted: boolean }[] = []
   for (const [file, code] of Object.entries(sources)) {
-    for (const call of code.matchAll(/\bt\(\s*((?:[^()]|\([^()]*\))*?)(?:,\s*\{|\))/g)) {
-      let head = call[1]
-      if (!head.startsWith("'")) {
-        // t(cond ? 'a' : 'b'): the strings are the two arms, not anything in the condition.
-        if (!/\?\s*'/.test(head)) continue
-        head = head.slice(head.indexOf('?') + 1)
+    const tree = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, false, file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS)
+    const visit = (node: ts.Node) => {
+      if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 't' && node.arguments.length) {
+        const first = node.arguments[0]
+        for (const arm of ts.isConditionalExpression(first) ? [first.whenTrue, first.whenFalse] : [first]) {
+          if (ts.isStringLiteralLike(arm)) found.push({ key: arm.text, file, counted: node.arguments.length > 2 })
+        }
       }
-      for (const m of head.matchAll(literal)) keys.set(m[1].replace(/\\'/g, "'"), file)
+      ts.forEachChild(node, visit)
     }
+    visit(tree)
   }
-  return keys
+  return found
 }
+
+/** The strings the interface passes to t(), and a file that does. */
+const usedKeys = () => new Map(calls().map((c) => [c.key, c.file]))
 
 /** Values that reach t() through a variable: status enums and catalogue names. */
 const dataKeys = [
@@ -93,6 +101,23 @@ describe('translations', () => {
     expect(counts.filter((key) => !(`${key}|one` in en))).toEqual([])
   })
 
+  it('passes its number to every string that has an English singular', () => {
+    // Without it the plural shows for one too: "Outbound today 1 trucks".
+    const counted = calls().filter((c) => `${c.key}|one` in en)
+    expect(counted.length).toBeGreaterThan(20)
+    expect(counted.filter((c) => !c.counted).map((c) => `${c.key}  (${c.file})`)).toEqual([])
+  })
+
+  it('reads the calls in the source as the compiler does, not those in a comment', () => {
+    const source = "// t('In a line comment')\n/** t('In a doc comment', {}, 1) */\nt('Counted', { n }, n)\nt('Not counted', { n })\nt(ok ? 'Yes' : 'No')"
+    sources['probe.ts'] = source
+    try {
+      expect(calls().filter((c) => c.file === 'probe.ts').map((c) => `${c.key}:${c.counted}`)).toEqual(['Counted:true', 'Not counted:false', 'Yes:false', 'No:false'])
+    } finally {
+      delete sources['probe.ts']
+    }
+  })
+
   it("keeps English's forms to strings the interface uses, with no placeholder their key lacks", () => {
     const used = usedKeys()
     const forms = Object.entries(en).map(([form, text]) => ({ key: form.slice(0, form.lastIndexOf('|')), category: form.slice(form.lastIndexOf('|') + 1), text }))
@@ -135,6 +160,44 @@ describe('translations', () => {
     expect([1, 2].map((n) => i18n.t('{n} pallets staged', { n }, n))).toEqual(['1 pallet ready', '2 pallets ready'])
     // The others keep theirs.
     expect(i18n.t('{n} metres to go', { n: 1 }, 1)).toBe('1 metre to go')
+  })
+
+  it('keeps the forms of a count listed unchanged, and the forms a deployment gave when it rewords the plain one', async () => {
+    vi.resetModules()
+    const i18n = await import('./index')
+    // English exported from a translation tool maps every string to itself.
+    i18n.registerLanguage('en', { messages: { '{n} units': '{n} units', '{n} metres to go': '{n} metres to go' } })
+    i18n.setLang('en')
+    expect([1, 2].map((n) => i18n.t('{n} units', { n }, n))).toEqual(['1 unit', '2 units'])
+    expect(i18n.t('{n} metres to go', { n: 1 }, 1)).toBe('1 metre to go')
+    // A later fix of a typo in the plain form keeps the forms the deployment gave, in any language.
+    i18n.registerLanguage('pl', { label: 'PL', locale: 'pl-PL', messages: { '{n} units': '{n} sztk', '{n} units|one': '{n} sztuka', '{n} units|few': '{n} sztuki' } })
+    i18n.registerLanguage('pl', { messages: { '{n} units': '{n} sztuk' } })
+    i18n.setLang('pl')
+    expect([1, 3, 5].map((n) => i18n.t('{n} units', { n }, n))).toEqual(['1 sztuka', '3 sztuki', '5 sztuk'])
+    i18n.registerLanguage('en', { messages: { '{n} metres to go|one': '{n} metre left' } })
+    i18n.registerLanguage('en', { messages: { '{n} metres to go': '{n} metres left' } })
+    i18n.setLang('en')
+    expect([1, 2].map((n) => i18n.t('{n} metres to go', { n }, n))).toEqual(['1 metre left', '2 metres left'])
+  })
+
+  it('ignores an entry that is not text, and the names every object has, rather than failing', async () => {
+    // A deployment's file is not checked value by value: a null that reached .replace blanked the whole interface.
+    vi.resetModules()
+    const i18n = await import('./index')
+    const loose = (messages: Record<string, unknown>) => messages as Record<string, string>
+    i18n.registerLanguage('en', { messages: loose({ '{n} sites': null, 'Stock on hand': 42 }) })
+    i18n.registerLanguage('zh', { messages: loose({ '{n} units': null, '{n} pallets staged|other': 7 }) })
+    i18n.setLang('en')
+    expect([1, 2].map((n) => i18n.t('{n} sites', { n }, n))).toEqual(['1 site', '2 sites'])
+    expect(i18n.t('Stock on hand')).toBe('Stock on hand')
+    for (const name of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) expect(i18n.t(name)).toBe(name)
+    // In another language the entry gives way to English, as a missing one does.
+    i18n.setLang('zh')
+    expect([1, 2].map((n) => i18n.t('{n} units', { n }, n))).toEqual(['1 unit', '2 units'])
+    // A form that is not text leaves the plain wording.
+    expect(i18n.t('{n} pallets staged', { n: 2 }, 2)).toBe('备货 2 托盘')
+    expect(i18n.t('constructor')).toBe('constructor')
   })
 
   it('translates only strings the interface uses in the example configuration', () => {

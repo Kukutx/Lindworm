@@ -117,7 +117,7 @@ export function KpiCards() {
         compact={side}
         value={fmtInt(now.stock)}
         change={change && <Change by={change.stock} text={fmtChange(change.stock)} since={change.since} />}
-        sub={t('pallets · {scope}', { scope })}
+        sub={t('pallets · {scope}', { scope }, now.stock)}
       />
       <Kpi
         index={1}

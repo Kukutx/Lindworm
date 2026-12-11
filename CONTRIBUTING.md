@@ -199,7 +199,7 @@ deployment config's schema and example in `public/` (`src/app/config.test.ts`).
    (`t('{n} units', { n }, n)`; a fraction passes its whole), and add the singular to `src/i18n/en.ts` under the
    key and `|one` (`'{n} units|one': '{n} unit'`).
 6. Run `npm test`. The translation suite checks for missing entries, unused entries, mismatched
-   placeholders and counts without an English singular.
+   placeholders, counts without an English singular and counts passed without their number.
 
 ### Add an alert rule
 

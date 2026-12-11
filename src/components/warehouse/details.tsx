@@ -269,11 +269,11 @@ export function SiteDetail({ id }: { id: SiteId }) {
         </Tile>
         <Tile label={t('Outbound today')}>
           {fmtInt(site.outboundToday)}
-          <span className="text-[11px] font-medium text-ink-2">{t('trucks')}</span>
+          <span className="text-[11px] font-medium text-ink-2">{t('trucks', undefined, site.outboundToday)}</span>
         </Tile>
         <Tile label={t('Put-aways today')}>
           {fmtInt(site.putAwaysToday)}
-          <span className="text-[11px] font-medium text-ink-2">{t('pallets')}</span>
+          <span className="text-[11px] font-medium text-ink-2">{t('pallets', undefined, site.putAwaysToday)}</span>
         </Tile>
       </div>
 
