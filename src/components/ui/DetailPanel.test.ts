@@ -19,6 +19,42 @@ async function fresh() {
 const classLists = (html: string) => [...html.matchAll(/class="([^"]*)"/g)].map((m) => m[1].split(' '))
 
 /**
+ * A card's head as the desktop card draws it where its room is low (`data-low`): its own classes, the text, the
+ * buttons' names left once what it hides there is gone, whether its picture is left, and its name (the line in 15 px).
+ */
+function lowHead(html: string) {
+  const from = html.indexOf('<div data-card-head')
+  const hidden = 'group-data-[low]/card:hidden'
+  const open: boolean[] = []
+  let text = ''
+  let title = ''
+  let inTitle = -1
+  const buttons: string[] = []
+  // Its first part is its picture (a thumbnail, or the network's badge).
+  let picture: boolean | undefined
+  for (const [, close, tag, attrs, words] of html.slice(from).matchAll(/<(\/?)(\w+)([^>]*)>|([^<]+)/g)) {
+    if (words !== undefined) {
+      if (!open.includes(true)) text += words
+      if (inTitle >= 0) title += words
+      continue
+    }
+    if (close) {
+      if (open.length - 1 === inTitle) inTitle = -1
+      open.pop()
+      if (!open.length) break
+      continue
+    }
+    if (attrs.endsWith('/')) continue
+    const classes = /class="([^"]*)"/.exec(attrs)?.[1].split(' ') ?? []
+    if (tag === 'button' && !open.includes(true) && !classes.includes(hidden)) buttons.push(/aria-label="([^"]*)"/.exec(attrs)?.[1] ?? '')
+    if (classes.includes('text-[15px]')) inTitle = open.length
+    if (open.length === 1 && picture === undefined) picture = !classes.includes(hidden)
+    open.push(classes.includes(hidden))
+  }
+  return { classes: /^<div data-card-head="true" class="([^"]*)"/.exec(html.slice(from))![1].split(' '), text: text.trim(), title: title.trim(), buttons, picture }
+}
+
+/**
  * A card's box with the attributes it is marked with, in a layout `room` + 95 px tall (79 px down, 16 px clear of the
  * foot); and a card, its rows first, whose height follows the tightening.
  */
@@ -73,7 +109,7 @@ describe('the desktop card on a short window', () => {
     expect(cardFit(403, 385, true).short).toBe(true)
     expect(cardFit(409, 385, true).short).toBe(false)
     expect(cardFit(403, 385, false).short).toBe(false)
-    // Its head scrolls with its rows on that room alone, below a phone on its side's.
+    // Its head takes one line on that room alone, below a phone on its side's.
     expect(LOW_CARD).toBe(260)
     expect(cardFit(235, 200).low).toBe(true)
     expect(cardFit(235, 485).low).toBe(true)
@@ -104,7 +140,7 @@ describe('the desktop card on a short window', () => {
     const small = { scrollHeight: 445 }
     fitCard(box, small, true)
     expect([...marks]).toEqual([])
-    // Low: the head scrolls away too.
+    // Low: the head takes one line too.
     box.clientHeight = 235
     fitCard(box, card)
     expect([...marks].sort()).toEqual(['data-low', 'data-short'])
@@ -238,8 +274,15 @@ describe('the desktop card on a short window', () => {
       }
       // The head, the status line and, where a card has one, the action row; the site card's tiles and headings too.
       expect(tighter, name).toBeGreaterThanOrEqual(3)
-      // Its head is not pinned where the room is shortest.
-      expect(html, name).toMatch(/data-card-head="true" class="[^"]*\bsticky\b[^"]*group-data-\[low\]\/card:static group-data-\[low\]\/card:before:hidden/)
+      // Where the room is shortest its head stays pinned, cut to one line: the card's name and its buttons.
+      const head = lowHead(html)
+      expect(head.classes, name).toContain('sticky')
+      expect(head.classes.filter((c) => c.startsWith('group-data-[low]/card:') && c !== 'group-data-[low]/card:items-center'), name).toEqual([])
+      expect(head.text, name).toBe(head.title)
+      expect(head.picture, name).toBe(false)
+      expect(head.title, name).not.toBe('')
+      // The site in view and the network are what the card shows with nothing chosen: nothing to close.
+      if (name !== 'network') expect(head.buttons, name).toEqual(expect.arrayContaining(name === 'site' ? ['Centre on this'] : ['Centre on this', 'Close']))
     }
     // The site card's tiles, its headings and its way in.
     const site = classLists(cards.site).filter((l) => l.some((c) => c.startsWith(short))).length
