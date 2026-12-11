@@ -1206,7 +1206,9 @@ describe('the network view beside the panels', () => {
     const { SIDE_QUERY, phoneQuery, sideWidth } = await import('../app/layout')
     // [width, height, px a name may run under the strip, px of the buildings' front that may run off the foot]: the
     // owner's 675 x 312 leaves 194 px under the strip, too few for the five names even at the rig's farthest zoom,
-    // where they share what is left over and the lowest site runs off the foot; the names come first.
+    // where they share what is left over and the lowest site runs off the foot; at 740 x 360 the view starts within
+    // 6 % of that zoom (1.59 against 1.5), and even there the names and WH-05's front do not fit together: its front
+    // runs 6 px off the foot. The names come first.
     for (const [w, h, under, off] of [
       [667, 375, 0, -8],
       [675, 312, 6, 40],
@@ -1237,6 +1239,23 @@ describe('the network view beside the panels', () => {
           expect(Math.max(...corners.map((p) => throughLens(f, p, w, h)[1])), `${where}: its buildings above the foot`).toBeLessThanOrEqual(h + off + 1e-6)
         }
       }
+  })
+
+  it('on a phone on its side, frames the network the same with the sheet open or collapsed, so opening it moves nothing', async () => {
+    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const { overviewFrame } = await import('./camera')
+    const { SIDE_QUERY, phoneQuery } = await import('../app/layout')
+    for (const [w, h] of [
+      [667, 375],
+      [675, 312],
+      [844, 390],
+      [1280, 450],
+    ]) {
+      vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
+      vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === phoneQuery() || q === SIDE_QUERY }))
+      const [collapsed, open] = [false, true].map((o) => overviewFrame(SITE_ORDER.map((id) => SITES[id]), o, PILLS.own))
+      expect(open, `${w}x${h}`).toEqual(collapsed)
+    }
   })
 
   it('on a phone without the KPI strip, or without the top bar too, frames the network in the room they leave', async () => {
