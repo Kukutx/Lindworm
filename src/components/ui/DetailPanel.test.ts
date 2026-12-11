@@ -169,6 +169,10 @@ describe('the desktop card on a short window', () => {
       expect([...fake.marks]).toEqual(['data-short'])
       // Watched: the box (its room) and the card's rows, not what follows them.
       expect(observed).toEqual([fake.box, fake.rows])
+      // As the box changes size with the panel still under it (its shortest tab, 435 px), it stays fitted to the
+      // panel at its tallest.
+      fire[0]()
+      expect([...fake.marks]).toEqual(['data-short'])
       // Its room grown (the panel gone): a little past it, it stays tightened; with room to spare, it is laid out as it is.
       fake.layout.panel = null
       fake.box.clientHeight = 400
