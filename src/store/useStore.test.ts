@@ -501,6 +501,29 @@ describe('the view and the phone sheet', () => {
     near(goal(), framed(fewer, card))
   })
 
+  it('on a phone, frames a hall clear of its banner as drawn, at once as it is drawn with the hall', async () => {
+    // On its side, where the banner stands beside the hall.
+    const { useStore, cam, world } = await setUp(844, 390)
+    const { bannerMeasured } = await import('./useStore')
+    const { hallFrame } = await import('../scene/camera')
+    const { HALLS } = await import('../scene/interior/plan')
+    const sideDoors = world.docks.some((d) => d.siteId === 'WH-04' && d.heading !== 0)
+    const framed = (banner?: { w: number; h: number }) => {
+      const f = hallFrame(HALLS.sawtooth, { sideDoors, banner })
+      return [f.x, f.z, f.zoom]
+    }
+    const goal = () => [cam.gx, cam.gz, cam.gzoom]
+    const near = (a: number[], b: number[]) => a.forEach((v, i) => expect(v).toBeCloseTo(b[i], 9))
+    const drawnAs = { w: 304, h: 52 }
+    expect(framed(drawnAs)).not.toEqual(framed())
+    useStore.getState().enterSite('WH-04')
+    await vi.advanceTimersByTimeAsync(300)
+    near(goal(), framed())
+    bannerMeasured('WH-04', drawnAs.w, drawnAs.h, true)
+    near(goal(), framed(drawnAs))
+    expect([cam.x, cam.z, cam.zoom]).toEqual(goal())
+  })
+
   it('a hall framed again for the desktop layout holds no lift, so its bounds are not shifted by one', async () => {
     const { useStore, cam, deskHold, world, indoorSpots } = await setUp(390, 844)
     useStore.getState().enterSite('WH-01')

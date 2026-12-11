@@ -377,9 +377,9 @@ describe('the panels a hall is framed clear of as drawn', () => {
     expect(effect).toMatch(new RegExp(`new ResizeObserver\\(\\(\\) => measure\\(\\)\\)[\\s\\S]*watch\\.observe\\(${el}\\)`))
   }
 
-  it('measure the banner on a desktop as it is drawn with the hall, and again as it changes', () => {
+  it('measure the banner as it is drawn with the hall, in either layout, and again as it changes', () => {
     const { source, effect } = effectOf('./InsideBanner.tsx', '[inside, phone]')
-    expect(effect).toContain('if (!inside || phone || !el) return')
+    expect(effect).toContain('if (!inside || !el) return')
     measures(effect, 'bannerMeasured(inside, el.offsetWidth, el.offsetHeight, fresh)', 'el')
     expect(source).toMatch(/<motion\.div\s+ref=\{box\}/)
   })

@@ -305,8 +305,9 @@ interface View {
 }
 
 /**
- * On a desktop, the panels drawn over a hall that the hall is framed for as they are drawn, as last measured (px of
- * the layout): the banner that leads out (its site's own), the camera controls' column and the right-hand card.
+ * The panels drawn over a hall that the hall is framed for as they are drawn, as last measured (px of the layout,
+ * a phone's own px): the banner that leads out (its site's own), and on a desktop the camera controls' column and
+ * the right-hand card.
  */
 const drawn: { banner: { id: SiteId; w: number; h: number } | null; tools?: { w: number; h: number }; card?: { w: number; h: number } } = { banner: null }
 
@@ -348,12 +349,12 @@ function panelChanged(fresh: boolean) {
 const sameSize = (a: { w: number; h: number } | undefined | null, w: number, h: number) => !!a && Math.abs(a.w - w) < 0.5 && Math.abs(a.h - h) < 0.5
 
 /**
- * On a desktop inside a hall, the banner that leads back out as drawn (its width with the site's name in the language shown, and
+ * Inside a hall, the banner that leads back out as drawn (its width with the site's name in the language shown, and
  * its height, in px of the layout): the hall is framed clear of it, again as it changes (another language, the fonts
  * coming in), as `panelChanged` says.
  */
 export function bannerMeasured(id: SiteId, w: number, h: number, fresh = false) {
-  if (useStore.getState().inside !== id || inPhoneLayout() || !(w > 0 && h > 0)) return
+  if (useStore.getState().inside !== id || !(w > 0 && h > 0)) return
   if (drawn.banner?.id === id && sameSize(drawn.banner, w, h)) return
   drawn.banner = { id, w, h }
   panelChanged(fresh)
