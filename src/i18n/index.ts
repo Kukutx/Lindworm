@@ -32,10 +32,12 @@ const registry = new Map<Lang, LanguageInfo>([
   ['en', { code: 'en', label: 'EN', locale: 'en' }],
   ['zh', { code: 'zh', label: '中', locale: 'zh-CN' }],
 ])
-const dictionaries = new Map<Lang, Record<string, string>>([
-  ['en', { ...en }],
-  ['zh', { ...zh }],
+/** The wording each language comes with, before a deployment adds to it. */
+const BUILT_IN = new Map<Lang, Readonly<Record<string, string>>>([
+  ['en', en],
+  ['zh', zh],
 ])
+const dictionaries = new Map<Lang, Record<string, string>>([...BUILT_IN].map(([code, words]) => [code, { ...words }]))
 
 export const languages = (): LanguageInfo[] => [...registry.values()]
 export const isLang = (value: unknown): value is Lang => typeof value === 'string' && registry.has(value)
@@ -46,17 +48,22 @@ export const isLang = (value: unknown): value is Lang => typeof value === 'strin
  * English, so a language can be added a panel at a time. A count's forms are
  * keyed by its plural category after a bar, as `Intl.PluralRules` names them
  * for the locale ("{n} pallets|one", "|few", "|many"); the plain key serves
- * any number without a form of its own.
+ * any number without a form of its own. A count given new wording loses the
+ * built-in forms of its old wording (English's singular) unless they are given
+ * too; forms a deployment gave are its own and stay. An entry that is not text
+ * is ignored when the text is looked up.
  */
 export function registerLanguage(code: Lang, options: { label?: string; locale?: string; messages?: Record<string, string> }) {
   const known = registry.get(code)
   registry.set(code, { code, label: options.label ?? known?.label ?? code.toUpperCase(), locale: options.locale ?? known?.locale ?? code })
   if (!options.messages) return
   const merged = { ...dictionaries.get(code) }
-  // A key reworded without its forms for counts drops the ones it had (English's singulars), which no longer match it.
-  for (const key of Object.keys(options.messages)) {
-    if (key.includes('|')) continue
-    for (const form of Object.keys(merged)) if (form.startsWith(`${key}|`) && !(form in options.messages)) delete merged[form]
+  const builtIn = BUILT_IN.get(code)
+  // A count reworded drops the built-in forms that went with its old wording (English's singular), unless they are
+  // reworded too. The same wording again (a tool's export of English as it is) changes nothing.
+  for (const [key, text] of Object.entries(options.messages)) {
+    if (key.includes('|') || typeof text !== 'string' || text === (merged[key] ?? (code === 'en' ? key : undefined))) continue
+    for (const form of Object.keys(merged)) if (form.startsWith(`${key}|`) && !(form in options.messages) && merged[form] === builtIn?.[form]) delete merged[form]
   }
   dictionaries.set(code, Object.assign(merged, options.messages))
 }
@@ -117,9 +124,11 @@ function phrase(text: string, count?: number): string {
   for (const code of lang === 'en' ? ['en'] : [lang, 'en']) {
     const dictionary = dictionaries.get(code)
     if (!dictionary) continue
+    // Only text counts: a deployment's file may hold anything, and a key such as "constructor" names the object's own.
     const form = count === undefined ? undefined : dictionary[`${text}|${pluralOf(code, count)}`]
-    const found = form ?? dictionary[text]
-    if (found !== undefined) return found
+    if (typeof form === 'string') return form
+    const plain = dictionary[text]
+    if (typeof plain === 'string') return plain
   }
   return text
 }

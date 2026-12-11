@@ -156,7 +156,14 @@ How it behaves:
   category `Intl.PluralRules` gives for the locale. Polish, for instance: `"{n} units|one": "{n} sztuka"`,
   `"{n} units|few": "{n} sztuki"` and `"{n} units": "{n} sztuk"`. The plain key serves every number without a
   form of its own, so a language with one form (Chinese, Japanese) needs only that. The strings that count are
-  those with an English singular in `src/i18n/en.ts`.
+  those with an English singular in `src/i18n/en.ts`. The forms you give are yours: changing the plain wording
+  later, in any language, keeps them, so change them with it.
+- Up to 0.1.8, four counts had a separate string for one, and those keys are gone: a translation or rewording of
+  `"1 pallet staged"`, `"1 forklift working"`, `"1 metre to go"` or
+  `"An extension could not be loaded and was skipped"` is no longer used. Give it as `"{n} pallets staged|one"`,
+  `"{n} forklifts working|one"`, `"{n} metres to go|one"` and
+  `"{n} extensions could not be loaded and were skipped|one"` instead (the category your language gives 1,
+  `one` in most); a language with one form needs only the plain key.
 - Product names and categories, and the text of custom alerts, also go through the dictionary, so they can
   be translated by using their English text as the key.
 - Business data is not translated: site names, carrier names, people, bay labels and ids are shown as they
@@ -182,7 +189,8 @@ Two things to know:
 
 - English can be reworded in the same way, under `"en"`. The English string is the key, so its dictionary
   holds only the singulars of its counts (`src/i18n/en.ts`), and anything not listed is shown as written.
-  Rewording a count drops its singular unless that is reworded too (`"{n} units|one"`).
+  Rewording a count drops its built-in singular unless that is reworded too (`"{n} units|one"`). A string
+  listed as it is, as a translation tool's export of English lists every one, changes nothing.
 - `messages` only rewords a language that exists. An entry under a code that is not registered is ignored;
   add the language under `languages` first.
 

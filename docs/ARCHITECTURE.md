@@ -400,7 +400,8 @@ from the second argument: a number is written in the language's locale (`formatN
 that counts something takes the number as the third argument (`t('{n} pallets would stay behind', { n }, n)`;
 a fraction its whole), and the language's plural rules (`Intl.PluralRules`) pick its form for that number,
 an entry under the key, a bar and the category (`'{n} pallets would stay behind|one'`), or else the key's own.
-English's key is its plural; its singulars are in `src/i18n/en.ts`. Chinese has one form.
+English's key is its plural; its singulars are in `src/i18n/en.ts`. Chinese has one form. Only text is
+looked up: an entry of another type in a deployment's file is passed over, as a missing one is.
 
 English and Chinese are built in (`src/i18n/zh.ts`). Languages are held in a registry: `registerLanguage`
 adds one, or lays more entries over one that exists, and the language switch lists whatever is registered.
@@ -416,10 +417,11 @@ Three decisions keep translation tractable:
   (`eventText`, `alertText`), so they follow the interface language and a backend never sends prose.
 - Business data (site names, carriers, people, bay labels) is shown as it comes and is not translated.
 
-`src/i18n/i18n.test.ts` reads the source files as text and fails if a string passed to `t()` has no Chinese
-entry, if an entry is unused, if the placeholders of an entry differ from its key, if Chinese runs into Latin
-letters or digits without a space, if a count (a placeholder before a plural noun) has no English singular, or
-if the example configuration translates a string nothing uses.
+`src/i18n/i18n.test.ts` reads the calls of `t()` in the source with the TypeScript compiler, so not those in a
+comment, and fails if a string passed to `t()` has no Chinese entry, if an entry is unused, if the placeholders
+of an entry differ from its key, if Chinese runs into Latin letters or digits without a space, if a count (a
+placeholder before a plural noun) has no English singular, if a string with an English singular is passed
+without its number, or if the example configuration translates a string nothing uses.
 
 ## The interior
 
@@ -600,7 +602,7 @@ module registry and import them afresh. There are 56 test files with 500 tests:
 | `src/components/warehouse/action.test.ts` | Operator buttons: mounted again after StrictMode, a refusal or a failure reported and the button released |
 | `src/app/extensions.test.ts` | What a deployment adds: carriers and products with defaults and checks, an added carrier driving in the demo, languages and rewording, alert thresholds, a custom alert rule, a rule that throws, a custom tool, and one broken extension not stopping the others |
 | `src/sim/sites.test.ts` | A deployment with some of the sites: the world is built for those only, ids keep their meaning, alerts and search stay within them, an unknown selection keeps every site, and the opening scene is rebuilt identically |
-| `src/i18n/i18n.test.ts` | Translation coverage, unused entries, placeholders, spacing between Chinese and Latin text, fallback, the example configuration's keys in use; numbers, percentages and times in the language's locale, English figures for a locale the browser does not know, a dash for a figure that is not a number; a count's form for its number in English, Chinese and a language with more forms, an English singular for every count, and a reworded count without its old singular |
+| `src/i18n/i18n.test.ts` | Translation coverage, unused entries, placeholders, spacing between Chinese and Latin text, fallback, the example configuration's keys in use; numbers, percentages and times in the language's locale, English figures for a locale the browser does not know, a dash for a figure that is not a number; a count's form for its number in English, Chinese and a language with more forms, an English singular for every count and its number passed at every call (comments ignored), a reworded count without its old singular, one listed unchanged with it, a deployment's own forms kept when it rewords the plain one, and entries that are not text ignored |
 | `src/app/firstPaint.test.ts` | The first paint: one inline script sets the theme before the stylesheet paints, as the app picks it; the phone bar's colour; the loading bar |
 | `src/app/layout.test.ts` | The two layouts: desktop scaling up only as far as the window leaves room, the phone layout for narrow windows and touch screens, counting only the panels drawn, the lift into the strip above the sheet, the KPI strip giving way where its measured foot meets the controls, and measured with the phone's styles; what stands at the top of a phone (the KPI strip, the top bar or nothing) and the room the camera controls have without the top bar; a touch screen's larger desktop controls and where the phone's camera controls stand; no re-framing for a keyboard that resizes the page over a field being typed in, a settle as it goes down; the pointer hooks following their media queries |
 | `src/components/ui/phone.test.ts` | The phone layout drawn to markup: top bar, More menu, the sheet's tabs and a selection's details, the compact view, the way out of a hall, the network card's wording |
@@ -615,7 +617,7 @@ module registry and import them afresh. There are 56 test files with 500 tests:
 | `src/components/ui/MiniMap.test.ts` | The network map's truck dots, frame by frame, in the colour the lists give their carrier as it is then, on either theme |
 | `src/components/ui/DockTimeline.test.ts` | A visit that is over opens its details from its bar, a live or booked one its truck; the details come right after their bar for the keyboard, and every bar keeps its place in the page as they open and close, so a focused bar keeps the focus; they say who, when and how far, offer the truck while it is about, and close when their visit is no longer drawn; no effect hands a scroll call's answer to React; a visit the chart's edge cuts runs off it at least 16 px wide, 4 px short of the bar beside it |
 | `src/components/ui/ShipmentTracker.test.ts` | The tracker's step says what it counts ("Loading 2/6 pallets") |
-| `src/components/warehouse/details.test.ts` | The cards' wording: what each count counts, a forklift at its charger, the charge buttons' hints, the Follow icon, wrapping sublines, the pinned head |
+| `src/components/warehouse/details.test.ts` | The cards' wording: what each count counts, one truck or pallet today in the singular, a forklift at its charger, the charge buttons' hints, the Follow icon, wrapping sublines, the pinned head |
 | `src/sim/wording.test.ts` | The counting vocabulary: docked, inbound, in use, pallets moved, speeds, weights and distances, the low-stock line for plural names, a count of one in the singular |
 | `src/sim/view.test.ts` | Site roll-ups: a forklift on its way back to charge is not working |
 | `src/hooks/markRunsOn.test.ts` | A card marked while rows run on below its pinned actions, not while less than a row (`SHADE_ROOM`) shows under its head, and let go when it goes |

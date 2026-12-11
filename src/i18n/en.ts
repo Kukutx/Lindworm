@@ -8,9 +8,12 @@ export const en: Record<string, string> = {
   '{n} sites|one': '{n} site',
   '{n} sites · {d} docked|one': '{n} site · {d} docked',
   'Network · {n} sites|one': 'Network · {n} site',
-  'Zoom out to all {n} sites|one': 'Zoom out to the {n} site',
+  'Zoom out to all {n} sites|one': 'Zoom out to the site',
   '{n} extensions could not be loaded and were skipped|one': 'An extension could not be loaded and was skipped',
-  // A site's and the network's figures.
+  // A site's and the network's figures, and the unit beside a figure ("Outbound today 1 truck").
+  'trucks|one': 'truck',
+  'pallets|one': 'pallet',
+  'pallets · {scope}|one': 'pallet · {scope}',
   '{n} pallets staged|one': '{n} pallet staged',
   '{n} forklifts working|one': '{n} forklift working',
   '/ {n} pallets|one': '/ {n} pallet',
