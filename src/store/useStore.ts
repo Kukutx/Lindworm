@@ -409,8 +409,10 @@ function leaveHall(bare = false) {
   framedWhole = null
   followOnly(null)
   unplaced = null
-  // Stepped in while the window had no size: the way out is the site's home, once there is a size for it.
-  const back = outdoors && [outdoors.x, outdoors.z, outdoors.zoom].every(Number.isFinite) ? outdoors : blank() ? null : homeOf(useStore.getState().activeSite)
+  // Stepped in while the window had no size: the way out is the site's home, once there is a size for it. A home
+  // nobody had moved is framed again for the window as it is now (a phone turned inside, a window resized).
+  const kept = outdoors && [outdoors.x, outdoors.z, outdoors.zoom].every(Number.isFinite) ? outdoors : null
+  const back = kept && (!kept.whole || blank()) ? kept : blank() ? null : homeOf(useStore.getState().activeSite)
   outdoors = null
   if (!back) return
   cam.gx = back.x
@@ -567,7 +569,13 @@ export const useStore = create<UIState>((set, get) => ({
 
   setProjection: (projection) => {
     writeFlag('waretrack.isometric', projection === 'isometric')
+    // Framing reads the lens at once, before the rig takes it; a view nobody moved is framed again for it.
+    cam.perspective = projection === 'perspective'
     set({ projection })
+    if (!noRoom() && !cam.follow && !get().selection) {
+      if (get().overview) get().refitNetwork()
+      else if (asWhole()) get().reframe()
+    }
   },
 
   setTheme: (theme) => {
@@ -723,6 +731,9 @@ export const useStore = create<UIState>((set, get) => ({
   bump: () => set((s) => ({ tick: s.tick + 1 })),
 }))
 
+// Framing reads the lens chosen before the rig takes it (CameraRig), as the first view is framed.
+cam.perspective = useStore.getState().projection === 'perspective'
+
 // A truck that drives off the map takes its selection with it.
 world.onTruckGone = (id) => {
   const { selection, hover } = useStore.getState()
@@ -761,6 +772,8 @@ export function stripMeasured(foot: number) {
   else {
     if (s.inside) panelChanged(false)
     s.settleSheet()
+    // A site's home nobody moved is framed again under the strip as it now stands.
+    if (!s.inside && !s.selection && !cam.follow && asWhole()) flyHome(s.activeSite)
   }
   // The strip's own query is read again on the next beat.
   s.bump()

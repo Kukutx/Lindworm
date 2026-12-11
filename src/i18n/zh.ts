@@ -3,7 +3,7 @@
  * 站点名、承运商、人名、泊位编号等属于业务数据，保持原样。
  */
 export const zh: Record<string, string> = {
-  // Short KPI labels beside a side sheet
+  // 横屏侧栏：窄 KPI 卡片的短标签
   Stock: '库存',
   Docked: '靠泊',
   // 顶栏

@@ -169,6 +169,22 @@ describe('on a phone', () => {
     expect(draw(CameraControls)).toMatch(/<div class="card[^"]*" style="bottom:98px;/)
   })
 
+  it('on its side, collapsed, stands the camera controls over the sheet only where that leaves it its peek under them', async () => {
+    // The room PhoneControls measures runs from 64 px down to 8 above the foot: the column (146), its 10 px gap and the
+    // 88 px peek need 236 of it.
+    for (const [room, outer] of [
+      [236, true],
+      [235, false],
+    ] as const) {
+      const { draw, show } = await phone(true)
+      vi.doMock('../../hooks/useHeight', async (actual) => ({ ...(await actual<typeof import('../../hooks/useHeight')>()), useHeight: () => room }))
+      const { CameraControls } = await import('./CameraControls')
+      show({ tab: 'docks', selection: null, sheet: false, inside: null })
+      expect(draw(CameraControls), `${room} px`).toContain(outer ? 'top:64px;right:8px' : 'top:64px;right:calc(clamp(300px, 44%, 400px) + 18px)')
+      vi.doUnmock('../../hooks/useHeight')
+    }
+  })
+
   it('on its side, nothing makes way for the open sheet, even on a screen short enough that upright the KPI strip and the camera controls would', async () => {
     for (const side of [true, false]) {
       await phone(side)

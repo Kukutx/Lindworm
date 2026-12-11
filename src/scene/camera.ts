@@ -240,9 +240,10 @@ export function overviewFrame(
     const lifts = declutter(cards)
     return cards.map((c, i) => ({ ...c, top: c.top - lifts[i], bottom: c.bottom + (phone ? 0 : over) }))
   }
-  // Each site's buildings' front: on the ground under its name, as far down the screen as their nearest corner.
+  // Each site's buildings' front: on the ground under its name, as far down the screen as their nearest corner (a
+  // phone's network beside a side sheet frames them).
   const fronts = sites.flatMap((s, i) => {
-    if (!s.bounds) return []
+    if (!phone || !s.bounds) return []
     const { c, s: size } = s.bounds
     const corners = [-1, 1].flatMap((dx) => [-1, 1].map((dz) => [s.origin[0] + c[0] + (dx * size[0]) / 2, s.origin[1] + c[2] + (dz * size[2]) / 2, 0]))
     const { x, z } = onGround(across[i], Math.max(...alongScreen(corners, az).down), az)

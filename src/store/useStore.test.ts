@@ -761,6 +761,129 @@ describe('framing what is picked, or in view, for the room the panels leave', ()
     near(held(), [x, z, zoom])
   })
 
+  it("a phone turned inside a hall steps back out onto the site's home framed for the room it has now, from its home or from the network", async () => {
+    const { useStore, cam, world, holdAt } = await setUp(390, 844)
+    const { restHold, siteFrame } = await import('../scene/camera')
+    const { SITES } = await import('../data/sites')
+    const held = () => {
+      const [dx, dz] = holdAt(cam.hold)
+      return [cam.gx - dx, cam.gz - dz, cam.gzoom]
+    }
+    const near = (a: number[], b: number[]) => a.forEach((v, i) => expect(v).toBeCloseTo(b[i], 9))
+    const home = (id: 'WH-01' | 'WH-02') => {
+      const f = siteFrame(SITES[id], world.docks.filter((d) => d.siteId === id), world.chargers.filter((c) => c.siteId === id))
+      const [dx, dz] = holdAt(restHold(), f.zoom, f.az)
+      return [f.x - dx, f.z - dz, f.zoom]
+    }
+    const turnInside = async (id: 'WH-01' | 'WH-02') => {
+      useStore.getState().enterSite(id, true)
+      vi.stubGlobal('window', { innerWidth: 844, innerHeight: 390 })
+      useStore.getState().reframe()
+      useStore.getState().exitSite()
+      await vi.advanceTimersByTimeAsync(300)
+    }
+    // From the site's home, upright: back out on its home for the phone on its side, not the upright numbers.
+    useStore.getState().goToSite('WH-01')
+    await turnInside('WH-01')
+    near(held(), home('WH-01'))
+    // From the network, the same.
+    vi.stubGlobal('window', { innerWidth: 390, innerHeight: 844 })
+    useStore.getState().reframe()
+    useStore.getState().goOverview()
+    await turnInside('WH-02')
+    near(held(), home('WH-02'))
+    // A yard the reader moved before stepping in comes back as it was left.
+    vi.stubGlobal('window', { innerWidth: 390, innerHeight: 844 })
+    useStore.getState().reframe()
+    cam.gx += 3
+    const left = [cam.gx, cam.gz, cam.gzoom]
+    useStore.getState().enterSite('WH-02', true)
+    useStore.getState().exitSite()
+    await vi.advanceTimersByTimeAsync(300)
+    expect(cam.gzoom).toBe(left[2])
+  })
+
+  it("a resized desktop window frames a site's home nobody moved whole again for the room beside the card, as Reset view does", async () => {
+    const { useStore, cam, world, siteFrame } = await setUp(1440, 900)
+    const { SITES } = await import('../data/sites')
+    useStore.getState().goToSite('WH-03')
+    for (const [w, h] of [
+      [1100, 800],
+      [1920, 1080],
+    ]) {
+      vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
+      useStore.getState().reframe()
+      const f = siteFrame(SITES['WH-03'], world.docks.filter((d) => d.siteId === 'WH-03'), world.chargers.filter((c) => c.siteId === 'WH-03'))
+      expect([cam.gx, cam.gz, cam.gzoom].map((v) => +v.toFixed(9)), `${w}x${h}`).toEqual([f.x, f.z, f.zoom].map((v) => +v.toFixed(9)))
+    }
+  })
+
+  it('a change of lens frames a home nobody moved again for it, on its side as the lens draws it, and leaves a moved one', async () => {
+    const { useStore, cam, world, holdAt } = await setUp(844, 390)
+    const { restHold, siteFrame } = await import('../scene/camera')
+    const { SITES } = await import('../data/sites')
+    const held = () => {
+      const [dx, dz] = holdAt(cam.hold)
+      return [cam.gx - dx, cam.gz - dz, cam.gzoom]
+    }
+    const near = (a: number[], b: number[]) => a.forEach((v, i) => expect(v).toBeCloseTo(b[i], 9))
+    const home = () => {
+      const f = siteFrame(SITES['WH-01'], world.docks.filter((d) => d.siteId === 'WH-01'), world.chargers.filter((c) => c.siteId === 'WH-01'))
+      const [dx, dz] = holdAt(restHold(), f.zoom, f.az)
+      return [f.x - dx, f.z - dz, f.zoom]
+    }
+    useStore.getState().goToSite('WH-01')
+    const through = held()
+    useStore.getState().setProjection('isometric')
+    expect(cam.perspective).toBe(false)
+    near(held(), home())
+    // Without the lens enlarging its front, the view comes closer.
+    expect(cam.gzoom).toBeGreaterThan(through[2] + 0.1)
+    useStore.getState().setProjection('perspective')
+    near(held(), through)
+    cam.gx += 3
+    const moved = [cam.gx, cam.gz, cam.gzoom]
+    useStore.getState().setProjection('isometric')
+    expect([cam.gx, cam.gz, cam.gzoom]).toEqual(moved)
+  })
+
+  it('opens with the lens the reader chose last for framing, before the 3D view takes it', async () => {
+    vi.stubGlobal('localStorage', { getItem: (k: string) => (k === 'waretrack.isometric' ? '1' : null), setItem() {}, removeItem() {} })
+    const { cam } = await setUp(844, 390)
+    expect(cam.perspective).toBe(false)
+  })
+
+  it("frames a site's home nobody moved again under the KPI strip where its labels wrap, and keeps a moved one", async () => {
+    const { useStore, cam, world, holdAt } = await setUp(390, 844)
+    const { restHold, siteFrame } = await import('../scene/camera')
+    const { measureStrip } = await import('../app/layout')
+    const { stripMeasured } = await import('./useStore')
+    const { SITES } = await import('../data/sites')
+    const held = () => {
+      const [dx, dz] = holdAt(cam.hold)
+      return [cam.gx - dx, cam.gz - dz, cam.gzoom]
+    }
+    const near = (a: number[], b: number[]) => a.forEach((v, i) => expect(v).toBeCloseTo(b[i], 9))
+    const home = () => {
+      const f = siteFrame(SITES['WH-01'], world.docks.filter((d) => d.siteId === 'WH-01'), world.chargers.filter((c) => c.siteId === 'WH-01'))
+      const [dx, dz] = holdAt(restHold(), f.zoom, f.az)
+      return [f.x - dx, f.z - dz, f.zoom]
+    }
+    try {
+      useStore.getState().goToSite('WH-01')
+      const before = held()
+      stripMeasured(170)
+      near(held(), home())
+      expect(held()).not.toEqual(before)
+      cam.gx += 3
+      const moved = cam.gzoom
+      stripMeasured(150)
+      expect(cam.gzoom).toBe(moved)
+    } finally {
+      measureStrip(118)
+    }
+  })
+
   it('a resized desktop window keeps what was in the middle of the room beside the card there', async () => {
     const { useStore, cam, deskHold, middle, near } = await setUp(1440, 900)
     useStore.getState().goToSite('WH-03')
