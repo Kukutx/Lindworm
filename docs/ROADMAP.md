@@ -62,6 +62,9 @@ reader sees, then where the code is and when it was found.
 - Inside a hall, parked forklifts are small targets, about 15 px at the default zoom, by mouse or finger, and
   chargers cannot be picked there at all (only from a forklift's card). (`src/scene/interior/InteriorScene.tsx`:
   the forklift's own meshes are the target, chargers are part of the hall's merged shell; found 2026-12-10)
+- On a desktop the mouse wheel zooms about the middle of the map the panels leave free, wherever the cursor is;
+  map apps zoom toward the cursor, which lets a reader zoom into what they point at. (`zoomBy` in
+  `src/scene/camera.ts`, the wheel in `src/scene/interaction.ts`; found 2026-12-11)
 - A reader who drags the view right off a picked item, to look elsewhere with its card still open, is taken back
   to the pick when the phone is turned or the window resized: a turn keeps the reader's place only while the pick
   stays in view, as 0.1.8 framed the pick on every turn. Noting whether the pick was in view before the turn (when
