@@ -55,8 +55,10 @@ import { Bar, Chip, IconButton, Row, Thumb } from '../ui/primitives'
 // it. Not on a window under 500 px tall (a phone on its side), where the sheet is so short that a pinned head would
 // leave a row or two to read. There the head, the status line and the action row are a little tighter too, so the
 // row under the status line (a truck's or a forklift's meter) shows whole above the action row.
+// The desktop card does the same by the room it has (DetailPanel.tsx): tighter where its rows would not all show
+// (`data-short`), and its head not pinned where that room is a phone sheet's (`data-low`).
 const HEAD =
-  'sticky top-0 z-[2] flex items-start gap-[10px] border-b border-line bg-(--pop) pb-[11px] before:absolute before:inset-x-0 before:bottom-full before:h-[14px] before:bg-(--pop) [@media(max-height:499.98px)]:static [@media(max-height:499.98px)]:pb-[8px] [@media(max-height:499.98px)]:before:hidden'
+  'sticky top-0 z-[2] flex items-start gap-[10px] border-b border-line bg-(--pop) pb-[11px] before:absolute before:inset-x-0 before:bottom-full before:h-[14px] before:bg-(--pop) [@media(max-height:499.98px)]:static [@media(max-height:499.98px)]:pb-[8px] [@media(max-height:499.98px)]:before:hidden group-data-[short]/card:pb-[8px] group-data-[low]/card:static group-data-[low]/card:before:hidden'
 // Two lines where one is too short, as with larger text on a phone: a driver and plate are read whole.
 const SUB = 'tnum mt-[4px] line-clamp-2 text-[11px] leading-[1.3] text-mute phone:text-[11.5px]'
 
@@ -114,7 +116,7 @@ function Header({ thumb, eyebrow, title, sub, follow, closable = true }: { thumb
 
 function StatusLine({ status, children }: { status: Status; children: string }) {
   return (
-    <div className="flex items-center gap-[9px] pt-[11px] pb-[9px] [@media(max-height:499.98px)]:pt-[8px] [@media(max-height:499.98px)]:pb-[6px]">
+    <div className="flex items-center gap-[9px] pt-[11px] pb-[9px] [@media(max-height:499.98px)]:pt-[8px] [@media(max-height:499.98px)]:pb-[6px] group-data-[short]/card:pt-[8px] group-data-[short]/card:pb-[6px]">
       <Chip tone={status.tone} className="h-[24px] shrink-0 px-[9px] text-[11.5px]">
         {status.label}
       </Chip>
@@ -139,7 +141,7 @@ function Actions({ children, hint }: { children: ReactNode; hint?: string }) {
   // A read-only view offers no actions at all, rather than buttons that refuse.
   if (!has('actions')) return null
   return (
-    <div className="card-foot flex items-center gap-[9px] pt-[9px] [@media(max-height:499.98px)]:pt-[6px]">
+    <div className="card-foot flex items-center gap-[9px] pt-[9px] [@media(max-height:499.98px)]:pt-[6px] group-data-[short]/card:pt-[6px]">
       {children}
       {hint && <span className="line-clamp-2 min-w-0 flex-1 text-[10.5px] leading-[1.3] text-mute phone:text-[11.5px]">{hint}</span>}
     </div>
@@ -197,10 +199,11 @@ function Tile({ label, children, bar, tone }: { label: string; children: ReactNo
   return (
     // A figure whose unit does not fit beside it takes the unit to the next line whole; the bars of a row of tiles
     // stay level at the foot.
-    <div className="flex flex-col rounded-[11px] bg-tile px-[9px] pt-[8px] pb-[8px]">
-      <div className="text-[10px] text-mute phone:text-[11px]">{label}</div>
-      <div className="tnum mt-[3px] flex flex-wrap items-baseline gap-x-[4px] gap-y-[3px] text-[14px] leading-none font-bold text-ink">{children}</div>
-      {bar !== undefined && <div className="mt-auto pt-[7px]"><Bar value={bar} tone={tone} /></div>}
+    // On a short desktop card, tighter.
+    <div className="flex flex-col rounded-[11px] bg-tile px-[9px] pt-[8px] pb-[8px] group-data-[short]/card:pt-[5px] group-data-[short]/card:pb-[6px]">
+      <div className="text-[10px] text-mute phone:text-[11px] group-data-[short]/card:leading-[13px]">{label}</div>
+      <div className="tnum mt-[3px] flex flex-wrap items-baseline gap-x-[4px] gap-y-[3px] text-[14px] leading-none font-bold text-ink group-data-[short]/card:mt-[1px]">{children}</div>
+      {bar !== undefined && <div className="mt-auto pt-[7px] group-data-[short]/card:pt-[5px]"><Bar value={bar} tone={tone} /></div>}
     </div>
   )
 }
@@ -215,7 +218,7 @@ function EnterButton({ id }: { id: SiteId }) {
   // On a phone the banner above the sheet is the way out, always in view; the card does not repeat it.
   if (here && phone) return null
   return (
-    <div className="card-foot pt-[9px] phone:pt-[12px]">
+    <div className="card-foot pt-[9px] phone:pt-[12px] group-data-[short]/card:pt-[6px]">
       <button
         onClick={() => (here ? exit() : enter(id))}
         className={cx(
@@ -266,7 +269,7 @@ export function SiteDetail({ id }: { id: SiteId }) {
         </Tile>
       </div>
 
-      <div className="mt-[11px] flex items-baseline justify-between pb-[3px]">
+      <div className="mt-[11px] flex items-baseline justify-between pb-[3px] group-data-[short]/card:mt-[8px] group-data-[short]/card:leading-[15px]">
         <span className="text-[11.5px] font-bold text-ink">{t('Inventory')}</span>
         <span className="text-[10px] text-mute phone:text-[11px]">{t('units')}</span>
       </div>
@@ -281,7 +284,7 @@ export function SiteDetail({ id }: { id: SiteId }) {
         </div>
       ))}
 
-      <div className="mt-[9px] flex items-baseline justify-between pb-[2px]">
+      <div className="mt-[9px] flex items-baseline justify-between pb-[2px] group-data-[short]/card:mt-[7px] group-data-[short]/card:leading-[15px]">
         <span className="text-[11.5px] font-bold text-ink">{t('Forklift fleet')}</span>
         <span className="tnum text-[10px] text-mute phone:text-[11px]">{t('{a}/{b} working', { a: s.working, b: s.forklifts.length })}</span>
       </div>
@@ -336,7 +339,7 @@ export function NetworkDetail() {
           <span className="text-[11px] font-medium whitespace-nowrap text-mute">{t('/ {n} in use', { n: bays })}</span>
         </Tile>
       </div>
-      <div className="mt-[11px] flex items-baseline justify-between pb-[3px]">
+      <div className="mt-[11px] flex items-baseline justify-between pb-[3px] group-data-[short]/card:mt-[8px] group-data-[short]/card:leading-[15px]">
         <span className="text-[11.5px] font-bold text-ink">{t('Sites')}</span>
         <span className="text-[10px] text-mute phone:text-[11px]">{t('fill')}</span>
       </div>
