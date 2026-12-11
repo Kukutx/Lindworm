@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import { CARRIERS } from '../../data/catalog'
+import type { CarrierId } from '../../types'
 
 /** Dark text for light fills; the light theme's ink, so it reads the same in either theme. */
 export const DARK_TEXT = '#121a30'
@@ -38,7 +39,7 @@ export function mix(a: string, b: string, share: number) {
  * a dot's colour is worked out while either theme is shown; a test holds them to the stylesheet.
  */
 export const DARK_SURFACES = { '--color-card': '#1a2236', '--color-brand-50': '#202c52', '--color-hover': '#27314a', '--pop': '#1a2236' } as const
-/** The dark theme's text (`--color-ink`), which a dot is lightened toward. */
+/** The dark theme's text (`--color-ink`): how light the grey is that a carrier's colour is lightened toward there (darkBars). */
 export const DARK_INK = '#e9edf8'
 /**
  * The dark theme's glass (`--glass`): the colour of a card that is not opaque (the desktop's card and operations panel),
@@ -114,8 +115,9 @@ function oneHue(x: string, y: string) {
  * asks of a shape that means something) with the truck's id on a bar in white or dark at 4.5:1 (`textOn`). Two that then look alike, though they do not in light (dark ones that differ in lightness), are told
  * apart again: the lighter one in light is lightened further. So is the lighter of two of one hue (WareTrack's blue
  * and Bluepeak's navy), so they keep their order. A visit that is over washes its colour into the panel as on the
- * light theme (`.timeline-bar--past`). Its limit: a crowd of one hue (eight blues and more) has too little lightness to
- * share between the panel and the text's grey, and its lighter ones end up close to that grey and to each other.
+ * light theme (`.timeline-bar--past`). Its limit: a crowd of close colours of one hue (seven or eight blues and more)
+ * has too little lightness to share between the panel and the text's grey; its lighter ones may end up identical,
+ * grey and out of order.
  */
 export function darkBars(palette: readonly string[]) {
   const shares = palette.map((c) => {
@@ -160,6 +162,9 @@ export function darkCarrier(color: string) {
   if (drawn?.colours !== colours) drawn = { colours, dark: new Map(darkBars(palette).map((c, k) => [palette[k], c])) }
   return drawn.dark.get(color) ?? darkBar(color)
 }
+
+/** A carrier's colour as it is now, on the dark theme (`dark`) as `darkCarrier` draws it: for what is drawn outside React. */
+export const carrierFill = (id: CarrierId, dark: boolean) => (dark ? darkCarrier(CARRIERS[id].color) : CARRIERS[id].color)
 
 /** A carrier's dot (the `carrier-dot` class, index.css): its colour, solid, and on the dark theme `darkCarrier`. */
 export const dotStyle = (color: string) => ({ '--dot': color, '--dot-dark': darkCarrier(color) }) as CSSProperties
