@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import { CARRIERS } from '../../data/catalog'
+import type { CarrierId } from '../../types'
 
 /** Dark text for light fills; the light theme's ink, so it reads the same in either theme. */
 export const DARK_TEXT = '#121a30'
@@ -160,6 +161,9 @@ export function darkCarrier(color: string) {
   if (drawn?.colours !== colours) drawn = { colours, dark: new Map(darkBars(palette).map((c, k) => [palette[k], c])) }
   return drawn.dark.get(color) ?? darkBar(color)
 }
+
+/** A carrier's colour as it is now, on the dark theme (`dark`) as `darkCarrier` draws it: for what is drawn outside React. */
+export const carrierFill = (id: CarrierId, dark: boolean) => (dark ? darkCarrier(CARRIERS[id].color) : CARRIERS[id].color)
 
 /** A carrier's dot (the `carrier-dot` class, index.css): its colour, solid, and on the dark theme `darkCarrier`. */
 export const dotStyle = (color: string) => ({ '--dot': color, '--dot-dark': darkCarrier(color) }) as CSSProperties
