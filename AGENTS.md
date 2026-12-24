@@ -7,3 +7,6 @@ date and evidence, and what to do instead. Remove an entry once a rule or a tool
 
 Work not done yet is in `docs/ROADMAP.md`. Check an item against the code before starting it, and remove it in
 the commit that fixes it.
+
+Everything on GitHub is in English, whatever language the conversation is in: branch names, commit messages, pull
+request titles and bodies, reviews, comments, release notes.
