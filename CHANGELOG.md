@@ -7,6 +7,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Security
+
+- Development tools updated: Vite 8.4.6 and cross-spawn 7.1.2 close published vulnerabilities in the development
+  server (remote code execution when it is open to the network) and in starting programs on Windows.
+
 ## [0.1.9] - 2026-12-11
 
 ### Changed
