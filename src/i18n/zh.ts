@@ -485,6 +485,7 @@ export const zh: Record<string, string> = {
   'A factory': '工厂',
   'A campus microgrid': '园区微电网',
   'A hospital': '医院',
+  'A home': '住宅',
   'A city district': '城区',
   '{n} more': '还有 {n} 个',
 }

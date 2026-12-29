@@ -247,7 +247,7 @@ export class TwinState {
     const properties: Record<string, Value> = {}
     for (const [key, p] of Object.entries(type.properties ?? {})) properties[key] = p.initial ?? null
     Object.assign(properties, e.properties)
-    if (this.measured) for (const key of readingsOf(type)) properties[key] = null
+    if (this.measured) for (const key of readingsOf(this.model, e.type)) properties[key] = null
     return { id: e.id, type: e.type, place: e.place ?? null, properties, x, y: e.y ?? 0, z, heading, floor: e.floor ?? null, size: e.size ?? null, host: null, spot: 0, there: false, route: e.route ?? null, along: e.along ?? 0, wait: 0, moving: false, at: null }
   }
 

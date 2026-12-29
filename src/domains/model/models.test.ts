@@ -17,7 +17,7 @@ function words(value: unknown, out = new Set<string>()): Set<string> {
   else if (typeof value === 'object' && value !== null) {
     for (const [key, inner] of Object.entries(value)) {
       if (key === 'messages') continue
-      if (typeof inner === 'string' && ['label', 'plural', 'short', 'name', 'kind', 'title', 'say', 'text', 'line', 'sub'].includes(key) && !(key === 'kind' && ['flag', 'ref', 'text', 'number'].includes(inner))) out.add(inner)
+      if (typeof inner === 'string' && ['label', 'plural', 'short', 'name', 'kind', 'title', 'say', 'text', 'line', 'sub'].includes(key) && !(key === 'kind' && ['flag', 'ref', 'text', 'number', 'choice'].includes(inner))) out.add(inner)
       else words(inner, out)
     }
   }
@@ -56,7 +56,7 @@ describe.each(Object.keys(MODELS))('the model %s', (name) => {
 
   it('has a figure for every KPI, of the whole and of each place, and what it says of a place is of that place', () => {
     const { places, kpis } = shown
-    expect(places.length).toBeGreaterThan(1)
+    expect(places.length).toBeGreaterThan(0)
     for (const ids of [places, ...places.map((id) => [id])]) {
       for (const kpi of kpis(ids)) expect(`${kpi.value} ${kpi.sub}`, kpi.key).not.toMatch(/—|NaN|undefined|Infinity/)
     }
@@ -91,9 +91,10 @@ describe.each(Object.keys(MODELS))('the model %s', (name) => {
       expect(Object.values(at).every(Number.isFinite)).toBe(true)
       const site = shown.siteOf(ref)
       if (site === undefined) continue
-      const { bounds, origin } = shown.place(site)
-      expect(Math.abs(at.x - origin[0]), e.id).toBeLessThanOrEqual(bounds.s[0] / 2)
-      expect(Math.abs(at.z - origin[1]), e.id).toBeLessThanOrEqual(bounds.s[2] / 2)
+      const { size, origin, floors } = model.places.find((p) => p.id === site)!
+      const [w, d] = (model.types[e.type].stands === undefined && floors?.find((f) => f.id === e.floor)?.size) || size
+      expect(Math.abs(at.x - origin[0]), e.id).toBeLessThanOrEqual(w / 2)
+      expect(Math.abs(at.z - origin[1]), e.id).toBeLessThanOrEqual(d / 2)
     }
     expect(shown.exists({ kind: SITE, id: 'nowhere' })).toBe(false)
     expect(shown.exists({ kind: 'nothing', id: model.entities[0].id })).toBe(false)

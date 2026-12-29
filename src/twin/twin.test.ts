@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { compile } from './expression'
 import { minutesUntil, trendOf } from './forecast'
 import { mapMessage } from './mapping'
-import { readModel, type TwinModel } from './model'
+import { readingsOf, readModel, type TwinModel } from './model'
 import { patchProblem } from './protocol'
 import { Watch } from './rules'
 import { compare } from './scenario'
@@ -195,6 +195,48 @@ describe('what a model says would happen', () => {
     advance(state, 45)
     expect(tank.properties.level).toBeLessThan(20)
     expect(state.events[0]).toMatchObject({ text: '{id} is down to {level | 0} %', tone: 'amber', params: { id: 'T-1' } })
+  })
+
+  it('obeys one command with many things at once: those of a place, or those that name the one it is given to', () => {
+    const house = {
+      id: 'h',
+      title: 'H',
+      places: ['A', 'B'].map((id, i) => ({ id, name: id, origin: [i * 50, 0], size: [20, 20], ...(id === 'A' ? { desk: 'HUB' } : {}) })),
+      types: {
+        hub: { label: 'Hub', size: [1, 1, 1], properties: { mode: { label: 'Mode', kind: 'text', initial: 'home' } }, commands: { leave: { label: 'Leave', inputs: { to: { label: 'To', min: 5, max: 25 } }, set: { mode: "'away'", 'lamp.on': 'false', 'room.target': 'min(target, input.to)' } } } },
+        room: { label: 'Room', size: [4, 0.1, 4], properties: { target: { label: 'Target', initial: 20 }, lit: { label: 'Lit', initial: 0 } }, commands: { dark: { label: 'Dark', set: { 'lamp[room].on': 'false', lit: "count('lamp', 'on')" } } } },
+        lamp: { label: 'Lamp', size: [1, 1, 1], status: { value: "on ? 'on' : 'off'", states: { on: { label: 'On', tone: 'amber' }, off: { label: 'Off', tone: 'grey' } } }, properties: { room: { label: 'Room', kind: 'ref' }, on: { label: 'On', kind: 'flag', initial: true } } },
+      },
+      entities: [
+        { id: 'HUB', type: 'hub', place: 'A', at: [0, 0] },
+        { id: 'R1', type: 'room', place: 'A', at: [0, 0] },
+        { id: 'R2', type: 'room', place: 'A', at: [5, 0], properties: { target: 12 } },
+        { id: 'L1', type: 'lamp', place: 'A', at: [0, 0], properties: { room: 'R1' } },
+        { id: 'L2', type: 'lamp', place: 'A', at: [5, 0], properties: { room: 'R2' } },
+        { id: 'L3', type: 'lamp', place: 'B', at: [0, 0], properties: { room: 'R1' } },
+        { id: 'L4', type: 'lamp', place: 'B', at: [0, 0] },
+      ],
+    }
+    const { model, problems } = readModel(house)
+    expect(problems).toEqual([])
+    const lamps = (s: TwinState) => ['L1', 'L2', 'L3', 'L4'].map((id) => s.entities.get(id)!.properties.on)
+    const one = new TwinState(model!)
+    expect(carryOut(one, { type: 'command', entity: 'R1', command: 'dark' })).toEqual({ ok: true })
+    expect(lamps(one)).toEqual([false, true, false, true])
+    expect(one.entities.get('R1')!.properties.lit).toBe(1)
+    const all = new TwinState(model!)
+    expect(carryOut(all, { type: 'command', entity: 'HUB', command: 'leave', inputs: { to: 16 } })).toEqual({ ok: true })
+    expect(lamps(all)).toEqual([false, false, true, true])
+    // Worked out for each of them, from what is its own.
+    expect(['R1', 'R2'].map((id) => all.entities.get(id)!.properties.target)).toEqual([16, 12])
+    // Behind a gateway a lamp's switch is a reading, though only the hub's command is said to change it.
+    expect([...readingsOf(model!, 'lamp')]).toEqual(['on'])
+
+    const wrong = structuredClone(house) as typeof house & { types: { hub: { commands: { leave: { set: Record<string, string> } } } } }
+    wrong.types.hub.commands.leave.set = { 'dragon.on': 'false', 'lamp.off': 'false', 'lamp[on].on': 'false', 'lamp.on': 'mode', 'lamp.': '1' } as never
+    wrong.places[1].desk = 'HUB'
+    expect(readModel(wrong).problems.join('\n')).toMatch(/dragon.on: no type "dragon"[\s\S]*/)
+    expect(readModel(wrong).problems).toHaveLength(6)
   })
 
   it('adds up the things that refer to one, wherever they stand', () => {

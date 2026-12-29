@@ -12,6 +12,7 @@ import { listener } from './node.ts'
 import { fileJournal } from './journal'
 import type { SourceEvents, SourceKind } from './sources'
 import { createGateway, fillHeaders, type GatewayOptions, type JournalEntry } from './twin'
+import { MODELS } from '../src/domains/model/builtIn'
 import { readTwin, settingsProblems } from './twins'
 
 const FILE = {
@@ -421,7 +422,7 @@ describe('what to serve', () => {
   })
 
   it('is a model of the build, a model file, or settings beside one', async () => {
-    expect((await readTwin('microgrid')).model.id).toBe('microgrid')
+    for (const name of Object.keys(MODELS)) expect((await readTwin(name)).model.id).toBe(name)
     const dir = temp()
     writeFileSync(join(dir, 'plant.json'), JSON.stringify(FILE))
     writeFileSync(join(dir, 'gateway.json'), JSON.stringify({ model: 'plant.json', mappings: { a: { id: 'x' } } }))

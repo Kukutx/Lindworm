@@ -17,6 +17,7 @@ for (const [model, type] of [
   ['microgrid', 'battery'],
   ['hospital', 'bay'],
   ['city', 'road'],
+  ['home', 'light'],
 ] as const)
   test(`${model}: draws, lists, picks, looks ahead and back, with no WCAG A or AA violations`, async ({ page }, info) => {
     test.setTimeout(120_000)
@@ -68,6 +69,21 @@ for (const [model, type] of [
         await expect.poll(async () => (await state(page)).view.floor).toBeNull()
         await page.evaluate(() => (window as unknown as { Lindworm: Api }).Lindworm.select({ kind: 'theatre', id: 'TABLE-1' }))
         await expect.poll(async () => (await state(page)).view.floor).toBe('2')
+      })
+
+    if (model === 'home')
+      await test.step('one command from the place’s card reaches many things', async () => {
+        await page.keyboard.press('Escape')
+        await page.evaluate(() => (window as unknown as { Lindworm: Api }).Lindworm.select(null))
+        if (phone) await press(page.locator('#sheet-tab-site'), info)
+        const lit = async () => (await state(page)).entities.filter((e) => e.type === 'light' && e.status === 'on').length
+        expect(await lit()).toBeGreaterThan(0)
+        const leave = page.getByRole('button', { name: 'Leave home' })
+        await leave.scrollIntoViewIfNeeded()
+        await press(leave, info)
+        await expect.poll(lit).toBe(0)
+        await expect(page.getByRole('button', { name: 'Come home' })).toBeVisible()
+        await audit(page, info, `${model}, left`, found)
       })
 
     if (model === 'city')

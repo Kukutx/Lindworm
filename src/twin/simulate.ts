@@ -1,4 +1,4 @@
-import { compile, fill, num, talliesOf, truthy, type Formula, type Tally, type Value } from './expression'
+import { compile, fill, num, readPath, talliesOf, truthy, type Formula, type Tally, type Value } from './expression'
 import { settle } from './hosts'
 import { inputProblem, type ArrivalModel, type RouteModel, type TwinModel, type TypeModel } from './model'
 import { turnTo, type Entity, type TwinState } from './state'
@@ -224,9 +224,12 @@ export function carryOut(state: TwinState, command: unknown): CommandOutcome {
   const { set, say } = commands[name]
   if (inputProblem(commands[name], inputs) !== null) return { ok: false, reason: 'invalid' }
   const given = (inputs ?? {}) as Record<string, Value>
-  const scope = state.scope(entity, undefined, 0, given)
   for (const step of programOf(set)) {
-    assign(entity, [step], scope)
+    const { type, by, property } = readPath(step[0])
+    const reached = property === null ? [entity] : state.ofType(type).filter((e) => (by === null ? e.place === entity.place : e.properties[by] === id))
+    // All of them from what was before, then all at once.
+    const values = reached.map((e) => step[1](state.scope(e, undefined, 0, given)))
+    reached.forEach((e, i) => (e.properties[property ?? step[0]] = values[i]))
     // The next one may add up what this one changed, whether or not anyone has asked for that sum before.
     state.touch()
   }
