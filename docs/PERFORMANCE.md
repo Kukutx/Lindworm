@@ -147,7 +147,7 @@ one frame in twelve.
 an hour ahead about 1.1 s, starting the worker included. Both run in a worker, so the page goes on drawing.
 
 **Many outlines.** On the same machine, a town of 4,900 blocks, each of its own outline and coloured by a figure that changes,
-is one draw call; working out what of it is in view takes about 1 ms of script a frame.
+is one draw call in every browser and takes less than 1 ms of script a frame.
 
 What these figures do not tell you:
 

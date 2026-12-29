@@ -42,7 +42,7 @@ function Outlined({ twin, type }: { twin: Twin; type: string }) {
   const pick = useMemo(
     () =>
       pickable((e: ThreeEvent<PointerEvent | MouseEvent>) => {
-        const entity = plans.at(e.object, e.batchId)
+        const entity = plans.at(e.object, e.instanceId)
         return entity && refOf(entity)
       }),
     [plans],

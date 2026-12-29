@@ -1,5 +1,6 @@
-import { MeshBasicMaterial, type BatchedMesh } from 'three'
+import { MeshBasicMaterial } from 'three'
 import { describe, expect, it, vi } from 'vitest'
+import type { OneMesh } from './oneMesh'
 
 // The real ones paint on canvases, which a test has none of.
 vi.mock('../../../scene/materials', async (original) => ({ ...(await original<object>()), mats: () => ({ vc: new MeshBasicMaterial() }) }))
@@ -22,7 +23,7 @@ describe('parts with each thing’s own outline', () => {
     const plans = new Plans(twin, 'field')
     const drawn = () => {
       for (let i = 0; i < 3; i++) plans.update(0.3)
-      return plans.group.children.map((mesh) => (mesh as BatchedMesh).getVisibleAt(0))
+      return plans.group.children.map((mesh) => (mesh as OneMesh).isShown(0))
     }
     expect(drawn()).toEqual([true, false, false])
     twin.state.entities.get('F')!.properties.wet = true

@@ -255,8 +255,10 @@ Everything that comes with the program is built in code when it is first needed;
   of a type's body, however many of it there are, and only what changed is written each frame. A body from a glTF file is
   baked into one geometry with its colours in its corners (`scene/meshes.ts`) and is drawn the same way; what reads such
   files is fetched only by a model that has one.
-- **Outlines.** Things of a type that has a `plan` part are each of another form, so they are no instances of one body: a
-  `BatchedMesh` for each such part (`src/domains/model/scene/plans.ts`) draws them all in one call, with a colour and a place each.
+- **Outlines.** Things of a type that has a `plan` part are each of another form, so they are no instances of one body.
+  `OneMesh` (`src/domains/model/scene/oneMesh.ts`) puts each such part of all of them in one mesh and writes the corners of
+  what moves or changes colour, so that they are one call in every browser. three's `BatchedMesh` is one only where the
+  browser has `WEBGL_multi_draw`, which Firefox has not.
 - **Static world.** The warehouse's ground, roads, the surrounding city and site yards are built once by `buildStaticWorld()`
   and mounted as a single object (`src/domains/warehouse/scene/Environment.tsx`).
 - **Merged buildings.** A site building is assembled from a hundred or so parts. `mergeStatic` in
@@ -734,6 +736,7 @@ module registry and import them afresh. What the files cover:
 | `src/twin/twin.test.ts` | Models and their problems, state and roll-ups, sums over what refers to a thing, the order of things, the clock's step, commands and their inputs, mappings, following, rules, forecasts, simulation, paired what-if runs |
 | `src/twin/hosts.test.ts` | What stands at another thing, arrivals and departures, one free thing for each who asks, storeys in reports and old recordings, the problems a file with these can have |
 | `src/twin/plan.test.ts` | Outlines and lines of a thing's own, the strip round a line; maps and drawings read, their units, arcs and origins, what is left out and said |
+| `src/domains/model/scene/oneMesh.test.ts`, `plans.test.ts` | Things of their own outline in one mesh: each hit, moved, turned, coloured and left out by itself, only what changed sent to the graphics card; parts that come and go with a formula or the pick |
 | `src/domains/model/storeys.test.ts` | Storeys in the shell: which is shown, picks, lists, links, the host API and the tool; a building whole beside the panels at any desktop size |
 | `src/twin/recorder.test.ts` | Recordings: differences, key frames, moments between two, midnight, the limit in bytes, every kind of number to the digit, files of both versions |
 | `src/store/replay.test.ts` | Going back and returning, what is held meanwhile, gaps, files of another setup, the way a thing has come |

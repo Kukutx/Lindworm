@@ -9,6 +9,7 @@ import { floorAt } from '../storeys'
 import type { Twin } from '../twin'
 import { statusOf } from '../words'
 import { LAMPS, SHADES, glassMat, originOf, shadeOf } from './crowd'
+import { OneMesh } from './oneMesh'
 import { DEFAULT_COLOR } from './shapes'
 
 const RAD = Math.PI / 180
@@ -43,7 +44,7 @@ export class Plans {
   private readonly twin: Twin
   private readonly type: string
   private readonly parts: readonly PartModel[]
-  private meshes: { part: PartModel; mesh: THREE.BatchedMesh; kept: Kept[] }[] = []
+  private meshes: { part: PartModel; mesh: OneMesh; kept: Kept[] }[] = []
   /** The ids drawn, in order: another list is drawn anew. */
   private drawn: readonly string[] = []
   private roster = -1
@@ -59,9 +60,9 @@ export class Plans {
     this.parts = Plans.of(twin, type)
   }
 
-  at(mesh: THREE.Object3D, batch: number | undefined): Entity | null {
+  at(mesh: THREE.Object3D, index: number | undefined): Entity | null {
     const found = this.meshes.find((m) => m.mesh === mesh)
-    return (batch === undefined ? undefined : found?.kept[batch]?.entity) ?? null
+    return (index === undefined ? undefined : found?.kept[index]?.entity) ?? null
   }
 
   /** Some things as they lie, for a picture: a figure's colour is the middle one of its scale. */
@@ -98,16 +99,9 @@ export class Plans {
     this.drawn = list.map((e) => e.id)
     if (!list.length) return
     for (const part of this.parts) {
-      const solids = list.map((e) => Plans.solidOf(this.twin, e, part))
-      const mesh = new THREE.BatchedMesh(list.length, solids.reduce((n, g) => n + g.attributes.position.count, 0), 0, part.glass ? glassMat() : mats().vc)
-      const kept = solids.map((g, i): Kept => {
-        mesh.addInstance(mesh.addGeometry(g))
-        g.dispose()
-        return { entity: list[i], x: NaN, y: 0, z: 0, heading: 0, now: 1, want: 1, visible: true, color: null }
-      })
+      const mesh = new OneMesh(list.map((e) => Plans.solidOf(this.twin, e, part)), part.glass ? glassMat() : mats().vc)
+      const kept = list.map((entity): Kept => ({ entity, x: NaN, y: 0, z: 0, heading: 0, now: 1, want: 1, visible: true, color: null }))
       mesh.castShadow = mesh.receiveShadow = !part.glass
-      // They stand side by side: sorting thousands of them each frame costs more than it saves.
-      mesh.sortObjects = !!part.glass
       if (part.glass) mesh.renderOrder = 1
       this.meshes.push({ part, mesh, kept })
       this.group.add(mesh)
@@ -140,21 +134,21 @@ export class Plans {
           k.want = !shown ? 0 : part.level === undefined ? 1 : Math.min(1, Math.max(0.002, num(twin.state.value(part.level, e))))
           if (fresh || !shown || !k.now) k.now = k.want
           const color = part.shade ? shadeOf(part.shade, twin.state.known(e) ? twin.state.value(part.shade.value, e) : null) : part.status ? LAMPS[statusOf(twin, e).tone] : null
-          if (color && color !== k.color) mesh.setColorAt(i, (k.color = color))
+          if (color && color !== k.color) mesh.paint(i, (k.color = color))
         }
         const floor = floorAt(twin, e.place, e.floor)
         const [ox, oz] = originOf(twin, e.place)
         const y = floor === null ? NaN : floor + e.y
         const visible = !Number.isNaN(y) && (k.now > 0 || k.want > 0)
         // Said apart from where it stands: a part that comes or goes at once has not moved.
-        if (visible !== k.visible) mesh.setVisibleAt(i, (k.visible = visible))
+        if (visible !== k.visible) mesh.show(i, (k.visible = visible))
         const grown = k.want - k.now
         if (!fresh && grown === 0 && Object.is(k.y, y) && k.x === ox + e.x && k.z === oz + e.z && k.heading === e.heading) continue
         k.now = Math.abs(grown) < 1e-4 ? k.want : k.now + grown * ease
         Object.assign(k, { x: ox + e.x, y, z: oz + e.z, heading: e.heading })
         _q.setFromAxisAngle(_up, e.heading * RAD)
         _p.set(px, py, pz).applyQuaternion(_q)
-        mesh.setMatrixAt(i, _m.compose(_p.set(k.x + _p.x, (y || 0) + _p.y, k.z + _p.z), _q, _s.set(1, Math.max(k.now, 1e-4), 1)))
+        mesh.place(i, _m.compose(_p.set(k.x + _p.x, (y || 0) + _p.y, k.z + _p.z), _q, _s.set(1, Math.max(k.now, 1e-4), 1)))
       }
     }
   }
