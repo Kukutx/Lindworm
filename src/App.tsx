@@ -6,6 +6,7 @@ import { formatView, linkedPick, parseView } from './app/urlState'
 import { CameraControls } from './components/ui/CameraControls'
 import { DetailPanel } from './components/ui/DetailPanel'
 import { KpiCards } from './components/ui/KpiCards'
+import { FloorSwitch } from './components/ui/FloorSwitch'
 import { InsideBanner } from './components/ui/InsideBanner'
 import { MiniMap } from './components/ui/MiniMap'
 import { OpsPanel } from './components/ui/OpsPanel'
@@ -24,9 +25,9 @@ import { useUiScale } from './hooks/useUiScale'
 import { panBy, rotateBy, zoomBy } from './scene/camera'
 import { Scene } from './scene/Scene'
 import { stopReplay, toggleReplay } from './store/replay'
-import { openView, stripMeasured, useStore, viewWaits } from './store/useStore'
+import { floorShown, openView, stripMeasured, useStore, viewWaits } from './store/useStore'
 
-/** Keyboard: 1–9 sites, 0 network, arrows pan, +/− zoom, Q/E turn, H home, F follow, M map, P lens, I inside, T tour, R replay, W what-if, Space pause, Esc clear, ? this list. */
+/** Keyboard: 1–9 sites, 0 network, arrows pan, PageUp/PageDown storeys, +/− zoom, Q/E turn, H home, F follow, M map, P lens, I inside, T tour, R replay, W what-if, Space pause, Esc clear, ? this list. */
 function useShortcuts() {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -115,6 +116,11 @@ function useShortcuts() {
         case 'F':
           if (s.selection && domain().kinds[s.selection.kind]?.follows) s.toggleFollow()
           break
+        case 'PageUp':
+        case 'PageDown': {
+          if (s.overview || s.inside || !stepFloor(e.key === 'PageUp' ? 1 : -1)) return
+          break
+        }
         case 'ArrowLeft':
           panBy(pan, 0)
           break
@@ -152,12 +158,31 @@ function useViewInUrl() {
     let written = location.search
     return useStore.subscribe((state) => {
       if (pick(state)) return
-      const next = formatView({ site: state.activeSite, network: state.overview, select: state.selection ?? undefined, tab: state.tab, lens: state.projection, inside: state.inside ?? undefined }, location.search)
+      const next = formatView({ site: state.activeSite, network: state.overview, select: state.selection ?? undefined, tab: state.tab, lens: state.projection, inside: state.inside ?? undefined, floor: linkedFloor(state.activeSite) }, location.search)
       if (next === written) return
       written = next
       history.replaceState(null, '', location.pathname + next + location.hash)
     })
   }, [])
+}
+
+/** Shows the storey over or under the one shown; over the highest, and under the lowest, the whole building. Says whether there are any. */
+function stepFloor(by: 1 | -1) {
+  const { activeSite, showFloor } = useStore.getState()
+  const floors = domain().storeys?.of(activeSite) ?? []
+  if (!floors.length) return false
+  const at = floors.findIndex((f) => f.id === floorShown(activeSite))
+  const next = at < 0 ? (by > 0 ? 0 : floors.length - 1) : at + by
+  showFloor(activeSite, floors[next]?.id ?? null)
+  return true
+}
+
+/** What a link has to say of the storey shown: nothing, where it is the one its place opens at. */
+function linkedFloor(site: string) {
+  const { storeys } = domain()
+  if (!storeys?.of(site).length) return undefined
+  const floor = floorShown(site)
+  return floor === storeys.opens(site) ? undefined : (floor ?? 'all')
 }
 
 export default function App() {
@@ -274,7 +299,7 @@ export default function App() {
           {has('controls') && <CameraControls />}
           {!phone && has('detail') && <DetailPanel />}
           {!phone && has('minimap') && domain().map && !inside && <MiniMap />}
-          {inside && <InsideBanner />}
+          {inside ? <InsideBanner /> : <FloorSwitch />}
           {replaying ? <ReplayBar /> : !phone && has('tracker') && Tracker && <Tracker />}
           {!phone && has('operations') && <OpsPanel />}
           {/* The detail card, the operations panel and the tracker, in one sheet. */}

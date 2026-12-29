@@ -57,6 +57,8 @@ export interface Place {
   zoom: number
   /** Home view rotation relative to the default azimuth. */
   turn?: number
+  /** No hand has framed it: its home view takes in the whole of `bounds` in the room the panels leave, no closer than `zoom`. */
+  fits?: boolean
   /** Where its name plate is anchored (local). */
   labelAt: readonly [number, number, number]
   /** The box round it (local): centre and size. */
@@ -165,6 +167,22 @@ export interface Interior {
   /** The frame round a pick of this kind indoors. */
   size(kind: string): readonly [number, number, number] | null
   Scene: ComponentType<{ id: string }>
+}
+
+/** A storey of a place, as its button names it. */
+export interface Storey {
+  id: string
+  name: string
+}
+
+/** The storeys of places that have them: one is shown at a time, or the whole building. */
+export interface Storeys {
+  /** Lowest first; none for a place that has none. */
+  of(site: string): readonly Storey[]
+  /** The storey something is on. */
+  on(ref: Ref): string | null
+  /** The one a place opens at; null for the whole building. */
+  opens(site: string): string | null
 }
 
 export interface MapMark {
@@ -356,6 +374,7 @@ export interface Domain {
   /** What a pick or a hover adds to the scene beyond its frame and name. */
   Overlays?: ComponentType<{ selection: Ref | null; hover: Ref | null }>
   interior?: Interior
+  storeys?: Storeys
   portrait(key: string): Portrait | null
   /** Colours the domain tells things apart by, so the dark theme can keep them apart too. */
   palette(): readonly string[]

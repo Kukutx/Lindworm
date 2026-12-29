@@ -472,4 +472,10 @@ export const zh: Record<string, string> = {
   'Nothing reported yet': '还没有上报',
   Send: '发送',
   Cancel: '取消',
+  // 楼层
+  Floors: '楼层',
+  'Whole building': '整栋楼',
+  'Up or down a floor': '上一层或下一层',
+  'Here now': '现在在这里',
+  '{n} more': '还有 {n} 个',
 }

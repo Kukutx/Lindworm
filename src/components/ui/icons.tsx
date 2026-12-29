@@ -52,7 +52,7 @@ export function ClockGlyph() {
 
 export function DockGlyph() {
   return (
-    <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden>
+    <svg className="shrink-0" width="18" height="18" viewBox="0 0 18 18" aria-hidden>
       <rect x="1.5" y="2.5" width="15" height="13" rx="2.6" fill="#2f5cea" />
       <rect x="4" y="6" width="10" height="1.5" rx=".75" fill="#fff" />
       <rect x="4" y="9" width="10" height="1.5" rx=".75" fill="#fff" fillOpacity=".8" />

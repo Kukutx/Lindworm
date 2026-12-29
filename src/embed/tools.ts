@@ -16,7 +16,7 @@ const none = { type: 'object', properties: {}, additionalProperties: false } as 
 
 /** The tools that look at the world and point the view, worded for the domain shown: its kinds, its sites. */
 export function viewTools(): ToolSpec[] {
-  const { kinds, places, interior, describe } = domain()
+  const { kinds, places, interior, storeys, describe } = domain()
   const words = describe()
   const KINDS = Object.keys(kinds)
   const SITES = [...places]
@@ -43,6 +43,16 @@ export function viewTools(): ToolSpec[] {
       ? ([
           { name: 'enter_building', description: words.interior, input_schema: { type: 'object', properties: { site }, required: ['site'], additionalProperties: false }, effect: 'view' },
           { name: 'exit_building', description: 'Step back out of a building.', input_schema: none, effect: 'view' },
+        ] satisfies ToolSpec[])
+      : []),
+    ...(storeys
+      ? ([
+          {
+            name: 'show_floor',
+            description: `Show one storey of a building in the 3D view, or the whole building if floor is left out. Storeys by site: ${SITES.filter((id) => storeys.of(id).length).map((id) => `${id}: ${storeys.of(id).map((f) => `${f.id} (${f.name})`).join(', ')}`).join('; ')}.`,
+            input_schema: { type: 'object', properties: { site, floor: { type: 'string', description: 'The id of the storey.' } }, required: ['site'], additionalProperties: false },
+            effect: 'view',
+          },
         ] satisfies ToolSpec[])
       : []),
     ...(has('replay')
@@ -137,6 +147,8 @@ export async function callTool(api: HostApi, name: string, input: unknown): Prom
       case 'exit_building':
         api.exitSite()
         return { ok: true, result: 'back outside' }
+      case 'show_floor':
+        return api.showFloor(a.site as string, (a.floor as string | undefined) ?? null) ? { ok: true, result: 'shown' } : { ok: false, error: 'no such storey' }
       case 'show_past':
         return api.startReplay(a.minutes_ago as number) ? { ok: true, result: { showing: api.getState().replaying } } : { ok: false, error: 'nothing is recorded yet' }
       case 'back_to_now':

@@ -12,7 +12,7 @@ import { figure, say } from './words'
 const RUNS = 4
 
 /** Whether anything a model works out is left to chance. */
-const chancy = (model: TwinModel) => /\b(rand|chance)\(/.test(JSON.stringify([model.types, model.routes ?? {}]))
+const chancy = (model: TwinModel) => !!model.arrivals?.length || /\b(rand|chance)\(/.test(JSON.stringify([model.types, model.routes ?? {}]))
 
 /** The KPIs a what-if follows: those the model marks, else all of them. */
 const followed = ({ kpis = [] }: TwinModel): KpiModel[] => (kpis.some((k) => k.project) ? kpis.filter((k) => k.project) : kpis)

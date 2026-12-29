@@ -27,6 +27,8 @@ export interface EntityPatch {
   /** Needed for one the model does not list. */
   type?: string
   place?: string | null
+  /** The storey, by the id its place gives it. */
+  floor?: string | null
   properties?: Record<string, Value>
   pose?: PoseReport
   /** When it was measured, in ms since 1970. */
@@ -77,6 +79,7 @@ export function patchProblem(value: unknown): string | null {
   if (typeof value.id !== 'string' || !value.id || value.id.length > 80) return '"id" is required'
   if (value.type !== undefined && typeof value.type !== 'string') return '"type" is a text'
   if (value.place !== undefined && value.place !== null && typeof value.place !== 'string') return '"place" is a text'
+  if (value.floor !== undefined && value.floor !== null && typeof value.floor !== 'string') return '"floor" is a text'
   if (value.at !== undefined && !finite(value.at)) return '"at" is a time in ms'
   if (value.properties !== undefined) {
     if (!isObject(value.properties)) return '"properties" is an object'

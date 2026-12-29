@@ -29,6 +29,8 @@ const wordless = (text: string) => !/[A-Za-z]{2,}/.test(text.replace(/\{[^{}]*\}
 describe.each(Object.keys(MODELS))('the model %s', (name) => {
   let model: TwinModel
   let shown: Domain
+  /** What is there of a type now: a demo's things may come and go. */
+  const there = (type: string) => (shown.summary([]) as { entities: { id: string; type: string }[] }).entities.filter((e) => e.type === type).map((e) => e.id)
   const before = domain()
   beforeAll(async () => {
     const read = readModel((await MODELS[name]()).default)
@@ -69,7 +71,7 @@ describe.each(Object.keys(MODELS))('the model %s', (name) => {
     for (const id of places) drawn.push(renderToString(createElement(PlaceDetail, { id })))
     for (const { key } of tabs(places)) drawn.push(renderToString(createElement(List, { tab: key, sites: places, legend: false })))
     for (const type of Object.keys(model.types)) {
-      const id = model.entities.find((e) => e.type === type)!.id
+      const [id] = there(type)
       expect(search(id, 7).map((h) => h.ref)).toContainEqual({ kind: type, id })
       drawn.push(renderToString(detail({ kind: type, id })))
     }
@@ -81,12 +83,15 @@ describe.each(Object.keys(MODELS))('the model %s', (name) => {
 
   it('knows where everything is, and nothing it was never told of', () => {
     const at = { x: 0, y: 0, z: 0, heading: 0, w: 0, h: 0, d: 0 }
-    for (const e of model.entities) {
+    const now = new Set(Object.keys(model.types).flatMap(there))
+    for (const e of model.entities.filter((e) => now.has(e.id))) {
       const ref = { kind: e.type, id: e.id }
       expect(shown.exists(ref)).toBe(true)
       expect(shown.poseOf(ref, at)).toBe(true)
       expect(Object.values(at).every(Number.isFinite)).toBe(true)
-      const { bounds, origin } = shown.place(shown.siteOf(ref)!)
+      const site = shown.siteOf(ref)
+      if (site === undefined) continue
+      const { bounds, origin } = shown.place(site)
       expect(Math.abs(at.x - origin[0]), e.id).toBeLessThanOrEqual(bounds.s[0] / 2)
       expect(Math.abs(at.z - origin[1]), e.id).toBeLessThanOrEqual(bounds.s[2] / 2)
     }
@@ -100,7 +105,7 @@ describe.each(Object.keys(MODELS))('the model %s', (name) => {
       const { still, status, moving, glass } = bodyOf(type)
       const parts = [still, status, glass, ...moving.map((m) => m.geometry)].filter((g) => g !== null)
       expect(parts.length, key).toBeGreaterThan(0)
-      if (type.status) expect(status !== null || moving.some((m) => m.part.status), key).toBe(true)
+      if (type.status) expect(status !== null || moving.some((m) => m.part.status || m.part.shade), key).toBe(true)
     }
     expect(shown.portrait('type:nothing')).toBeNull()
   })
@@ -147,9 +152,9 @@ describe.each(Object.keys(MODELS))('the model %s', (name) => {
 
   it('carries out what its cards offer, through the one tool, and refuses the rest', async () => {
     const [type, { commands }] = Object.entries(model.types).find(([, t]) => t.commands)!
-    const { id } = model.entities.find((e) => e.type === type)!
+    const [id] = there(type)
     const answers = []
-    for (const command of Object.keys(commands!)) answers.push(await shown.runtime.command(shown.toCommand('operate', { id, command })!))
+    for (const id of there(type)) for (const command of Object.keys(commands!)) answers.push(await shown.runtime.command(shown.toCommand('operate', { id, command })!))
     expect(answers).toContainEqual({ ok: true })
     expect(await shown.runtime.command({ type: 'command', entity: 'nobody', command: 'x' })).toMatchObject({ ok: false })
     expect(() => shown.toCommand('operate', { id })).toThrow()

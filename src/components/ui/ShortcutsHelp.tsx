@@ -36,6 +36,7 @@ export function ShortcutsHelp() {
   // Only what this deployment actually offers is listed, named as the buttons and the More tools menu name it.
   const rows: [string[], string][] = [
     [['←', '↑', '↓', '→'], t('Pan')],
+    ...(domain().storeys ? [[['PgUp', 'PgDn'], t('Up or down a floor')] as [string[], string]] : []),
     [['+', '−'], t('Zoom')],
     [['Q'], t('Rotate left')],
     [['E'], t('Rotate right')],

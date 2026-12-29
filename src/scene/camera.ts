@@ -395,28 +395,67 @@ interface Framed {
   focus: readonly number[]
   zoom: number
   turn?: number
+  /** Framed whole for the room there is, rather than as a hand set it. */
+  fits?: boolean
   bounds: { c: readonly number[]; s: readonly number[] }
 }
 
 /**
+ * The home view on a desktop of a site no hand has framed: the whole of it, as the lens draws it, in the room the
+ * panels leave, as close as they allow; moved off those that stand in a corner of that room, and where no move clears
+ * them, zoomed out as far as it takes, to six tenths. `beside`: px of the layout kept clear on the left, for the
+ * storeys to choose from.
+ */
+function deskFit(points: readonly (readonly number[])[], az: number, most: number, beside: number) {
+  const w = window.innerWidth
+  const h = window.innerHeight
+  const fs = frameScale(w, h)
+  const box = deskBox(w, h)
+  const room = { ...box, left: Math.max(box.left, beside * uiScale(w, undefined, h)) }
+  const panels = deskPanels(w, h)
+  const [sinE, cosE] = [Math.sin(ELEVATION), Math.cos(ELEVATION)]
+  const { across, down } = alongScreen(points, az)
+  const whole = fitIn(points, az, room, { across: 24, up: 24 }, 0, most, true)
+  for (let share = 1; share > 0.6; share *= 0.96) {
+    const px = whole.zoom * fs * share
+    const view = share === 1 ? whole : fitIn(points, az, room, { across: 24, up: 24 }, 0, px, true)
+    const set = alongScreen([[view.x, view.z, 0]], az)
+    const [mx, my] = [set.across[0], set.down[0]]
+    const distance = h / (2 * px * Math.tan((FOV * Math.PI) / 360))
+    const drawn = points.map(([, , y = 0], k): Pt => {
+      const near = ((down[k] + y * cosE - my) / sinE) * cosE + y * sinE
+      const s = cam.perspective ? distance / (distance - near) : 1
+      return [w / 2 + (across[k] - mx) * px * s, h / 2 + (down[k] - my) * px * s]
+    })
+    const move = clearMove([hullOf(drawn)], room, panels, [])
+    if (move) return { ...onGround(mx - move[0] / px, my - move[1] / px, az), zoom: px / fs, az }
+  }
+  return whole
+}
+
+/** What the switch between storeys takes at the left of a desktop, in px of the layout. */
+const STOREYS = 31 + 42 + 8
+
+/**
  * A site's home view. The desktop's is set by hand, leaving room for the
- * right-hand card; where none is drawn (`ui=none`, `features=-detail`), what it
+ * right-hand card (one no hand has set, `fits`, is worked out: `deskFit`); where none is drawn (`ui=none`, `features=-detail`), what it
  * shows in the middle of the room beside the card stands in the middle of the
  * view. A phone frames the place's bounds and what its domain adds to them (`more`: what stands in
  * the yard), wherever it is, and comes no closer than the desktop does.
  */
-export function siteFrame(site: Framed, more: (lens: boolean) => number[][] = () => []) {
+export function siteFrame(site: Framed, more: (lens: boolean) => number[][] = () => [], storeys = false) {
   const az = HOME_AZIMUTH + (site.turn ?? 0)
   const w = window.innerWidth
   const h = window.innerHeight
+  const { c, s } = site.bounds
+  const points: number[][] = []
+  for (const dx of [-1, 1]) for (const dz of [-1, 1]) for (const y of [0, c[1] + s[1] / 2]) points.push([site.origin[0] + c[0] + (dx * s[0]) / 2, site.origin[1] + c[2] + (dz * s[2]) / 2, y])
   if (!inPhoneLayout()) {
+    if (site.fits) return deskFit(points, az, site.zoom * frameScale(w, h), storeys ? STOREYS : 0)
     const [ax, az0] = holdAt(cardHold(w, h), site.zoom, az)
     const [bx, bz] = holdAt(deskHold(w, h), site.zoom, az)
     return { x: site.origin[0] + site.focus[0] + bx - ax, z: site.origin[1] + site.focus[1] + bz - az0, zoom: site.zoom, az }
   }
-  const { c, s } = site.bounds
-  const points: number[][] = []
-  for (const dx of [-1, 1]) for (const dz of [-1, 1]) for (const y of [0, c[1] + s[1] / 2]) points.push([site.origin[0] + c[0] + (dx * s[0]) / 2, site.origin[1] + c[2] + (dz * s[2]) / 2, y])
   // Beside a side sheet the room is tall enough for a view close enough that the lens enlarges its front: fitted as drawn.
   const lens = inSideSheet()
   points.push(...more(lens))

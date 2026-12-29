@@ -38,6 +38,8 @@ interface UIState {
   projection: Projection
   lang: Lang
   theme: Theme
+  /** The storey shown of each place whose storeys have been looked through; null for its whole building. */
+  floors: Readonly<Record<string, string | null>>
   /** The building whose interior is on screen, or null out in the yard. */
   inside: string | null
   /** Curtain drawn across the scene while it changes between yard and interior. */
@@ -77,6 +79,8 @@ interface UIState {
   /** Steps inside a building behind a curtain; `now`, at once (a link opened there). */
   enterSite: (id: string, now?: boolean) => void
   exitSite: () => void
+  /** Shows one storey of a place, or the whole building (null). A pick on another one is let go. */
+  showFloor: (id: string, floor: string | null) => void
   /** After the scene failed: graphics marked fine again, and out of any building at once, since its hall may be what failed. */
   recoverScene: () => void
   setTour: (tour: boolean) => void
@@ -292,6 +296,9 @@ export function trackFollow() {
     useStore.setState({ follow: false })
     return
   }
+  // It may have gone to another storey, or to another place's.
+  const floor = spot ? null : (domain().storeys?.on(ref) ?? null)
+  if (floor !== null && floorShown(domain().siteOf(ref)!) !== floor) useStore.setState(floorsFor(ref))
   if (spot) followPlaced = key
   else if (!domain().poseOf(ref, pose)) return
   const [dx, dz] = holdAt(cam.hold)
@@ -417,7 +424,7 @@ let outdoors: View | null = null
 
 /** A site's home view, on this screen, framed for the collapsed sheet on a phone. */
 function homeOf(id: string): View {
-  const f = siteFrame(domain().place(id), (lens) => domain().framing?.(id, lens) ?? [])
+  const f = siteFrame(domain().place(id), (lens) => domain().framing?.(id, lens) ?? [], !!domain().storeys?.of(id).length)
   return { ...f, hold: restHold(), whole: true }
 }
 
@@ -457,6 +464,24 @@ function flyHome(id: string) {
 
 const same = (a: Ref | null, b: Ref | null) => a?.kind === b?.kind && a?.id === b?.id
 
+/** The storey shown of a place: the one chosen, else the one it opens at; null for the whole building, as the network shows them all. */
+export function floorShown(site: string): string | null {
+  const { overview, floors } = useStore.getState()
+  if (overview) return null
+  return Object.hasOwn(floors, site) ? floors[site] : (domain().storeys?.opens(site) ?? null)
+}
+/** The same as React state. */
+export const useFloorShown = (site: string) => useStore(() => floorShown(site))
+
+/** What shows the storey a pick is on, where another one is shown. */
+function floorsFor(ref: Ref): Partial<UIState> {
+  const site = domain().siteOf(ref)
+  const floor = domain().storeys?.on(ref) ?? null
+  if (site === undefined || floor === null) return {}
+  const { floors } = useStore.getState()
+  return floors[site] === floor ? {} : { floors: { ...floors, [site]: floor } }
+}
+
 /** Zoom used when the camera closes in on a single object. */
 const focusZoom = (kind: string) => domain().kinds[kind]?.focusZoom ?? 30
 
@@ -472,6 +497,7 @@ export const useStore = create<UIState>((set, get) => ({
   projection: readFlag('lindworm.isometric') ? 'isometric' : 'perspective',
   lang: getLang(),
   theme: initialTheme(),
+  floors: {},
   inside: null,
   veil: false,
   tier: 'high',
@@ -519,7 +545,7 @@ export const useStore = create<UIState>((set, get) => ({
     }
     const follow = !!domain().kinds[ref.kind]?.follows && domain().isMoving(ref)
     followOnly(follow ? ref : null)
-    set({ selection: ref, follow, overview: false, whatIf: false, ...(site ? { activeSite: site } : {}) })
+    set({ selection: ref, follow, overview: false, whatIf: false, ...floorsFor(ref), ...(site ? { activeSite: site } : {}) })
     if (fly && domain().poseOf(ref, pose)) {
       // Glide over at the current zoom, clear of the panels or above the sheet the pick opens; only move in when the view is far out.
       framePick(pose.x, pose.z, cam.gzoom < 13 ? 19 : undefined, pickHold)
@@ -656,6 +682,18 @@ export const useStore = create<UIState>((set, get) => ({
     }, 240)
   },
 
+  showFloor: (id, floor) => {
+    const { of, on } = domain().storeys ?? {}
+    if (!hasPlace(id) || !of?.(id).length || (floor !== null && !of(id).some((f) => f.id === floor))) return
+    const { selection, floors, overview } = get()
+    if (selection && domain().siteOf(selection) === id && floor !== null && on!(selection) !== floor) get().select(null)
+    // The network shows whole buildings: one storey is a view of its place.
+    const home = overview || get().activeSite !== id || (!cam.follow && !get().selection && asWhole())
+    set({ floors: { ...floors, [id]: floor }, overview: false })
+    // Framed for itself, unless the reader has a view of their own.
+    if (home) get().goToSite(id)
+  },
+
   recoverScene: () => {
     if (get().inside) {
       leaveHall(true)
@@ -777,7 +815,7 @@ cam.perspective = useStore.getState().projection === 'perspective'
 /** Starts the view on the first place there is, with nothing picked: as a domain becomes the one shown, and once its places are settled. */
 export function openFirst() {
   const { places, place, tabs } = domain()
-  useStore.setState({ activeSite: places[0] ?? '', tab: tabs(places)[0]?.key ?? '', selection: null, hover: null, follow: false, inside: null, whatIf: false })
+  useStore.setState({ activeSite: places[0] ?? '', tab: tabs(places)[0]?.key ?? '', selection: null, hover: null, follow: false, floors: {}, inside: null, whatIf: false })
   if (!places.length) return
   const home = place(places[0])
   // Opens a touch wide, and settles in.
@@ -810,7 +848,10 @@ export function openView(view: ViewState) {
   if (view.tab) s.setTab(view.tab)
   if (view.network) s.goOverview()
   else if (view.site) s.goToSite(view.site)
-  else if (inPhoneLayout() || !has('detail')) s.goToSite(s.activeSite)
+  else if (inPhoneLayout() || !has('detail') || (s.activeSite && domain().place(s.activeSite).fits)) s.goToSite(s.activeSite)
+  if (view.floor !== undefined) s.showFloor(useStore.getState().activeSite, view.floor === 'all' ? null : view.floor)
+  // A view worked out for the room there is starts there, a touch wide, as one set by hand does.
+  if (!view.network && s.activeSite && domain().place(useStore.getState().activeSite).fits && !blank()) Object.assign(cam, { x: cam.gx, z: cam.gz, zoom: cam.gzoom * 0.84, az: cam.gaz })
   if (view.inside) s.enterSite(view.inside, true)
   if (view.tour) s.setTour(true)
 }

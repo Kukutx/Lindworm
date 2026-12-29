@@ -31,6 +31,8 @@ export interface TwinModel {
   routes?: Record<string, RouteModel>
   flows?: FlowModel[]
   entities: EntityModel[]
+  /** The demo's part: what comes in from outside while it runs, and leaves again (`TypeModel.leaves`). */
+  arrivals?: ArrivalModel[]
   kpis?: KpiModel[]
   rules?: RuleModel[]
   levers?: LeverModel[]
@@ -62,11 +64,26 @@ export interface PlaceModel {
   structures?: PartModel[]
   zones?: ZoneModel[]
   /** The home view: what it looks at (from the origin), how close (px per metre) and the heading in degrees. */
-  view?: { focus?: [number, number]; zoom?: number; turn?: number }
+  view?: { focus?: [number, number]; zoom?: number; turn?: number; /** The storey it opens at; the whole building without one. */ floor?: string }
+  /** Its storeys, lowest first. One is shown at a time, or the whole building with its `structures` round it. */
+  floors?: FloorModel[]
   /** The one figure of its plate, 0 to 100, and what to call it. */
   measure?: { value: string; label: string }
   /** The line under it: words with formulas. */
   line?: string
+}
+
+/** One storey of a place: what stands on it is measured from its own floor. */
+export interface FloorModel {
+  id: string
+  name: string
+  /** How high its floor lies, in metres. */
+  y: number
+  /** Its slab, [width, depth], where that is not the place's whole ground; `at`: its middle. */
+  size?: [number, number]
+  at?: [number, number]
+  structures?: PartModel[]
+  zones?: ZoneModel[]
 }
 
 /** A marked part of a place's floor. */
@@ -101,6 +118,10 @@ export interface PartModel {
   round?: number
   /** Drawn in the colour of the thing's status. */
   status?: boolean
+  /** Drawn in a colour between these by a figure: the first at `from`, the last at `to`. Grey while it is unknown. */
+  shade?: ShadeModel
+  /** Drawn only while the thing is picked: what a camera sees, how far a crane reaches. */
+  picked?: boolean
   /** Several, a step apart along each axis. */
   repeat?: { count: [number, number, number]; step: [number, number, number] }
   /** Turns about its own foot: revolutions a minute. */
@@ -115,6 +136,17 @@ export interface PartModel {
   when?: string
   /** Drawn as glass: what stands behind it shows through. */
   glass?: boolean
+}
+
+export interface ShadeModel {
+  value: string
+  from: number
+  to: number
+  /** From light to dark of one blue, without any. */
+  colors?: string[]
+  /** What the colours tell, for the key on the place's card. */
+  label?: string
+  unit?: string
 }
 
 export interface PropertyModel {
@@ -187,14 +219,40 @@ export interface TypeModel {
   commands?: Record<string, CommandModel>
   /** The demo's part: what becomes of each property in a step of `dt` minutes, in this order. */
   simulate?: Record<string, string>
-  /** Metres a minute along its route. */
+  /** Metres a minute along its route, or on its way to where it stands. */
   speed?: string
+  /**
+   * The `ref` property that names what it stands at, in or on: a patient's bed, a pallet's truck. It is drawn there, goes
+   * where that goes, and is in the same place and on the same floor. While the property is empty it stays where it is.
+   */
+  stands?: string
+  /** Where things stand that stand here, from its own middle: [x, z] or [x, z, y]. In rows across its floor without any. */
+  spots?: ([number, number] | [number, number, number])[]
+  /** The demo's part: once this holds, it is gone. */
+  leaves?: string
   /** Minutes without a report from the backend after which one counts as silent. */
   silent?: number
 }
 
+/** Things that come while the demo runs: patients, orders, lorries. */
+export interface ArrivalModel {
+  type: string
+  /** `{n}` in it counts up from 1. */
+  id: string
+  place?: string
+  floor?: string
+  at?: [number, number] | [number, number, number]
+  /** How many come in a minute, on average. */
+  rate: string
+  /** What is particular to one, worked out as it comes. */
+  set?: Record<string, string>
+  /** No more come while there are this many of the type. 500 unless said. */
+  most?: number
+}
+
 export interface RouteModel {
   place?: string
+  floor?: string
   points: [number, number][]
   /** Back to the first point from the last, else there and back. */
   loop?: boolean
@@ -207,6 +265,7 @@ export interface RouteModel {
 /** Something that runs from one place to another without being a thing itself: power in a cable, water in a pipe. */
 export interface FlowModel {
   place?: string
+  floor?: string
   points: [number, number][]
   /** How high it runs. */
   y?: number
@@ -228,6 +287,10 @@ export interface EntityModel {
   at?: [number, number] | [number, number, number]
   /** How high it stands. */
   y?: number
+  /** The storey it stands on, where its place has them. */
+  floor?: string
+  /** Its own size, where that is not its type's: its body is stretched to it. A room, a field, a tank. */
+  size?: [number, number, number]
   route?: string
   /** How far along its route it starts, 0 to 1. */
   along?: number
@@ -303,19 +366,22 @@ export const partsOf = (type: Pick<TypeModel, 'parts' | 'size'>): readonly PartM
 
 /** What each part of a model file may say. `lindworm.model.schema.json` says the same to an editor. */
 export const KEYS = {
-  part: 'shape size outline holes file at turn color round status repeat spin level slide lean when glass',
-  model: '$schema version id title about clock places types routes flows entities kpis rules levers horizons messages',
+  part: 'shape size outline holes file at turn color round status shade picked repeat spin level slide lean when glass',
+  shade: 'value from to colors label unit',
+  model: '$schema version id title about clock places types routes flows entities arrivals kpis rules levers horizons messages',
   clock: 'start rate step',
-  place: 'id name kind address accent origin size structures zones view measure line',
-  view: 'focus zoom turn',
+  place: 'id name kind address accent origin size floors structures zones view measure line',
+  floor: 'id name y size at structures zones',
+  view: 'focus zoom turn floor',
   zone: 'label at size color',
-  type: 'label plural icon size parts properties status line list zoom commands simulate speed silent',
+  type: 'label plural icon size parts properties status line list zoom commands simulate speed stands spots leaves silent',
   property: 'label kind unit decimals min max initial names chart forecast hidden',
   command: 'label inputs when set say',
   input: 'label kind unit min max step initial options',
-  route: 'place points loop color stops',
-  flow: 'place points y value max color width',
-  entity: 'id type place at y route along properties repeat',
+  route: 'place floor points loop color stops',
+  flow: 'place floor points y value max color width',
+  entity: 'id type place floor at y size route along properties repeat',
+  arrival: 'type id place floor at rate set most',
   kpi: 'key label short icon value unit decimals percent sub better project',
   rule: 'id type when for until severity text affects',
   lever: 'key label unit min max step now',
@@ -401,6 +467,11 @@ export function readModel(value: unknown): ReadModel {
         if (!(Array.isArray(model.levers) && model.levers.some((l) => l?.key === first))) say(where, `no lever "${first}"`)
         continue
       }
+      if (name === 'next') {
+        if (!Object.hasOwn(types, first)) say(where, `no type "${first}"`)
+        else if (second === undefined || !Object.hasOwn((types[first] as unknown as TypeModel).status?.states ?? {}, second)) say(where, `next('${first}', …) needs one of its states`)
+        continue
+      }
       if (!['sum', 'avg', 'highest', 'lowest', 'total', 'count'].includes(name)) continue
       const { type, by, property } = readPath(first)
       if (!type) say(where, `"${first}" is no type with a property, as in 'pump.flow'`)
@@ -484,6 +555,19 @@ export function readModel(value: unknown): ReadModel {
       }
     }
     for (const key of ['level', 'when']) if (p[key] !== undefined) formula(`${where}.${key}`, p[key], about)
+    if (p.shade !== undefined) {
+      const { shade } = p
+      if (!isObject(shade)) say(`${where}.shade`, 'expected an object')
+      else {
+        known(`${where}.shade`, shade, KEYS.shade)
+        formula(`${where}.shade.value`, shade.value, about)
+        if (typeof shade.from !== 'number' || typeof shade.to !== 'number' || shade.from === shade.to) say(`${where}.shade`, 'needs two different numbers, "from" and "to"')
+        if (shade.colors !== undefined && !(Array.isArray(shade.colors) && shade.colors.length > 1)) say(`${where}.shade.colors`, 'needs at least two colours')
+        else for (const [i, c] of ((shade.colors ?? []) as unknown[]).entries()) color(`${where}.shade.colors[${i}]`, c)
+        words(`${where}.shade.label`, shade.label, false)
+      }
+      if (p.status) say(`${where}.shade`, 'a part has the colour of its status or of a figure, not both')
+    }
   }
 
   known('', model, KEYS.model)
@@ -495,6 +579,19 @@ export function readModel(value: unknown): ReadModel {
   words('title', model.title)
 
   const places = new Set<string>()
+  const floors = new Map<string, Set<string>>()
+  const zonesOf = (where: string, zones: unknown) =>
+    list(`${where}.zones`, zones, (z, at) => {
+      known(at, z, KEYS.zone)
+      numbers(`${at}.at`, z.at, 2)
+      numbers(`${at}.size`, z.size, 2)
+      color(`${at}.color`, z.color)
+    })
+  /** A place there is, and a storey it has. */
+  const whereabouts = (where: string, { place, floor }: { place?: unknown; floor?: unknown }) => {
+    if (place !== undefined && !places.has(place as string)) say(`${where}.place`, `no place "${String(place)}"`)
+    if (floor !== undefined && !floors.get(place as string)?.has(floor as string)) say(`${where}.floor`, place === undefined ? 'needs a place' : `${String(place)} has no floor "${String(floor)}"`)
+  }
   list('places', model.places, (p, where) => {
     if (typeof p.id !== 'string' || !ID.test(p.id)) return say(`${where}.id`, 'expected an id')
     if (places.has(p.id)) say(`${where}.id`, `"${p.id}" is already a place`)
@@ -506,12 +603,22 @@ export function readModel(value: unknown): ReadModel {
     if (numbers(`${where}.size`, p.size, 2) && Math.min(...p.size) <= 0) say(`${where}.size`, 'has to be more than nothing')
     color(`${where}.accent`, p.accent)
     list(`${where}.structures`, p.structures, (s, at) => part(at, s, null))
-    list(`${where}.zones`, p.zones, (z, at) => {
-      known(at, z, KEYS.zone)
-      numbers(`${at}.at`, z.at, 2)
-      numbers(`${at}.size`, z.size, 2)
-      color(`${at}.color`, z.color)
+    zonesOf(where, p.zones)
+    const own = new Set<string>()
+    list(`${where}.floors`, p.floors, (f, at) => {
+      known(at, f, KEYS.floor)
+      if (typeof f.id !== 'string' || !ID.test(f.id)) return say(`${at}.id`, 'expected an id')
+      if (own.has(f.id)) say(`${at}.id`, `"${f.id}" is already a floor of ${p.id}`)
+      own.add(f.id)
+      words(`${at}.name`, f.name)
+      if (typeof f.y !== 'number' || !Number.isFinite(f.y)) say(`${at}.y`, 'expected metres')
+      if (f.size !== undefined && numbers(`${at}.size`, f.size, 2) && Math.min(...f.size) <= 0) say(`${at}.size`, 'has to be more than nothing')
+      if (f.at !== undefined) numbers(`${at}.at`, f.at, 2)
+      list(`${at}.structures`, f.structures, (s, deep) => part(deep, s, null))
+      zonesOf(at, f.zones)
     })
+    floors.set(p.id, own)
+    if (isObject(p.view) && p.view.floor !== undefined && !own.has(p.view.floor as string)) say(`${where}.view.floor`, `${p.id} has no floor "${String(p.view.floor)}"`)
     if (p.measure !== undefined) formula(`${where}.measure.value`, (p.measure as { value?: unknown }).value, null)
     words(`${where}.line`, p.line, false, null)
   }, true)
@@ -563,6 +670,12 @@ export function readModel(value: unknown): ReadModel {
     })
     if (type.simulate !== undefined) sets(`${where}.simulate`, type.simulate, properties, name)
     if (type.speed !== undefined) formula(`${where}.speed`, type.speed, name)
+    if (type.leaves !== undefined) formula(`${where}.leaves`, type.leaves, name)
+    if (type.stands !== undefined && (properties[type.stands as string] as { kind?: unknown } | undefined)?.kind !== 'ref') say(`${where}.stands`, `no property "${String(type.stands)}" of the kind "ref"`)
+    if (type.spots !== undefined) {
+      if (!Array.isArray(type.spots) || !type.spots.length) say(`${where}.spots`, 'expected a list of positions')
+      else type.spots.forEach((s, i) => numbers(`${where}.spots[${i}]`, s, 2, 3))
+    }
     if (type.silent !== undefined && !(typeof type.silent === 'number' && type.silent > 0)) say(`${where}.silent`, 'expected minutes')
   })
   if (!isObject(model.types)) say('types', 'expected an object')
@@ -572,7 +685,7 @@ export function readModel(value: unknown): ReadModel {
     const points = route.points
     known(`routes.${name}`, route, KEYS.route)
     color(`routes.${name}.color`, route.color)
-    if (route.place !== undefined && !places.has(route.place as string)) say(`routes.${name}.place`, `no place "${String(route.place)}"`)
+    whereabouts(`routes.${name}`, route)
     if (!Array.isArray(points) || points.length < 2) say(`routes.${name}.points`, 'needs at least two points')
     else points.forEach((p, i) => numbers(`routes.${name}.points[${i}]`, p, 2))
     list(`routes.${name}.stops`, route.stops, (s, at) => {
@@ -584,7 +697,7 @@ export function readModel(value: unknown): ReadModel {
 
   list('flows', model.flows, (f, where) => {
     known(where, f, KEYS.flow)
-    if (f.place !== undefined && !places.has(f.place as string)) say(`${where}.place`, `no place "${String(f.place)}"`)
+    whereabouts(where, f)
     if (!Array.isArray(f.points) || f.points.length < 2) say(`${where}.points`, 'needs at least two points')
     else f.points.forEach((p, i) => numbers(`${where}.points[${i}]`, p, 2))
     formula(`${where}.value`, f.value, null)
@@ -604,10 +717,13 @@ export function readModel(value: unknown): ReadModel {
     known(where, raw, KEYS.entity)
     if (typeof e.id !== 'string' || !ID.test(e.id.replace('{n}', '0'))) return say(`${where}.id`, 'expected an id')
     if (!Object.hasOwn(types, e.type)) return say(`${where}.type`, `no type "${e.type}"`)
-    if (e.place !== undefined && !places.has(e.place)) say(`${where}.place`, `no place "${e.place}"`)
+    whereabouts(where, e)
     if (e.at !== undefined) numbers(`${where}.at`, e.at, 2, 3)
+    if (e.size !== undefined && numbers(`${where}.size`, e.size, 3) && Math.min(...e.size) <= 0) say(`${where}.size`, 'has to be more than nothing')
     if (e.route !== undefined && !(isObject(model.routes) && Object.hasOwn(model.routes, e.route))) say(`${where}.route`, `no route "${e.route}"`)
-    if (e.at === undefined && e.route === undefined) say(`${where}.at`, 'needs a position or a route')
+    const { stands } = types[e.type] as unknown as TypeModel
+    if (stands !== undefined && e.route !== undefined) say(`${where}.route`, `a ${e.type} stands at its "${stands}" and follows no route`)
+    if (e.at === undefined && e.route === undefined && !(stands !== undefined && e.properties?.[stands])) say(`${where}.at`, 'needs a position or a route')
     for (const key of Object.keys(e.properties ?? {})) if (!Object.hasOwn(types[e.type].properties ?? {}, key)) say(`${where}.properties.${key}`, 'no such property')
     if (!e.repeat) return add(e, where)
     const { count, columns = count, step, from = 1, pad = 2 } = e.repeat
@@ -621,6 +737,17 @@ export function readModel(value: unknown): ReadModel {
     }
   }, true)
   if (entities.length > MAX_ENTITIES) say('entities', `more than ${MAX_ENTITIES}`)
+
+  list('arrivals', model.arrivals, (a, where) => {
+    known(where, a, KEYS.arrival)
+    if (!Object.hasOwn(types, a.type as string)) return say(`${where}.type`, `no type "${String(a.type)}"`)
+    if (typeof a.id !== 'string' || !a.id.includes('{n}') || !ID.test(a.id.replace('{n}', '0'))) say(`${where}.id`, 'expected an id with {n} in it')
+    whereabouts(where, a)
+    if (a.at !== undefined) numbers(`${where}.at`, a.at, 2, 3)
+    formula(`${where}.rate`, a.rate, null)
+    if (a.set !== undefined) sets(`${where}.set`, a.set, (types[a.type as string].properties as Record<string, unknown>) ?? {}, a.type as string)
+    if (a.most !== undefined && !(Number.isInteger(a.most) && (a.most as number) > 0 && (a.most as number) <= MAX_ENTITIES)) say(`${where}.most`, `expected a number up to ${MAX_ENTITIES}`)
+  })
 
   list('kpis', model.kpis, (k, where) => {
     known(where, k, KEYS.kpi)

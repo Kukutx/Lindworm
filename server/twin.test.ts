@@ -75,6 +75,23 @@ describe('a gateway', () => {
     expect(gateway.snapshot().seq).toBe(again[1].seq)
   })
 
+  it('passes on the storey a thing is on, and brings what stands at another thing to it', () => {
+    const { model: tall } = readModel({
+      ...FILE,
+      places: [{ id: 'A', name: 'Hall', origin: [0, 0], size: [20, 20], floors: [{ id: 'G', name: 'Ground', y: 0 }, { id: '1', name: 'First', y: 4 }] }],
+      types: { ...FILE.types, crew: { label: 'Crew', size: [1, 2, 1], stands: 'at', properties: { at: { label: 'At', kind: 'ref' } } } },
+      entities: [{ id: 'T1', type: 'tank', place: 'A', floor: '1', at: [5, 0] }, { id: 'C1', type: 'crew', place: 'A', floor: 'G', at: [0, 0] }],
+    })
+    const { gateway, pass } = made({ model: tall! })
+    gateway.ingest([{ id: 'T1', floor: 'G' }, { id: 'C1', pose: { x: 2, z: 2 } }])
+    const floors = () => gateway.poll().flatMap((m) => (m.type === 'entity' ? [[m.entity.id, m.entity.floor]] : []))
+    expect(floors()).toEqual([['T1', 'G'], ['C1', 'G']])
+    gateway.ingest([{ id: 'T1', floor: '1' }, { id: 'C1', properties: { at: 'T1' } }])
+    pass(1)
+    expect(floors()).toContainEqual(['C1', '1'])
+    expect(gateway.snapshot().entities.find((e) => e.id === 'C1')).toMatchObject({ floor: '1', place: 'A' })
+  })
+
   it('says once in the feed what a status says of itself, and does not send it to a view twice', () => {
     const { gateway } = made()
     // The first report says how it is; what it was before nobody knows.

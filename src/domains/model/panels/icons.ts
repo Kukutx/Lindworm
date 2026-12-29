@@ -1,4 +1,4 @@
-import { Activity, Battery, BatteryCharging, Bot, Box, Boxes, Building2, Clock, Container, Cpu, Droplets, Factory, Fan, Flame, Forklift, Gauge, Home, Leaf, Lightbulb, MapPin, Package, Percent, Plug, PlugZap, Server, Snowflake, Sun, Thermometer, Timer, TrendingUp, Truck, Users, Warehouse, Waves, Wind, Wrench, Zap, type LucideIcon } from 'lucide-react'
+import { Activity, Ambulance, Battery, BatteryCharging, BedDouble, Bot, Box, Boxes, Building2, Bus, Car, Cctv, Clock, Container, Cpu, DoorOpen, Droplets, Factory, Fan, Flame, Forklift, Gauge, HeartPulse, Home, Leaf, Lightbulb, Lock, Map as MapIcon, MapPin, Package, Percent, Plug, PlugZap, Router, Server, Ship, ShoppingCart, Snowflake, Sprout, Stethoscope, Sun, Thermometer, Timer, TrafficCone, TrainFront, Trees, TrendingUp, Truck, User, Users, Warehouse, Waves, Wind, Wrench, Zap, type LucideIcon } from 'lucide-react'
 
 /** The icons a model may name, by the names it names them by (listed in `lindworm.model.schema.json`). */
 export const ICONS: Record<string, LucideIcon> = {
@@ -39,6 +39,24 @@ export const ICONS: Record<string, LucideIcon> = {
   wind: Wind,
   wrench: Wrench,
   power: Zap,
+  ambulance: Ambulance,
+  bed: BedDouble,
+  bus: Bus,
+  car: Car,
+  camera: Cctv,
+  door: DoorOpen,
+  heart: HeartPulse,
+  lock: Lock,
+  map: MapIcon,
+  router: Router,
+  ship: Ship,
+  cart: ShoppingCart,
+  sprout: Sprout,
+  nurse: Stethoscope,
+  cone: TrafficCone,
+  train: TrainFront,
+  trees: Trees,
+  user: User,
 }
 
 export const iconOf = (name: string | undefined, otherwise: LucideIcon = Box): LucideIcon => (name !== undefined && Object.hasOwn(ICONS, name) ? ICONS[name] : otherwise)

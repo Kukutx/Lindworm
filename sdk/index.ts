@@ -43,6 +43,8 @@ export interface EmbedOptions {
   network?: boolean
   /** Open inside a building. */
   inside?: SiteId
+  /** Show one storey of the site, by its id, or its whole building (`all`). */
+  floor?: string
   select?: EntityRef
   /** `en`, `zh`, or a language the deployment has added. */
   lang?: string
@@ -67,6 +69,7 @@ export function viewUrl(options: EmbedOptions, base: string = typeof location ==
   else if (options.inside) url.searchParams.set('inside', options.inside)
   else if (options.select) url.searchParams.set('select', `${options.select.kind}:${options.select.id}`)
   else set('site', options.site)
+  if (options.floor && !options.network) url.searchParams.set('floor', options.floor)
   set('lang', options.lang)
   set('theme', options.theme)
   if (options.lens === 'isometric') url.searchParams.set('lens', 'iso')
@@ -187,6 +190,8 @@ export class LindwormClient {
   showNetwork = () => this.call<null>('showNetwork')
   enterSite = (site: SiteId) => this.call<boolean>('enterSite', site)
   exitSite = () => this.call<null>('exitSite')
+  /** Shows one storey of a building, or the whole of it (null). */
+  showFloor = (site: SiteId, floor: string | null) => this.call<boolean>('showFloor', site, floor)
   setLanguage = (lang: string) => this.call<null>('setLanguage', lang)
   setTheme = (theme: 'light' | 'dark') => this.call<null>('setTheme', theme)
   setLens = (lens: 'perspective' | 'isometric') => this.call<null>('setLens', lens)
@@ -263,6 +268,7 @@ export function defineElement(tag = 'lindworm-view') {
           source: attr('source') as EmbedOptions['source'],
           site: attr('site') as SiteId | undefined,
           inside: attr('inside') as SiteId | undefined,
+          floor: attr('floor'),
           network: this.hasAttribute('network'),
           select: select && at > 0 ? ({ kind: select.slice(0, at), id: select.slice(at + 1) } as EntityRef) : undefined,
           lang: attr('lang') as EmbedOptions['lang'],

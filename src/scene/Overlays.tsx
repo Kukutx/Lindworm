@@ -72,6 +72,8 @@ function SiteLabels() {
   useTick()
   // 0 = hidden (close in), 1 = name pill, 2 = live status card (network view)
   const [mode, setMode] = useState(0)
+  /** Whether the site in view fills the room its home view was worked out for: its plate would lie over what it names, and the top bar says the same. */
+  const [filled, setFilled] = useState(false)
   const active = useStore((s) => s.activeSite)
   const overview = useStore((s) => s.overview)
   const goToSite = useStore((s) => s.goToSite)
@@ -82,6 +84,9 @@ function SiteLabels() {
     const zoom = cam.zoom / networkScale()
     const want = zoom < CARDS_BELOW && !phone ? 2 : zoom < PILLS_BELOW ? 1 : 0
     if (want !== mode) setMode(want)
+    const { fits, bounds } = domain().place(active)
+    const fills = !overview && !!fits && (bounds.s[0] + bounds.s[2]) * 0.7 * cam.zoom * cam.scale > 0.4 * Math.min(window.innerWidth, window.innerHeight)
+    if (fills !== filled) setFilled(fills)
   })
   // After each frame is drawn, when every plate's Html has been placed for it.
   useEffect(() => addAfterEffect(() => liftPlates(plates.current)), [])
@@ -95,6 +100,7 @@ function SiteLabels() {
       {domain().places.map((id) => {
         const s = domain().place(id)
         const on = !overview && id === active
+        if (on && filled) return null
         return (
           <SceneHtml key={id} position={[s.origin[0] + s.labelAt[0], s.labelAt[1], s.origin[1] + s.labelAt[2]]} zIndexRange={PLATE_LAYERS} wrapperClass="site-plate">
             <SitePlate id={id} card={mode === 2} on={on} plate={plate(id)} onOpen={() => goToSite(id)} />

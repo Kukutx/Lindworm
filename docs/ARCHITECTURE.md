@@ -24,8 +24,8 @@ Two domains ship:
 
 - **`warehouse`** is written in code. Its yard, halls, trucks and docks are its own scene and its own simulation, and
   most of this document's detail about vehicles, bays and halls is about it.
-- **`model`** draws whatever a model file describes (`docs/MODELS.md`): the factory and the microgrid that come with
-  the build (`src/domains/model/models/`), or a deployment's own file. It has no code about any business.
+- **`model`** draws whatever a model file describes (`docs/MODELS.md`): the factory, the microgrid and the hospital that
+  come with the build (`src/domains/model/models/`), or a deployment's own file. It has no code about any business.
 
 A new business is a model file. One that needs a scene or a behaviour no file can describe is a folder in
 `src/domains/` that implements `Domain`, and one line in `src/domains/index.ts`. See
@@ -617,6 +617,7 @@ model's, so a projection is as good as those rules are; nothing calibrates them 
 | `expression.ts` | Parses and runs the formulas. Each is parsed once into functions of this file's own and never handed to `eval`, so a model file is data and cannot run code |
 | `state.ts` | The things and what is known of each: a property nobody has reported is null, not a default, once a backend is in charge. Sums over a group are kept until something in it changes, so whoever changes a thing directly calls `touch()` |
 | `simulate.ts` | The demo and the runs of a what-if: each type's `simulate` formulas, in steps no longer than the model's `clock.step`, and movement along routes. A type sees itself as it was before its turn, so the order of its things makes no difference |
+| `hosts.ts` | What stands at another thing: where that puts it, on which storey, how it gets there, and which spot it keeps. The demo, a view following a gateway and the gateway itself all settle it the same way |
 | `rules.ts` | What the model's rules find, for as long as it lasts, and what is tied to it |
 | `memory.ts`, `forecast.ts` | Readings kept behind charts and changes; the line through them and when it meets a limit, only where the readings bear it out |
 | `protocol.ts`, `follow.ts`, `httpFeed.ts` | Contract version 2, following a backend, and both over HTTP with server-sent events |
@@ -626,6 +627,13 @@ model's, so a projection is as good as those rules are; nothing calibrates them 
 `src/domains/model/index.tsx` makes a `Domain` of a model: `twin.ts` keeps its state, live or as a demo, `scene/` draws the
 types from the shapes in the file, and `panels/` draws cards, lists and the map from its properties. Every text of a
 model can carry other languages beside English.
+
+**Storeys.** A model's place may have floors. `Domain.storeys` tells the shell which there are and which one a thing is
+on; the store remembers the one shown for each place, and links, the keyboard (`PageUp`, `PageDown`), the host API and
+the assistant's `show_floor` change it there. A shown storey is drawn on the ground (`src/domains/model/storeys.ts`), so that the camera, picking and framing
+work as anywhere else, and what is on the others is not drawn. The whole building is the storeys at their heights with
+the place's own structures round them. A place whose file gives no `zoom` is framed whole in the room the panels leave
+(`deskFit` in `src/scene/camera.ts`, `Place.fits`).
 
 ## The gateway
 
@@ -715,6 +723,8 @@ module registry and import them afresh. What the files cover:
 | `src/domain/domain.test.ts` | The layers: every import in `src/` read from the source, none from the shell to a domain, from one domain to another, or out of the twin core |
 | `src/twin/expression.test.ts` | Formulas: precedence, null and missing values, the functions, what is refused, no way to the page's own objects |
 | `src/twin/twin.test.ts` | Models and their problems, state and roll-ups, sums over what refers to a thing, the order of things, the clock's step, commands and their inputs, mappings, following, rules, forecasts, simulation, paired what-if runs |
+| `src/twin/hosts.test.ts` | What stands at another thing, arrivals and departures, one free thing for each who asks, storeys in reports and old recordings, the problems a file with these can have |
+| `src/domains/model/storeys.test.ts` | Storeys in the shell: which is shown, picks, lists, links, the host API and the tool; a building whole beside the panels at any desktop size |
 | `src/twin/recorder.test.ts` | Recordings: differences, key frames, moments between two, midnight, the limit in bytes, every kind of number to the digit, files of both versions |
 | `src/store/replay.test.ts` | Going back and returning, what is held meanwhile, gaps, files of another setup, the way a thing has come |
 | `src/scene/way.test.ts` | A trail: where it stood and for how long, breaks where nothing was seen, the ribbon round corners |
