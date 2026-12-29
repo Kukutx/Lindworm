@@ -77,8 +77,9 @@ export default defineConfig({
       output: {
         codeSplitting: {
           groups: [
-            { name: 'three', test: /node_modules[\\/]three[\\/]/, priority: 2 },
-            { name: 'vendor', test: /node_modules/, priority: 1 },
+            // What reads glTF files is left out of both: only a model that draws with files of its own fetches it.
+            { name: 'three', test: /node_modules[\\/]three[\\/](?!examples[\\/]jsm[\\/]loaders)/, priority: 2 },
+            { name: 'vendor', test: /node_modules[\\/](?!three[\\/])/, priority: 1 },
           ],
         },
       },

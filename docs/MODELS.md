@@ -15,6 +15,7 @@ campus's solar field, wind turbines, batteries, grid connection and consumers). 
 - [What a model says](#what-a-model-says)
 - [Formulas](#formulas)
 - [Connect it to real systems](#connect-it-to-real-systems)
+- [Put it into a program of your own](#put-it-into-a-program-of-your-own)
 - [What a model cannot do](#what-a-model-cannot-do)
 
 ## Show one
@@ -133,7 +134,8 @@ types in `src/twin/model.ts` and the schema describe every field; this is what t
 | Part | What it says |
 | --- | --- |
 | `id`, `title`, `about` | The model's name in addresses and files, the words in the page's title, and one line that tells an assistant what it is looking at |
-| `clock` | The demo's: `start`, minutes since midnight, and `rate`, minutes that pass in a second |
+| `version` | The form of the file: `1`, or left out. A later form is refused by a program that does not know it |
+| `clock` | The demo's: `start`, minutes since midnight; `rate`, minutes that pass in a second; `step`, the longest step its formulas are run in, half a minute unless said. What is over in seconds needs a shorter one |
 | `places` | The ground of each place, its buildings (`structures`), marked floor (`zones`), home `view`, and what its plate says: one figure from 0 to 100 (`measure`) and a `line` |
 | `types` | The kinds of things; see below |
 | `entities` | The things themselves: type, place, position, and what is particular to one (`properties`). `repeat` lays out a row or a grid of them, `{n}` in the id counting |
@@ -150,16 +152,61 @@ A type has:
 | --- | --- |
 | `label`, `plural`, `icon` | What it is called. Icons go by the names in `src/domains/model/panels/icons.ts` |
 | `size` | The box round it: what is picked, framed and labelled |
-| `parts` | Its body: boxes, cylinders, cones and spheres. A part can take the colour of the state (`status`), turn (`spin`), fill (`level`), move (`slide`), tilt (`lean`) or be there only at times (`when`), each by a formula |
+| `parts` | Its body: boxes, cylinders, cones, spheres, floor plans that stand up (`prism`) and glTF files (`mesh`); see [Shapes](#shapes). A part can take the colour of the state (`status`), turn (`spin`), fill (`level`), move (`slide`), tilt (`lean`) or be there only at times (`when`), each by a formula |
 | `properties` | What is known of it: number, text, flag, or a reference to another thing. `min` and `max` draw a bar, `chart` draws its recent past, `forecast` says when it will reach a value at its present pace |
 | `status` | A formula that gives the name of one of its `states`, each with a label and a tone |
 | `line`, `list`, `zoom` | The second line of its name pill, the columns of its list (or `false` for no list), how close the camera goes |
-| `commands` | What an operator can do: when it is allowed, and what it sets in the demo |
+| `commands` | What an operator can do: when it is allowed, what it has to be told (`inputs`), and what it sets in the demo; see [Commands](#commands) |
 | `simulate` | The demo's part: what becomes of each property in a step |
 | `speed` | Metres a minute along its route |
 | `silent` | Minutes without a report after which its state reads “No data” and an alert says how long nothing has been heard of it |
 
 A model holds at most 5,000 things. Things of one type are drawn together, one draw call per part and not per thing.
+
+### Shapes
+
+| `shape` | `size` | Drawn as |
+| --- | --- | --- |
+| `box` (when none is said) | width, height, depth | A box, with rounded edges if `round` is given |
+| `cylinder`, `cone` | diameter, height; or top, height, bottom | |
+| `sphere` | diameter | |
+| `prism` | height | The floor plan in `outline`, a list of `[x, z]` corners, standing up; `holes` are cut out of it. An L-shaped hall, a pond, a slab with a stairwell |
+| `mesh` | width, height, depth to fit into | The glTF file (`.glb`) in `file`, an address beside the model's own |
+
+```json
+[
+  { "shape": "prism", "size": [6], "outline": [[0, 0], [30, 0], [30, 12], [12, 12], [12, 24], [0, 24]], "color": "#f1f3f9" },
+  { "shape": "mesh", "file": "./pump.glb", "size": [2, 1.6, 1.2] }
+]
+```
+
+Of a glTF file its solids and the plain colours of their materials are used, scaled to fit and stood on the floor. Pictures,
+lights, bones and movement are not, a file compressed with Draco or meshopt is not read, and one has to hold everything
+it needs: it cannot fetch anything else. A body may have 100,000 triangles. One that cannot be loaded is named in the
+browser's console, and a box of its size stands in its place.
+
+### Commands
+
+A command can ask for what it needs to be told. The card then shows a form, the assistant's `operate` tool says what is
+expected, and the value is `input.name` in the command's own `set` and `say`:
+
+```json
+{
+  "limit": {
+    "label": "Limit its power",
+    "when": "on",
+    "inputs": {
+      "power": { "label": "Most power", "unit": "kW", "min": 0, "max": 250, "step": 10, "initial": "most" },
+      "why": { "label": "Reason", "kind": "choice", "options": { "price": "Price", "wear": "Spare the cells" } }
+    },
+    "set": { "most": "input.power" },
+    "say": "{id} is limited to {input.power | 0} kW"
+  }
+}
+```
+
+An input is a `number` (unless said otherwise), a `text`, a `flag` or a `choice`; `initial` is a formula for what the form
+starts with. All of them have to be given and within their limits, or the command is refused before it goes anywhere.
 
 ## Formulas
 
@@ -179,8 +226,13 @@ clamp(level + (inflow - outflow) * dt, 0, capacity)
 | Names | A property of the thing itself; `supplier.pressure`, a property of the thing its `ref` property names; `id`, `place`, `moving`; `clock`, minutes since midnight; `dt`, the minutes of a step |
 | Functions | `min max clamp abs round floor ceil sqrt pow exp sin cos` (of degrees), `approach(value, target, most)`, `ramp(value, from, to)` |
 | Over many things | `sum('pump.flow')`, `avg`, `highest`, `lowest`, `count('pump')`, `count('pump', 'running')` by state. They take in the place they are asked for; `total('pump.flow')` always takes in everything |
+| Over what refers to a thing | `sum('sensor[room].heat')` asked of a room: the sensors whose `ref` property `room` names it, wherever they stand. All of the functions above take it |
+| A command's inputs | `input.name`, in that command's `set` and `say` |
 | Chance | `rand()`, from 0 to 1; `chance(0.1)`, true about once in ten minutes, whatever the step |
 | What-if | `lever('demand')` |
+
+In a step, the types are worked out one after another in the order the file lists them, and everything of one type sees that
+type as it was before the step. The order of the things themselves makes no difference.
 
 In texts, a formula stands in braces: `{id} is at {temperature | 1} °C`. After the bar comes the number of decimals.
 
@@ -239,20 +291,69 @@ times:
 
 | Setting | Meaning |
 | --- | --- |
-| `connectors` | APIs asked for JSON every so many seconds (`every`, 10 by default) |
+| `connectors` | The systems it takes its reports from; see [Sources](#sources) |
 | `mappings` | Mappings by name, for systems that send their own JSON: `POST /telemetry?mapping=name` |
-| `commands` | Where an operator's command is posted, as `{ model, entity, type, command }`. Its HTTP status is the answer. Without it every command is refused, because nothing could carry it out |
-| `history` | Minutes between two moments kept, and minutes they reach back (a day by default) |
+| `commands` | Where an operator's command is posted, as `{ model, entity, type, command, inputs }`. Its HTTP status is the answer. Without it every command is refused, because nothing could carry it out |
+| `history` | Minutes between two moments kept, and minutes they reach back (a day by default); `room`, the most memory they may take in MB (256 by default), past which the oldest go |
 | `simulate` | Whether the model's own formulas run it. On by default only when nothing is connected; `/health` and the log say so |
 
-`$NAME` in a header is read from the environment, so no key stands in the file.
+`$NAME` in a header, or in what a source says of itself, is read from the environment, so no key stands in the file.
+
+### Sources
+
+| `kind` | What it does | Its settings |
+| --- | --- | --- |
+| `http` (when none is said) | Asks an address for JSON every so many seconds | `every` (10), `headers` |
+| `websocket` | Listens to a WebSocket, and connects again when it closes | `hello`: what it says first, one message or a list |
+| `mqtt` | Listens to topics of an MQTT broker | `topics`, `username`, `password`, `clientId`, `qos` |
+
+```json
+{
+  "kind": "mqtt",
+  "name": "Plant broker",
+  "url": "mqtts://broker.example:8883",
+  "topics": ["plant/+/state"],
+  "username": "waretrack",
+  "password": "$MQTT_PASSWORD",
+  "mapping": { "id": "$topic.1", "properties": { "temperature": "temp" } }
+}
+```
+
+An MQTT message that is an object is read as it is, any other as its `value`; `$topic.1` is the topic's second level,
+counted from 0. Payloads are JSON or text: Sparkplug B's binary form is not read.
+
+**A protocol of another kind**, such as OPC UA or Modbus, is a module of your own, named with `--plugin ./opcua.mjs` (or
+`WARETRACK_PLUGINS`). It exports `sources`, by the name used as `kind`:
+
+```js
+export const sources = {
+  opcua: {
+    settings: ['nodes'],
+    problems: ({ nodes }) => (Array.isArray(nodes) ? [] : ['nodes: expected a list']),
+    open: (connector, { fill }) => ({
+      start(on) { /* connect; then on.up(), on.message(json), on.down('why') */ },
+      stop() {},
+    }),
+  },
+}
+```
+
+The mapping, the record, the reconnecting state in `/health` and everything after it are the gateway's.
+`server/sources.ts` has the types and the three kinds above as examples.
 
 **A mapping** says where in a foreign message each thing's id, position and figures are. Paths go down with dots.
 `items` leads to the list (an object's values count as one, its keys as `$key`); `type` and `place` are fixed or read
 from a path; `pose` gives the paths of `x` and `z` and turns their unit into metres (`scale`, `offset`, `flipZ`); a
 property can be scaled, shifted or translated from codes (`names`). `src/twin/mapping.ts` has every field.
 
-**Sending reports.** A system, or a bridge from MQTT, OPC UA or Modbus, posts what it knows, one report or a list:
+- **Positions on the earth.** `"pose": { "lat": "gps.lat", "lon": "gps.lon", "heading": "gps.course", "origin": [45.4642, 9.19], "north": 0 }`
+  turns degrees (WGS 84) into metres from the place's origin. `north` is the compass direction the plan's far side looks in.
+- **One figure a message.** `"property": { "name": "metric", "value": "value", "names": { "TT-101": "temperature" } }`, for a
+  message that names a figure and gives its value.
+- **A list of tags**, as control systems and historians have:
+  `"tags": { "name": "tag", "value": "v", "of": { "PLC1.DB4.W2": { "id": "P-1", "property": "flow", "scale": 0.1 } } }`.
+
+**Sending reports.** A system, or a bridge from one, posts what it knows, one report or a list:
 
 ```bash
 curl -X POST http://localhost:8787/api/v2/waterworks/telemetry \
@@ -263,8 +364,8 @@ curl -X POST http://localhost:8787/api/v2/waterworks/telemetry \
 A report says only what it knows: what it leaves out stays as it was. It can also carry a `pose` (`x`, `z`,
 `heading`) and `at`, when it was measured. A thing the model does not list appears if the report says its `type`.
 `{ "type": "gone", "id": … }` takes one away, and `{ "type": "event", "event": { "text": … } }` writes a line in the
-activity feed. The answer says how many reports were taken and what was wrong with the others. The gateway itself
-speaks HTTP and JSON only; other protocols need a bridge, such as Node-RED or Telegraf, that posts to it.
+activity feed. The answer says how many reports were taken and what was wrong with the others. A
+protocol the gateway does not speak can also reach it through a bridge, such as Node-RED or Telegraf, that posts to it.
 
 Without `WARETRACK_INGEST_TOKEN` only programs on the same machine may send reports. Whoever can reach the gateway can
 read it and send commands; see [SECURITY.md](../SECURITY.md).
@@ -288,11 +389,32 @@ data.
 changes. It is as good as the formulas are. Behind a gateway, readings nobody has reported are taken from the model's
 starting values, and the card names what the figures rest on.
 
+## Put it into a program of your own
+
+`npm run build:core` writes `dist-core/waretrack-core.js`: the model reader, the formulas, the state, the simulation, the
+recorder and the whole gateway as one module, with its type declarations. It uses the web's standard `Request`, `Response`
+and `fetch` and nothing of Node, so it runs in Node, Deno, Bun or a worker. `mqtt` is the one package it may ask for, and
+only when a source is of that kind.
+
+```js
+import { createApi, createGateway, createHandler, parseCors, readModel } from './waretrack-core.js'
+
+const { model, problems } = readModel(JSON.parse(await Deno.readTextFile('plant.json')))
+if (!model) throw new Error(problems.join('\n'))
+const gateway = createGateway({ model })
+const twins = new Map([[model.id, createApi(() => gateway)]])
+const handler = createHandler({ api: null, twins, cors: parseCors('*') })
+Deno.serve((request, info) => handler(request, { address: info.remoteAddr.hostname }))
+```
+
+`address` is who is asking: without it, telemetry is taken only with a token. It has been run in Node 22.24, Deno 2.9.10 and
+Bun 1.5.0, each with an MQTT broker behind it. In a runtime that ends a program between requests, such as most hosted
+workers, a gateway forgets what it was told; it needs one that stays up.
+
 ## What a model cannot do
 
-- Load 3D files. Bodies are put together from simple solids.
 - Show the inside of a building separately from its outside. Walls can be left low or drawn as glass.
 - Bring its own panels. A business that needs a card, a chart or a scene of its own is a domain in code: an object
   that implements `Domain` (`src/domain/types.ts`) with a line in `src/domains/index.ts`, as the warehouse does.
-- Place things by latitude and longitude, or in more than one level above another. `y` lifts a thing off the ground,
-  but the camera's plan is one floor.
+- Show more than one level above another. `y` lifts a thing off the ground, but the camera's plan is one floor.
+- Load a floor plan from a DXF or GeoJSON file. An outline is written in the model.

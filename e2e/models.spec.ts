@@ -36,6 +36,23 @@ for (const [model, type] of [
       await audit(page, info, `${model}, a card`, found)
     })
 
+    if (model === 'microgrid')
+      await test.step('a command that has to be told something asks for it', async () => {
+        const open = page.getByRole('button', { name: 'Limit its power…' })
+        await press(open, info)
+        const field = page.getByRole('spinbutton', { name: /Most power/ })
+        const send = page.getByRole('button', { name: 'Send', exact: true })
+        await expect(field).toHaveValue('150')
+        await field.fill('900')
+        await expect(send).toBeDisabled()
+        await audit(page, info, `${model}, a command's form`, found)
+        await field.fill('80')
+        await field.press('Enter')
+        await expect(field).toBeHidden()
+        await expect(open).toBeFocused()
+        await expect(page.getByText(/is limited to 80 kW/).first()).toBeAttached()
+      })
+
     await test.step('a what-if is worked out', async () => {
       if (phone) {
         await press(page.getByRole('button', { name: 'More', exact: true }), info)

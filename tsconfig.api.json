@@ -20,5 +20,5 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["server/standalone.ts", "server/twin.ts", "server/twins.ts", "server/node.ts", "server/node.test.ts", "server/sources.ts", "server/portable.ts", "server/journal.ts", "server/twin.test.ts", "server/models.test.ts", "server/mcp.ts", "server/mcpCore.ts", "server/mcpWarehouse.ts", "server/mcpTwin.ts", "server/mcp.test.ts", "src/i18n/i18n.test.ts"]
+  "include": ["server/standalone.ts", "server/twin.ts", "server/twins.ts", "server/node.ts", "server/node.test.ts", "server/sources.ts", "server/portable.ts", "server/portable.test.ts", "server/journal.ts", "server/twin.test.ts", "server/models.test.ts", "server/mcp.ts", "server/mcpCore.ts", "server/mcpWarehouse.ts", "server/mcpTwin.ts", "server/mcp.test.ts", "src/i18n/i18n.test.ts"]
 }

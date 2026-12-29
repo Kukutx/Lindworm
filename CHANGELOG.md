@@ -35,11 +35,23 @@ Nothing here is connected to a real site: out of the box every view shows a simu
 - Assistants over MCP can be pointed at any model a gateway serves (`--api …/api/v2/{model}`), with the tools
   `get_overview`, `list_things` and `operate`.
 - Trends on cards: where a figure is heading and when it meets its limit, only where its readings bear that out.
+- **Commands that are told something.** A model's command can ask for numbers, texts, choices and flags: the card shows a form,
+  the tool `operate` says what is expected, and a gateway passes them on.
+- **Sources.** A gateway listens to WebSockets and MQTT brokers besides asking HTTP APIs, and `--plugin` adds other kinds.
+  Mappings read latitude and longitude, messages that name one figure, and lists of tags.
+- **Shapes of your own.** A model draws floor plans that stand up, with holes, and bodies from glTF files.
+- **A portable core.** `npm run build:core` makes one module of the twin core and the gateway that runs in Node, Deno, Bun or a
+  worker.
+- Formulas can add up what refers to a thing wherever it stands (`sum('sensor[room].heat')`), and a model can set the step its
+  formulas are run in (`clock.step`).
 
 ### Changed
 
 - In live mode, what no backend has reported is shown as "No data", never as a default or a zero.
 - In live mode vehicles move at the pace of the backend's own clock.
+- A step of a large model takes about a quarter of the time and a recording about a ninth of the memory
+  (docs/PERFORMANCE.md). Recordings are saved in a new form (version 2); files saved before still open.
+- The servers compress text and streams, and a view that falls far behind no longer holds up the others.
 - Contributors: warehouse code moved to `src/domains/warehouse/`, and `src/domain/domain.test.ts` keeps the layers
   apart. The config file, the URL, the host API, the SDK and contract version 1 work as before.
 

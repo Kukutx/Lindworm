@@ -46,3 +46,6 @@ jobs:
 
       - name: Build the MCP server
         run: npm run build:mcp
+
+      - name: Build the portable core
+        run: npm run build:core

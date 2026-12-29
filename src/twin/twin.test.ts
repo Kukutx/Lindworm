@@ -206,6 +206,7 @@ describe('what a model says would happen', () => {
     expect(state.value("count('tank[feed]', 'ok')", state.entities.get('P-1')!)).toBe(1)
     advance(state, 0.5)
     expect(state.entities.get('P-2')!.properties.drain).toBeCloseTo(1089.5, 5)
+    expect(['avg', 'highest', 'lowest', 'total'].map((f) => state.value(`${f}('tank[feed].level')`, state.entities.get('P-2')!))).toEqual(Array(4).fill(state.entities.get('T-2')!.properties.level))
     // One that is fed from elsewhere is counted there.
     state.report({ id: 'T-2', properties: { feed: 'P-1' } })
     expect(['P-1', 'P-2'].map((id) => state.value("count('tank[feed]')", state.entities.get(id)!))).toEqual([2, 0])

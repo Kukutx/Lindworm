@@ -10,7 +10,7 @@ The program is general and the business is one part of it. Three layers keep the
 
 | Layer | Folder | What it knows | May import |
 | --- | --- | --- | --- |
-| Twin core | `src/twin/` | What any twin needs and no page does: models, formulas, state, the protocol, mapping foreign JSON, following a backend, recordings, rules, forecasts, what-if runs. Plain TypeScript that also runs in Node and in a worker | Itself only |
+| Twin core | `src/twin/` | What any twin needs and no page does: models, formulas, state, the protocol, mapping foreign JSON, following a backend, recordings, rules, forecasts, what-if runs. Plain TypeScript that also runs in Node, Deno, Bun and in a worker | Itself only |
 | Shell | `src/scene/`, `src/components/`, `src/store/`, `src/app/`, `src/embed/`, `src/hooks/`, `src/i18n/` | The canvas and the camera, panels, search, links, the host API, replay and what-if controls | The core, and a domain through `src/domain/` |
 | Domains | `src/domains/warehouse/`, `src/domains/model/` | A business: its things, scene, cards, lists, alerts, commands and words | The core and the shell; never another domain |
 
@@ -239,7 +239,7 @@ frame loop running while the tab is in the background (a dev-only script injecte
 
 ## Rendering
 
-There are no model files. Everything is built in code when it is first needed.
+Everything that comes with the program is built in code when it is first needed; there are no model files in it.
 
 - **The kit.** `Kit` in `src/scene/kit.ts` collects coloured boxes, cylinders and spheres and merges them
   into one `BufferGeometry` with a per-vertex colour attribute. A whole truck or forklift is therefore one
@@ -252,7 +252,9 @@ There are no model files. Everything is built in code when it is first needed.
   parked trailers and background containers (`src/domains/warehouse/scene/staticWorld.ts`), status lights over doors and
   chargers, the chevrons of a selected truck's route, and the loads on the racks indoors.
 - **Crowds.** A model's things are instanced by type (`src/domains/model/scene/crowd.ts`): one draw call for each piece
-  of a type's body, however many of it there are, and only what changed is written each frame.
+  of a type's body, however many of it there are, and only what changed is written each frame. A body from a glTF file is
+  baked into one geometry with its colours in its corners (`scene/meshes.ts`) and is drawn the same way; what reads such
+  files is fetched only by a model that has one.
 - **Static world.** The warehouse's ground, roads, the surrounding city and site yards are built once by `buildStaticWorld()`
   and mounted as a single object (`src/domains/warehouse/scene/Environment.tsx`).
 - **Merged buildings.** A site building is assembled from a hundred or so parts. `mergeStatic` in
@@ -273,8 +275,8 @@ There are no model files. Everything is built in code when it is first needed.
 - **Bundles.** The production build has two entries, `index.html` and `embed-demo.html`, and is split by
   `build.rolldownOptions.output.codeSplitting` in `vite.config.ts`: a `three` chunk, a `vendor` chunk for
   the other libraries, the app itself, and a chunk for each domain, so the libraries load in parallel and stay cached
-  across releases and a view loads only the business it shows. The SDK, the reference server and the MCP server are separate builds (`build:sdk`, `build:api`,
-  `build:mcp`).
+  across releases and a view loads only the business it shows. The SDK, the reference server, the MCP server and the portable core are separate builds (`build:sdk`, `build:api`,
+  `build:mcp`, `build:core`).
 
 ### Camera
 
@@ -605,14 +607,14 @@ model's, so a projection is as good as those rules are; nothing calibrates them 
 
 | File in `src/twin/` | What it does |
 | --- | --- |
-| `expression.ts` | Parses and runs the formulas. They are parsed into a tree once and never handed to `eval`, so a model file is data and cannot run code |
-| `state.ts` | The things and what is known of each: a property nobody has reported is null, not a default, once a backend is in charge |
-| `simulate.ts` | The demo and the runs of a what-if: each type's `simulate` formulas, minute by minute, and movement along routes |
+| `expression.ts` | Parses and runs the formulas. Each is parsed once into functions of this file's own and never handed to `eval`, so a model file is data and cannot run code |
+| `state.ts` | The things and what is known of each: a property nobody has reported is null, not a default, once a backend is in charge. Sums over a group are kept until something in it changes, so whoever changes a thing directly calls `touch()` |
+| `simulate.ts` | The demo and the runs of a what-if: each type's `simulate` formulas, in steps no longer than the model's `clock.step`, and movement along routes. A type sees itself as it was before its turn, so the order of its things makes no difference |
 | `rules.ts` | What the model's rules find, for as long as it lasts |
 | `memory.ts`, `forecast.ts` | Readings kept behind charts and changes; the line through them and when it meets a limit, only where the readings bear it out |
 | `protocol.ts`, `follow.ts`, `httpFeed.ts` | Contract version 2, following a backend, and both over HTTP with server-sent events |
-| `mapping.ts` | Reads another system's JSON into reports |
-| `recorder.ts`, `scenario.ts` | Recordings and what-if runs, for every domain |
+| `mapping.ts` | Reads another system's JSON into reports: lists of things, positions on the earth, named figures, lists of tags |
+| `recorder.ts`, `scenario.ts` | Recordings, with their numbers packed and a limit in bytes, and what-if runs, for every domain |
 
 `src/domains/model/index.tsx` makes a `Domain` of a model: `twin.ts` keeps its state, live or as a demo, `scene/` draws the
 types from the shapes in the file, and `panels/` draws cards, lists and the map from its properties. Every text of a
@@ -623,13 +625,29 @@ model can carry other languages beside English.
 `server/twin.ts` is what stands between systems that know how things are and the views that show them. For one model it:
 
 - takes in reports that are posted to `/telemetry`, as patches or in the sender's own JSON with a mapping;
-- asks existing HTTP APIs every so often (`connectors`) and maps their answers;
+- opens the sources in `connectors` (an HTTP API asked every so often, a WebSocket, an MQTT broker, or a kind a plugin brings) and
+  maps what they say;
 - keeps the state these add up to, sends what changes to the views, and keeps a record for `/history`;
 - writes what it took in to files (`server/journal.ts`) when it has a data folder, and reads them again at start;
-- hands commands to the system that carries them out (`commands.url`), whose answer is the answer;
+- hands commands, with what they were told, to the system that carries them out (`commands.url`), whose answer is the answer;
 - answers a program without a view: `/overview` and `/things` give figures already worked out.
 
 With nothing connected, the model's own formulas run it, and `/health` and `/overview` say `simulated: true`.
+The gateway and its HTTP side are written against the web's standard `Request` and `Response`, and only the outermost layer
+knows what it runs in:
+
+| File in `server/` | What it does |
+| --- | --- |
+| `twin.ts` | The gateway of one model |
+| `sources.ts` | The kinds of sources: each speaks one protocol and says when it is up, down or has a message |
+| `api.ts` | The routes of one backend, the warehouse's or a gateway's: `fetch(request, path, caller)` gives a `Response` |
+| `http.ts` | Hosts, origins, headers and which backend an address belongs to |
+| `portable.ts` | All of the above and the core as one module for any runtime (`npm run build:core`) |
+| `node.ts`, `static.ts`, `journal.ts`, `standalone.ts` | What is Node's: its HTTP server and compression, files, the command line |
+
+[WinterTC's common web API](https://www.w3.org/blog/2025/collaborating-across-w3c-and-ecma-for-web-interoperable-server-runtimes-through-wintertc/)
+is what makes that possible: Node, Deno, Bun and hosted workers agree on it.
+
 `server/twins.ts` reads the settings file, and `docs/MODELS.md` describes it. The gateway knows no user: what guards it is
 in [SECURITY.md](../SECURITY.md).
 
@@ -689,15 +707,18 @@ module registry and import them afresh. What the files cover:
 | --- | --- |
 | `src/domain/domain.test.ts` | The layers: every import in `src/` read from the source, none from the shell to a domain, from one domain to another, or out of the twin core |
 | `src/twin/expression.test.ts` | Formulas: precedence, null and missing values, the functions, what is refused, no way to the page's own objects |
-| `src/twin/twin.test.ts` | Models and their problems, state and roll-ups, mappings, following, rules, forecasts, simulation, paired what-if runs |
-| `src/twin/recorder.test.ts` | Recordings: differences, key frames, moments between two, midnight, files |
+| `src/twin/twin.test.ts` | Models and their problems, state and roll-ups, sums over what refers to a thing, the order of things, the clock's step, commands and their inputs, mappings, following, rules, forecasts, simulation, paired what-if runs |
+| `src/twin/recorder.test.ts` | Recordings: differences, key frames, moments between two, midnight, the limit in bytes, every kind of number to the digit, files of both versions |
 | `src/store/replay.test.ts` | Going back and returning, what is held meanwhile, gaps, files of another setup |
 | `src/app/worker.test.ts` | A question to a worker: answered, given up for the next, failing with a reason |
 | `src/domains/model/*.test.ts` | The built-in models run for hours without a problem and say everything in both languages; the domain made of a model, live and as a demo; the schema against the reader |
 | `src/domains/warehouse/data/layout.test.ts` | Sites from the config file: every bay reachable, nothing overlapping, refusals |
 | `src/domains/warehouse/sim/position.test.ts` | Vehicles drawn where they are reported, back to their routes without; the backend's clock setting the pace |
 | `src/domains/warehouse/sim/project.test.ts` | The yard's what-if: the baseline is what the demo does, each lever has its effect, the page's world untouched |
-| `server/twin.test.ts` | The gateway: telemetry, mappings, polling, refusals, commands passed on, the record, a restart, the token |
+| `src/domains/model/scene/shapes.test.ts` | Floor plans that stand up, their holes; glTF bodies fitted, coloured, refused, a box in the place of a missing one |
+| `server/twin.test.ts` | The gateway: telemetry, mappings, sources (HTTP, WebSocket, an MQTT broker, one of a deployment's own), refusals, commands passed on, the record, a restart, the token |
+| `server/portable.test.ts` | The portable core: every module it leads to names no runtime, and a gateway answers a plain `Request` |
+| `server/node.test.ts` | Node's side of the server: bodies and their limit, compression, a reader that goes away or falls behind |
 | `server/models.test.ts` | The examples in `docs/MODELS.md` are read and run |
 | `src/domains/warehouse/sim/commands.test.ts` | Each operator command: accepted, idempotent, `not_found`, `invalid` (a missing or wrong-typed id included), `invalid_state`, and its effect over time |
 | `src/domains/warehouse/sim/simulation.test.ts` | Invariants of the demo over two simulated hours; no truck is booked on a closed bay |

@@ -68,7 +68,7 @@ function Form({ twin, entity, name, command, onClose }: { twin: Twin; entity: En
   // The button that opened it is gone: the keyboard goes on from here, and no field makes a phone's keyboard cover it.
   useEffect(() => form.current?.focus({ preventScroll: true }), [])
   return (
-    <form ref={form} tabIndex={-1} aria-labelledby={id} noValidate onSubmit={(e) => e.preventDefault()} className="outline-none mt-[9px] border-t border-line pt-[8px]">
+    <form ref={form} tabIndex={-1} aria-labelledby={id} noValidate onSubmit={(e) => e.preventDefault()} className="mt-[11px] outline-none">
       <div id={id} className="text-[11.5px] font-bold text-ink phone:text-[12.5px]">{say(twin, command.label)}</div>
       {inputs.map(([key, input]) => (
         <Field key={key} twin={twin} input={input} value={values[key]} onChange={(value) => setValues((v) => ({ ...v, [key]: value }))} />

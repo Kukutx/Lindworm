@@ -3,9 +3,8 @@
  * own standard has them, and imports nothing of any runtime. So the same code answers in Node (`node.ts` puts it behind
  * `node:http`, for the Vite dev server and for `standalone.ts`), Deno, Bun or a worker (`portable.ts`).
  *
- * The The warehouse's contract is version 1
- * (`src/domains/warehouse/protocol/contract.ts`), that of a modelled twin version 2 (`src/twin/protocol.ts`), under
- * `/api/v2/{model}`; the routes are the same.
+ * The warehouse's contract is version 1 (`src/domains/warehouse/protocol/contract.ts`), that of a modelled twin version 2
+ * (`src/twin/protocol.ts`), under `/api/v2/{model}`; the routes are the same.
  *
  *   GET  /api/v1/snapshot   full state
  *   GET  /api/v1/stream     server-sent events, one contract Message per event

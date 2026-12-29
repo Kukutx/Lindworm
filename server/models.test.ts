@@ -20,5 +20,12 @@ describe('the examples of docs/MODELS.md', () => {
   })
   it("the gateway's settings are ones it takes", () => {
     expect(settingsProblems(examples.find((e) => 'connectors' in e)!)).toEqual([])
+    expect(settingsProblems({ connectors: [examples.find((e) => e.kind === 'mqtt')] })).toEqual([])
+  })
+  it('the parts and the command fit into a model', () => {
+    const properties = { on: { label: 'On', kind: 'flag', initial: true }, most: { label: 'Most', initial: 100 } }
+    const type = { label: 'Battery', size: [1, 1, 1], parts: examples.find(Array.isArray), properties, commands: examples.find((e) => 'limit' in e) }
+    expect(type.parts).toHaveLength(2)
+    expect(readModel({ id: 'x', title: 'X', places: [{ id: 'A', name: 'A', origin: [0, 0], size: [9, 9] }], types: { battery: type }, entities: [{ id: 'B', type: 'battery', place: 'A', at: [0, 0] }] }).problems).toEqual([])
   })
 })
