@@ -143,6 +143,13 @@ describe('the state of a twin', () => {
     expect(gone).toEqual(['C-9'])
   })
 
+  it('leaves what nobody has reported out of an average, a highest and a lowest', () => {
+    const state = made()
+    state.report({ id: 'T-1', properties: { level: 40 } })
+    state.report({ id: 'T-2', properties: { level: null } })
+    expect(['avg', 'highest', 'lowest', 'sum'].map((f) => state.value(`${f}('tank.level')`, null, null))).toEqual([40, 40, 40, 40])
+  })
+
   it('put back is as it was, and goes on exactly as it did', () => {
     const state = made((m) => (m.types.pump.simulate = { flow: 'on ? 1.5 + rand() : 0' }))
     advance(state, 7)

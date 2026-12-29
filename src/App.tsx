@@ -1,7 +1,7 @@
 import { MotionConfig } from 'framer-motion'
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { config, has } from './app/config'
-import { TOP_BAR, inPhoneLayout, noRoom, resizeFollower, takesText } from './app/layout'
+import { TOP_BAR, inPhoneLayout, keepsKey, noRoom, resizeFollower, takesText } from './app/layout'
 import { formatView, linkedPick, parseView } from './app/urlState'
 import { CameraControls } from './components/ui/CameraControls'
 import { DetailPanel } from './components/ui/DetailPanel'
@@ -30,7 +30,7 @@ import { openView, stripMeasured, useStore, viewWaits } from './store/useStore'
 function useShortcuts() {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (takesText(e.target as Element | null)) return
+      if (keepsKey(e.target as Element | null, e.key)) return
       if (e.metaKey || e.ctrlKey || e.altKey) return
       const s = useStore.getState()
       const pan = 90

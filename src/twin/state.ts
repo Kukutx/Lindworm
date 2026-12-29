@@ -191,7 +191,8 @@ export class TwinState {
         const { list, property } = gather(String(args[0]), name === 'total')
         // `count('pump', 'running')`: only those in that state, by the type's own status.
         if (name === 'count') return args.length > 1 ? list.filter((e) => this.statusOf(e) === args[1]).length : list.length
-        const values = list.map((e) => num(own(e, property)))
+        // What nobody has reported has no part in an average, or would be the lowest of all.
+        const values = list.map((e) => own(e, property)).filter((v) => v !== null).map(num)
         switch (name) {
           case 'sum':
           case 'total':

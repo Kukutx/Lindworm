@@ -10,7 +10,7 @@ import tracker from '../domains/warehouse/panels/ShipmentTracker.tsx?raw'
 import topBar from '../components/ui/TopBar.tsx?raw'
 import { resolveConfig, type Feature } from './config'
 import { PHONE_TOOLS as TOOLBAR_PHONE, TOOL, TOUCH_BUTTON } from '../components/ui/toolbar'
-import { CONTROLS_BELOW, DESK_SIZES, KPI_COLUMN_BELOW, OPS_ON_TRACKER_BELOW, PHONE_PEEK, PHONE_SHEET, PHONE_CONTROLS_CARD, PHONE_TOP, PHONE_TOP_SHORT, SIDE_QUERY, SIDE_REST, SIDE_WIDTH_CSS, STRIP_BELOW, STRIP_QUERY, TOP_BAR, TRACKER_UNDER_BELOW, desktopRoom, inPhoneLayout, inSideSheet, isPhoneLayout, isSideSheet, measureStrip, mediaQuery, phoneControls, phoneLift, phoneQuery, phoneSheetCss, phoneTop, phoneTopFoot, noRoom, resizeFollower, sideLift, sideRoomRight, sideWidth, takesText, uiScale } from './layout'
+import { CONTROLS_BELOW, DESK_SIZES, KPI_COLUMN_BELOW, OPS_ON_TRACKER_BELOW, PHONE_PEEK, PHONE_SHEET, PHONE_CONTROLS_CARD, PHONE_TOP, PHONE_TOP_SHORT, SIDE_QUERY, SIDE_REST, SIDE_WIDTH_CSS, STRIP_BELOW, STRIP_QUERY, TOP_BAR, TRACKER_UNDER_BELOW, desktopRoom, inPhoneLayout, inSideSheet, isPhoneLayout, keepsKey, isSideSheet, measureStrip, mediaQuery, phoneControls, phoneLift, phoneQuery, phoneSheetCss, phoneTop, phoneTopFoot, noRoom, resizeFollower, sideLift, sideRoomRight, sideWidth, takesText, uiScale } from './layout'
 
 /** What a preset draws. */
 const drawn = (search: string) => {
@@ -417,6 +417,11 @@ describe('the two layouts', () => {
     const el = (tagName: string, isContentEditable = false) => ({ tagName, isContentEditable }) as unknown as Element
     expect([el('INPUT'), el('TEXTAREA'), el('DIV', true)].map(takesText)).toEqual([true, true, true])
     expect([el('BUTTON'), el('DIV'), null].map(takesText)).toEqual([false, false, false])
+    // A slider is no text field: it keeps the keys that move it, and Esc and the shortcuts still work from it.
+    const slider = { tagName: 'INPUT', type: 'range', isContentEditable: false } as unknown as Element
+    expect(takesText(slider)).toBe(false)
+    expect(['ArrowLeft', 'Home', 'PageUp', 'Escape', 'h', 'w'].map((key) => keepsKey(slider, key))).toEqual([true, true, true, false, false, false])
+    expect(keepsKey(el('INPUT'), 'Escape')).toBe(true)
   })
 
   it('lower a pick on a short strip so that its name pill clears the top bar, but never onto the sheet', () => {

@@ -52,7 +52,7 @@ export function OpsPanel() {
             )
           })}
         </div>
-        <span className="ml-auto max-w-[45%] min-w-0 truncate pr-[6px] text-[11px] text-ink-2">{ops.place}</span>
+        <span className="ml-auto min-w-[64px] shrink-[99] truncate pr-[6px] text-right text-[11px] text-ink-2">{ops.place}</span>
       </div>
 
       {/* A site with more bays than show has a shadow at the list's foot, so the list reads as one that scrolls. */}

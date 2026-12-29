@@ -142,8 +142,12 @@ export const isPhoneLayout = (width: number, touch = touchScreen(), height = Inf
  */
 export const inPhoneLayout = () => mediaQuery(phoneQuery())?.matches ?? (typeof window !== 'undefined' && isPhoneLayout(window.innerWidth, touchScreen(), window.innerHeight))
 
+const isSlider = (el: Element | null) => el?.tagName === 'INPUT' && (el as HTMLInputElement).type === 'range'
 /** Whether keys pressed go into what has focus: a text field or editable text, which on a phone brings up its keyboard. */
-export const takesText = (el: Element | null) => !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || (el as HTMLElement).isContentEditable)
+export const takesText = (el: Element | null) => !!el && ((el.tagName === 'INPUT' && !isSlider(el)) || el.tagName === 'TEXTAREA' || (el as HTMLElement).isContentEditable)
+
+/** Whether a key belongs to what has the focus rather than to the view: any key to a field, the arrows to a slider. */
+export const keepsKey = (el: Element | null, key: string) => takesText(el) || (isSlider(el) && /^(Arrow|Page|Home$|End$)/.test(key))
 
 /**
  * Below this many px either way a window has no room to frame a view for (an embed hidden, collapsed to
