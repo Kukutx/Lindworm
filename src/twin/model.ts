@@ -262,6 +262,11 @@ export interface RuleModel {
   until?: string
   severity: 'critical' | 'warning' | 'info'
   text: string
+  /**
+   * What else it has a hold on: `machine[air]`, the machines whose `air` names the thing it was found at, or `air`, what
+   * the thing's own `air` names.
+   */
+  affects?: string[]
 }
 
 /** An assumption a what-if can change: `lever('demand')` in a formula. */
@@ -312,7 +317,7 @@ export const KEYS = {
   flow: 'place points y value max color width',
   entity: 'id type place at y route along properties repeat',
   kpi: 'key label short icon value unit decimals percent sub better project',
-  rule: 'id type when for until severity text',
+  rule: 'id type when for until severity text affects',
   lever: 'key label unit min max step now',
 }
 
@@ -633,6 +638,17 @@ export function readModel(value: unknown): ReadModel {
     if (r.until !== undefined) formula(`${where}.until`, r.until, type)
     if (!['critical', 'warning', 'info'].includes(r.severity as string)) say(`${where}.severity`, 'expected critical, warning or info')
     words(`${where}.text`, r.text, true, type)
+    if (r.affects !== undefined && !Array.isArray(r.affects)) say(`${where}.affects`, 'expected a list')
+    else
+      for (const path of (r.affects ?? []) as unknown[]) {
+        const { type: name, by, property } = readPath(String(path))
+        const refers = (t: string, key: string) => (types[t] as unknown as TypeModel).properties?.[key]?.kind === 'ref'
+        if (!name || property !== null) say(`${where}.affects`, `expected a property, or a type and its property such as "machine[air]", not "${String(path)}"`)
+        else if (by === null) {
+          if (type !== undefined && !refers(type, name)) say(`${where}.affects`, `${type} has no property "${name}" that names a thing`)
+        } else if (!Object.hasOwn(types, name)) say(`${where}.affects`, `no type "${name}"`)
+        else if (!refers(name, by)) say(`${where}.affects`, `${name} has no property "${by}" that names a thing`)
+      }
   })
   list('levers', model.levers, (l, where) => {
     known(where, l, KEYS.lever)

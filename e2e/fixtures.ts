@@ -113,8 +113,8 @@ export { expect }
  * Opens the app at `path` with the default settings (a contributor's own public/waretrack.config.json is not
  * used) and waits until the scene and the panels are in place.
  */
-export async function openApp(page: Page, path = '/') {
-  await page.route('**/waretrack.config.json', (route) => route.fulfill({ json: {} }))
+export async function openApp(page: Page, path = '/', config: Record<string, unknown> = {}) {
+  await page.route('**/waretrack.config.json', (route) => route.fulfill({ json: config }))
   await page.goto(path)
   await page.waitForFunction(() => !!(window as { WareTrack?: unknown }).WareTrack && !!document.querySelector('canvas'))
   await expect(page.locator('[data-kpi]')).toBeVisible()

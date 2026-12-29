@@ -53,10 +53,10 @@ export function modelDomain(model: TwinModel): Domain {
   function alerts(): Alert[] {
     const out: Alert[] = []
     if (twin.link === 'offline') out.push({ id: 'link', code: 'link.offline', severity: 'critical', ref: null, siteId: null, since: state.clock, text: t('Connection to the backend is down — the view may be out of date') })
-    for (const { id, rule, entity, since } of twin.findings) {
+    for (const { id, rule, entity, since, affects } of twin.findings) {
       // It may have left since it was found.
       if (!state.entities.has(entity.id)) continue
-      out.push({ id, code: rule.id, severity: rule.severity, ref: { kind: entity.type, id: entity.id }, siteId: entity.place, since, text: line(twin, rule.text, entity) })
+      out.push({ id, code: rule.id, severity: rule.severity, ref: { kind: entity.type, id: entity.id }, siteId: entity.place, since, text: line(twin, rule.text, entity), affects: affects.filter((e) => state.entities.has(e.id)).map((e) => ({ ref: { kind: e.type, id: e.id }, text: `${e.id} · ${statusOf(twin, e).label}` })) })
     }
     if (twin.live) {
       for (const [type, { silent }] of Object.entries(model.types)) {

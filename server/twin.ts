@@ -94,7 +94,7 @@ export interface TwinOverview {
   kpis: Figure[]
   places: { id: string; name: string; kind?: string; kpis: Figure[] }[]
   types: Record<string, { label: string; count: number; reported: number; states?: Record<string, number>; properties: Record<string, string>; commands?: Record<string, string> }>
-  alerts: { rule: string; severity: string; thing: string; place: string | null; text: string; minutes: number }[]
+  alerts: { rule: string; severity: string; thing: string; place: string | null; text: string; minutes: number; affects?: string[] }[]
   events: { at: string; text: string; thing?: string }[]
 }
 export interface Figure {
@@ -336,7 +336,7 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
       // A thing may have gone since its cause was found.
       alerts: memory.findings
         .filter(({ entity }) => state.entities.has(entity.id))
-        .map(({ rule, entity, since }) => ({ rule: rule.id, severity: rule.severity, thing: entity.id, place: entity.place, text: words(rule.text, entity), minutes: Math.max(0, Math.round(state.clock - since)) })),
+        .map(({ rule, entity, since, affects }) => ({ rule: rule.id, severity: rule.severity, thing: entity.id, place: entity.place, text: words(rule.text, entity), minutes: Math.max(0, Math.round(state.clock - since)), ...(affects.length ? { affects: affects.map((e) => e.id) } : {}) })),
       events: state.events.slice(0, 20).map((e) => {
         const about = e.entity === null ? undefined : state.entities.get(e.entity)
         return { at: hhmm(e.at), text: e.params ? e.text.replace(/\{([^{}]+)\}/g, (whole, inner: string) => e.params![inner] ?? whole) : about ? words(e.text, about) : e.text, ...(e.entity === null ? {} : { thing: e.entity }) }

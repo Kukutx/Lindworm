@@ -243,6 +243,21 @@ describe('what a model says would happen', () => {
     expect(readModel({ ...file(), clock: { step: 0 } }).problems).toEqual([expect.stringContaining('clock.step')])
   })
 
+  it('says what else a finding has a hold on, by the ties its rule names', () => {
+    const state = made((m) => {
+      m.rules = [{ id: 'off', type: 'pump', when: 'on == false', severity: 'critical', text: '{id} is off', affects: ['tank[feed]'] }, { id: 'low', type: 'tank', when: 'level < 60', severity: 'info', text: '{id}', affects: ['feed'] }]
+    })
+    state.report({ id: 'P-1', properties: { on: false } })
+    const found = () => Object.fromEntries(new Watch(state.model).look(state).map((f) => [f.id, f.affects.map((e) => e.id)]))
+    expect(found()).toEqual({ 'off:P-1': ['T-1'], 'low:T-1': ['P-1'] })
+    state.report({ id: 'T-2', properties: { feed: 'P-1' } })
+    state.report({ id: 'T-1', properties: { feed: null } })
+    expect(found()).toEqual({ 'off:P-1': ['T-2'], 'low:T-1': [] })
+    const wrong = (affects: unknown) => readModel({ ...file(), rules: [{ id: 'low', type: 'tank', when: 'true', severity: 'info', text: 'x', affects }] }).problems
+    for (const bad of ['feed', ['level'], ['tank[level]'], ['tnk[feed]'], ['tank.level'], ['a b']]) expect(wrong(bad), String(bad)).toHaveLength(1)
+    expect(wrong(['feed', 'tank[feed]'])).toEqual([])
+  })
+
   it('is told what a command needs, and takes no other', () => {
     const state = made((m) => {
       m.types.tank.commands = {

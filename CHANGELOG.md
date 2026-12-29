@@ -40,6 +40,8 @@ Nothing here is connected to a real site: out of the box every view shows a simu
 - **Sources.** A gateway listens to WebSockets and MQTT brokers besides asking HTTP APIs, and `--plugin` adds other kinds.
   Mappings read latitude and longitude, messages that name one figure, and lists of tags.
 - **Shapes of your own.** A model draws floor plans that stand up, with holes, and bodies from glTF files.
+- **From a cause to its consequences.** An alert says what else it has a hold on, such as the shipment and the next truck of one
+  that nobody is unloading, or the machines behind a compressor: in the bell, on the card, in `getState()` and for assistants.
 - **A portable core.** `npm run build:core` makes one module of the twin core and the gateway that runs in Node, Deno, Bun or a
   worker.
 - Formulas can add up what refers to a thing wherever it stands (`sum('sensor[room].heat')`), and a model can set the step its

@@ -1200,6 +1200,14 @@
           "type": "string",
           "minLength": 1,
           "description": "What is said."
+        },
+        "affects": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_]*(\\[[A-Za-z][A-Za-z0-9_]*\\])?$"
+          },
+          "description": "What else it has a hold on: \"machine[air]\", the machines whose property air names the thing it was found at, or \"air\", what the thing's own property names."
         }
       }
     },

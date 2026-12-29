@@ -1,4 +1,5 @@
 import { useTouchScreen } from '../../../app/layout'
+import { Concerns } from '../../../components/ui/Concerns'
 import { Header, Link, Meter, StatusLine } from '../../../components/ui/card'
 import { EYEBROW, HEAD, SUB, TITLE, TUCKED_OFF } from '../../../components/ui/cardHead'
 import { textOn } from '../../../components/ui/contrast'
@@ -82,6 +83,7 @@ export function EntityCard({ twin, entity }: { twin: Twin; entity: Entity }) {
     <>
       <Header thumb={`type:${entity.type}`} eyebrow={entity.place === null ? label : `${label} · ${placeName(twin, entity.place)}`} title={entity.id} sub={silent === null ? doing(twin, entity) : t('No report for {n} min', { n: Math.round(silent) })} follow={type.speed !== undefined} />
       <StatusLine status={statusOf(twin, entity)}>{entity.place === null ? '' : placeName(twin, entity.place)}</StatusLine>
+      <Concerns of={{ kind: entity.type, id: entity.id }} />
       {shown.map(([name, p]) => (
         <Property key={name} twin={twin} entity={entity} type={type} name={name} p={p} />
       ))}

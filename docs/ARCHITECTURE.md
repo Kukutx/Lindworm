@@ -610,7 +610,7 @@ model's, so a projection is as good as those rules are; nothing calibrates them 
 | `expression.ts` | Parses and runs the formulas. Each is parsed once into functions of this file's own and never handed to `eval`, so a model file is data and cannot run code |
 | `state.ts` | The things and what is known of each: a property nobody has reported is null, not a default, once a backend is in charge. Sums over a group are kept until something in it changes, so whoever changes a thing directly calls `touch()` |
 | `simulate.ts` | The demo and the runs of a what-if: each type's `simulate` formulas, in steps no longer than the model's `clock.step`, and movement along routes. A type sees itself as it was before its turn, so the order of its things makes no difference |
-| `rules.ts` | What the model's rules find, for as long as it lasts |
+| `rules.ts` | What the model's rules find, for as long as it lasts, and what is tied to it |
 | `memory.ts`, `forecast.ts` | Readings kept behind charts and changes; the line through them and when it meets a limit, only where the readings bear it out |
 | `protocol.ts`, `follow.ts`, `httpFeed.ts` | Contract version 2, following a backend, and both over HTTP with server-sent events |
 | `mapping.ts` | Reads another system's JSON into reports: lists of things, positions on the earth, named figures, lists of tags |

@@ -142,7 +142,7 @@ types in `src/twin/model.ts` and the schema describe every field; this is what t
 | `routes` | Paths that things with a `speed` follow, with `stops` |
 | `flows` | What runs from one place to another without being a thing: power in a cable, water in a pipe. Drawn moving, as fast and in the direction of its `value` |
 | `kpis` | The cards at the top. `better` says which way is good; `project` puts the figure into a what-if |
-| `rules` | What to raise an alert for, how long it has to hold (`for`), and what ends it (`until`) |
+| `rules` | What to raise an alert for, how long it has to hold (`for`), what ends it (`until`), and what else it has a hold on (`affects`): `["machine[air]"]` names the machines whose `air` is the thing it was found at, `["feed"]` what its own `feed` names. The bell, the thing's card and the assistant's overview list them |
 | `levers`, `horizons` | What a what-if can change, and how many minutes ahead it can look |
 | `messages` | The model's own words in other languages, keyed by the words as written in the file |
 

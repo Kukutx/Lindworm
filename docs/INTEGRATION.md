@@ -944,7 +944,7 @@ interface StateSummary {
   docks: { id; site; label; closed; truck }[]
   trucks: { id; site; dock; carrier; flow; status; held; palletsDone; palletsTotal; minutesLeft }[]
   forklifts: { id; site; status; battery; truck; resting }[]
-  alerts: { id; code; severity; text; ref; since }[]
+  alerts: { id; code; severity; text; ref; since; affects? }[]
   startup: { finished: boolean; config: 'none' | 'loaded' | 'unreadable'; skipped: string[] }  // see below
 }
 ```
@@ -963,6 +963,9 @@ Notes on the values:
 - `forklifts[].status` is the forklift's current step: `charging`, `toWork`, `toPick`, `pick`, `toDrop`,
   `drop`, `back` or `toCharger`. Treat anything other than `charging` and `toCharger` as working.
 - `sites[].alerts` counts warnings and criticals, not notices.
+- `alerts[].affects`, where there is any, lists what else the cause has a hold on, each with a `text` and a `ref` to select or
+  `null`: a stalled truck's shipment and the next truck for its bay, the truck a drained forklift is working on, the
+  trucks on their way to a full site, and what a model's rule names.
 - `alerts[].text` is worded in the current interface language. `code` and `severity` (`critical`, `warning`,
   `info`) are stable. `since` is `"HH:MM"`. An alert raised by a rule the deployment added has the code
   `custom` and an id that starts with `custom:`.

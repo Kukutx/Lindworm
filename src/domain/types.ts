@@ -101,6 +101,12 @@ export interface ListTab {
   count: number | null
 }
 
+/** Something else an alert's cause has a hold on, in words, with what to select to look at it. */
+export interface Affected {
+  ref: Ref | null
+  text: string
+}
+
 export interface Alert {
   /** Stable for as long as the cause lasts. */
   id: string
@@ -112,6 +118,8 @@ export interface Alert {
   /** Clock minutes at which it was first seen. */
   since: number
   text: string
+  /** What else is held up, late or short because of it; only what the state bears out. */
+  affects?: readonly Affected[]
 }
 
 export interface Happening {

@@ -401,7 +401,7 @@
   "rules": [
     { "id": "down", "type": "machine", "when": "down", "for": 3, "severity": "critical", "text": "{id} is down with a fault" },
     { "id": "worn", "type": "machine", "when": "wear > 90", "until": "wear < 80", "severity": "warning", "text": "{id} needs a new tool: wear at {wear | 0}%" },
-    { "id": "pressure", "type": "compressor", "when": "pressure < 6", "until": "pressure > 6.5", "for": 1, "severity": "critical", "text": "{id}: air pressure at {pressure | 1} bar" },
+    { "id": "pressure", "type": "compressor", "when": "pressure < 6", "until": "pressure > 6.5", "for": 1, "severity": "critical", "text": "{id}: air pressure at {pressure | 1} bar", "affects": ["machine[air]"] },
     { "id": "coolant", "type": "tank", "when": "level < 25 && feed != 'open'", "severity": "warning", "text": "{id} is low on coolant: {level | 0}%" },
     { "id": "starved", "type": "buffer", "when": "stock < 8", "until": "stock > 20", "for": 5, "severity": "warning", "text": "{id} is running out of parts" },
     { "id": "blocked", "type": "store", "when": "stock > 290", "until": "stock < 270", "severity": "warning", "text": "{id} is full" }
