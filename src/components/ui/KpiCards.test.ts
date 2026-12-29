@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
-import { fmtChange } from '../../sim/view'
+import { fmtChange } from '../../domains/warehouse/sim/view'
 import { Change } from './KpiCards'
 
 const draw = (by: number, text: string, judged = false) => renderToStaticMarkup(createElement(Change, { by, text, since: 9 * 60 + 40, judged }))
@@ -39,7 +39,8 @@ describe('KPI change', () => {
 describe('KPI labels', () => {
   it('names the docked trucks so, and keeps a label to one line on a phone narrow card', async () => {
     vi.resetModules()
-    const { primeWorld } = await import('../../sim/simulation')
+    await import('../../testing/warehouse')
+    const { primeWorld } = await import('../../domains/warehouse/sim/simulation')
     const { KpiCards } = await import('./KpiCards')
     primeWorld()
     const html = renderToStaticMarkup(createElement(KpiCards))

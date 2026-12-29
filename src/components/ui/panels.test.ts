@@ -8,9 +8,10 @@ vi.setConfig({ testTimeout: 20_000, hookTimeout: 20_000 })
 // Each test draws panels over a world of its own.
 async function fresh() {
   vi.resetModules()
-  const { world } = await import('../../sim/world')
-  const { primeWorld } = await import('../../sim/simulation')
-  const source = await import('../../sim/source')
+  await import('../../testing/warehouse')
+  const { world } = await import('../../domains/warehouse/sim/world')
+  const { primeWorld } = await import('../../domains/warehouse/sim/simulation')
+  const source = await import('../../domains/warehouse/sim/source')
   const { useStore } = await import('../../store/useStore')
   primeWorld()
   const draw = (component: FunctionComponent) => renderToStaticMarkup(createElement(component))
@@ -36,7 +37,7 @@ describe('what the panels claim', () => {
     expect(count(draw(KpiCards))).toEqual({ onSite: before.onSite + 1, onTheWay: before.onTheWay - 1 })
 
     // The overview's "inbound", its own and each site's, adds up to the network's KPI.
-    const { NetworkDetail } = await import('../warehouse/details')
+    const { NetworkDetail } = await import('../../domains/warehouse/panels/details')
     Object.assign(useStore.getInitialState(), { overview: true })
     const network = draw(NetworkDetail).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
     const perSite = [...network.matchAll(/\d+ docked · (\d+) inbound(?! ·)/g)].map((m) => Number(m[1]))
@@ -52,7 +53,7 @@ describe('what the panels claim', () => {
   })
 
   it("names a forklift's rest by what it will do, and offers none that would end at once", async () => {
-    const { ForkliftDetail } = await import('../warehouse/details')
+    const { ForkliftDetail } = await import('../../domains/warehouse/panels/details')
     const f = ctx.world.forklifts[0]
     const offer = () => {
       const text = renderToStaticMarkup(createElement(ForkliftDetail, { forklift: f })).replace(/<[^>]+>/g, ' ')
@@ -102,7 +103,7 @@ describe('what the panels claim', () => {
 
   it('lists every site in the network overview, not the last one opened', async () => {
     const { OpsPanel } = await import('./OpsPanel')
-    const { ShipmentTracker } = await import('./ShipmentTracker')
+    const { ShipmentTracker } = await import('../../domains/warehouse/panels/ShipmentTracker')
     const { world, useStore, draw } = ctx
     // Drawing on the server reads the store's initial state, so that is the state these draws see.
     const show = (state: { overview?: boolean; tab?: 'docks' | 'timeline' }) => Object.assign(useStore.getInitialState(), state)
@@ -132,7 +133,7 @@ describe('what the panels claim', () => {
   })
 
   it('gives a truck reversing in the same word on its bay as on itself, and does not repeat it', async () => {
-    const { dockStatus, truckStatus } = await import('../../sim/view')
+    const { dockStatus, truckStatus } = await import('../../domains/warehouse/sim/view')
     const { OpsPanel } = await import('./OpsPanel')
     const { world, useStore, draw } = ctx
     const dock = world.docks.find((d) => d.siteId === useStore.getState().activeSite && d.truckId)!
@@ -148,8 +149,8 @@ describe('what the panels claim', () => {
   })
 
   it('keeps the minutes left whole on the shipment card, beside the state', async () => {
-    const { ShipmentTracker } = await import('./ShipmentTracker')
-    const { truckMinutesLeft } = await import('../../sim/view')
+    const { ShipmentTracker } = await import('../../domains/warehouse/panels/ShipmentTracker')
+    const { truckMinutesLeft } = await import('../../domains/warehouse/sim/view')
     const { world, draw } = ctx
     const truck = world.trucks.find((t) => t.phase === 'working' && t.done < t.total)!
     const html = draw(ShipmentTracker)
@@ -174,7 +175,7 @@ describe('what the panels claim', () => {
 
   it('gives a booked bay the same state in the ops panel as on its own card', async () => {
     const { OpsPanel } = await import('./OpsPanel')
-    const { dockStatus } = await import('../../sim/view')
+    const { dockStatus } = await import('../../domains/warehouse/sim/view')
     const { world } = ctx
     const site = ctx.useStore.getState().activeSite
     const truck = world.trucks.find((t) => t.siteId === site && t.phase === 'enroute')!
@@ -231,7 +232,7 @@ describe('what the panels claim', () => {
 
   it('says a bay is free in words a 312 px phone has room for, cut with an ellipsis if even they are not', async () => {
     const { OpsPanel } = await import('./OpsPanel')
-    const { dockSummary } = await import('../../sim/view')
+    const { dockSummary } = await import('../../domains/warehouse/sim/view')
     const { world, useStore, draw } = ctx
     const free = world.docks.find((d) => d.siteId === useStore.getState().activeSite)!
     free.truckId = null
@@ -247,7 +248,7 @@ describe('what the panels claim', () => {
   })
 
   it("says a site's stock is pallets, as its inventory below says units", async () => {
-    const { SiteDetail } = await import('../warehouse/details')
+    const { SiteDetail } = await import('../../domains/warehouse/panels/details')
     const { world, useStore } = ctx
     const id = useStore.getState().activeSite
     const html = renderToStaticMarkup(createElement(SiteDetail, { id })).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
@@ -268,9 +269,10 @@ describe('what the panels claim', () => {
 describe('search results', () => {
   it('say when nothing matched, in the reader’s language', async () => {
     vi.resetModules()
+    await import('../../testing/warehouse')
     const { SearchResults } = await import('./TopBar')
     const { setLang } = await import('../../i18n')
-    const { searchWorld } = await import('../../sim/search')
+    const { searchWorld } = await import('../../domains/warehouse/sim/search')
     const draw = (q: string) => renderToStaticMarkup(createElement(SearchResults, { q, hits: searchWorld(q), cursor: 0, onChoose: () => {}, onCursor: () => {} }))
 
     expect(draw(' zzzz ')).toContain('No results for “zzzz”')
@@ -286,8 +288,8 @@ describe('site status', () => {
   beforeEach(() => vi.resetModules())
 
   it('keeps amber for what asks someone to act; work going ahead is blue', async () => {
-    const { world } = await import('../../sim/world')
-    const { truckStatus, forkliftStatus, chargerStatus } = await import('../../sim/view')
+    const { world } = await import('../../domains/warehouse/sim/world')
+    const { truckStatus, forkliftStatus, chargerStatus } = await import('../../domains/warehouse/sim/view')
     const truck = { ...world.trucks[0], phase: 'gate' as const, held: false }
     expect(truckStatus(truck)).toEqual({ label: 'At gate', tone: 'blue' })
     expect(truckStatus({ ...truck, held: true })).toEqual({ label: 'Held at gate', tone: 'amber' })
@@ -303,8 +305,8 @@ describe('site status', () => {
   })
 
   it('comes from the site’s own alerts and the link, not a constant', async () => {
-    const { world } = await import('../../sim/world')
-    const { siteStatus } = await import('../../sim/view')
+    const { world } = await import('../../domains/warehouse/sim/world')
+    const { siteStatus } = await import('../../domains/warehouse/sim/view')
     const alert = (severity: 'critical' | 'warning' | 'info', siteId: 'WH-01' | 'WH-02') => ({ id: `${severity}:${siteId}`, code: 'custom' as const, severity, params: {}, ref: null, siteId, since: 0 })
 
     expect(siteStatus([], 'WH-01')).toEqual({ label: 'Operational', tone: 'green' })

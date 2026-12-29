@@ -2,16 +2,14 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { Bell, CircleCheck } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { usePopover } from '../../hooks/usePopover'
+import { domain, type Severity } from '../../domain'
 import { t } from '../../i18n'
-import { computeAlerts, countUrgent, type Severity } from '../../sim/alerts'
-import { alertText, eventText, fmtInt, fmtTime } from '../../sim/view'
-import { worldSource } from '../../sim/source'
-import { world } from '../../sim/world'
+import { fmtInt, fmtTime } from '../../i18n/format'
 import { useStore, useTick } from '../../store/useStore'
 import { cx } from './cx'
 import { moveFocus, tabKeys } from './roving'
 
-const DOT = { green: '#22a559', blue: '#2f5cea', amber: '#e08a1e' }
+const DOT = { green: '#22a559', blue: '#2f5cea', amber: '#e08a1e', red: '#e04848' }
 /** `color` marks the dot; `ink` is the same tone dark enough to read as text in the theme. */
 const SEVERITY: Record<Severity, { color: string; ink: string; label: () => string }> = {
   critical: { color: '#e04848', ink: 'var(--color-bad-ink)', label: () => t('Critical') },
@@ -33,10 +31,11 @@ export function Notifications({ phone = false }: { phone?: boolean }) {
   const [tab, setTab] = useState<Tab>('alerts')
   const [seen, setSeen] = useState(0)
   const select = useStore((s) => s.select)
-  const alerts = computeAlerts()
-  const urgent = countUrgent(alerts)
-  const newest = world.events[0]?.id ?? 0
-  const unread = world.events.filter((e) => e.id > seen).length
+  const alerts = domain().alerts()
+  const urgent = alerts.filter((a) => a.severity !== 'info').length
+  const events = domain().events()
+  const newest = events[0]?.id ?? 0
+  const unread = events.filter((e) => e.id > seen).length
 
   const show = (next: Tab) => {
     setTab(next)
@@ -120,7 +119,7 @@ export function Notifications({ phone = false }: { phone?: boolean }) {
                   )
                 })}
               </div>
-              <span className="pr-[4px] text-[10.5px] text-mute">{worldSource().live ? t('live · all sites') : t('demo · all sites')}</span>
+              <span className="pr-[4px] text-[10.5px] text-mute">{domain().runtime.live() ? t('live · all sites') : t('demo · all sites')}</span>
             </div>
 
             <div
@@ -143,7 +142,7 @@ export function Notifications({ phone = false }: { phone?: boolean }) {
                     >
                       <span className="mt-[4px] h-[7px] w-[7px] shrink-0 rounded-full" style={{ background: SEVERITY[a.severity].color }} />
                       <span className="min-w-0 flex-1">
-                        <span className="block text-[11.5px] leading-[15px] text-ink phone:text-[12.5px] phone:leading-[17px]">{alertText(a)}</span>
+                        <span className="block text-[11.5px] leading-[15px] text-ink phone:text-[12.5px] phone:leading-[17px]">{a.text}</span>
                         <span className="tnum mt-[1px] block text-[10px] leading-[13px] text-mute phone:mt-[2px] phone:text-[11px] phone:leading-[14px]">
                           <span style={{ color: SEVERITY[a.severity].ink }} className="font-semibold">
                             {SEVERITY[a.severity].label()}
@@ -162,7 +161,7 @@ export function Notifications({ phone = false }: { phone?: boolean }) {
                 ))}
 
               {tab === 'activity' &&
-                world.events.slice(0, 14).map((e) => (
+                events.slice(0, 14).map((e) => (
                   <button
                     key={e.id}
                     className="flex w-full items-start gap-[9px] rounded-[10px] px-[9px] py-[7px] text-left hover:bg-tile phone:min-h-[44px] phone:py-[9px] touch:min-h-[44px] touch:py-[13px]"
@@ -172,7 +171,7 @@ export function Notifications({ phone = false }: { phone?: boolean }) {
                     }}
                   >
                     <span className="mt-[5px] h-[6px] w-[6px] shrink-0 rounded-full" style={{ background: DOT[e.tone] }} />
-                    <span className="min-w-0 flex-1 text-[11.5px] leading-[15px] text-ink-2 phone:text-[12.5px] phone:leading-[17px]">{eventText(e)}</span>
+                    <span className="min-w-0 flex-1 text-[11.5px] leading-[15px] text-ink-2 phone:text-[12.5px] phone:leading-[17px]">{e.text}</span>
                     <span className="tnum shrink-0 text-[10.5px] leading-[15px] text-mute phone:text-[11px] phone:leading-[17px]">{fmtTime(e.at)}</span>
                   </button>
                 ))}

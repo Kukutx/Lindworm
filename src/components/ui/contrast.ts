@@ -1,6 +1,5 @@
 import type { CSSProperties } from 'react'
-import { CARRIERS } from '../../data/catalog'
-import type { CarrierId } from '../../types'
+import { domain } from '../../domain'
 
 /** Dark text for light fills; the light theme's ink, so it reads the same in either theme. */
 export const DARK_TEXT = '#121a30'
@@ -156,15 +155,15 @@ let drawn: { colours: string; dark: Map<string, string> } | undefined
  * out when first asked for and again once a carrier is added or given another colour (a deployment's own, as it
  * starts or by an extension). A colour no carrier has is lightened on its own.
  */
-export function darkCarrier(color: string) {
-  const palette = Object.values(CARRIERS).map((c) => c.color)
+export function darkFill(color: string) {
+  const palette = domain().palette()
   const colours = palette.join()
   if (drawn?.colours !== colours) drawn = { colours, dark: new Map(darkBars(palette).map((c, k) => [palette[k], c])) }
   return drawn.dark.get(color) ?? darkBar(color)
 }
 
-/** A carrier's colour as it is now, on the dark theme (`dark`) as `darkCarrier` draws it: for what is drawn outside React. */
-export const carrierFill = (id: CarrierId, dark: boolean) => (dark ? darkCarrier(CARRIERS[id].color) : CARRIERS[id].color)
+/** A colour things are told apart by, on the dark theme (`dark`) as `darkFill` draws it: for what is drawn outside React. */
+export const fillOn = (color: string, dark: boolean) => (dark ? darkFill(color) : color)
 
-/** A carrier's dot (the `carrier-dot` class, index.css): its colour, solid, and on the dark theme `darkCarrier`. */
-export const dotStyle = (color: string) => ({ '--dot': color, '--dot-dark': darkCarrier(color) }) as CSSProperties
+/** A carrier's dot (the `carrier-dot` class, index.css): its colour, solid, and on the dark theme `darkFill`. */
+export const dotStyle = (color: string) => ({ '--dot': color, '--dot-dark': darkFill(color) }) as CSSProperties

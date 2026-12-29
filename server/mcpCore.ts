@@ -1,5 +1,5 @@
-import { COMMAND_ANSWERS, type Command, type CommandResult, type Snapshot } from '../src/protocol/contract.ts'
-import { OPERATION_TOOLS, ToolInputError, checkInput, summariseSnapshot, toCommand, type ToolSpec } from '../src/protocol/tools.ts'
+import { COMMAND_ANSWERS, type Command, type CommandResult, type Snapshot } from '../src/domains/warehouse/protocol/contract.ts'
+import { OPERATION_TOOLS, ToolInputError, checkInput, summariseSnapshot, toCommand, type ToolSpec } from '../src/domains/warehouse/protocol/tools.ts'
 
 /**
  * A Model Context Protocol server over the backend contract.

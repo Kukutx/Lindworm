@@ -1,9 +1,7 @@
 import { config, has } from '../app/config'
 import { CONTROLS_BELOW, DESK_RIGHT, KPI_COLUMN_BELOW, OPS_ON_TRACKER_BELOW, PHONE_CONTROLS_WIDE, PHONE_PEEK, PHONE_SHEET, SIDE_SHEET, TOP_BAR, TRACKER_UNDER_BELOW, deskSizes, inPhoneLayout, inSideSheet, phoneControls, phoneLift, phoneTop, phoneTopFoot, sideLift, sideRoomRight, sideStripRight, sideTop, sideWidth, touchScreen, uiScale } from '../app/layout'
-import { SITES, SITE_ORDER, TRUCK } from '../data/sites'
-import type { EntityRef, SiteId } from '../types'
+import { domain, type Hall, type Ref } from '../domain'
 import { declutter } from './declutter'
-import { WALL, hallBounds, rackBlock, rackHeight, type HallSpec } from './interior/plan'
 import type { PlateSize } from './plates'
 
 /** Isometric rig constants. Elevation is fixed so the scene can never flip. */
@@ -15,7 +13,10 @@ export const ZOOM_MIN = 1.5
 export const ZOOM_MAX = 70
 /** Zoomed in past this, the network view gives way to the site nearest the middle (see CameraRig). */
 export const OVERVIEW_LEAVE = 7.5
-export const OVERVIEW = { x: 0, z: 84, zoom: 4.3 }
+/** What the zoom limits above and the plates' (Overlays) are set for: a network this large, in metres along the screen. */
+const NETWORK = { across: 400, down: 250 }
+/** How much closer than that the view of this domain's whole network stands: 1 for a network of that size, 4 for one a quarter of it. */
+export const networkScale = () => Math.min(NETWORK.across / domain().network.across, NETWORK.down / domain().network.down)
 /**
  * Where a building's interior is drawn: its own patch of ground, far from the
  * yard, so the two never share a frame.
@@ -23,13 +24,13 @@ export const OVERVIEW = { x: 0, z: 84, zoom: 4.3 }
 export const INDOOR = { x: 0, z: -6000 }
 
 /**
- * Zoom that fits all five sites between the panels, whatever the window shape.
- * The network spans roughly 400 m across and 250 m up the screen at home azimuth.
+ * Zoom that fits every site between the panels, whatever the window shape.
  */
 export function overviewZoom() {
   const w = window.innerWidth
   const h = window.innerHeight
-  return Math.min(w / 400, (h * 0.74) / 250) / cam.scale
+  const { across, down } = domain().network
+  return Math.min(w / across, (h * 0.74) / down) / cam.scale
 }
 
 /** A part of the window, in px from its top left corner. */
@@ -213,7 +214,8 @@ export function overviewFrame(
   const names = sites.map((s) => [s.origin[0] + s.labelAt[0], s.origin[1] + s.labelAt[2], s.labelAt[1]])
   const w = window.innerWidth
   const h = window.innerHeight
-  if (!names.length) return { x: OVERVIEW.x, z: OVERVIEW.z, zoom: overviewZoom(), az }
+  const { network } = domain()
+  if (!names.length) return { x: network.x, z: network.z, zoom: overviewZoom(), az }
   const fs = frameScale(w, h)
   const phone = inPhoneLayout()
   const ui = phone ? 1 : uiScale(w, undefined, h)
@@ -267,12 +269,12 @@ export function overviewFrame(
   if (phone) return phoneNetwork(names, az, open, sizes, place, fronts.map((f) => f.at), placeFronts)
   const box = deskBox()
   const panels = deskPanels(w, h, mapOpen)
-  const set = alongScreen([[OVERVIEW.x, OVERVIEW.z, 0]], az)
+  const set = alongScreen([[network.x, network.z, 0]], az)
   // The view as set, zoomed out only as far as the cards need to fit beside the panels, then moved the least
   // that brings them clear of the panels. Cards drawn closer together are lifted further, and moving changes
   // what the lens enlarges: a few tries, each a step out or a move.
   const mid = { across: set.across[0], down: set.down[0] }
-  let px = Math.min(w / 400, (h * 0.74) / 250)
+  let px = Math.min(w / network.across, (h * 0.74) / network.down)
   for (let i = 0; i < 40; i++) {
     const cards = place(px, mid)
     const e = extent(cards)
@@ -293,7 +295,7 @@ export function overviewFrame(
     mid.down -= y / px
   }
   const move = onGround(mid.across - set.across[0], mid.down - set.down[0], az)
-  return { x: OVERVIEW.x + move.x, z: OVERVIEW.z + move.z, zoom: px / fs, az }
+  return { x: network.x + move.x, z: network.z + move.z, zoom: px / fs, az }
 }
 
 /** The box round `boxes`. */
@@ -344,7 +346,7 @@ function phoneNetwork(
   // Beside a side sheet the room is as narrow as above the open one, and as tall as above the collapsed one, and nothing
   // hides the screen's foot: the sites' buildings are framed whole under their names, as the lens draws them (the
   // room's height lets the view come close enough for it to enlarge their front).
-  const start = fitIn(side ? [...names, ...fronts] : names, az, box, open || side ? { across: Math.max(170, widest), up: side ? 80 : 48 } : { across: Math.max(200, widest), up: 80 }, 20, 0.9 * OVERVIEW_LEAVE * fs, side)
+  const start = fitIn(side ? [...names, ...fronts] : names, az, box, open || side ? { across: Math.max(170, widest), up: side ? 80 : 48 } : { across: Math.max(200, widest), up: 80 }, 20, 0.9 * OVERVIEW_LEAVE * networkScale() * fs, side)
   const room = side
     ? { left: PILL_ROOM, right: w - SIDE_SHEET.edge - sideWidth(w) - PILL_ROOM, top: phoneTopFoot() + PILL_ROOM, bottom: h - PILL_ROOM }
     : { left: PILL_ROOM, right: w - PILL_ROOM, top: phoneTopFoot(open ? h : Infinity) + PILL_ROOM, bottom: (open ? h * (1 - PHONE_SHEET) : h - PHONE_PEEK) - PILL_ROOM }
@@ -397,20 +399,13 @@ interface Framed {
 }
 
 /**
- * A charger and the forklift resting on it, from the charger's point: world.ts parks the forklift 2.5 m out
- * along +z, forks first, its body 1.12 m behind that point and its forks' tips 2.26 m ahead (models.ts). So
- * 0.6 m to each side, from the charger's back (0.3 m) to 4.76 m out, and 2.45 m tall.
- */
-const ON_CHARGER = { side: 0.6, back: -0.3, front: 2.5 + 2.26, height: 2.45 }
-
-/**
  * A site's home view. The desktop's is set by hand, leaving room for the
  * right-hand card; where none is drawn (`ui=none`, `features=-detail`), what it
  * shows in the middle of the room beside the card stands in the middle of the
- * view. A phone frames the building, the trucks at its bays and the forklifts
- * on their chargers, wherever they are, and comes no closer than the desktop does.
+ * view. A phone frames the place's bounds and what its domain adds to them (`more`: what stands in
+ * the yard), wherever it is, and comes no closer than the desktop does.
  */
-export function siteFrame(site: Framed, bays: readonly { x: number; z: number; heading: number }[], chargers: readonly { x: number; z: number }[] = []) {
+export function siteFrame(site: Framed, more: (lens: boolean) => number[][] = () => []) {
   const az = HOME_AZIMUTH + (site.turn ?? 0)
   const w = window.innerWidth
   const h = window.innerHeight
@@ -422,20 +417,9 @@ export function siteFrame(site: Framed, bays: readonly { x: number; z: number; h
   const { c, s } = site.bounds
   const points: number[][] = []
   for (const dx of [-1, 1]) for (const dz of [-1, 1]) for (const y of [0, c[1] + s[1] / 2]) points.push([site.origin[0] + c[0] + (dx * s[0]) / 2, site.origin[1] + c[2] + (dz * s[2]) / 2, y])
-  const half = TRUCK.length / 2
-  // Beside a side sheet the room is tall enough for a view close enough that the lens enlarges its front: fitted as
-  // drawn, each truck at its bay whole, its wheels and its sides as well as its roof.
+  // Beside a side sheet the room is tall enough for a view close enough that the lens enlarges its front: fitted as drawn.
   const lens = inSideSheet()
-  const [across, heights] = lens ? [[-TRUCK.width / 2, TRUCK.width / 2], [0, TRUCK.height]] : [[0], [TRUCK.height]]
-  for (const b of bays)
-    for (const end of [-1, 1])
-      for (const by of across)
-        for (const y of heights) {
-          const [sin, cos] = [Math.sin(b.heading), Math.cos(b.heading)]
-          points.push([b.x + end * half * sin + by * cos, b.z + end * half * cos - by * sin, y])
-        }
-  const { side, back, front, height } = ON_CHARGER
-  for (const c of chargers) for (const dx of [-side, side]) for (const dz of [back, front]) points.push([c.x + dx, c.z + dz, height])
+  points.push(...more(lens))
   return fitIn(points, az, phoneBox(false), { across: 32, up: 32 }, 0, site.zoom * frameScale(w, h), lens)
 }
 
@@ -726,21 +710,7 @@ export function clearMove(shapes: readonly (readonly Pt[])[], room: Box, panels:
 }
 
 /**
- * What a hall's view keeps clear of the panels, as boxes (x, z and height, in metres, the hall's own): the floor and
- * its walls to the top of their cap, and the racking's block to the top of its uprights.
- */
-function hallShapes(spec: HallSpec, sideDoors: boolean): number[][][] {
-  const out = WALL.t / 2 + 0.02
-  const racks = rackBlock(spec, sideDoors)
-  const box = (x0: number, x1: number, z0: number, z1: number, top: number) => [x0, x1].flatMap((x) => [z0, z1].flatMap((z) => [0, top].map((y) => [INDOOR.x + x, INDOOR.z + z, y])))
-  return [
-    box(-spec.width / 2 - out, spec.width / 2 + out, -spec.depth / 2 - out, spec.depth / 2 + out, WALL.h + WALL.cap),
-    box(racks.x0, racks.x1, racks.z0, racks.z1, rackHeight(spec.levels)),
-  ]
-}
-
-/**
- * A hall's bounds (`hallBounds`, in its own metres) as limits on a move of the view, in px across and down the screen
+ * A hall's bounds (`Hall.bounds`, in its own metres) as limits on a move of the view, in px across and down the screen
  * as `clearMove` takes them: a move takes the framed point, `mid` metres along the screen at the heading `az` with
  * `px` to the metre, the other way, and each row [a, b, c] (a * across + b * down <= c) keeps it within one edge of
  * the bounds, x0, x1, z0 and z1 in turn.
@@ -767,14 +737,14 @@ export function boundsLimits(b: { x0: number; x1: number; z0: number; z1: number
  * tracker, the operations panel, the right-hand card and the camera controls (`card`, `tools`), and the
  * `banner` that leads back out, each as wide and tall as it is drawn; `BANNER_GUESS` wide until it is), the
  * view moves the least that clears them, no further than the room or where the hall already reached, and
- * keeps what it frames within the hall's bounds (`hallBounds`, with its `sideDoors`), as the view inside is
+ * keeps what it frames within the hall's bounds (`Hall.bounds`), as the view inside is
  * held; it shows the hall smaller where no move does. A phone shows the design within the screen's edges and
  * clear of its panels (`phonePanels`) by the same least move, and where none does, as large as one does, though
  * no smaller than its floor (`phoneHallFloor`); where none does even there, at the floor with the least of the hall
  * under the panels.
  */
-export function hallFrame(spec: HallSpec, { sideDoors = false, banner, tools, card }: { sideDoors?: boolean; banner?: Size; tools?: Size; card?: Size } = {}) {
-  const design = Math.min((1440 * 0.6) / spec.width, (900 * 0.74) / spec.depth)
+export function hallFrame(hall: Hall, { banner, tools, card }: { banner?: Size; tools?: Size; card?: Size } = {}) {
+  const design = Math.min((1440 * 0.6) / hall.width, (900 * 0.74) / hall.depth)
   const centre = { x: INDOOR.x, z: INDOOR.z + 3, az: HOME_AZIMUTH }
   const w = window.innerWidth
   const h = window.innerHeight
@@ -784,7 +754,7 @@ export function hallFrame(spec: HallSpec, { sideDoors = false, banner, tools, ca
   const [sin, cos, sinE, cosE] = [Math.sin(az), Math.cos(az), Math.sin(ELEVATION), Math.cos(ELEVATION)]
   const onPhone = phone ? phonePanels(w, h, banner) : null
   const panels = onPhone ? onPhone.panels : hallPanels(w, h, banner ?? { w: BANNER_GUESS, h: deskSizes().banner }, tools, card)
-  const shapes = hallShapes(spec, sideDoors)
+  const shapes = hall.shapes.map((corners) => corners.map(([x, z, y]) => [INDOOR.x + x, INDOOR.z + z, y]))
   const set = alongScreen([[centre.x, centre.z, 0]], az)
   const home = { across: set.across[0], down: set.down[0] }
   // Where the framed point stands on screen: left of the card where one is drawn, by the hold the rig adds to it;
@@ -807,7 +777,7 @@ export function hallFrame(spec: HallSpec, { sideDoors = false, banner, tools, ca
       })
     })
   }
-  const b = hallBounds(spec, sideDoors)
+  const b = hall.bounds
   const limits = (px: number, mid: { across: number; down: number }) => boundsLimits(b, az, px, mid)
   // On a phone the design, within the screen's edges (`phonePanels`); on a desktop its share of the room beside the
   // card, in that room or where the hall already reached.
@@ -914,7 +884,7 @@ export const cam = {
    * change of the window or of the sheet moves the goal by the difference.
    */
   hold: NO_HOLD,
-  follow: null as EntityRef | null,
+  follow: null as Ref | null,
   /** Viewport width / 1440, so framing is identical on any screen. */
   scale: 1,
   dragging: false,
@@ -959,15 +929,15 @@ export function holdInHall(hold = cam.hold) {
  * seen in the middle of the room the panels leave, which stands off the camera's centre
  * by the hold.
  */
-export function siteInView(hold = cam.hold): SiteId | null {
+export function siteInView(hold = cam.hold): string | null {
   // As the camera stands now, mid-turn included.
   const [lx, lz] = holdAt(hold, cam.zoom, cam.az)
   const x = cam.x - lx
   const z = cam.z - lz
-  let best: SiteId | null = null
-  let bestD = 58
-  for (const id of SITE_ORDER) {
-    const s = SITES[id]
+  let best: string | null = null
+  let bestD = 58 / networkScale()
+  for (const id of domain().places) {
+    const s = domain().place(id)
     const d = Math.hypot(s.origin[0] - x, (s.origin[1] - z) * 1.1)
     if (d < bestD) {
       bestD = d

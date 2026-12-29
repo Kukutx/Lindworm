@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { reducedMotion } from '../app/motion'
 import { noRoom } from '../app/layout'
 import { trackFollow, useStore, viewWaits } from '../store/useStore'
-import { ELEVATION, FOV, OVERVIEW_LEAVE, ZOOM_MAX, ZOOM_MIN, cam, frameScale, holdInHall, keepFinite, siteInView } from './camera'
+import { ELEVATION, FOV, OVERVIEW_LEAVE, ZOOM_MAX, ZOOM_MIN, cam, frameScale, holdInHall, keepFinite, networkScale, siteInView } from './camera'
 import { registerCanvas, steer } from './interaction'
 import { TIERS } from './quality'
 import { LOOKS } from './theme'
@@ -176,7 +176,7 @@ export function CameraRig() {
       if (cam.bounds || viewWaits()) return
       if (!cam.dragging && Math.abs(cam.gx - cam.x) + Math.abs(cam.gz - cam.z) > 6) return
       if (st.overview) {
-        if (cam.zoom > OVERVIEW_LEAVE) useStore.setState({ overview: false })
+        if (cam.zoom > OVERVIEW_LEAVE * networkScale()) useStore.setState({ overview: false })
         return
       }
       const site = siteInView()

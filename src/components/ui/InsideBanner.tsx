@@ -3,7 +3,7 @@ import { ArrowLeft } from 'lucide-react'
 import { useLayoutEffect, useRef } from 'react'
 import { has } from '../../app/config'
 import { PHONE_PEEK, besideSideCss, phoneSheetCss, sideStripRight } from '../../app/layout'
-import { SITES } from '../../data/sites'
+import { domain } from '../../domain'
 import { usePhone, useSideSheet } from '../../hooks/usePhone'
 import { t } from '../../i18n'
 import { bannerMeasured, useLang, useStore } from '../../store/useStore'
@@ -40,7 +40,7 @@ export function InsideBanner() {
     return () => watch.disconnect()
   }, [inside, phone, side])
   if (!inside) return null
-  const site = SITES[inside]
+  const site = domain().place(inside)
   return (
     <motion.div
       ref={box}

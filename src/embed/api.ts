@@ -1,6 +1,11 @@
-import type { Command, CommandResult } from '../protocol/contract'
-import type { ToolResult, ToolSpec } from '../protocol/tools'
-import type { EntityRef, SiteId } from '../types'
+import type { ToolResult, ToolSpec } from './toolSpec'
+
+/** Something in the world: its kind, as the domain shown names it (`truck`, `dock`, `machine`…), and its id. */
+export interface EntityRef {
+  kind: string
+  id: string
+}
+export type CommandAnswer = { ok: true } | { ok: false; reason: string }
 
 /**
  * The host API, as types only.
@@ -14,26 +19,22 @@ export type Lang = 'en' | 'zh' | (string & {})
 export type Theme = 'light' | 'dark'
 export type Projection = 'perspective' | 'isometric'
 
-export interface StateSummary {
+/** What `getState()` says whatever the business shown is. The domain adds its own part (`WarehouseState`, `ModelState`). */
+export interface ViewSummary {
   version: number
+  /** What is being shown: `warehouse`, or the id of a model. */
+  domain: string
   /** Local time at the sites, HH:MM, and the same in minutes since midnight. */
   clock: string
   clockMinutes: number
   source: 'demo' | 'live'
   link: string
+  /** Set while the view shows a recorded moment instead of now: how many clock minutes back it is. */
+  replaying: number | null
   language: Lang
   theme: Theme
-  view: { site: SiteId; network: boolean; inside: SiteId | null; selection: EntityRef | null; graphics: 'ok' | 'lost' | 'failed' }
-  /**
-   * `trucksOnSite` are reversing into or at a bay; `trucksInbound` are on the road or at the gate. No truck is in both.
-   * `docksInUse` counts the bays with a truck docked or reversing in, as the interface's "Truck bays … in use" does;
-   * `docksBusy` also counts the bays booked for a truck still inbound, and is kept for hosts that read it.
-   */
-  sites: { id: SiteId; name: string; kind: string; fillPercent: number; stock: number; capacity: number; docksBusy: number; docksInUse: number; docksTotal: number; trucksOnSite: number; trucksInbound: number; alerts: number }[]
-  docks: { id: string; site: SiteId; label: string; closed: boolean; truck: string | null }[]
-  /** `status` is enroute | gate | docking | working | departing. */
-  trucks: { id: string; site: SiteId; dock: string; carrier: string; flow: 'inbound' | 'outbound'; status: string; held: boolean; palletsDone: number; palletsTotal: number; minutesLeft: number }[]
-  forklifts: { id: string; site: SiteId; status: string; battery: number; truck: string | null; resting: boolean }[]
+  view: { site: string; network: boolean; inside: string | null; selection: EntityRef | null; graphics: 'ok' | 'lost' | 'failed' }
+  sites: { id: string; name: string; kind?: string; alerts: number }[]
   alerts: { id: string; code: string; severity: string; text: string; ref: EntityRef | null; since: string }[]
   /**
    * How start-up went. `config` is `unreadable` when the deployment's config
@@ -44,29 +45,51 @@ export interface StateSummary {
   startup: { finished: boolean; config: 'none' | 'loaded' | 'unreadable'; skipped: string[] }
 }
 
+/** The warehouse's part of `getState()`. */
+export interface WarehouseState {
+  /**
+   * `trucksOnSite` are reversing into or at a bay; `trucksInbound` are on the road or at the gate. No truck is in both.
+   * `docksInUse` counts the bays with a truck docked or reversing in, as the interface's "Truck bays … in use" does;
+   * `docksBusy` also counts the bays booked for a truck still inbound, and is kept for hosts that read it.
+   */
+  sites: { id: string; name: string; kind: string; fillPercent: number; stock: number; capacity: number; docksBusy: number; docksInUse: number; docksTotal: number; trucksOnSite: number; trucksInbound: number; alerts: number }[]
+  docks: { id: string; site: string; label: string; closed: boolean; truck: string | null }[]
+  /** `status` is enroute | gate | docking | working | departing. */
+  trucks: { id: string; site: string; dock: string; carrier: string; flow: 'inbound' | 'outbound'; status: string; held: boolean; palletsDone: number; palletsTotal: number; minutesLeft: number }[]
+  forklifts: { id: string; site: string; status: string; battery: number; truck: string | null; resting: boolean }[]
+}
+
+/** A model's part of `getState()`: every entity, with its properties and readings as the model names them. */
+export interface ModelState {
+  entities: { id: string; type: string; site: string; name?: string; values: Record<string, unknown> }[]
+}
+
+/** The state of the warehouse, which is what is shown unless a deployment says otherwise. */
+export type StateSummary = Omit<ViewSummary, 'sites'> & WarehouseState
+
 export interface BridgeEvents {
   ready: { version: number }
   selection: EntityRef | null
-  site: { site: SiteId; network: boolean; inside: SiteId | null }
+  site: { site: string; network: boolean; inside: string | null }
   alerts: StateSummary['alerts']
 }
 
-export interface HostApi {
+export interface HostApi<State extends object = StateSummary> {
   version: number
-  getState(): StateSummary
+  getState(): State
   /** Selects and flies to an entity; `null` clears the selection. Returns false if it does not exist. */
   select(ref: EntityRef | null): boolean
-  goToSite(id: SiteId): boolean
+  goToSite(id: string): boolean
   showNetwork(): void
   setLanguage(lang: Lang): void
   setTheme(theme: Theme): void
   setLens(lens: Projection): void
   /** Steps inside a building, and back out to the yard. */
-  enterSite(id: SiteId): boolean
+  enterSite(id: string): boolean
   exitSite(): void
   setTour(on: boolean): void
   /** An operator action, exactly as the detail cards send it. */
-  command(command: Command): Promise<CommandResult>
+  command(command: object): Promise<CommandAnswer>
   /** The API as tool definitions for a language model, and the way to run one (see `tools.ts`). */
   tools(): ToolSpec[]
   callTool(name: string, input?: unknown): Promise<ToolResult>

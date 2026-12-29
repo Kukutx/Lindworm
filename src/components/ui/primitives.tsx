@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { useMemo } from 'react'
-import { thumbnail, type ThumbKey } from '../../scene/thumbnails'
-import type { Tone } from '../../sim/view'
+import type { Tone } from '../../domain'
+import { thumbnail } from '../../scene/thumbnails'
 import { cx } from './cx'
 
 const TONES: Record<Tone, string> = {
@@ -32,7 +32,7 @@ export function Bar({ value, tone = 'blue', className }: { value: number; tone?:
 }
 
 /** A render of the real 3D model on a soft tile. */
-export function Thumb({ k, size = 40, pad = 3, className }: { k: ThumbKey; size?: number; pad?: number; className?: string }) {
+export function Thumb({ k, size = 40, pad = 3, className }: { k: string; size?: number; pad?: number; className?: string }) {
   const src = useMemo(() => thumbnail(k), [k])
   return (
     <span className={cx('grid shrink-0 place-items-center rounded-[11px] bg-brand-50', className)} style={{ width: size, height: size }}>

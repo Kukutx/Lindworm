@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Command } from '../src/protocol/contract.ts'
+import type { Command } from '../src/domains/warehouse/protocol/contract.ts'
 import { createMcpServer, httpBackend, type Backend } from './mcpCore.ts'
 
 /** The reference backend in-process, standing in for the HTTP one. */
 async function yard() {
   vi.resetModules()
-  const { createMockBackend } = await import('../src/backend/mockBackend.ts')
+  const { createMockBackend } = await import('../src/domains/warehouse/backend/mockBackend.ts')
   const mock = createMockBackend()
   const sent: Command[] = []
   const backend: Backend = {

@@ -2,68 +2,40 @@ import '@fontsource-variable/inter'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
-import { config, loadConfig, siteLabels } from './app/config'
+import { config, loadConfig } from './app/config'
 import { bootInOrder, startupState, whenReady } from './app/startup'
 import { applyConfigExtensions, loadExtensionModules, runExtensions } from './app/extensions'
-import { ALL_SITES, SITES, SITE_ORDER, enableSites, hasSite } from './data/sites'
-import { cam } from './scene/camera'
-import { resetAlerts } from './sim/alerts'
+import { domain, hasDomain, setDomain } from './domain'
+import { loadDomain } from './domains'
 import './index.css'
 import { restoreLang, t } from './i18n'
 import { repaintDecals } from './scene/materials'
 import { display, measureRefreshRate } from './scene/quality'
-import { httpFeed } from './sim/feeds'
-import { resetHistory, seedHistory } from './sim/history'
-import { createLiveSource, setWorldSource, worldSource } from './sim/source'
-import { resetTrend } from './sim/trend'
-import { resetWorld, world } from './sim/world'
-import { useStore } from './store/useStore'
+import { openFirst, useStore } from './store/useStore'
 
 /**
- * Applies the deployment's settings, then starts the world. The built-in demo
- * runs by default; `source: 'live'` (or `?source=live`) follows a backend that
- * speaks the contract in `src/protocol/contract.ts`, which in development the
- * Vite server itself provides at /api/v1.
+ * Applies the deployment's settings, loads the domain they name, then starts its world. The built-in demo runs by
+ * default; `source: 'live'` (or `?source=live`) follows a backend instead (`docs/INTEGRATION.md`), which in
+ * development the Vite server itself provides.
  */
 async function boot() {
   // Measured while nothing is on screen yet, alongside the config request.
   const refresh = measureRefreshRate().then((hz) => (display.refreshHz = hz))
   // Whatever goes wrong while setting up, the world then starts on the source the settings name.
-  await bootInOrder(setUp, refresh, startWorld)
-}
-
-function startWorld() {
-  if (config.live) setWorldSource(createLiveSource(httpFeed(config.apiBase)))
-  worldSource().start()
-  // The demo opens mid-morning, so give its bays a morning to look back on.
-  if (!worldSource().live) seedHistory()
+  await bootInOrder(setUp, refresh, () => hasDomain() && domain().runtime.start())
 }
 
 async function setUp() {
   await loadConfig()
-  // What the deployment adds — carriers, products, languages, rules, tools — before anything uses them.
+  setDomain(await loadDomain(config))
+  // Languages and wording first: a domain names things as it is set up.
   applyConfigExtensions(config)
+  await domain().setUp?.(config)
+  // What the deployment adds in code — alert rules, tools — before anything uses it.
   runExtensions([...((globalThis as { WARETRACK_EXTENSIONS?: unknown[] }).WARETRACK_EXTENSIONS ?? []), ...(await loadExtensionModules(config.extensions))])
-  document.title = `${config.brand.name} — Warehouse Operations`
-
-  // Which sites this deployment has. The world was seeded for all of them, so it is built again for these.
-  const enabled = ALL_SITES.filter((id) => config.sites[id]?.enabled !== false)
-  if (enabled.length && enabled.length < ALL_SITES.length) {
-    enableSites(enabled)
-    resetWorld()
-    resetHistory()
-    resetTrend()
-    resetAlerts()
-  }
-
-  // Site names are the customer's, not ours.
-  for (const [id, labels] of siteLabels(config.sites, ALL_SITES)) for (const target of [SITES[id], world.sites[id]]) Object.assign(target, labels)
-
-  // Open on the first site there is.
-  if (!hasSite(useStore.getState().activeSite)) {
-    useStore.getState().goToSite(SITE_ORDER[0])
-    Object.assign(cam, { x: cam.gx, z: cam.gz, zoom: cam.gzoom, az: cam.gaz })
-  }
+  document.title = `${config.brand.name} — ${domain().title()}`
+  // The places are settled now: open on the first of them.
+  openFirst()
 
   // A deployment may set the starting language and theme; a choice the reader has already made wins.
   const chosen = (key: string) => {
@@ -93,7 +65,13 @@ const start = document.visibilityState === 'hidden' ? Promise.resolve() : Promis
 
 whenReady(booted, start).then((finished) => {
   startupState.finished = finished
-  createRoot(document.getElementById('root')!).render(
+  const root = document.getElementById('root')!
+  // The part of the app that draws this domain never arrived, so there is nothing to mount.
+  if (!hasDomain()) {
+    root.textContent = t('The view could not be loaded. Reload the page to try again.')
+    return
+  }
+  createRoot(root).render(
     <StrictMode>
       <App />
     </StrictMode>,

@@ -1,7 +1,5 @@
-import type { CarrierInput, ProductInput } from '../data/catalog'
 import type { Lang } from '../i18n'
 import { isQualityMode, type QualityMode } from '../scene/quality'
-import type { SiteId } from '../types'
 import { startupState } from './startup'
 
 /**
@@ -60,6 +58,8 @@ export interface WareTrackConfig {
   /** Starting language and theme; the reader can still change them. */
   language?: Lang
   theme?: Theme
+  /** Which business the view shows: the id of a domain this build has. The warehouse, without one. */
+  domain?: string
   source?: 'demo' | 'live'
   apiBase?: string
   ui?: UiMode
@@ -68,7 +68,7 @@ export interface WareTrackConfig {
    * Display names for the sites, which are business data and differ per
    * customer; and `enabled: false` for a site this deployment does not have.
    */
-  sites?: Partial<Record<SiteId, { name?: string; address?: string; kind?: string; enabled?: boolean }>>
+  sites?: Record<string, { name?: string; address?: string; kind?: string; enabled?: boolean; [setting: string]: unknown }>
   /** Origins allowed to drive the view from a frame, in addition to its own. */
   embedOrigins?: string[]
   /**
@@ -76,13 +76,13 @@ export interface WareTrackConfig {
    * pins it. `?quality=` overrides it for one page load.
    */
   quality?: QualityMode
-  /** Carriers and products of the customer's own, beside the built-in ones. */
-  catalog?: { carriers?: Record<string, CarrierInput>; products?: Record<string, ProductInput> }
+  /** What the customer's own catalogue adds to the domain's (the warehouse's carriers and products). */
+  catalog?: Record<string, Record<string, object>>
   /** Languages beyond English and Chinese: a label for the switch and the translated strings. */
   languages?: Record<string, { label?: string; locale?: string; messages?: Record<string, string> }>
   /** Rewording for a language that exists, keyed by the English source string. */
   messages?: Record<string, Record<string, string>>
-  /** Thresholds of the built-in alert rules (see `ALERT_RULES` in `src/sim/alerts.ts`). */
+  /** Thresholds of the built-in alert rules (the warehouse's are `ALERT_RULES` in its `sim/alerts.ts`). */
   alerts?: Record<string, number>
   /** ES modules to load at start-up, each default-exporting an extension function (see `app/extensions.ts`). */
   extensions?: string[]
@@ -93,6 +93,7 @@ export interface AppConfig {
   user: { name: string; role?: string } | null
   language?: Lang
   theme?: Theme
+  domain?: string
   /** Follow a backend instead of running the demo. */
   live: boolean
   apiBase: string
@@ -173,6 +174,7 @@ export function resolveConfig(file: WareTrackConfig, env: Record<string, string 
     // Whether the language exists is known only once the deployment's own have been registered.
     language: typeof file.language === 'string' && /^[a-z]{2,3}(-[A-Za-z0-9]+)*$/.test(file.language) ? file.language : undefined,
     theme: file.theme === 'light' || file.theme === 'dark' ? file.theme : undefined,
+    domain: text(file.domain)?.trim() || q.get('domain')?.trim() || undefined,
     live: source === 'live',
     apiBase: text(file.apiBase)?.trim() || env.VITE_API_BASE || '/api/v1',
     ui,
@@ -251,8 +253,8 @@ type SiteLabels = Partial<Record<'name' | 'address' | 'kind', string>>
  * only the three label fields are read, as own keys: a key such as
  * `"__proto__"` in the config file names nothing and changes nothing.
  */
-export function siteLabels(sites: AppConfig['sites'], known: readonly SiteId[]): [SiteId, SiteLabels][] {
-  const out: [SiteId, SiteLabels][] = []
+export function siteLabels(sites: AppConfig['sites'], known: readonly string[]): [string, SiteLabels][] {
+  const out: [string, SiteLabels][] = []
   for (const id of known) {
     const entry: unknown = Object.hasOwn(sites, id) ? sites[id] : undefined
     if (!entry || typeof entry !== 'object') continue

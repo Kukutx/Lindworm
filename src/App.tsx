@@ -12,21 +12,19 @@ import { OpsPanel } from './components/ui/OpsPanel'
 import { PerfStats } from './components/ui/PerfStats'
 import { PhoneSheet } from './components/ui/PhoneSheet'
 import { SceneGuard } from './components/ui/SceneGuard'
-import { ShipmentTracker } from './components/ui/ShipmentTracker'
 import { ShortcutsHelp } from './components/ui/ShortcutsHelp'
 import { Toasts } from './components/ui/Toasts'
 import { TopBar } from './components/ui/TopBar'
-import { SITE_ORDER } from './data/sites'
 import { installBridge } from './embed/bridge'
+import { domain } from './domain'
 import { useMarkLayout, usePhone, useReframeOnLayout, useSideSheet } from './hooks/usePhone'
 import { useTour } from './hooks/useTour'
 import { useUiScale } from './hooks/useUiScale'
 import { panBy, rotateBy, zoomBy } from './scene/camera'
-import { WarehouseScene } from './scene/WarehouseScene'
-import { worldSource } from './sim/source'
+import { Scene } from './scene/Scene'
 import { openView, stripMeasured, useStore, viewWaits } from './store/useStore'
 
-/** Keyboard: 1–5 sites, 0 network, arrows pan, +/− zoom, Q/E turn, H home, F follow, M map, P lens, I inside, T tour, Space pause, Esc clear, ? this list. */
+/** Keyboard: 1–9 sites, 0 network, arrows pan, +/− zoom, Q/E turn, H home, F follow, M map, P lens, I inside, T tour, Space pause, Esc clear, ? this list. */
 function useShortcuts() {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -45,7 +43,7 @@ function useShortcuts() {
           break
         case ' ':
           // A backend's clock is not ours to stop.
-          if (worldSource().live) return
+          if (domain().runtime.live()) return
           s.setSpeed(s.speed === 0 ? 1 : 0)
           break
         case 'm':
@@ -73,8 +71,12 @@ function useShortcuts() {
         case '3':
         case '4':
         case '5':
+        case '6':
+        case '7':
+        case '8':
+        case '9':
           // The nth site of this deployment, if it has that many.
-          if (SITE_ORDER[Number(e.key) - 1]) s.goToSite(SITE_ORDER[Number(e.key) - 1])
+          if (domain().places[Number(e.key) - 1]) s.goToSite(domain().places[Number(e.key) - 1])
           break
         case '+':
         case '=':
@@ -98,7 +100,7 @@ function useShortcuts() {
           break
         case 'f':
         case 'F':
-          if (s.selection?.kind === 'truck' || s.selection?.kind === 'forklift') s.toggleFollow()
+          if (s.selection && domain().kinds[s.selection.kind]?.follows) s.toggleFollow()
           break
         case 'ArrowLeft':
           panBy(pan, 0)
@@ -229,6 +231,7 @@ export default function App() {
   // Without the top bar the remaining panels move up into its place.
   const lift = has('topbar') ? 0 : TOP_BAR
   const anything = config.ui !== 'none'
+  const { Tracker } = domain()
 
   return (
     // Panels slide and fade in unless the system asks for less motion.
@@ -238,7 +241,7 @@ export default function App() {
       {/* Its own layer: the scene's labels and pills stay under the panels and menus, whatever their z-index. */}
       <div className="isolate absolute inset-0 transition-opacity duration-700" style={{ opacity: ready ? 1 : 0 }}>
         <SceneGuard>
-          <WarehouseScene />
+          <Scene />
         </SceneGuard>
       </div>
       {/* Drawn across the scene while it changes between the yard and a building. */}
@@ -258,7 +261,7 @@ export default function App() {
           {!phone && has('detail') && <DetailPanel />}
           {!phone && has('minimap') && !inside && <MiniMap />}
           {inside && <InsideBanner />}
-          {!phone && has('tracker') && <ShipmentTracker />}
+          {!phone && has('tracker') && Tracker && <Tracker />}
           {!phone && has('operations') && <OpsPanel />}
           {/* The detail card, the operations panel and the tracker, in one sheet. */}
           {phone && <PhoneSheet />}

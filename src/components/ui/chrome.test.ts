@@ -15,11 +15,12 @@ const css = fs.readFileSync(new URL('../../index.css', import.meta.url), 'utf8')
 // Drawn on the server over a fresh world; `phone` makes the layout's media query match, as on a phone.
 async function fresh(phone = false) {
   vi.resetModules()
+  await import('../../testing/warehouse')
   if (phone) {
     const { phoneQuery } = await import('../../app/layout')
     vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === phoneQuery(), addEventListener() {}, removeEventListener() {} }))
   }
-  const { primeWorld } = await import('../../sim/simulation')
+  const { primeWorld } = await import('../../domains/warehouse/sim/simulation')
   const { useStore } = await import('../../store/useStore')
   primeWorld()
   const draw = <P extends object>(component: FunctionComponent<P>, props?: P) => renderToStaticMarkup(createElement(component as FunctionComponent<object>, props ?? {}))
@@ -70,7 +71,7 @@ describe('keyboard focus in the panels', () => {
     const ring = /:focus-visible \{\s*outline: (\d+)px solid var\(--color-brand\);\s*outline-offset: (\d+)px;/.exec(base)!
     const out = Number(ring[1]) + Number(ring[2])
     const { draw, show } = await fresh(true)
-    const { world } = await import('../../sim/world')
+    const { world } = await import('../../domains/warehouse/sim/world')
     const { PhoneSheet } = await import('./PhoneSheet')
     show({ selection: { kind: 'truck', id: world.trucks[0].id }, sheet: true })
     const body = /id="sheet-body"[^>]*class="([^"]*)"/.exec(draw(PhoneSheet))![1].split(' ')
@@ -83,8 +84,8 @@ describe('keyboard focus in the panels', () => {
 
   it("shows the ring of a card head's buttons whole over the cover above the head, which keeps rows from showing there", async () => {
     const { draw, show } = await fresh()
-    const { world } = await import('../../sim/world')
-    const { TruckDetail } = await import('../warehouse/details')
+    const { world } = await import('../../domains/warehouse/sim/world')
+    const { TruckDetail } = await import('../../domains/warehouse/panels/details')
     const truck = world.trucks[0]
     show({ selection: { kind: 'truck', id: truck.id } })
     const head = /<div data-card-head="[^"]*" class="([^"]*)"/.exec(draw(TruckDetail, { truck }))![1].split(' ')
@@ -109,7 +110,7 @@ describe('keyboard focus in the panels', () => {
   it('leaves the site plates on the map out of the Tab order, still buttons with their names', async () => {
     await fresh()
     const { SitePlate } = await import('../../scene/Overlays')
-    const { SITES } = await import('../../data/sites')
+    const { SITES } = await import('../../domains/warehouse/data/sites')
     for (const card of [false, true]) {
       const html = renderToStaticMarkup(createElement(SitePlate, { id: 'WH-02', card, on: false, onOpen: () => {} }))
       expect(html).toMatch(/^<button tabindex="-1"/)
@@ -178,6 +179,7 @@ describe('the menus and the shortcut list', () => {
   it('offers the keyboard shortcuts while a mouse or trackpad is there, following a 2-in-1 as it changes', async () => {
     let fine = true
     vi.resetModules()
+    await import('../../testing/warehouse')
     vi.stubGlobal('matchMedia', (text: string) => ({
       get matches() {
         return text === '(any-pointer: fine)' && fine
@@ -186,7 +188,7 @@ describe('the menus and the shortcut list', () => {
       removeEventListener() {},
     }))
     try {
-      const { primeWorld } = await import('../../sim/simulation')
+      const { primeWorld } = await import('../../domains/warehouse/sim/simulation')
       const { CameraControls } = await import('./CameraControls')
       primeWorld()
       const draw = () => renderToStaticMarkup(createElement(CameraControls))
@@ -323,8 +325,8 @@ describe('search results', () => {
   it('mark the kind with an icon, named for screen readers, and name the site at the right', async () => {
     const { draw } = await fresh()
     const { SearchResults } = await import('./TopBar')
-    const { searchWorld } = await import('../../sim/search')
-    const { world } = await import('../../sim/world')
+    const { searchWorld } = await import('../../domains/warehouse/sim/search')
+    const { world } = await import('../../domains/warehouse/sim/world')
     const truck = world.trucks.find((t) => t.phase !== 'scheduled')!
     const html = draw(SearchResults, { q: truck.id, hits: searchWorld(truck.id), cursor: 0, onChoose: () => {}, onCursor: () => {} })
     expect(html).toContain('<span class="sr-only">Truck</span>')
@@ -359,8 +361,8 @@ describe('a touch screen given the desktop layout', () => {
     // An invisible box at least 44 px square, centred on the control.
     expect(css).toMatch(/@utility hit-area \{\s*position: relative;\s*&::before \{[^}]*position: absolute;[^}]*width: max\(100%, 44px\);\s*height: max\(100%, 44px\);\s*translate: -50% -50%;/)
     const { draw, show } = await fresh()
-    const { world } = await import('../../sim/world')
-    const { TruckDetail, SiteDetail } = await import('../warehouse/details')
+    const { world } = await import('../../domains/warehouse/sim/world')
+    const { TruckDetail, SiteDetail } = await import('../../domains/warehouse/panels/details')
     const { OpsPanel } = await import('./OpsPanel')
     const truck = world.trucks.find((t) => t.phase === 'working' && t.done > 0 && t.done < t.total)!
     show({ selection: { kind: 'truck', id: truck.id } })
@@ -381,7 +383,7 @@ describe('a touch screen given the desktop layout', () => {
     show({ tab: 'docks' })
     expect(draw(OpsPanel)).toMatch(/role="tab"[^>]*class="[^"]*touch:h-\[40px\][^"]*touch:hit-area/)
     // Rows one above the other cannot share a tap box: the network card's sites are 44 px tall.
-    const { NetworkDetail } = await import('../warehouse/details')
+    const { NetworkDetail } = await import('../../domains/warehouse/panels/details')
     const sites = draw(NetworkDetail).match(/<button class="[^"]*h-\[38px\][^"]*"/g) ?? []
     expect(sites).toHaveLength(5)
     for (const row of sites) expect(row).toContain('touch:h-[44px]')

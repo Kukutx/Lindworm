@@ -173,6 +173,7 @@ describe('the config file', () => {
 
   it('when unusable, leaves the defaults and says so for the view and a host to show', async () => {
     vi.resetModules()
+    await import('../testing/warehouse')
     vi.stubGlobal('location', { search: '' })
     vi.stubGlobal('fetch', answer(200, '{"source": "live",}', 'application/json'))
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -185,6 +186,8 @@ describe('the config file', () => {
     errors.mockRestore()
 
     vi.resetModules()
+
+    await import('../testing/warehouse')
     vi.stubGlobal('fetch', answer(200, '{"source": "live"}', 'application/json'))
     const fresh = await import('./config')
     expect((await fresh.loadConfig()).live).toBe(true)

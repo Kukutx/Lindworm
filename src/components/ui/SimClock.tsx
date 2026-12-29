@@ -1,8 +1,7 @@
 import { Pause, Play } from 'lucide-react'
+import { domain } from '../../domain'
 import { t } from '../../i18n'
-import { fmtTime } from '../../sim/view'
-import { worldSource } from '../../sim/source'
-import { world } from '../../sim/world'
+import { fmtTime } from '../../i18n/format'
 import { useStore, useTick, type SimSpeed } from '../../store/useStore'
 import { cx } from './cx'
 import { MenuLine, Segmented } from './primitives'
@@ -13,9 +12,9 @@ const RATES: SimSpeed[] = [1, 2, 4]
 export function ClockPill() {
   useTick()
   const speed = useStore((s) => s.speed)
-  const live = worldSource().live
+  const live = domain().runtime.live()
   const paused = !live && speed === 0
-  const link = world.link
+  const link = domain().runtime.link()
   // Green is for a backend that is up; the running demo is the brand's colour, so it never reads as live.
   const tone = paused ? 'idle' : link === 'offline' ? 'down' : link === 'connecting' ? 'wait' : live ? 'ok' : 'demo'
   // "Live" only for a backend's real state: the built-in simulation says what it is.
@@ -47,7 +46,7 @@ export function ClockPill() {
       >
         {label}
       </span>
-      <span className="tnum text-[12px] font-semibold text-ink">{fmtTime(world.clock)}</span>
+      <span className="tnum text-[12px] font-semibold text-ink">{fmtTime(domain().runtime.clock())}</span>
     </div>
   )
 }
@@ -63,7 +62,7 @@ export function SimClock({ menu = false, desk = false, pill = !desk, pillClass }
   useTick()
   const speed = useStore((s) => s.speed)
   const setSpeed = useStore((s) => s.setSpeed)
-  const live = worldSource().live
+  const live = domain().runtime.live()
   const paused = !live && speed === 0
 
   if (menu) {

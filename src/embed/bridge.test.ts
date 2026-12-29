@@ -7,8 +7,9 @@ beforeAll(() => {
 
 async function fresh() {
   vi.resetModules()
-  const { primeWorld, stepWorld } = await import('../sim/simulation')
-  const { world } = await import('../sim/world')
+  await import('../testing/warehouse')
+  const { primeWorld, stepWorld } = await import('../domains/warehouse/sim/simulation')
+  const { world } = await import('../domains/warehouse/sim/world')
   const { useStore } = await import('../store/useStore')
   const bridge = await import('./bridge')
   primeWorld()
@@ -39,7 +40,7 @@ describe('host API', () => {
       expect(site.trucksOnSite + site.trucksInbound).toBeLessThanOrEqual(somewhere)
     }
     // Bays in use are those the interface shows as in use ("Truck bays 2 / 4 in use"): a truck docked or reversing in.
-    const { siteStats } = await import('../sim/view')
+    const { siteStats } = await import('../domains/warehouse/sim/view')
     for (const site of state.sites) {
       expect(site.docksInUse).toBe(siteStats(site.id).docked)
       expect(site.docksInUse).toBeLessThanOrEqual(site.docksBusy)
@@ -145,6 +146,7 @@ describe('host API', () => {
 
   it('answers messages only from its parent frame, and only on a trusted origin', async () => {
     vi.resetModules()
+    await import('../testing/warehouse')
     const listeners: ((e: MessageEvent) => void)[] = []
     const posted: [unknown, string][] = []
     const parent = {
@@ -157,7 +159,7 @@ describe('host API', () => {
     vi.stubGlobal('window', { innerWidth: 1440, innerHeight: 900, parent, addEventListener: (type: string, fn: (e: MessageEvent) => void) => type === 'message' && listeners.push(fn), removeEventListener: () => {} })
     vi.stubGlobal('location', { origin: 'https://yard.example.com' })
     try {
-      const { primeWorld } = await import('../sim/simulation')
+      const { primeWorld } = await import('../domains/warehouse/sim/simulation')
       primeWorld()
       const { config } = await import('../app/config')
       config.embedOrigins = ['https://erp.example.com']

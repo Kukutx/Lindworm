@@ -1,6 +1,6 @@
 import type { BridgeEvents, HostApi, StateSummary } from '../src/embed/api'
-import type { Command, CommandResult } from '../src/protocol/contract'
-import type { ToolResult, ToolSpec } from '../src/protocol/tools'
+import type { Command, CommandResult } from '../src/domains/warehouse/protocol/contract'
+import type { ToolResult, ToolSpec } from '../src/embed/toolSpec'
 
 /**
  * WareTrack embedding SDK.
@@ -26,7 +26,7 @@ export const PROTOCOL = 1
 
 export type { BridgeEvents, Command, CommandResult, StateSummary, ToolResult, ToolSpec }
 /** Tool definitions in the shape a model API takes: `toAnthropicTools(await yard.tools())`. */
-export { toAnthropicTools, toOpenAITools } from '../src/protocol/tools'
+export { toAnthropicTools, toOpenAITools } from '../src/embed/toolSpec'
 export type EntityRef = NonNullable<BridgeEvents['selection']>
 export type SiteId = StateSummary['view']['site']
 

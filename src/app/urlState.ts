@@ -1,7 +1,6 @@
-import { SITE_ORDER } from '../data/sites'
+import { domain, hasPlace, type Ref } from '../domain'
 import type { Lang } from '../i18n'
 import type { OpsTab, Projection, Theme } from '../store/useStore'
-import type { EntityKind, EntityRef, SiteId } from '../types'
 
 /**
  * What a link can say about the view. Everything is optional: a bare URL is
@@ -10,7 +9,7 @@ import type { EntityKind, EntityRef, SiteId } from '../types'
  *   ?site=WH-03                 open on a site
  *   ?view=network               open on the network overview
  *   ?select=truck:TRK-2148      select something (and go to its site)
- *   ?tab=timeline               docks | forklifts | trucks | timeline
+ *   ?tab=timeline               one of the domain's lists (docks | forklifts | trucks | timeline)
  *   ?lens=iso                   isometric lens (default: perspective)
  *   ?inside=WH-02               open inside a building
  *   ?lang=zh  ?theme=dark       language and theme, when a host wants to set them
@@ -18,20 +17,17 @@ import type { EntityKind, EntityRef, SiteId } from '../types'
  *   ?ui=compact | none          how much of the interface to draw (see app/config.ts)
  */
 export interface ViewState {
-  site?: SiteId
+  site?: string
   network?: boolean
-  select?: EntityRef
+  select?: Ref
   tab?: OpsTab
   lens?: Projection
-  inside?: SiteId
+  inside?: string
   lang?: Lang
   theme?: Theme
   tour?: boolean
 }
 
-const SITES: readonly string[] = SITE_ORDER
-const KINDS: readonly string[] = ['site', 'truck', 'forklift', 'pallet', 'dock', 'charger', 'container']
-const TABS: readonly string[] = ['docks', 'forklifts', 'trucks', 'timeline']
 /** The parameters this module owns; anything else in the URL is left alone. */
 const OWNED = ['site', 'view', 'select', 'tab', 'lens', 'inside']
 
@@ -43,7 +39,7 @@ export function parseView(search: string): ViewState {
   const view: ViewState = {}
 
   const site = q.get('site')
-  if (site && SITES.includes(site)) view.site = site as SiteId
+  if (hasPlace(site)) view.site = site
   if (q.get('view') === 'network') view.network = true
 
   const select = q.get('select')
@@ -51,18 +47,18 @@ export function parseView(search: string): ViewState {
     const at = select.indexOf(':')
     const kind = select.slice(0, at)
     const id = select.slice(at + 1)
-    if (at > 0 && id && KINDS.includes(kind)) view.select = { kind: kind as EntityKind, id }
+    if (at > 0 && id && Object.hasOwn(domain().kinds, kind)) view.select = { kind, id }
   }
 
   const tab = q.get('tab')
-  if (tab && TABS.includes(tab)) view.tab = tab as OpsTab
+  if (tab && domain().tabs(domain().places).some((x) => x.key === tab)) view.tab = tab
 
   const lens = q.get('lens')
   if (lens === 'iso' || lens === 'isometric') view.lens = 'isometric'
   else if (lens === 'persp' || lens === 'perspective') view.lens = 'perspective'
 
   const inside = q.get('inside')
-  if (inside && SITES.includes(inside)) view.inside = inside as SiteId
+  if (hasPlace(inside)) view.inside = inside
   if (q.has('tour')) view.tour = flag(q.get('tour'))
 
   const lang = q.get('lang')
@@ -80,7 +76,7 @@ export function parseView(search: string): ViewState {
  * the world does not hold yet is tried again for the first `TRIES` ticks, as
  * a live world arrives a moment after the page. Returns what is still waiting.
  */
-export function trySelect(wanted: EntityRef, state: { veil: boolean; tick: number }, select: (ref: EntityRef) => boolean): EntityRef | null {
+export function trySelect(wanted: Ref, state: { veil: boolean; tick: number }, select: (ref: Ref) => boolean): Ref | null {
   if (state.veil) return wanted
   return !select(wanted) && state.tick < TRIES ? wanted : null
 }
@@ -90,7 +86,7 @@ const TRIES = 40
  * A link's pick, tried on each change of the store (see trySelect). Says whether it was
  * handled here: while it waits, and on the change it is made in, the URL is left alone.
  */
-export function linkedPick(first: EntityRef | null, select: (ref: EntityRef) => boolean) {
+export function linkedPick(first: Ref | null, select: (ref: Ref) => boolean) {
   let pending = first
   return (state: { veil: boolean; tick: number }) => {
     if (!pending) return false
@@ -114,8 +110,8 @@ export function formatView(view: ViewState, search = ''): string {
   if (view.network) q.set('view', 'network')
   else if (view.select) q.set('select', `${view.select.kind}:${view.select.id}`)
   // A selection already implies its site.
-  if (view.site && !view.network && !view.select && !view.inside && view.site !== SITE_ORDER[0]) q.set('site', view.site)
-  if (view.tab && view.tab !== 'docks') q.set('tab', view.tab)
+  if (view.site && !view.network && !view.select && !view.inside && view.site !== domain().places[0]) q.set('site', view.site)
+  if (view.tab && view.tab !== domain().tabs(domain().places)[0]?.key) q.set('tab', view.tab)
   if (view.lens === 'isometric') q.set('lens', 'iso')
   if (view.inside) q.set('inside', view.inside)
 

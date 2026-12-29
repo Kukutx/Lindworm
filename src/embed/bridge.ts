@@ -1,17 +1,11 @@
 import { config, has } from '../app/config'
 import { startupState } from '../app/startup'
-import { CARRIERS } from '../data/catalog'
-import { SITE_ORDER, hasSite } from '../data/sites'
+import { domain, hasPlace, type Alert } from '../domain'
 import { isLang } from '../i18n'
-import { computeAlerts, type Alert } from '../sim/alerts'
-import { send } from '../sim/actions'
-import { worldSource } from '../sim/source'
-import { alertText, fmtClock, siteStats, truckMinutesLeft } from '../sim/view'
-import { world } from '../sim/world'
+import { fmtClock } from '../i18n/format'
 import { useStore } from '../store/useStore'
-import type { EntityRef } from '../types'
-import type { BridgeEvents, HostApi, StateSummary } from './api'
-import { TOOLS, callTool } from './tools'
+import type { BridgeEvents, HostApi, StateSummary, ViewSummary } from './api'
+import { callTool, tools } from './tools'
 
 /**
  * The view as a component of something larger.
@@ -32,78 +26,30 @@ export const BRIDGE_VERSION = 1
 
 export type { BridgeEvents, HostApi, StateSummary } from './api'
 
-const describeAlert = (a: Alert): StateSummary['alerts'][number] => ({ id: a.id, code: a.code, severity: a.severity, text: alertText(a), ref: a.ref, since: fmtClock(a.since) })
+const describeAlert = (a: Alert): StateSummary['alerts'][number] => ({ id: a.id, code: a.code, severity: a.severity, text: a.text, ref: a.ref, since: fmtClock(a.since) })
 
 export function summarise(): StateSummary {
   const s = useStore.getState()
-  const alerts = computeAlerts()
-  return {
+  const { id, runtime, places, place, summary, alerts: alertsNow } = domain()
+  const alerts = alertsNow()
+  const view: ViewSummary = {
     version: BRIDGE_VERSION,
-    clock: fmtClock(world.clock),
-    clockMinutes: Math.round(world.clock * 10) / 10,
-    source: worldSource().live ? 'live' : 'demo',
+    domain: id,
+    clock: fmtClock(runtime.clock()),
+    clockMinutes: Math.round(runtime.clock() * 10) / 10,
+    source: runtime.live() ? 'live' : 'demo',
     startup: { ...startupState, skipped: [...startupState.skipped] },
-    link: world.link,
+    link: runtime.link(),
+    replaying: null,
     language: s.lang,
     theme: s.theme,
     view: { site: s.activeSite, network: s.overview, inside: s.inside, selection: s.selection, graphics: s.graphics },
-    sites: SITE_ORDER.map((id) => {
-      const st = siteStats(id)
-      return {
-        id,
-        name: st.site.name,
-        kind: st.site.kind,
-        fillPercent: st.pct,
-        stock: st.site.stock,
-        capacity: st.site.capacity,
-        docksBusy: st.busy,
-        // What the interface shows as "Truck bays … in use": a bay with a truck docked or reversing in.
-        docksInUse: st.docked,
-        docksTotal: st.docks.length,
-        trucksOnSite: st.docked,
-        trucksInbound: st.onTheWay,
-        alerts: alerts.filter((a) => a.siteId === id && a.severity !== 'info').length,
-      }
-    }),
-    docks: world.docks.map((d) => ({ id: d.id, site: d.siteId, label: d.label, closed: d.closed, truck: d.truckId })),
-    trucks: world.trucks
-      .filter((t) => t.phase !== 'scheduled')
-      .map((t) => ({
-        id: t.id,
-        site: t.siteId,
-        dock: t.dockId,
-        carrier: CARRIERS[t.carrier].name,
-        flow: t.flow,
-        status: t.phase,
-        held: t.held,
-        palletsDone: t.done,
-        palletsTotal: t.total,
-        minutesLeft: truckMinutesLeft(t),
-      })),
-    forklifts: world.forklifts.map((f) => ({ id: f.id, site: f.siteId, status: f.state, battery: Math.round(f.battery), truck: f.truckId, resting: f.resting })),
+    sites: places.map((site) => ({ id: site, name: place(site).name, kind: place(site).kind, alerts: alerts.filter((a) => a.siteId === site && a.severity !== 'info').length })),
     alerts: alerts.map(describeAlert),
   }
-}
-
-const exists = (ref: EntityRef) => {
-  switch (ref.kind) {
-    case 'site':
-      return hasSite(ref.id)
-    case 'truck':
-      return world.trucks.some((t) => t.id === ref.id && t.phase !== 'scheduled')
-    case 'forklift':
-      return world.forklifts.some((f) => f.id === ref.id)
-    case 'pallet':
-      return world.pallets.some((p) => p.id === ref.id)
-    case 'dock':
-      return world.docks.some((d) => d.id === ref.id)
-    case 'charger':
-      return world.chargers.some((c) => c.id === ref.id)
-    case 'container':
-      return world.containers.some((c) => c.id === ref.id)
-    default:
-      return false
-  }
+  // The domain's own part, over the shell's where it says more (its sites' figures). Typed as the warehouse's, which
+  // is what a deployment shows unless it says otherwise; a host of another one names its own (`HostApi<…>`).
+  return { ...view, ...summary(alerts) } as unknown as StateSummary
 }
 
 type Handlers = { [K in keyof BridgeEvents]: Set<(data: BridgeEvents[K]) => void> }
@@ -120,12 +66,12 @@ export function createHostApi(): { api: HostApi; emit: <K extends keyof BridgeEv
         store().select(null)
         return true
       }
-      if (!ref || typeof ref.kind !== 'string' || typeof ref.id !== 'string' || !exists(ref)) return false
+      if (!ref || typeof ref.kind !== 'string' || typeof ref.id !== 'string' || !domain().exists(ref)) return false
       store().select({ kind: ref.kind, id: ref.id })
       return true
     },
     goToSite(id) {
-      if (!hasSite(id)) return false
+      if (!hasPlace(id)) return false
       store().goToSite(id)
       return true
     },
@@ -140,15 +86,16 @@ export function createHostApi(): { api: HostApi; emit: <K extends keyof BridgeEv
       if (lens === 'perspective' || lens === 'isometric') store().setProjection(lens)
     },
     enterSite(id) {
-      if (!hasSite(id) || !has('interior')) return false
+      if (!hasPlace(id) || !has('interior') || !domain().interior?.has(id)) return false
       store().enterSite(id)
       return true
     },
     exitSite: () => store().exitSite(),
     setTour: (on) => store().setTour(!!on),
-    command: (command) => send(command),
+    // The one way an operator command leaves the view: a view set up read-only sends nothing.
+    command: (command) => (has('actions') ? domain().runtime.command(command) : Promise.resolve({ ok: false, reason: 'forbidden' })),
     // A read-only view does not offer what it would only refuse.
-    tools: () => (has('actions') ? TOOLS : TOOLS.filter((tool) => tool.effect !== 'operation')),
+    tools: () => (has('actions') ? tools() : tools().filter((tool) => tool.effect !== 'operation')),
     callTool: (name, input) => callTool(api, name, input),
     on(event, handler) {
       handlers[event].add(handler)
@@ -216,7 +163,7 @@ export function installBridge(): () => void {
     if (state.selection !== last.selection) announce('selection', state.selection)
     if (state.activeSite !== last.activeSite || state.overview !== last.overview || state.inside !== last.inside) announce('site', { site: state.activeSite, network: state.overview, inside: state.inside })
     if (state.tick !== last.tick && state.tick % 5 === 0) {
-      const alerts = computeAlerts()
+      const alerts = domain().alerts()
       const key = alerts.map((a) => `${a.id}:${a.severity}`).join('|')
       if (key !== alertKey) {
         alertKey = key

@@ -1,6 +1,6 @@
 import { createServer } from 'node:http'
 import { resolve } from 'node:path'
-import { createMockBackend } from '../src/backend/mockBackend.ts'
+import { createMockBackend } from '../src/domains/warehouse/backend/mockBackend.ts'
 import { createApi } from './api.ts'
 import { BASE, createHandler, isLoopback, serverOptions } from './http.ts'
 import { securityHeaders } from './static.ts'

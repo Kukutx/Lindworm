@@ -1,0 +1,138 @@
+import type { Json } from '../../../domain'
+import type { Forklift, PathLeg, Shipment, Truck } from '../types'
+import { seenSince } from './alerts'
+import { allVisits, type Visit } from './history'
+import { angDiff } from './path'
+import { allReadings, type Reading } from './trend'
+import { arrivalLegs, departureLegs, findDock, sequence, siteById, world, type World } from './world'
+
+/**
+ * The yard as plain JSON, and back again.
+ *
+ * A frame holds everything that changes: the vehicles, the bays, the sites' numbers, the feed, and what the panels
+ * remember (each bay's record, the readings behind a trend, when an alert began), with where the generators have got
+ * to. What a truck drives along is worked out again from its bay instead of being kept. So a frame put back is the
+ * world as it was, to the last digit: the simulation goes on from it exactly as it did, which is what replay, going
+ * back to the present and a projection from now all rest on.
+ *
+ * Bays, chargers, forklifts and truck slots are the layout's, the same ones for as long as the sites are, so a frame
+ * keeps them in order and is written back onto the objects the scene already holds.
+ */
+
+/** Which of its bay's routes a truck has: the way in, the way out, or none yet. */
+type Route = 'in' | 'out' | ''
+type TruckFrame = Omit<Truck, 'legs'> & { route: Route }
+
+export interface Frame {
+  clock: number
+  elapsed: number
+  sequence: ReturnType<typeof sequence.read>
+  sites: Record<string, Pick<World['sites'][string], 'stock' | 'capacity' | 'outboundToday' | 'putAwaysToday' | 'onTime' | 'inventory'>>
+  docks: { truckId: string | null; trucksToday: number; closed: boolean }[]
+  chargers: { sessionsToday: number; energyToday: number }[]
+  trucks: TruckFrame[]
+  forklifts: Forklift[]
+  events: World['events']
+  shipments: Record<string, Shipment>
+  visits: Record<string, Visit[]>
+  readings: Reading[]
+  alerts: Record<string, number>
+}
+
+const routeOf = (t: Truck): Route => (t.legs.length === 0 ? '' : t.legs.length === 1 ? 'out' : 'in')
+
+/** The world as it is now. The parts are the frame's own: nothing in it changes as the world goes on. */
+export function capture(): Json {
+  const frame: Frame = {
+    clock: world.clock,
+    elapsed: world.elapsed,
+    sequence: sequence.read(),
+    sites: Object.fromEntries(
+      Object.values(world.sites).map((s) => [
+        s.id,
+        { stock: s.stock, capacity: s.capacity, outboundToday: s.outboundToday, putAwaysToday: s.putAwaysToday, onTime: s.onTime, inventory: s.inventory.map((i) => ({ ...i })) },
+      ]),
+    ),
+    docks: world.docks.map((d) => ({ truckId: d.truckId, trucksToday: d.trucksToday, closed: d.closed })),
+    chargers: world.chargers.map((c) => ({ sessionsToday: c.sessionsToday, energyToday: c.energyToday })),
+    trucks: world.trucks.map((t) => {
+      const { legs: _, ...rest } = t
+      return { ...rest, route: routeOf(t) }
+    }),
+    forklifts: world.forklifts.map((f) => ({ ...f })),
+    // An entry is written once and never changed.
+    events: world.events.slice(),
+    shipments: Object.fromEntries(Object.entries(world.shipments).map(([id, s]) => [id, { ...s }])),
+    visits: allVisits.read(),
+    readings: allReadings.read(),
+    alerts: seenSince.read(),
+  }
+  return frame as unknown as Json
+}
+
+/** The routes of each bay, which its layout fixes: worked out once, since a replay puts every truck back at each step. */
+const routes = new Map<string, { in?: PathLeg[]; out?: PathLeg[] }>()
+/** Forgets the routes worked out, when the layout they followed has changed. */
+export const forgetRoutes = () => routes.clear()
+
+function legsOf(dockId: string, route: Route): PathLeg[] {
+  if (!route) return []
+  const dock = findDock(dockId)!
+  let known = routes.get(dockId)
+  if (!known) routes.set(dockId, (known = {}))
+  return route === 'in' ? (known.in ??= arrivalLegs(dock)) : (known.out ??= departureLegs(dock))
+}
+
+const between = (a: number, b: number, k: number) => a + (b - a) * k
+
+/**
+ * Puts a frame back. With the frame after it and how far towards it the moment is (`k`, 0 to 1), what moves stands in
+ * between; everything that is counted or decided is as the frame has it.
+ */
+export function restore(state: Json, after: Json | null = null, k = 0) {
+  const frame = state as unknown as Frame
+  const next = k > 0 ? (after as unknown as Frame | null) : null
+  world.clock = next ? between(frame.clock, next.clock, k) : frame.clock
+  world.elapsed = next ? between(frame.elapsed, next.elapsed, k) : frame.elapsed
+  sequence.write(frame.sequence)
+  for (const [id, site] of Object.entries(frame.sites)) {
+    const mine = siteById(id)
+    if (mine) Object.assign(mine, site, { inventory: site.inventory.map((i) => ({ ...i })) })
+  }
+  frame.docks.forEach((d, i) => world.docks[i] && Object.assign(world.docks[i], d))
+  frame.chargers.forEach((c, i) => world.chargers[i] && Object.assign(world.chargers[i], c))
+  frame.trucks.forEach((was, i) => {
+    const truck = world.trucks[i]
+    if (!truck) return
+    const { route, ...rest } = was
+    Object.assign(truck, rest, { legs: legsOf(was.dockId, route) })
+    const to = next?.trucks[i]
+    // Between two visits nothing drives from one's place to the other's.
+    if (to && to.id === was.id && was.phase !== 'scheduled' && to.phase !== 'scheduled') {
+      glide(truck, to, k)
+      if (to.route === route && to.leg === was.leg) truck.s = between(was.s, to.s, k)
+    }
+  })
+  frame.forklifts.forEach((was, i) => {
+    const forklift = world.forklifts[i]
+    if (!forklift) return
+    Object.assign(forklift, was)
+    const to = next?.forklifts[i]
+    if (!to) return
+    glide(forklift, to, k)
+    forklift.lift = between(was.lift, to.lift, k)
+  })
+  world.events = frame.events.slice()
+  for (const id of Object.keys(world.shipments)) delete world.shipments[id]
+  for (const [id, s] of Object.entries(frame.shipments)) world.shipments[id] = { ...s }
+  allVisits.write(frame.visits)
+  allReadings.write(frame.readings)
+  seenSince.write(frame.alerts)
+}
+
+function glide(it: { x: number; z: number; heading: number; speed: number }, to: { x: number; z: number; heading: number; speed: number }, k: number) {
+  it.x = between(it.x, to.x, k)
+  it.z = between(it.z, to.z, k)
+  it.heading += angDiff(to.heading, it.heading) * k
+  it.speed = between(it.speed, to.speed, k)
+}

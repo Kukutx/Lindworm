@@ -1,40 +1,22 @@
-import { has } from '../app/config'
-import { SITE_ORDER } from '../data/sites'
+import { domain } from '../domain'
 import { t } from '../i18n'
-import { siteStats } from '../sim/view'
-import { useStore, useTick, type OpsTab } from '../store/useStore'
-import type { Truck } from '../types'
-
-/** The order the trucks tab lists trucks in: at a bay first, not yet here last. */
-const ORDER: Record<Truck['phase'], number> = { working: 0, docking: 1, gate: 2, enroute: 3, departing: 4, scheduled: 5 }
+import { useStore, useTick } from '../store/useStore'
 
 /**
- * The docks, forklifts and trucks of the active site, or of every site in the network overview, the
- * panel's tabs and the one shown: the store's, or the first where it is not offered (a link from before
- * the deployment switched the timeline off).
+ * The operations panel's lists for the active site, or for every site in the network overview: which places they
+ * cover, the tabs and the one shown, which is the store's, or the first where it is not offered (a link from before
+ * the deployment switched it off).
  */
 export function useOps() {
   useTick()
   const asked = useStore((s) => s.tab)
   const active = useStore((s) => s.activeSite)
   const overview = useStore((s) => s.overview)
-  const sites = (overview ? SITE_ORDER : [active]).map(siteStats)
-  const s = {
-    docks: sites.flatMap((x) => x.docks),
-    forklifts: sites.flatMap((x) => x.forklifts),
-    trucks: sites.flatMap((x) => x.trucks),
-    place: overview ? t('{n} sites', { n: sites.length }, sites.length) : sites[0].site.name,
-  }
-  // Each tab's count is the length of its list (opsTabs.ts).
-  const tabs: { key: OpsTab; label: string }[] = [
-    { key: 'docks', label: t('Docks') },
-    { key: 'forklifts', label: t('Forklifts') },
-    { key: 'trucks', label: t('Trucks') },
-    ...(has('timeline') ? [{ key: 'timeline' as const, label: t('Timeline') }] : []),
-  ]
-  const trucks = [...s.trucks].sort((a, b) => ORDER[a.phase] - ORDER[b.phase] || a.id.localeCompare(b.id))
-  const tab = tabs.some((x) => x.key === asked) ? asked : tabs[0].key
-  return { s, tabs, trucks, tab }
+  const { places, place, tabs: tabsOf } = domain()
+  const sites = overview ? places : [active]
+  const tabs = tabsOf(sites)
+  const tab = tabs.some((x) => x.key === asked) ? asked : (tabs[0]?.key ?? '')
+  return { sites, place: overview ? t('{n} sites', { n: sites.length }, sites.length) : place(active).name, tabs, tab }
 }
 
 export type Ops = ReturnType<typeof useOps>

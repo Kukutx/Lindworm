@@ -1,7 +1,7 @@
 import type { ThreeEvent } from '@react-three/fiber'
 import { has } from '../app/config'
 import { useStore } from '../store/useStore'
-import type { EntityRef, SiteId } from '../types'
+import { isSite, type Ref } from '../domain'
 import { cam, panBy, turnBy, zoomBy } from './camera'
 
 let canvasEl: HTMLElement | null = null
@@ -25,7 +25,7 @@ export function pointCursor(on: boolean) {
  * Pointer handlers that make a mesh (or group) hoverable and selectable.
  * Pass a getter when the entity behind the mesh can change identity.
  */
-export function pickable(target: EntityRef | (() => EntityRef | null)) {
+export function pickable(target: Ref | (() => Ref | null)) {
   const get = typeof target === 'function' ? target : () => target
   return {
     onPointerOver: (e: ThreeEvent<PointerEvent>) => {
@@ -52,7 +52,7 @@ export function pickable(target: EntityRef | (() => EntityRef | null)) {
       const ref = get()
       if (!ref) return
       // Double-clicking a building walks in; anything else is zoomed in on.
-      if (ref.kind === 'site' && has('interior')) useStore.getState().enterSite(ref.id as SiteId)
+      if (isSite(ref) && has('interior')) useStore.getState().enterSite(ref.id)
       else useStore.getState().focusSelection()
     },
   }

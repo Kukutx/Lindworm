@@ -6,7 +6,7 @@ import banner from '../components/ui/InsideBanner.tsx?raw'
 import kpis from '../components/ui/KpiCards.tsx?raw'
 import minimap from '../components/ui/MiniMap.tsx?raw'
 import ops from '../components/ui/OpsPanel.tsx?raw'
-import tracker from '../components/ui/ShipmentTracker.tsx?raw'
+import tracker from '../domains/warehouse/panels/ShipmentTracker.tsx?raw'
 import topBar from '../components/ui/TopBar.tsx?raw'
 import { resolveConfig, type Feature } from './config'
 import { PHONE_TOOLS as TOOLBAR_PHONE, TOOL, TOUCH_BUTTON } from '../components/ui/toolbar'
@@ -260,7 +260,8 @@ describe('the two layouts', () => {
     // padding under its 22 px head (210 by 224 px), or a 36 px button; drawn only where the open map fits.
     expect(minimap).toContain('absolute bottom-[157px] left-[31px]')
     expect(minimap).toContain('const W = 196')
-    expect(minimap).toContain('const CARD = H + 22 + 14')
+    expect(minimap).toContain('const TALLEST = 188')
+    expect(minimap).toContain('const FRAME = 22 + 14')
     expect(minimap).toContain('className="card origin-bottom-left p-[7px]"')
     expect(minimap).toContain(' h-[36px] w-[36px] ')
     expect(banner).toContain('bottom-[157px]')

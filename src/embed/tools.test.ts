@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest'
-import { OPERATION_TOOLS, toAnthropicTools, toCommand, toOpenAITools } from '../protocol/tools'
+import { OPERATION_TOOLS, toAnthropicTools, toCommand, toOpenAITools } from '../domains/warehouse/protocol/tools'
 
 beforeAll(() => {
   vi.stubGlobal('window', { innerWidth: 1440, innerHeight: 900 })
@@ -7,8 +7,9 @@ beforeAll(() => {
 
 async function fresh() {
   vi.resetModules()
-  const { primeWorld } = await import('../sim/simulation')
-  const { world } = await import('../sim/world')
+  await import('../testing/warehouse')
+  const { primeWorld } = await import('../domains/warehouse/sim/simulation')
+  const { world } = await import('../domains/warehouse/sim/world')
   const { useStore } = await import('../store/useStore')
   const { createHostApi } = await import('./bridge')
   const tools = await import('./tools')
@@ -19,7 +20,7 @@ async function fresh() {
 
 describe('tools for an assistant', () => {
   it('are well-formed definitions with unique names', async () => {
-    const { TOOLS } = await fresh()
+    const TOOLS = (await fresh()).tools()
     expect(new Set(TOOLS.map((t) => t.name)).size).toBe(TOOLS.length)
     for (const tool of TOOLS) {
       expect(tool.name).toMatch(/^[a-z][a-z_]{2,40}$/)
@@ -34,7 +35,7 @@ describe('tools for an assistant', () => {
   })
 
   it('convert to the shapes the model APIs take', async () => {
-    const { TOOLS } = await fresh()
+    const TOOLS = (await fresh()).tools()
     const anthropic = toAnthropicTools(TOOLS)
     expect(Object.keys(anthropic[0]).sort()).toEqual(['description', 'input_schema', 'name'])
     const openai = toOpenAITools(TOOLS)
@@ -42,8 +43,8 @@ describe('tools for an assistant', () => {
   })
 
   it('are offered through the host API', async () => {
-    const { api, TOOLS } = await fresh()
-    expect(api.tools()).toBe(TOOLS)
+    const { api, tools } = await fresh()
+    expect(api.tools()).toEqual(tools())
     expect(await api.callTool('show_network')).toEqual({ ok: true, result: 'showing the network' })
   })
 
@@ -52,7 +53,7 @@ describe('tools for an assistant', () => {
     const state = await callTool(api, 'get_state', {})
     expect(state).toMatchObject({ ok: true, result: { sites: expect.any(Array), trucks: expect.any(Array) } })
     // A site's bays in use, as the interface counts them.
-    const { siteStats } = await import('../sim/view')
+    const { siteStats } = await import('../domains/warehouse/sim/view')
     const sites = (state as { ok: true; result: { sites: { id: never; docksInUse: number }[] } }).result.sites
     for (const site of sites) expect(site.docksInUse).toBe(siteStats(site.id).docked)
 

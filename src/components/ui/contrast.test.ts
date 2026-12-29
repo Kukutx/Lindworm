@@ -1,8 +1,8 @@
 import { createElement, type FunctionComponent } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
-import { CARRIERS } from '../../data/catalog'
-import { DARK_GLASS, DARK_GLASS_LIGHTEST, DARK_INK, DARK_SURFACES, DARK_TEXT, LIGHT_TEXT, contrast, darkBar, darkBars, darkCarrier, difference, dotStyle, luminance, mix, oklab, textOn } from './contrast'
+import { CARRIERS } from '../../domains/warehouse/data/catalog'
+import { DARK_GLASS, DARK_GLASS_LIGHTEST, DARK_INK, DARK_SURFACES, DARK_TEXT, LIGHT_TEXT, contrast, darkBar, darkBars, darkFill, difference, dotStyle, luminance, mix, oklab, textOn } from './contrast'
 
 // Draws panels from a fresh import of the component tree: seconds on a busy machine, more than vitest's 5 s.
 vi.setConfig({ testTimeout: 20_000, hookTimeout: 20_000 })
@@ -83,7 +83,7 @@ describe('text contrast (WCAG AA, 4.5:1)', () => {
       expect(style['--dot'], carrier.name).toBe(carrier.color)
       const lit = style['--dot-dark']
       expect(lit, carrier.name).toBe(bars[k])
-      expect(lit, carrier.name).toBe(darkCarrier(carrier.color))
+      expect(lit, carrier.name).toBe(darkFill(carrier.color))
       for (const name of under) expect(contrast(lit, darkVar[name]), `${carrier.name} on ${name}`).toBeGreaterThanOrEqual(3)
       expect(contrast(lit, glass), `${carrier.name} on the glass card over white`).toBeGreaterThanOrEqual(3)
     }
@@ -93,7 +93,7 @@ describe('text contrast (WCAG AA, 4.5:1)', () => {
     expect(contrast(CARRIERS.bluepeak.color, dark.card)).toBeLessThan(1.5)
     // A colour no carrier has is lightened the same way on its own, whatever it is.
     expect(least((dotStyle('#000000') as Record<string, string>)['--dot-dark'])).toBeGreaterThanOrEqual(3)
-    expect(darkCarrier('#000000')).toBe(darkBar('#000000'))
+    expect(darkFill('#000000')).toBe(darkBar('#000000'))
   })
 
   it('writes the selected label over the scene in full white on the brand colour, as the buttons are', () => {
@@ -158,10 +158,11 @@ describe("a deployment's own carriers on the dark theme's timeline", () => {
 describe("a site's code on the site's own colour", () => {
   it('is white or dark, whichever reads, in the network card, on the map and in the banner inside', async () => {
     vi.resetModules()
-    const { primeWorld } = await import('../../sim/simulation')
+    await import('../../testing/warehouse')
+    const { primeWorld } = await import('../../domains/warehouse/sim/simulation')
     const { useStore } = await import('../../store/useStore')
-    const { SITE_ORDER } = await import('../../data/sites')
-    const { NetworkDetail } = await import('../warehouse/details')
+    const { SITE_ORDER } = await import('../../domains/warehouse/data/sites')
+    const { NetworkDetail } = await import('../../domains/warehouse/panels/details')
     const { SitePlate } = await import('../../scene/Overlays')
     const { InsideBanner } = await import('./InsideBanner')
     primeWorld()
@@ -182,7 +183,8 @@ describe("a site's code on the site's own colour", () => {
 
   it('reads on the whole of the top bar\'s and the site menu\'s chips, whose colour fades along them, in either theme', async () => {
     vi.resetModules()
-    const { SITE_ORDER } = await import('../../data/sites')
+    await import('../../testing/warehouse')
+    const { SITE_ORDER } = await import('../../domains/warehouse/data/sites')
     const { SiteChip } = await import('./TopBar')
     const accents = new Set<string>()
     for (const id of [...SITE_ORDER, 'ALL' as const]) {

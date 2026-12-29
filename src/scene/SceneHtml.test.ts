@@ -1,6 +1,6 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 
 // The canvas's state as SceneHtml reads it, and drei's Html drawn as a plain element.
 const canvas = vi.hoisted(() => ({ events: { connected: undefined as unknown } }))
@@ -14,6 +14,11 @@ vi.mock('@react-three/drei', async () => {
 const sources = import.meta.glob(['../**/*.tsx'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>
 
 describe('HTML drawn in the scene', () => {
+  // Loaded before this file by the tests' set-up, so without what is mocked above.
+  beforeAll(() => {
+    vi.resetModules()
+  })
+
   it('is drawn only once the canvas has connected its events, and then as Html draws it', async () => {
     const { SceneHtml } = await import('./SceneHtml')
     const draw = () => renderToStaticMarkup(createElement(SceneHtml, null, createElement('b', null, 'FL-05')))
@@ -29,6 +34,6 @@ describe('HTML drawn in the scene', () => {
       .map(([file]) => file)
     expect(direct).toEqual([])
     // The pick's pill, the site plates and the hall's hover pill.
-    for (const file of ['./Marker.tsx', './Overlays.tsx', './interior/InteriorScene.tsx']) expect(sources[file], file).toContain('<SceneHtml')
+    for (const file of ['./Marker.tsx', './Overlays.tsx', '../domains/warehouse/scene/interior/InteriorScene.tsx']) expect(sources[file], file).toContain('<SceneHtml')
   })
 })

@@ -74,6 +74,7 @@ export const zh: Record<string, string> = {
   Search: '搜索',
   'Clear the selection': '取消选中',
   'Show or hide this list': '显示 / 隐藏本列表',
+  'Drag to pan, scroll to zoom, right-drag to turn.': '拖动平移，滚轮缩放，右键拖动旋转。',
   'Drag to pan, scroll to zoom, right-drag to turn. Double-click a building to step inside.': '拖动平移，滚轮缩放，右键拖动旋转。双击建筑可进入仓库。',
 
   // 3D 视图不可用
@@ -136,6 +137,7 @@ export const zh: Record<string, string> = {
   'Screenshot saved': '截图已保存',
   'The scene is not ready yet': '场景尚未就绪',
   'The settings file could not be read, so the defaults are shown': '配置文件无法读取，当前显示的是默认设置',
+  'The view could not be loaded. Reload the page to try again.': '界面未能加载，请刷新页面重试。',
   'Start-up did not finish; some settings may be missing': '启动未完成，部分设置可能未生效',
   '{n} extensions could not be loaded and were skipped': '有 {n} 个扩展未能加载，已跳过',
   'Full screen': '全屏',

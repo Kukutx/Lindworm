@@ -1,6 +1,4 @@
 import * as THREE from 'three'
-import { CARRIERS } from '../data/catalog'
-import type { CarrierId } from '../types'
 
 /** Scene palette — bright, cool and slightly lavender, like the reference. */
 export const C = {
@@ -49,7 +47,7 @@ function toTexture(c: HTMLCanvasElement, repeat = false) {
   return t
 }
 
-const FONT = '"Inter Variable", Inter, system-ui, sans-serif'
+export const FONT = '"Inter Variable", Inter, system-ui, sans-serif'
 
 /** The WareTrack cube mark, drawn around (cx, cy) with half-width r. */
 export function drawCube(g: CanvasRenderingContext2D, cx: number, cy: number, r: number, top = '#6b93ff', left = '#2f5cea', right = '#1e3fb8') {
@@ -68,7 +66,7 @@ export function drawCube(g: CanvasRenderingContext2D, cx: number, cy: number, r:
   face([[-r * 0.42, -r + h * 1.42], [0, -r + 2 * h * 0.92], [0, -r + 2 * h * 0.92 + r * 0.42], [-r * 0.42, -r + h * 1.42 + r * 0.42]], 'rgba(255,255,255,0.28)')
 }
 
-function rounded(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+export function rounded(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   g.beginPath()
   g.roundRect(x, y, w, h, r)
 }
@@ -183,7 +181,7 @@ export const mats = () => (cache ??= create())
 const repaints: (() => void)[] = []
 
 /** Paints a decal canvas now, and remembers how — so it can be redone once the brand font is in. */
-function paint(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) {
+export function paint(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) {
   const [c, g] = canvas(w, h)
   draw(g)
   const tex = toTexture(c)
@@ -199,101 +197,11 @@ function paint(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void
 /** Redraws every text-bearing decal; call after web fonts finish loading. */
 export const repaintDecals = () => repaints.forEach((r) => r())
 const decalCache = new Map<string, THREE.Texture>()
-const memo = (key: string, make: () => THREE.Texture) => {
+export const memo = (key: string, make: () => THREE.Texture) => {
   let t = decalCache.get(key)
   if (!t) decalCache.set(key, (t = make()))
   return t
 }
-
-function carrierMark(g: CanvasRenderingContext2D, id: CarrierId, x: number, y: number, s: number, color: string) {
-  if (id === 'waretrack') {
-    drawCube(g, x, y, s)
-    return
-  }
-  g.fillStyle = color
-  if (id === 'cargoviva') {
-    // three speed bars
-    for (let i = 0; i < 3; i++) {
-      rounded(g, x - s + i * s * 0.22, y - s * 0.75 + i * s * 0.55, s * (1.9 - i * 0.45), s * 0.32, s * 0.08)
-      g.fill()
-    }
-    return
-  }
-  // twin peaks
-  g.beginPath()
-  g.moveTo(x - s, y + s * 0.8)
-  g.lineTo(x - s * 0.25, y - s * 0.8)
-  g.lineTo(x + s * 0.15, y + s * 0.1)
-  g.lineTo(x + s * 0.45, y - s * 0.35)
-  g.lineTo(x + s, y + s * 0.8)
-  g.closePath()
-  g.fill()
-  if (id === 'nordline') {
-    g.fillStyle = '#f6f7fa'
-    g.beginPath()
-    g.moveTo(x - s * 0.5, y + s * 0.8)
-    g.lineTo(x - s * 0.22, y + s * 0.05)
-    g.lineTo(x + s * 0.02, y + s * 0.8)
-    g.closePath()
-    g.fill()
-  }
-}
-
-/** Side of a trailer: 6.1 m × 2.55 m. */
-export const trailerDecal = (id: CarrierId) =>
-  memo(`trailer:${id}`, () => {
-    const carrier = CARRIERS[id]
-    return paint(1220, 510, (g) => {
-    g.fillStyle = '#f5f6fa'
-    g.fillRect(0, 0, 1220, 510)
-    if (id === 'waretrack') {
-      g.strokeStyle = carrier.color
-      g.lineWidth = 14
-      rounded(g, 150, 50, 1020, 410, 22)
-      g.stroke()
-      g.save()
-      rounded(g, 150, 50, 1020, 410, 22)
-      g.clip()
-      g.fillStyle = carrier.color
-      g.fillRect(150, 330, 1020, 140)
-      g.restore()
-      drawCube(g, 300, 205, 62)
-      g.fillStyle = '#152046'
-      g.font = `700 104px ${FONT}`
-      g.textBaseline = 'middle'
-      g.fillText(carrier.name, 400, 185)
-      g.fillStyle = '#6f7ea8'
-      g.font = `500 34px ${FONT}`
-      g.fillText(carrier.tagline, 404, 262)
-    } else {
-      // swept colour band along the sill
-      g.fillStyle = carrier.color
-      g.beginPath()
-      g.moveTo(0, 350)
-      g.lineTo(820, 350)
-      g.lineTo(930, 240)
-      g.lineTo(1220, 240)
-      g.lineTo(1220, 510)
-      g.lineTo(0, 510)
-      g.closePath()
-      g.fill()
-      if (id === 'cargoviva') {
-        g.fillStyle = '#ffffff'
-        g.fillRect(0, 372, 1220, 12)
-      }
-      carrierMark(g, id, 170, 180, 70, carrier.color)
-      g.fillStyle = id === 'bluepeak' ? carrier.color : '#1a2440'
-      if (id === 'nordline') g.fillStyle = '#0f6f6b'
-      if (id === 'cargoviva') g.fillStyle = '#d7641a'
-      g.font = `700 100px ${FONT}`
-      g.textBaseline = 'middle'
-      g.fillText(carrier.name, 280, 165)
-      g.fillStyle = '#7a86a6'
-      g.font = `500 32px ${FONT}`
-      g.fillText(carrier.tagline, 284, 240)
-    }
-    })
-  })
 
 /** Roof mark: white disc with the cube, plus the site code. Transparent ground. */
 export const roofDecal = (code: string) =>
