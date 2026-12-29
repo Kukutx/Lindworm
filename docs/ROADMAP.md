@@ -8,6 +8,21 @@ under "Status" in the [README](../README.md).
 Remove an item in the commit that fixes it; the [CHANGELOG](../CHANGELOG.md) records the fix. Each item says what a
 reader sees, then where the code is and when it was found.
 
+## The platform
+
+- The gateway takes reports over HTTP only. MQTT, OPC UA and Modbus reach it through a program that turns them into
+  `POST /telemetry`; a connector of its own for MQTT, which most plant gateways can speak, would spare that. It needs a
+  client library or a hand-written one, and the server has no dependencies today. (`server/twin.ts`)
+- Nothing calibrates a model: the numbers in its formulas are as whoever wrote them set them. A gateway keeps a record,
+  so a fit of a formula's constants to it, with the error it leaves, could be worked out and shown beside a what-if.
+  (`src/twin/simulate.ts`, `server/journal.ts`)
+- A model's places cannot be stepped into; only the warehouse has halls. A place with floors would need them.
+  (`Domain.interior`, `src/domains/model/`)
+- A model's shapes are boxes, cylinders and the like. A floor plan drawn elsewhere (DXF, GeoJSON) or a model file (glTF)
+  cannot be loaded; positions are typed in or reported. (`src/domains/model/scene/`)
+- Neither the server nor the view knows who is looking: roles, and who may give which command, are left to a proxy and
+  to the systems behind. (SECURITY.md)
+
 ## Layout and phone
 
 - On a phone, pulling the open sheet down from its content (a list or a card scrolled to the top) does not move the
