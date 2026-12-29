@@ -18,7 +18,8 @@ const FIRST: Record<Tone, number> = { red: 0, amber: 1, blue: 2, green: 3, grey:
 export function ModelList({ twin, tab, sites }: { twin: Twin; tab: string; sites: readonly string[] }) {
   const stack = useSideSheet()
   const type = twin.state.typeOf(tab)
-  const only = useStore((s) => s.only)
+  // Of the list it was asked of: another may stand in for it, where a site has none of its things.
+  const only = useStore((s) => (s.tab === tab ? s.only : null))
   if (!type) return null
   const several = sites.length > 1
   let things = thingsIn(twin, tab, sites)

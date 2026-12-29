@@ -3,6 +3,7 @@ import type { Sequenced } from '../../twin/follow'
 import { readModel, type TwinModel } from '../../twin/model'
 import type { TwinCommand, TwinMessage, TwinSnapshot } from '../../twin/protocol'
 import { fitted, findModel, ModelError } from './load'
+import { stateOf } from './panels/reading'
 import { Twin, type TwinFeed } from './twin'
 import { kpiOf, statusOf } from './words'
 
@@ -186,7 +187,8 @@ describe('a twin that follows a backend', () => {
   })
 
   it('says which things have gone silent, by the time they were last heard of', async () => {
-    const twin = new Twin(read())
+    const status = { value: "temp > 8 ? 'warm' : 'fine'", states: { warm: { label: 'Warm', tone: 'red' }, fine: { label: 'Fine', tone: 'green' } } }
+    const twin = new Twin(readModel({ ...FILE, types: { ...FILE.types, sensor: { ...FILE.types.sensor, status } } }).model!)
     const { feed, tell, link } = backend()
     twin.start(feed)
     await settle()
@@ -197,6 +199,8 @@ describe('a twin that follows a backend', () => {
     await vi.advanceTimersByTimeAsync(50_000)
     expect(twin.silentFor(s1)).toBeNull()
     expect(twin.silentFor(s2)).toBeCloseTo(2.5)
+    // Counted and listed with those of which nothing is known, not in the state it was last in.
+    expect([s1, s2].map((e) => stateOf(twin, e))).toEqual(['fine', ''])
     // A type with no such limit says nothing of itself; with the link down the link is what is said.
     expect(twin.silentFor(cart)).toBeNull()
     link(false)
