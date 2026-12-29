@@ -1,4 +1,4 @@
-import { addsUp } from './expression'
+import { talliesOf } from './expression'
 import { Series, type Reading } from './forecast'
 import type { KpiModel, TwinModel } from './model'
 import type { Json } from './recorder'
@@ -42,8 +42,8 @@ export class Memory {
    * (`total`) has none, and would show the same figure under each name.
    */
   placesWith(kpi: KpiModel, state: TwinState): string[] {
-    const types = addsUp(kpi.value)
-    return this.model.places.filter((p) => types.some((type) => state.ofType(type).some((e) => e.place === p.id))).map((p) => p.id)
+    const own = talliesOf(kpi.value).filter((t) => !t.everywhere)
+    return this.model.places.filter((p) => own.some(({ type }) => state.ofType(type).some((e) => e.place === p.id))).map((p) => p.id)
   }
 
   /** Run after each step; the readings are taken once every few minutes of the clock. */

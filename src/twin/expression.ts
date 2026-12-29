@@ -278,14 +278,23 @@ export function fill(template: string, scope: Scope, write: (value: Value, decim
   })
 }
 
-const typesIn = (functions: string) => {
-  const call = new RegExp(`\\b(?:${functions})\\(\\s*['"]([^'".]+)`, 'g')
-  return (source: string): string[] => [...source.matchAll(call)].map(([, type]) => type)
+/** What a formula adds up or counts over many things. `everywhere`: of all of them, wherever it is asked (`total`). */
+export interface Tally {
+  type: string
+  /** None for a count. */
+  property: string | null
+  everywhere: boolean
 }
-/** The types a formula adds up where it is asked, so in one place only what stands there. `total` takes in everything. */
-export const addsUp = typesIn('sum|avg|count|highest|lowest')
-/** The types a formula takes its figures from at all. */
-export const drawsOn = typesIn('sum|avg|count|highest|lowest|total')
+const TALLIES = ['sum', 'avg', 'count', 'highest', 'lowest', 'total']
+const tallied = new Map<string, Tally[]>()
+export function talliesOf(source: string): readonly Tally[] {
+  let list = tallied.get(source)
+  if (!list) {
+    list = referencesOf(source).calls.filter(([name]) => TALLIES.includes(name)).map(([name, path]) => ({ type: path.split('.')[0], property: name === 'count' ? null : (path.split('.')[1] ?? null), everywhere: name === 'total' }))
+    tallied.set(source, list)
+  }
+  return list
+}
 
 /** The formulas in a template, to be read with the model. */
 export const formulasIn = (template: string): string[] => [...template.matchAll(/\{([^{}]+)\}/g)].map(([, inner]) => /^(.*[^|])\|\s*\d\s*$/.exec(inner)?.[1] ?? inner)

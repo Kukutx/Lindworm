@@ -1,4 +1,4 @@
-import { addsUp, compile, drawsOn, num, truthy, type Scope, type Value } from './expression'
+import { compile, num, talliesOf, truthy, type Scope, type Value } from './expression'
 import { readingsOf, type EntityModel, type TwinModel, type TypeModel } from './model'
 import type { EntityPatch } from './protocol'
 import type { Json } from './recorder'
@@ -220,8 +220,8 @@ export class TwinState {
   /** Whether a formula has anything to go by, in some places or in all: a sum of what nobody has reported is not 0. */
   answers(formula: string, places: readonly string[] | null) {
     if (!this.measured) return true
-    const [types, local] = [drawsOn(formula), new Set(addsUp(formula))]
-    return !types.length || types.some((type) => this.ofType(type).some((e) => e.at !== null && (!places || !local.has(type) || (e.place !== null && places.includes(e.place)))))
+    const tallies = talliesOf(formula)
+    return !tallies.length || tallies.some(({ type, property, everywhere }) => this.ofType(type).some((e) => e.at !== null && (property === null || e.properties[property] !== null) && (everywhere || !places || (e.place !== null && places.includes(e.place)))))
   }
 
   /** The name of the state a thing is in, as its type tells them apart; null where it does not, or nothing is known. */
