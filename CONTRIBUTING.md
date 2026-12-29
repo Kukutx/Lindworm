@@ -52,7 +52,8 @@ PC, more while the computer is busy, and ends with a line per browser and screen
   never add a real defect there to make the check pass.
 - A failure leaves a screenshot, and axe's full findings, under `test-results/`.
 - On a machine without a display or a GPU, Firefox has WebGL only with a window: run
-  `xvfb-run -a -s "-screen 0 1600x1000x24" npm run check:browsers -- --headed`. Playwright's own image
+  `CHECK_GL=system xvfb-run -a -s "-screen 0 1600x1000x24" npm run check:browsers -- --headed`; with `CHECK_GL=system`
+  Chromium draws with Mesa too, about twice as fast as by itself. Playwright's own image
   (`mcr.microsoft.com/playwright`, in the version of `@playwright/test`) has everything it takes.
 - One browser or screen: `npm run check:browsers -- --project=firefox-*` (or `chromium-phone`, …); one test:
   `npm run check:browsers -- -g "picks"`.

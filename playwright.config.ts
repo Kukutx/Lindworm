@@ -30,12 +30,18 @@ function installedChrome() {
   return places.some((p) => fs.existsSync(p))
 }
 
+/**
+ * Without a GPU Chromium draws with SwiftShader, at half the pace of Mesa's renderer: slow enough for whole tests to run
+ * out of time on a small machine. CHECK_GL=system has it draw with the system's, which takes a display (`--headed`).
+ */
+const systemGl = process.env.CHECK_GL === 'system' ? { launchOptions: { args: ['--use-angle=gl', '--ignore-gpu-blocklist'] } } : {}
+
 const desktop = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, isMobile: false, hasTouch: false }
 // Firefox has no mobile emulation; with touch on and the phone's size it still takes the phone layout.
 const phone = (firefox: boolean) => ({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: !firefox, hasTouch: true })
 
 const engines: { name: string; browser: Project['use'] }[] = [
-  { name: 'chromium', browser: { ...devices['Desktop Chrome'], ...(installedChrome() ? { channel: 'chrome' } : {}) } },
+  { name: 'chromium', browser: { ...devices['Desktop Chrome'], ...(installedChrome() ? { channel: 'chrome' } : {}), ...systemGl } },
   { name: 'firefox', browser: devices['Desktop Firefox'] },
   { name: 'webkit', browser: devices['Desktop Safari'] },
 ]

@@ -37,6 +37,8 @@ jobs:
     env:
       # Firefox does not start as root in a home that is somebody else's.
       HOME: /root
+      # Chromium's own renderer is too slow for these machines (playwright.config.ts).
+      CHECK_GL: system
       BROWSER: ${{ matrix.browser }}
     steps:
       - name: Check out
