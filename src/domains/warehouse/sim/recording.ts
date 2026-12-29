@@ -1,5 +1,5 @@
 import type { Json } from '../../../domain'
-import type { Forklift, PathLeg, Shipment, Truck } from '../types'
+import type { CarrierId, Forklift, PathLeg, Shipment, Truck } from '../types'
 import { seenSince } from './alerts'
 import { allVisits, type Visit } from './history'
 import { angDiff } from './path'
@@ -99,6 +99,9 @@ export function fits(state: Json): boolean {
   )
 }
 
+/** The program's own carrier had the program's old name in a recording from before it was called Lindworm. */
+const carrierNow = (id: CarrierId): CarrierId => (id === 'waretrack' ? 'lindworm' : id)
+
 const between = (a: number, b: number, k: number) => a + (b - a) * k
 /** The same for the clock, which a backend may start again at midnight: from 23:59 to 00:01 is two minutes, not a day back. */
 const clockBetween = (a: number, b: number, k: number) => (b - a < -720 ? between(a, b + 1440, k) % 1440 : between(a, b, k))
@@ -124,7 +127,7 @@ export function restore(state: Json, after: Json | null = null, k = 0) {
     if (!truck) return
     const { route, ...rest } = was
     // A recording from before trucks had a plan says nothing of it, which is not what the truck here now has.
-    Object.assign(truck, UNPLANNED, rest, { legs: legsOf(was.dockId, route) })
+    Object.assign(truck, UNPLANNED, rest, { carrier: carrierNow(was.carrier), legs: legsOf(was.dockId, route) })
     const to = next?.trucks[i]
     // Between two visits nothing drives from one's place to the other's.
     if (to && to.id === was.id && was.phase !== 'scheduled' && to.phase !== 'scheduled') {
@@ -144,7 +147,7 @@ export function restore(state: Json, after: Json | null = null, k = 0) {
   world.events = frame.events.slice()
   for (const id of Object.keys(world.shipments)) delete world.shipments[id]
   for (const [id, s] of Object.entries(frame.shipments)) world.shipments[id] = { ...s }
-  allVisits.write(frame.visits)
+  allVisits.write(Object.fromEntries(Object.entries(frame.visits).map(([dock, list]) => [dock, list.map((v) => ({ ...v, carrier: carrierNow(v.carrier) }))])))
   allReadings.write(frame.readings)
   seenSince.write(frame.alerts)
 }

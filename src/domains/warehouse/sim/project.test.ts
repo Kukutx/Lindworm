@@ -45,6 +45,15 @@ describe('a frame of the yard', () => {
     expect(world.trucks.every((t) => t.planned === null && t.arrived === null && t.delayReason === null)).toBe(true)
   })
 
+  it("from before the program was called Lindworm has its own carrier's trucks and visits under the name it has now", () => {
+    run(70)
+    const kept = JSON.stringify(capture())
+    const old = kept.replaceAll('"carrier":"lindworm"', '"carrier":"waretrack"')
+    expect(old).not.toBe(kept)
+    restore(JSON.parse(old))
+    expect(capture()).toEqual(JSON.parse(kept))
+  })
+
   it('part of the way to the next, what moves stands between and what is counted is as it was', () => {
     run(30)
     const a = capture()
