@@ -13,6 +13,8 @@ Nothing here is connected to a real site: out of the box every view shows a simu
 
 ### Added
 
+- An online demo at https://kukutx.github.io/WareTrack/, with the built-in simulation. Every change on main that can
+  alter it publishes it again.
 - **Twins from a model file.** One JSON file says what kinds of things there are, what is known of each, how they look,
   what may be done to them, what to watch for and where they stand; scene, lists, cards, alerts, search, map, links,
   replay, what-if and assistant tools all come from it, with no code. Two come with the build, a factory and a
@@ -21,9 +23,9 @@ Nothing here is connected to a real site: out of the box every view shows a simu
 - **A gateway** (`npm run api -- --twin plant.json`) between existing systems and the views: it takes reports over
   HTTP, asks existing APIs every so often, reads their JSON by a mapping in a settings file, passes commands on, keeps a
   record and finds it again after a restart. Contract version 2 is the same for every model.
-- **Replay.** The last half hour of what the view has watched can be shown again at up to four times its speed, saved to a file and
-  opened later (`R`, the host API's `startReplay` and `stopReplay`, the tools `show_past` and `back_to_now`). Where a
-  gateway keeps a record, the view can show that too.
+- **Replay.** The last half hour of what the view has watched can be shown again, at up to four times its speed,
+  saved to a file and opened later (`R`, the host API's `startReplay` and `stopReplay`, the tools `show_past` and
+  `back_to_now`). Where a gateway keeps a record, the view can show that too.
 - **What-if.** The world run forward from now, as it is and with something changed, side by side: arrivals, handling
   speed, forklifts and open bays in the warehouse, and whatever a model names (`W`, `levers` and `project` in the host
   API, the tool `what_if`). The figures rest on the simulation's or the model's rules, and the card says so.

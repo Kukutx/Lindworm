@@ -2,6 +2,8 @@
 
 [English](README.md)
 
+**[打开在线演示](https://kukutx.github.io/WareTrack/)**：仓储、[工厂](https://kukutx.github.io/WareTrack/?domain=factory)、[园区微电网](https://kukutx.github.io/WareTrack/?domain=microgrid) · [同一视图嵌在另一个产品的页面里](https://kukutx.github.io/WareTrack/embed-demo.html)
+
 WareTrack 把一处作业现场显示成实时的 3D 场景：有哪些场地，里面有什么，各自处于什么状态，哪里需要关注。
 它可以跑内置的演示，也可以跟随掌握真实情况的业务系统。
 

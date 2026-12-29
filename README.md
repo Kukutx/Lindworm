@@ -2,6 +2,9 @@
 
 [简体中文](README.zh-CN.md)
 
+**[Open the live demo](https://kukutx.github.io/WareTrack/)**: the warehouse, [a factory](https://kukutx.github.io/WareTrack/?domain=factory), [a campus microgrid](https://kukutx.github.io/WareTrack/?domain=microgrid) · [The same
+view inside another product's page](https://kukutx.github.io/WareTrack/embed-demo.html)
+
 WareTrack shows an operation as a live 3D scene: its places, the things in them, what state each is in and what needs
 attention. It runs on a built-in demo or follows the systems that know how things really are.
 
