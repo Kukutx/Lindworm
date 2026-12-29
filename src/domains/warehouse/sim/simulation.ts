@@ -1,6 +1,6 @@
 import { PRODUCTS } from '../data/catalog'
 import { LAYOUTS, SITES, TRUCK } from '../data/sites'
-import type { Dock, Fix, Forklift, PalletLook, Truck } from '../types'
+import type { Dock, Fix, Forklift, PalletLook, SiteId, Truck } from '../types'
 import { angDiff, approach, sampleLeg } from './path'
 import { seatTruck, takePending, tasksKnown } from './remote'
 import {
@@ -82,16 +82,20 @@ function glide(v: { x: number; z: number; heading: number; speed: number; fix: F
 
 const PHASE_OF = { enroute: 'enroute', gate: 'gate', docking: 'docking', docked: 'working', departed: 'departing' } as const
 
-/** Moves a truck along its current leg. Returns true when the leg is finished. */
-function advance(t: Truck, dt: number, stopAtEnd: boolean): boolean {
+/** What of a truck its driving changes. */
+type Driven = Pick<Truck, 'x' | 'z' | 'heading' | 'speed' | 'legs' | 'leg' | 's'>
+
+/** Moves a truck along its current leg, no further than `end`. Returns true when the leg is finished. */
+function advance(t: Driven, dt: number, stopAtEnd: boolean, end = Infinity): boolean {
   const leg = t.legs[t.leg]
-  const remaining = leg.length - t.s
+  const remaining = Math.min(leg.length, end) - t.s
   let target = leg.speed
   // Ease off through the yard: the final stretch of the road leg and all of
   // the last metres before a stop are taken slowly.
   if (stopAtEnd) target = Math.min(target, Math.sqrt(2 * BRAKE * Math.max(0, remaining)) + 0.2)
   t.speed = approach(t.speed, target, (t.speed < target ? ACCEL : BRAKE * 1.6) * dt)
-  t.s = Math.min(leg.length, t.s + t.speed * dt)
+  // One that has to wait for another short of the end is not put back where it has come too close.
+  t.s = Math.min(leg.length, Math.max(t.s, end), t.s + t.speed * dt)
   const p = sampleLeg(leg, t.s)
   t.x = p.x
   t.z = p.z
@@ -99,10 +103,71 @@ function advance(t: Truck, dt: number, stopAtEnd: boolean): boolean {
   t.heading += angDiff(want, t.heading) * Math.min(1, dt * 7)
   if (remaining <= 0.02) {
     t.speed = 0
-    return true
+    return t.s >= leg.length - 0.02
   }
   return false
 }
+
+/** Metres from one truck's middle to the next one's in a queue at a gate. */
+const QUEUE = 12.5
+
+/** How far a truck on the road may go before it stands behind the one ahead of it, at the gate or on the way there. */
+function roomAhead(t: Truck): number {
+  let end = Infinity
+  for (const o of world.trucks) {
+    if (o === t || o.siteId !== t.siteId || !o.legs.length) continue
+    // One that has just been let in is still in the way of the next.
+    const at = o.phase === 'enroute' || o.phase === 'gate' ? o.s : o.phase === 'docking' && o.leg === 1 ? o.legs[0].length + o.s : -1
+    // Two at the same spot: the one that comes first in the list goes first.
+    if (at > t.s || (at === t.s && world.trucks.indexOf(o) < world.trucks.indexOf(t))) end = Math.min(end, at - QUEUE)
+  }
+  return end
+}
+
+/** How far ahead a truck looks before it sets off across a yard, in seconds, and in what steps. */
+const LOOK = { over: 70, step: 0.25 }
+/** A truck is taken as three circles in a row; two trucks keep theirs this many metres apart, middle to middle: one is 2.5 wide. */
+const APART = 4.2
+const ENDS = [-3.1, 0, 3.1]
+
+function touching(a: Driven, b: Driven) {
+  if (Math.hypot(a.x - b.x, a.z - b.z) > APART + 6.2) return false
+  const [ax, az, bx, bz] = [Math.sin(a.heading), Math.cos(a.heading), Math.sin(b.heading), Math.cos(b.heading)]
+  return ENDS.some((i) => ENDS.some((k) => Math.hypot(a.x + ax * i - b.x - bx * k, a.z + az * i - b.z - bz * k) < APART))
+}
+
+/**
+ * Whether a truck that sets off now, for its bay or away from it, gets there without meeting another. Those already moving in
+ * the yard never stop on their way, so where they will be is known, and a wait always ends. One that leaves also keeps clear
+ * of the gate while a truck is there or about to be, which is let in first; not of one an operator holds there, as that
+ * may be for hours.
+ */
+function wayIsClear(t: Truck, legs: Truck['legs'], leg: number): boolean {
+  const leaving = leg === 0
+  const moving = world.trucks.filter((o) => o !== t && o.siteId === t.siteId && (o.phase === 'docking' || o.phase === 'departing' || (leaving && !o.held && (o.phase === 'enroute' || o.phase === 'gate'))))
+  if (!moving.length) return true
+  const ghost = (of: Driven, inbound: boolean) => ({ inbound, x: of.x, z: of.z, heading: of.heading, speed: of.speed, legs: of.legs, leg: of.leg, s: of.s })
+  type Ghost = ReturnType<typeof ghost>
+  /** Moves one on; false once it stands in its bay or has left. */
+  const on = (g: Ghost) => {
+    if (!advance(g, LOOK.step, g.inbound) || (g.inbound && g.leg === 0)) return true
+    if (!g.inbound || g.leg !== 1) return false
+    g.leg = 2
+    g.s = 0
+    return true
+  }
+  const me = ghost({ ...t, legs, leg, s: 0, speed: 0 }, !leaving)
+  let others = moving.map((o) => ghost(o, o.phase !== 'departing'))
+  for (let at = 0; at < LOOK.over; at += LOOK.step) {
+    if (others.some((o) => touching(me, o))) return false
+    if (!on(me)) return true
+    others = others.filter(on)
+    if (!others.length) return true
+  }
+  return true
+}
+/** Seconds between two looks of a truck that waits for its way to be clear. */
+const LOOK_AGAIN = 0.5
 
 function beginDeparture(t: Truck, dock: Dock) {
   t.phase = 'departing'
@@ -136,6 +201,8 @@ function stepTruck(t: Truck, dtRaw: number) {
       if (dock.closed) break
       t.timer -= dt * pace.arrivals
       if (t.timer > 0) break
+      // The queue at the gate reaches back to where it would come in.
+      if (world.trucks.some((o) => o !== t && o.siteId === t.siteId && o.phase === 'enroute' && o.s < QUEUE)) break
       if (t.fresh) rollIdentity(t)
       t.legs = arrivalLegs(dock)
       t.leg = 0
@@ -157,7 +224,7 @@ function stepTruck(t: Truck, dtRaw: number) {
         t.speed = approach(t.speed, 0, BRAKE * dt)
         break
       }
-      if (advance(t, dt, true)) {
+      if (advance(t, dt, true, follow ? Infinity : roomAhead(t))) {
         t.phase = 'gate'
         t.timer = 2.4
         if (!follow) {
@@ -174,6 +241,10 @@ function stepTruck(t: Truck, dtRaw: number) {
         if (t.held) break
         t.timer -= dt
         if (t.timer > 0) break
+        if (!wayIsClear(t, t.legs, 1)) {
+          t.timer = LOOK_AGAIN
+          break
+        }
       }
       t.phase = 'docking'
       t.leg = 1
@@ -205,6 +276,10 @@ function stepTruck(t: Truck, dtRaw: number) {
       if (t.done >= t.total) {
         t.timer += dt
         if (t.timer > 4) {
+          if (!wayIsClear(t, departureLegs(dock), 0)) {
+            t.timer -= LOOK_AGAIN
+            break
+          }
           beginDeparture(t, dock)
           const site = world.sites[t.siteId]
           if (t.flow === 'outbound') site.outboundToday++
@@ -275,6 +350,18 @@ function faceTo(f: Forklift, heading: number, dt: number): boolean {
 
 const lookFor = (t: Truck): PalletLook => PRODUCTS[pick(world.sites[t.siteId].inventory).product].look
 
+/** Where the lane along the front of a building runs: between the chargers and the pallets that wait in the yard. */
+const aisleOf = (siteId: SiteId) => LAYOUTS[siteId].zf + (LAYOUTS[siteId].platform ? 4.4 : 3.5)
+const BACK = 3.15
+/**
+ * How far outside the lane out of the chargers the one back to them runs, so that the two ways do not meet: none on a
+ * platform, or where pallets wait in the yard there.
+ */
+function laneBack(siteId: SiteId): number {
+  const { platform, slots } = LAYOUTS[siteId]
+  return platform || slots.some(({ p }) => Math.abs(p[1] - aisleOf(siteId) - BACK) < 1.4) ? 0 : BACK
+}
+
 function stepForklift(f: Forklift, dtRaw: number) {
   const follow = remote()
   if (follow && f.fix) {
@@ -310,15 +397,16 @@ function stepForklift(f: Forklift, dtRaw: number) {
   // two or more pallets behind the reported count: work faster until level
   const dt = follow && truck && truck.done - truck.moved >= 2 ? dtRaw * 1.7 : follow ? dtRaw : dtRaw * pace.handling
 
+  const aisle = SITES[f.siteId].origin[1] + aisleOf(f.siteId)
   if (f.state === 'toCharger') {
     f.lift = approach(f.lift, 0, dt)
     // Step out to the service aisle in front of the building, run along it,
     // then turn in to the charger — never a straight line through a wall.
-    const aisle = SITES[f.siteId].origin[1] + LAYOUTS[f.siteId].zf + 4.4
     const far = Math.abs(f.x - f.homeX) > 1.2
+    const lane = aisle + laneBack(f.siteId)
     let done = false
-    if (far && f.z < aisle - 0.9) driveTo(f, f.x + (f.x > f.homeX ? 1.5 : -1.5), aisle, dt)
-    else if (far) driveTo(f, f.homeX, aisle, dt)
+    if (far && f.z < lane - 0.9) driveTo(f, f.x + (f.x > f.homeX ? 1.5 : -1.5), lane, dt)
+    else if (far) driveTo(f, f.homeX, lane, dt)
     else done = driveTo(f, f.homeX, f.homeZ, dt)
     if (done && faceTo(f, 0, dt)) {
       f.state = 'charging'
@@ -340,11 +428,12 @@ function stepForklift(f: Forklift, dtRaw: number) {
 
   switch (f.state) {
     case 'toWork':
-      // Travel down the service aisle, then join the shuttle loop.
-      if (dock.heading !== 0 && f.x < dock.doorX + 2) {
+      // Straight out from between the chargers, down the service aisle, then join the shuttle loop.
+      if (Math.abs(f.x - f.homeX) < 0.3 && f.z < aisle - 0.9) driveTo(f, f.homeX, aisle, dt)
+      else if (dock.heading !== 0 && f.x < dock.doorX + 2) {
         // side dock: round the corner of the building first
-        driveTo(f, dock.doorX + 4.4, SITES[f.siteId].origin[1] + LAYOUTS[f.siteId].zf + 4.4, dt)
-      } else if (driveTo(f, dock.doorX + nx * 4.4, dock.doorZ + nz * 4.4, dt)) f.state = 'toPick'
+        driveTo(f, dock.doorX + 4.4, aisle, dt)
+      } else if (driveTo(f, dock.doorX + nx * 4.4, dock.heading !== 0 ? dock.doorZ + nz * 4.4 : aisle, dt)) f.state = 'toPick'
       break
     case 'toPick':
       f.lift = approach(f.lift, 0, dt * 1.4)
@@ -415,8 +504,10 @@ function stepForklift(f: Forklift, dtRaw: number) {
 /** Gives every working truck that needs one a forklift. */
 function dispatch() {
   const follow = remote()
-  for (const t of world.trucks) {
-    if (t.phase !== 'working' || forkliftForTruck(t.id)) continue
+  // Whoever has waited longest is served first: with fewer forklifts than bays the last bay would never be.
+  const waiting = world.trucks.filter((t) => t.phase === 'working' && !forkliftForTruck(t.id))
+  if (waiting.length > 1) waiting.sort((a, b) => (a.arrived ?? 0) - (b.arrived ?? 0))
+  for (const t of waiting) {
     if (follow ? t.moved >= t.done && tasksKnown() === false : t.done >= t.total) continue
     let best: Forklift | undefined
     for (const f of world.forklifts) {

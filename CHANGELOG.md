@@ -69,6 +69,10 @@ from a model file. Nothing here is connected to a real site: out of the box ever
   | The carrier `waretrack` in the warehouse contract | `lindworm` |
 
   The language, theme and lens a reader had chosen are asked for afresh, since the browser kept them under the old name.
+- In the built-in simulation trucks no longer drive through each other: they queue at the gate, and one sets off across the
+  yard, or out of it, when its way is clear. A truck held at the gate holds up those behind it.
+- Forklifts serve the truck that has waited longest. With fewer of them than bays, a truck on the last bay was never unloaded.
+  They also pull straight out from between the chargers and keep clear of the pallets waiting in the yard.
 - In live mode, what no backend has reported is shown as "No data", never as a default or a zero.
 - In live mode vehicles move at the pace of the backend's own clock.
 - A step of a large model takes about a quarter of the time and a recording about a ninth of the memory

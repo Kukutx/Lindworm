@@ -720,6 +720,7 @@ module registry and import them afresh. What the files cover:
 | `src/scene/way.test.ts` | A trail: where it stood and for how long, breaks where nothing was seen, the ribbon round corners |
 | `src/app/worker.test.ts` | A question to a worker: answered, given up for the next, failing with a reason |
 | `src/domains/model/*.test.ts` | The built-in models run for hours without a problem and say everything in both languages; the domain made of a model, live and as a demo; the schema against the reader |
+| `src/domains/warehouse/sim/traffic.test.ts` | Hours of a yard with as many bays as each building takes: nothing stuck, no truck in another, every bay served |
 | `src/domains/warehouse/data/layout.test.ts` | Sites from the config file: every bay reachable, nothing overlapping, refusals |
 | `src/domains/warehouse/sim/position.test.ts` | Vehicles drawn where they are reported, back to their routes without; the backend's clock setting the pace |
 | `src/domains/warehouse/sim/project.test.ts` | The yard's what-if: the baseline is what the demo does, each lever has its effect, the page's world untouched |
