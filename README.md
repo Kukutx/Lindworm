@@ -2,7 +2,7 @@
 
 [简体中文](README.zh-CN.md)
 
-**[Open the live demo](https://kukutx.github.io/Lindworm/)**: the warehouse, [a factory](https://kukutx.github.io/Lindworm/?domain=factory), [a campus microgrid](https://kukutx.github.io/Lindworm/?domain=microgrid), [a hospital](https://kukutx.github.io/Lindworm/?domain=hospital), [a city district](https://kukutx.github.io/Lindworm/?domain=city) · [The same
+**[Open the live demo](https://kukutx.github.io/Lindworm/)**: the warehouse, [a factory](https://kukutx.github.io/Lindworm/?domain=factory), [a campus microgrid](https://kukutx.github.io/Lindworm/?domain=microgrid), [a hospital](https://kukutx.github.io/Lindworm/?domain=hospital), [a city district](https://kukutx.github.io/Lindworm/?domain=city), [a home](https://kukutx.github.io/Lindworm/?domain=home) · [The same
 view inside another product's page](https://kukutx.github.io/Lindworm/embed-demo.html)
 
 Lindworm shows an operation as a live 3D scene: its places, the things in them, what state each is in and what needs
@@ -11,7 +11,7 @@ attention. It runs on a built-in demo or follows the systems that know how thing
 What it shows is a **domain**. The warehouse is the one it comes with in code: sites in one continuous yard, with
 trucks, forklifts, dock bays and stock. Any other business is described by a **model file**, JSON that says what there
 is, how it looks, what is known of each thing, how it behaves and what to watch for; a factory, a campus microgrid,
-a hospital of three storeys and a city district are included. The interface, alerts, replay, what-if projections, host API and assistant tools are the same for all of
+a hospital of three storeys, a city district and a home are included. The interface, alerts, replay, what-if projections, host API and assistant tools are the same for all of
 them.
 
 It is packaged as a module: configured per deployment, embedded through an SDK, driven through a host API, and offered
@@ -58,7 +58,7 @@ model file are there.
 | Described by | Code in `src/domains/warehouse` | A JSON file: [docs/MODELS.md](docs/MODELS.md) |
 | Sites | Five built in; more from the config file | In the file |
 | Follows a backend by | [Its contract](docs/INTEGRATION.md#part-a-backend-contract), version 1 | A gateway that takes in reports, asks existing APIs or listens to WebSockets and MQTT ([docs/MODELS.md](docs/MODELS.md#connect-it-to-real-systems)), or contract version 2 directly |
-| Try it | `/` | `/?domain=factory`, `/?domain=microgrid`, `/?domain=hospital`, `/?domain=city` |
+| Try it | `/` | `/?domain=factory`, `/?domain=microgrid`, `/?domain=hospital`, `/?domain=city`, `/?domain=home` |
 
 A business that needs a scene or cards of its own is a third kind of domain in code; the shell reaches every domain
 through one interface, `Domain` in `src/domain/types.ts`.
@@ -143,7 +143,7 @@ npm run dev
 | URL | What runs |
 | --- | --- |
 | `http://localhost:5173/` | The demo: the simulation runs in the browser |
-| `http://localhost:5173/?domain=factory`, `?domain=microgrid`, `?domain=hospital`, `?domain=city` | The four models, simulated by their own formulas; add `&source=live` to follow the dev server's gateway |
+| `http://localhost:5173/?domain=factory`, `?domain=microgrid`, `?domain=hospital`, `?domain=city`, `?domain=home` | The five models, simulated by their own formulas; add `&source=live` to follow the dev server's gateway |
 | `http://localhost:5173/?source=live` | The same view following the reference backend that the dev server mounts at `/api/v1` |
 | `http://localhost:5173/embed-demo.html` | A stand-in host page that embeds the view through the SDK |
 
@@ -434,7 +434,7 @@ docs/             the documents below, the OpenAPI description, screenshots
 Version 0.1.9; see [CHANGELOG.md](CHANGELOG.md). The view works end to end in demo mode and against the
 reference backend. What it is not, yet:
 
-- Nothing in it is real. The warehouse, the factory, the microgrid, the hospital and the city are invented, and no real plant, warehouse or
+- Nothing in it is real. The warehouse, the factory, the microgrid, the hospital, the city and the home are invented, and no real plant, warehouse or
   system has been connected yet. The gateway has been tested against stand-ins only, an MQTT broker
   with invented messages among them.
 - The reference backend is a simulation without persistence. Neither it nor the gateway authenticates anyone.

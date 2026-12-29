@@ -1,13 +1,9 @@
 import { CONFIG_TIMEOUT_MS, readConfigFile, siteLabels, type AppConfig } from '../../app/config'
 import { readModel, type TwinModel } from '../../twin/model'
+import { MODELS } from './builtIn'
 
-/** The models this build comes with, each fetched only when it is the one shown. */
-export const MODELS: Record<string, () => Promise<{ default: unknown }>> = {
-  factory: () => import('./models/factory.json'),
-  microgrid: () => import('./models/microgrid.json'),
-  hospital: () => import('./models/hospital.json'),
-  city: () => import('./models/city.json'),
-}
+export { MODELS }
+
 export const isModel = (name: unknown): name is string => typeof name === 'string' && Object.hasOwn(MODELS, name)
 
 /** A model that cannot be shown, with everything that is wrong with it. */

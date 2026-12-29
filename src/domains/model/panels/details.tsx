@@ -218,6 +218,7 @@ const contents = (twin: Twin, places: readonly string[]) =>
 export function PlaceCard({ twin, id, alerts }: { twin: Twin; id: string; alerts: readonly Alert[] }) {
   const place = twin.model.places.find((p) => p.id === id)!
   const measure = place.measure && measureOf(twin, id)
+  const desk = place.desk === undefined ? undefined : twin.state.entities.get(place.desk)
   return (
     <>
       <Header thumb={`site:${id}`} eyebrow={[place.kind && say(twin, place.kind), id].filter(Boolean).join(' · ')} title={say(twin, place.name)} sub={place.address ?? contents(twin, [id])} closable={false} />
@@ -226,6 +227,11 @@ export function PlaceCard({ twin, id, alerts }: { twin: Twin; id: string; alerts
         <Meter value={measure / 100} tone="blue">
           {fmtPct(measure)} {say(twin, place.measure!.label)}
         </Meter>
+      )}
+      {desk && (
+        <div className="pb-[8px]">
+          <Commands twin={twin} entity={desk} />
+        </div>
       )}
       <Kpis twin={twin} place={id} />
       <Shades twin={twin} place={id} />

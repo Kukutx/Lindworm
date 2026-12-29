@@ -6,7 +6,7 @@ import type { FloorModel, PlaceModel, TwinModel } from '../../twin/model'
 const ELEVATION = (33 * Math.PI) / 180
 const HOME = (52 * Math.PI) / 180
 /** As close as a home view comes to a small place, in px per metre. */
-const NEAREST = 26
+const NEAREST = 60
 
 /** How high the buildings of a place reach, and its storeys, each from where its floor lies. */
 const topOf = ({ structures = [], floors = [] }: Pick<PlaceModel, 'structures' | 'floors'>): number =>

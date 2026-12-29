@@ -10,8 +10,8 @@
     <!-- The page colour (--color-app) of each theme for a phone browser's own bar; the app keeps it in step. -->
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#eef1fa" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d1220" />
-    <meta name="description" content="A live 3D view of warehouse operations: sites, dock bays, trucks, forklifts and stock." />
-    <title>Lindworm — Warehouse Operations</title>
+    <meta name="description" content="A 3D view of how things stand: sites, what is in them, and what needs someone." />
+    <title>Lindworm</title>
     <script>
       // The theme before the first paint, chosen as the app chooses it (the link's, the reader's, the
       // system's), so a dark page does not show light while it loads; a phone browser's bar takes that
@@ -34,7 +34,7 @@
   <body>
     <!-- Shown until the app replaces it: the page in its theme and a thin moving bar, no brand. -->
     <div id="root"><div class="boot"><span class="boot-bar" role="progressbar" aria-label="Loading"></span></div></div>
-    <noscript>This view needs JavaScript and WebGL to draw the yard.</noscript>
+    <noscript>This view needs JavaScript and WebGL.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

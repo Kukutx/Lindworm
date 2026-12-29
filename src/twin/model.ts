@@ -74,6 +74,8 @@ export interface PlaceModel {
   measure?: { value: string; label: string }
   /** The line under it: words with formulas. */
   line?: string
+  /** The thing in it that speaks for the whole of it: what may be done to that is on the place's own card. */
+  desk?: string
 }
 
 /** One storey of a place: what stands on it is measured from its own floor. */
@@ -197,7 +199,11 @@ export interface CommandModel {
   inputs?: Record<string, InputModel>
   /** While this does not hold, the command is refused. */
   when?: string
-  /** What it does in the demo: a property and the formula of its new value. A backend decides for itself. */
+  /**
+   * What it does in the demo: a property and the formula of its new value. A backend decides for itself. `light.on`
+   * is that of every light in its place, `light[room].on` of those whose `room` names it, and the formula is then
+   * worked out for each of them.
+   */
   set: Record<string, string>
   /** Said in the feed once done. */
   say?: string
@@ -382,7 +388,7 @@ export const KEYS = {
   shade: 'value from to colors label unit',
   model: '$schema version id title about clock places types routes flows entities arrivals kpis rules levers horizons messages',
   clock: 'start rate step',
-  place: 'id name kind address accent origin size bare floors structures zones view measure line',
+  place: 'id name kind address accent origin size bare floors structures zones view measure line desk',
   floor: 'id name y size at structures zones',
   view: 'focus zoom turn floor',
   zone: 'label at size color',
@@ -432,7 +438,21 @@ export const MAX_ENTITIES = 5000
  * The properties of a type that change by themselves or by a command: the readings of a real thing. The others (how
  * much it can hold, what it is allowed) are as the model says until somebody says otherwise.
  */
-export const readingsOf = (type: TypeModel): ReadonlySet<string> => new Set([...Object.keys(type.simulate ?? {}), ...Object.values(type.commands ?? {}).flatMap((c) => Object.keys(c.set))])
+export function readingsOf(model: TwinModel, type: string): ReadonlySet<string> {
+  let all = readings.get(model)
+  if (!all) {
+    readings.set(model, (all = Object.fromEntries(Object.entries(model.types).map(([name, t]) => [name, new Set(Object.keys(t.simulate ?? {}))]))))
+    for (const [name, { commands = {} }] of Object.entries(model.types)) {
+      for (const key of Object.values(commands).flatMap((c) => Object.keys(c.set))) {
+        const { type: other, property } = readPath(key)
+        if (property === null) all[name].add(key)
+        else all[other].add(property)
+      }
+    }
+  }
+  return all[type]
+}
+const readings = new WeakMap<TwinModel, Record<string, Set<string>>>()
 
 /**
  * Checks a model file and gives it back with its repeated entities written out. A file with anything wrong in it is
@@ -522,6 +542,19 @@ export function readModel(value: unknown): ReadModel {
   const sets = (where: string, map: unknown, properties: Record<string, unknown>, about: string, inputs?: Record<string, unknown>) => {
     if (!isObject(map)) return say(where, 'expected properties and formulas')
     for (const [key, source] of Object.entries(map)) {
+      if (inputs && key.includes('.')) {
+        // Of others: only a command reaches beyond the thing it is given to.
+        const { type, by, property } = readPath(key)
+        if (property === null) say(`${where}.${key}`, 'expected a property, or one of others as in "light.on" or "light[room].on"')
+        else later.push(() => {
+          if (!Object.hasOwn(types, type)) return say(`${where}.${key}`, `no type "${type}"`)
+          const others = (types[type] as unknown as TypeModel).properties ?? {}
+          if (!Object.hasOwn(others, property)) say(`${where}.${key}`, `${type} has no property "${property}"`)
+          else if (by !== null && (!Object.hasOwn(others, by) || others[by].kind !== 'ref')) say(`${where}.${key}`, `${type} has no property "${by}" of the kind "ref"`)
+        })
+        formula(`${where}.${key}`, source, type, inputs)
+        continue
+      }
       if (!Object.hasOwn(properties, key)) say(`${where}.${key}`, 'no such property')
       formula(`${where}.${key}`, source, about, inputs)
     }
@@ -762,6 +795,9 @@ export function readModel(value: unknown): ReadModel {
     }
   }, true)
   if (entities.length > MAX_ENTITIES) say('entities', `more than ${MAX_ENTITIES}`)
+  list('places', model.places, ({ id, desk }, where) => {
+    if (desk !== undefined && !entities.some((e) => e.id === desk && e.place === id)) say(`${where}.desk`, `nothing with the id "${String(desk)}" stands in ${String(id)}`)
+  })
 
   list('arrivals', model.arrivals, (a, where) => {
     known(where, a, KEYS.arrival)

@@ -1,4 +1,5 @@
 import type { Plugin } from 'vite'
+import { MODELS } from '../src/domains/model/builtIn.ts'
 import { createApi, type Api, type Backend } from './api.ts'
 import { respond } from './node.ts'
 
@@ -23,7 +24,7 @@ export function mockApi(): Plugin {
       const twins = new Map<string, Api>()
       /** The API of a model of the build, made when first asked for; none for a name that is not one. */
       const twinOf = (name: string) => {
-        if (!['factory', 'microgrid'].includes(name)) return undefined
+        if (!Object.hasOwn(MODELS, name)) return undefined
         if (!twins.has(name))
           twins.set(
             name,

@@ -35,7 +35,7 @@ import { readTwin } from './twins.ts'
  *                         who may frame the app, as a CSP source list, for example
  *                         "'self' https://erp.example.com" (default: anyone)
  *   --twin, LINDWORM_TWINS
- *                         a model to serve: `factory`, `microgrid`, a model file, or a file of settings that
+ *                         a model to serve: one of the build's own by name (`factory`), a model file, or a file of settings that
  *                         names a model and what to connect it to (docs/MODELS.md). The flag may be given several
  *                         times; the variable takes a list with commas.
  *   --plugin, LINDWORM_PLUGINS

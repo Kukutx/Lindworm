@@ -17,8 +17,9 @@ from a model file. Nothing here is connected to a real site: out of the box ever
   alter it publishes it again.
 - **Twins from a model file.** One JSON file says what kinds of things there are, what is known of each, how they look,
   what may be done to them, what to watch for and where they stand; scene, lists, cards, alerts, search, map, links,
-  replay, what-if and assistant tools all come from it, with no code. Four come with the build, a factory, a
-  microgrid, a hospital and a city: `?domain=factory`, `?domain=microgrid`, `?domain=hospital`, `?domain=city`. A deployment names its own under `model`. See docs/MODELS.md; the
+  replay, what-if and assistant tools all come from it, with no code. Five come with the build, a factory, a
+  microgrid, a hospital, a city and a home: `?domain=factory`, `?domain=microgrid`, `?domain=hospital`, `?domain=city`,
+  `?domain=home`. A deployment names its own under `model`. See docs/MODELS.md; the
   file has a JSON Schema, and a view that cannot use a file says on screen everything that is wrong with it, and where.
 - **A gateway** (`npm run api -- --twin plant.json`) between existing systems and the views: it takes reports over
   HTTP, asks existing APIs every so often, reads their JSON by a mapping in a settings file, passes commands on, keeps a
@@ -43,6 +44,8 @@ from a model file. Nothing here is connected to a real site: out of the box ever
 - Trends on cards: where a figure is heading and when it meets its limit, only where its readings bear that out.
 - **Commands that are told something.** A model's command can ask for numbers, texts, choices and flags: the card shows a form,
   the tool `operate` says what is expected, and a gateway passes them on.
+- **One command, many things.** A model's command can change every light in a house or all that belongs to a room, and a place's
+  card offers the commands of the thing that speaks for the whole of it (`desk`).
 - **Sources.** A gateway listens to WebSockets and MQTT brokers besides asking HTTP APIs, and `--plugin` adds other kinds.
   Mappings read latitude and longitude, messages that name one figure, and lists of tags.
 - **Shapes of your own.** A model draws floor plans that stand up, with holes, and bodies from glTF files.
@@ -112,6 +115,8 @@ from a model file. Nothing here is connected to a real site: out of the box ever
 - While the browser gives the 3D view back after a graphics fault, the sites' labels no longer show through its notice.
 - Esc and the other shortcuts work while a slider has the focus.
 - A model that draws with glTF files no longer has the page fetch its own script ahead a second time.
+- A place of a few metres is framed as large as the room allows.
+- The gateway serves every model of the build by its name, not the factory and the microgrid alone.
 - The site's name on the operations panel no longer pushes its tabs out of sight.
 
 ### Security

@@ -1,15 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
+import { MODELS } from '../src/domains/model/builtIn'
 import { MAPPING_KEYS } from '../src/twin/mapping'
 import { readModel, type TwinModel } from '../src/twin/model'
 import { SOURCES, type Connector, type SourceKind } from './sources'
 import type { TwinSettings } from './twin'
-
-/** The models this build comes with. */
-const BUILT_IN: Record<string, () => Promise<{ default: unknown }>> = {
-  factory: () => import('../src/domains/model/models/factory.json'),
-  microgrid: () => import('../src/domains/model/models/microgrid.json'),
-}
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
@@ -18,7 +13,7 @@ function readJson(file: string): unknown {
   try {
     text = readFileSync(file, 'utf8')
   } catch {
-    throw new Error(`there is no file ${file}, and no model of that name (${Object.keys(BUILT_IN).join(', ')})`)
+    throw new Error(`there is no file ${file}, and no model of that name (${Object.keys(MODELS).join(', ')})`)
   }
   try {
     return JSON.parse(text)
@@ -67,7 +62,7 @@ export function settingsProblems(s: Record<string, unknown>, more: Readonly<Reco
  * names a model and says where its reports come from. Throws with everything that is wrong with it.
  */
 export async function readTwin(which: string, sources: Readonly<Record<string, SourceKind>> = {}): Promise<{ model: TwinModel; settings: TwinSettings }> {
-  const find = async (name: string, from: string): Promise<unknown> => (Object.hasOwn(BUILT_IN, name) ? (await BUILT_IN[name]()).default : readJson(resolve(from, name)))
+  const find = async (name: string, from: string): Promise<unknown> => (Object.hasOwn(MODELS, name) ? (await MODELS[name]()).default : readJson(resolve(from, name)))
   let found = await find(which, '.')
   let settings: TwinSettings = {}
   if (isObject(found) && 'model' in found && !('types' in found)) {

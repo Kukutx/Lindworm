@@ -6,11 +6,12 @@ known of each, how they look, what may be done to them and what to watch for. Th
 cards, the KPI cards, the alerts, search, replay, what-if, the host API and the assistant's tools are all worked out
 from that file. Showing another business is writing another file, not another program.
 
-Four models come with the build, all invented: `factory` (two halls and a utilities yard), `microgrid` (a
+Five models come with the build, all invented: `factory` (two halls and a utilities yard), `microgrid` (a
 campus's solar field, wind turbines, batteries, grid connection and consumers), `hospital` (a building of three
-storeys with its patients, beds, nurses and ambulances, who come, wait, are looked after and leave) and `city` (two
-quarters on both banks of a river, two kilometres across: streets and their traffic, blocks, bus lines, car parks, air). They are in
-`src/domains/model/models/` and are the best place to copy from.
+storeys with its patients, beds, nurses and ambulances, who come, wait, are looked after and leave), `city` (two
+quarters on both banks of a river, two kilometres across: streets and their traffic, blocks, bus lines, car parks, air) and `home`
+(a house of two storeys and its roof: rooms with their heating and air, lights, windows, appliances, solar panels, a battery and a
+car, and one command for leaving it all). They are in `src/domains/model/models/` and are the best place to copy from.
 
 - [Show one](#show-one)
 - [A first model](#a-first-model)
@@ -28,6 +29,7 @@ http://localhost:5173/?domain=factory
 http://localhost:5173/?domain=microgrid
 http://localhost:5173/?domain=hospital
 http://localhost:5173/?domain=city
+http://localhost:5173/?domain=home
 ```
 
 A deployment names its own in `lindworm.config.json`:
@@ -141,7 +143,7 @@ types in `src/twin/model.ts` and the schema describe every field; this is what t
 | `id`, `title`, `about` | The model's name in addresses and files, the words in the page's title, and one line that tells an assistant what it is looking at |
 | `version` | The form of the file: `1`, or left out. A later form is refused by a program that does not know it |
 | `clock` | The demo's: `start`, minutes since midnight; `rate`, minutes that pass in a second; `step`, the longest step its formulas are run in, half a minute unless said. What is over in seconds needs a shorter one |
-| `places` | The ground of each place, its buildings (`structures`), marked floor (`zones`), home `view`, and what its plate says: one figure from 0 to 100 (`measure`) and a `line`. Without a `zoom` in its `view` it is framed whole, whatever the window. `bare` leaves out the slab: a quarter of a town lies on the ground itself. A building has `floors`; see [Storeys](#storeys) |
+| `places` | The ground of each place, its buildings (`structures`), marked floor (`zones`), home `view`, and what its plate says: one figure from 0 to 100 (`measure`) and a `line`. Without a `zoom` in its `view` it is framed whole, whatever the window. `bare` leaves out the slab: a quarter of a town lies on the ground itself. A building has `floors`; see [Storeys](#storeys). `desk` is the id of the thing in it that speaks for the whole of it: its commands are on the place's own card |
 | `types` | The kinds of things; see below |
 | `entities` | The things themselves: type, place, position, and what is particular to one (`properties`, and `size` where it is larger or smaller than its type, or an `outline` of its own: a room, a field, a road; see [Outlines of their own](#outlines-of-their-own)). `repeat` lays out a row or a grid of them, `{n}` in the id counting |
 | `arrivals` | Things that come by themselves in the demo; see [What comes, stays and goes](#what-comes-stays-and-goes) |
@@ -305,6 +307,21 @@ expected, and the value is `input.name` in the command's own `set` and `say`:
 An input is a `number` (unless said otherwise), a `text`, a `flag` or a `choice`; `initial` is a formula for what the form
 starts with. All of them have to be given and within their limits, or the command is refused before it goes anywhere.
 What `set` lists is worked out in that order, and each sees what those before it changed, in sums too.
+
+One command can reach many things: `light.on` in `set` is that of every light in the place of the thing it is given to,
+`light[room].on` of those whose `room` names it, wherever they are. The formula is then worked out for each of them, from what is its own.
+
+```json
+{
+  "leave": {
+    "label": "Leave home",
+    "set": { "mode": "'away'", "light.on": "false", "door.locked": "true", "heater.target": "min(target, 16)" }
+  }
+}
+```
+
+This is what the demo and a gateway without a backend do. A gateway with one passes the one command on, and what becomes of the others is
+in their reports.
 
 ## Formulas
 

@@ -201,7 +201,9 @@
         "cone",
         "train",
         "trees",
-        "user"
+        "user",
+        "washer",
+        "blinds"
       ],
       "description": "One of the icons this build has."
     },
@@ -315,6 +317,11 @@
         },
         "view": {
           "$ref": "#/$defs/view"
+        },
+        "desk": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The id of the thing in it that speaks for the whole of it: what may be done to that is on the place's own card."
         },
         "measure": {
           "type": "object",
@@ -730,7 +737,7 @@
           "additionalProperties": {
             "$ref": "#/$defs/formula"
           },
-          "description": "What it does in the demo: a property and the formula of its new value."
+          "description": "What it does in the demo: a property and the formula of its new value. \"light.on\" is that of every light in its place, \"light[room].on\" of those whose \"room\" names it."
         },
         "say": {
           "type": "string",

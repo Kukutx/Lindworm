@@ -1,0 +1,940 @@
+{
+  "$schema": "../../../../public/lindworm.model.schema.json",
+  "version": 1,
+  "id": "home",
+  "title": "Home",
+  "about": "an invented house of two storeys: rooms with heating and air, lights, windows, appliances, solar panels, a battery and a car, and the three people who live there",
+  "clock": { "start": 600, "rate": 1 },
+  "places": [
+    {
+      "id": "HOME",
+      "name": "Our House",
+      "kind": "House",
+      "accent": "#2f5cea",
+      "origin": [0, 0],
+      "size": [28, 21],
+      "view": { "floor": "G" },
+      "measure": { "value": "sum('meter.use') > 0 ? clamp((1 - max(0, sum('meter.grid')) / sum('meter.use')) * 100, 0, 100) : 100", "label": "own power" },
+      "desk": "HUB",
+      "line": "{avg('room.temperature') | 1} °C · {count('light', 'on')} lights on",
+      "zones": [
+        { "at": [0, 0], "size": [27.4, 20.4], "color": "#cfe6cf" },
+        { "at": [10.2, 4.9], "size": [3.4, 10.6], "color": "#dfe4f0" },
+        { "at": [2.1, 7.3], "size": [1.6, 5.8], "color": "#e9ecf5" }
+      ],
+      "structures": [
+        { "size": [14.3, 2.45, 0.16], "at": [0, 0.35, -4.55], "color": "#9db8f5", "glass": true },
+        { "size": [14.3, 2.45, 0.16], "at": [0, 0.35, 4.55], "color": "#9db8f5", "glass": true },
+        { "size": [0.16, 2.45, 9.1], "at": [-7.05, 0.35, 0], "color": "#9db8f5", "glass": true },
+        { "size": [0.16, 2.45, 9.1], "at": [7.05, 0.35, 0], "color": "#9db8f5", "glass": true },
+        { "size": [14.3, 2.45, 0.16], "at": [0, 3.25, -4.55], "color": "#9db8f5", "glass": true },
+        { "size": [14.3, 2.45, 0.16], "at": [0, 3.25, 4.55], "color": "#9db8f5", "glass": true },
+        { "size": [0.16, 2.45, 9.1], "at": [-7.05, 3.25, 0], "color": "#9db8f5", "glass": true },
+        { "size": [0.16, 2.45, 9.1], "at": [7.05, 3.25, 0], "color": "#9db8f5", "glass": true },
+        { "shape": "cylinder", "size": [0.3, 1.4, 0.36], "at": [-11, 0, -6], "color": "#b98f63" },
+        { "shape": "cylinder", "size": [0.3, 1.4, 0.36], "at": [-10.5, 0, 6.5], "color": "#b98f63" },
+        { "shape": "cylinder", "size": [0.3, 1.4, 0.36], "at": [-3.5, 0, 8], "color": "#b98f63" },
+        { "shape": "cylinder", "size": [0.3, 1.4, 0.36], "at": [11, 0, -7.6], "color": "#b98f63" },
+        { "shape": "sphere", "size": [2.8], "at": [-11, 1, -6], "color": "#7cc08f" },
+        { "shape": "sphere", "size": [2.3], "at": [-10.5, 1, 6.5], "color": "#7cc08f" },
+        { "shape": "sphere", "size": [1.7], "at": [-3.5, 1, 8], "color": "#7cc08f" },
+        { "shape": "sphere", "size": [2.4], "at": [11, 1, -7.6], "color": "#7cc08f" }
+      ],
+      "floors": [
+        {
+          "id": "G",
+          "name": "Ground floor",
+          "y": 0,
+          "size": [14.4, 9.4],
+          "structures": [
+            { "size": [14, 1.05, 0.2], "at": [0.0, 0.1, -4.5], "color": "#cfd6ea" },
+            { "size": [8.5, 1.05, 0.2], "at": [-2.75, 0.1, 4.5], "color": "#cfd6ea" },
+            { "size": [4.3, 1.05, 0.2], "at": [4.85, 0.1, 4.5], "color": "#cfd6ea" },
+            { "size": [0.2, 1.05, 9.0], "at": [-7.0, 0.1, 0.0], "color": "#cfd6ea" },
+            { "size": [0.2, 1.05, 9.0], "at": [7.0, 0.1, 0.0], "color": "#cfd6ea" },
+            { "size": [4.6, 1.05, 0.12], "at": [-4.7, 0.1, -0.2], "color": "#cfd6ea" },
+            { "size": [2.3, 1.05, 0.12], "at": [-0.15, 0.1, -0.2], "color": "#cfd6ea" },
+            { "size": [0.12, 1.05, 1.1], "at": [1.0, 0.1, -3.95], "color": "#cfd6ea" },
+            { "size": [0.12, 1.05, 3.4], "at": [1.0, 0.1, -0.7], "color": "#cfd6ea" },
+            { "size": [0.12, 1.05, 2.5], "at": [1.0, 0.1, 3.25], "color": "#cfd6ea" },
+            { "size": [0.12, 1.05, 1.1], "at": [3.2, 0.1, -3.95], "color": "#cfd6ea" },
+            { "size": [0.12, 1.05, 3.4], "at": [3.2, 0.1, -0.7], "color": "#cfd6ea" },
+            { "size": [0.12, 1.05, 2.5], "at": [3.2, 0.1, 3.25], "color": "#cfd6ea" },
+            { "size": [3.8, 1.05, 0.12], "at": [5.1, 0.1, -0.2], "color": "#cfd6ea" },
+            { "size": [1.0, 0.18, 0.3], "at": [2.6, 0.1, -4.2], "color": "#dfe4f0" },
+            { "size": [1.0, 0.36, 0.3], "at": [2.6, 0.1, -3.9], "color": "#dfe4f0" },
+            { "size": [1.0, 0.54, 0.3], "at": [2.6, 0.1, -3.6], "color": "#dfe4f0" },
+            { "size": [1.0, 0.72, 0.3], "at": [2.6, 0.1, -3.3], "color": "#dfe4f0" },
+            { "size": [1.0, 0.9, 0.3], "at": [2.6, 0.1, -3.0], "color": "#dfe4f0" },
+            { "size": [1.0, 1.08, 0.3], "at": [2.6, 0.1, -2.7], "color": "#dfe4f0" },
+            { "size": [2.4, 0.42, 0.9], "at": [-4.6, 0.12, 3.6], "color": "#8fb0fa", "round": 0.04 },
+            { "size": [2.4, 0.4, 0.2], "at": [-4.6, 0.4, 4.0], "color": "#8fb0fa", "round": 0.04 },
+            { "size": [1.1, 0.32, 0.6], "at": [-4.6, 0.12, 2.3], "color": "#d8bd94", "round": 0.04 },
+            { "size": [1.9, 0.5, 0.35], "at": [-4.6, 0.12, 0.25], "color": "#5c6b94", "round": 0.04 },
+            { "size": [3.6, 0.85, 0.6], "at": [-5.0, 0.12, -4.05], "color": "#f3f5fb", "round": 0.04 },
+            { "size": [1.7, 0.72, 0.9], "at": [-3.4, 0.12, -1.6], "color": "#d8bd94", "round": 0.04 },
+            { "size": [1.5, 0.72, 0.7], "at": [5.6, 0.12, 3.9], "color": "#d8bd94", "round": 0.04 },
+            { "size": [0.5, 0.45, 0.5], "at": [5.6, 0.12, 3.1], "color": "#5c6b94", "round": 0.04 }
+          ]
+        },
+        {
+          "id": "1",
+          "name": "First floor",
+          "y": 2.9,
+          "size": [14.4, 9.4],
+          "structures": [
+            { "size": [14, 1.05, 0.2], "at": [0.0, 0.1, -4.5], "color": "#cfd6ea" },
+            { "size": [14, 1.05, 0.2], "at": [0.0, 0.1, 4.5], "color": "#cfd6ea" },
+            { "size": [0.2, 1.05, 9.0], "at": [-7.0, 0.1, 0.0], "color": "#cfd6ea" },
+            { "size": [0.2, 1.05, 9.0], "at": [7.0, 0.1, 0.0], "color": "#cfd6ea" },
+            { "size": [4.6, 1.05, 0.12], "at": [-4.7, 0.1, -0.2], "color": "#cfd6ea" },
+            { "size": [2.3, 1.05, 0.12], "at": [-0.15, 0.1, -0.2], "color": "#cfd6ea" },
+            { "size": [0.12, 1.05, 1.1], "at": [1.0, 0.1, -3.95], "color": "#cfd6ea" },
+            { "size": [0.12, 1.05, 3.4], "at": [1.0, 0.1, -0.7], "color": "#cfd6ea" },
+            { "size": [0.12, 1.05, 2.5], "at": [1.0, 0.1, 3.25], "color": "#cfd6ea" },
+            { "size": [0.12, 1.05, 1.1], "at": [3.2, 0.1, -3.95], "color": "#cfd6ea" },
+            { "size": [0.12, 1.05, 3.4], "at": [3.2, 0.1, -0.7], "color": "#cfd6ea" },
+            { "size": [0.12, 1.05, 2.5], "at": [3.2, 0.1, 3.25], "color": "#cfd6ea" },
+            { "size": [3.8, 1.05, 0.12], "at": [5.1, 0.1, -0.2], "color": "#cfd6ea" },
+            { "size": [1.7, 0.4, 2.0], "at": [-4.6, 0.12, 1.0], "color": "#f3f5fb", "round": 0.04 },
+            { "size": [1.5999999999999999, 0.14, 1.35], "at": [-4.6, 0.5, 1.28], "color": "#c9d6f7", "round": 0.04 },
+            { "size": [1.7, 0.8, 0.1], "at": [-4.6, 0.12, 0.0], "color": "#d8bd94", "round": 0.04 },
+            { "size": [1.0, 0.4, 2.0], "at": [-6.1, 0.12, -3.2], "color": "#f3f5fb", "round": 0.04 },
+            { "size": [0.9, 0.14, 1.35], "at": [-6.1, 0.5, -2.92], "color": "#c9d6f7", "round": 0.04 },
+            { "size": [1.0, 0.8, 0.1], "at": [-6.1, 0.12, -4.2], "color": "#d8bd94", "round": 0.04 },
+            { "size": [1.0, 0.4, 2.0], "at": [-1.0, 0.12, -3.2], "color": "#f3f5fb", "round": 0.04 },
+            { "size": [0.9, 0.14, 1.35], "at": [-1.0, 0.5, -2.92], "color": "#c9d6f7", "round": 0.04 },
+            { "size": [1.0, 0.8, 0.1], "at": [-1.0, 0.12, -4.2], "color": "#d8bd94", "round": 0.04 },
+            { "size": [1.4, 0.4, 2.0], "at": [5.4, 0.12, 1.0], "color": "#f3f5fb", "round": 0.04 },
+            { "size": [1.2999999999999998, 0.14, 1.35], "at": [5.4, 0.5, 1.28], "color": "#c9d6f7", "round": 0.04 },
+            { "size": [1.4, 0.8, 0.1], "at": [5.4, 0.12, 0.0], "color": "#d8bd94", "round": 0.04 },
+            { "size": [1.6, 0.55, 0.75], "at": [5.9, 0.12, -3.9], "color": "#f3f5fb", "round": 0.04 },
+            { "size": [0.6, 0.8, 0.45], "at": [3.9, 0.12, -4.1], "color": "#f3f5fb", "round": 0.04 },
+            { "size": [1.2, 1.0, 0.5], "at": [-1.2, 0.12, 3.9], "color": "#d8bd94", "round": 0.04 }
+          ]
+        },
+        {
+          "id": "R",
+          "name": "Roof",
+          "y": 5.8,
+          "size": [14.8, 9.8],
+          "structures": [
+            { "size": [14.4, 0.3, 0.2], "at": [0.0, 0.1, -4.7], "color": "#cfd6ea" },
+            { "size": [14.4, 0.3, 0.2], "at": [0.0, 0.1, 4.7], "color": "#cfd6ea" },
+            { "size": [0.2, 0.3, 9.4], "at": [-7.2, 0.1, 0.0], "color": "#cfd6ea" },
+            { "size": [0.2, 0.3, 9.4], "at": [7.2, 0.1, 0.0], "color": "#cfd6ea" }
+          ]
+        }
+      ]
+    }
+  ],
+  "types": {
+    "home": {
+      "label": "House",
+      "plural": "House modes",
+      "icon": "home",
+      "size": [0.5, 1.5, 0.5],
+      "zoom": 52,
+      "parts": [{ "size": [0.5, 0.34, 0.05], "at": [0, 1.05, 0], "color": "#273050", "round": 0.03 }, { "size": [0.4, 0.24, 0.02], "at": [0, 1.1, 0.03], "status": true }],
+      "properties": {
+        "mode": { "label": "Mode", "kind": "text", "initial": "home", "names": { "home": "At home", "away": "Away", "night": "Night" } },
+        "outside": { "label": "Outdoors", "unit": "°C", "decimals": 1, "initial": 9, "chart": true }
+      },
+      "status": {
+        "value": "mode",
+        "states": {
+          "home": { "label": "At home", "tone": "green" },
+          "away": { "label": "Away", "tone": "blue", "say": "The house is set to away" },
+          "night": { "label": "Night", "tone": "grey" }
+        }
+      },
+      "line": "{outside | 1} °C outdoors",
+      "list": false,
+      "commands": {
+        "leave": {
+          "label": "Leave home",
+          "when": "mode != 'away'",
+          "set": { "mode": "'away'", "light.on": "false", "window.open": "false", "door.locked": "true", "room.target": "16" },
+          "say": "Left home: lights off, windows shut, door locked, heating turned down"
+        },
+        "arrive": {
+          "label": "Come home",
+          "when": "mode != 'home'",
+          "set": { "mode": "'home'", "room.target": "usual" },
+          "say": "Home again: every room back to its usual temperature"
+        },
+        "night": {
+          "label": "Good night",
+          "when": "mode == 'home'",
+          "set": { "mode": "'night'", "light.on": "false", "door.locked": "true", "room.target": "min(usual, 18)" },
+          "say": "Good night: lights off, door locked, heating turned down"
+        }
+      },
+      "simulate": { "outside": "lever('outdoors') + 4 * sin((clock - 540) / 4)" }
+    },
+    "room": {
+      "label": "Room",
+      "plural": "Rooms",
+      "icon": "door",
+      "size": [4, 0.05, 4],
+      "zoom": 36,
+      "parts": [
+        {
+          "shape": "plan",
+          "size": [0.05],
+          "shade": { "value": "temperature", "from": 14, "to": 26, "colors": ["#7db4f5", "#cfe3f7", "#f3efe4", "#f6cda4", "#e0623f"], "label": "Room temperature", "unit": "°C" }
+        }
+      ],
+      "properties": {
+        "name": { "label": "Name", "kind": "text" },
+        "temperature": { "label": "Temperature", "unit": "°C", "decimals": 1, "min": 12, "max": 28, "initial": 20, "chart": true },
+        "target": { "label": "Set to", "unit": "°C", "decimals": 1, "initial": 20 },
+        "air": { "label": "CO₂", "unit": "ppm", "decimals": 0, "min": 400, "max": 2000, "initial": 600, "chart": true, "forecast": [{ "reach": "1200", "label": "Stuffy in" }] },
+        "heat": { "label": "Heating", "unit": "%", "decimals": 0, "min": 0, "max": 100, "initial": 30 },
+        "usual": { "label": "Usually set to", "unit": "°C", "hidden": true }
+      },
+      "status": {
+        "value": "air > 1200 ? 'stuffy' : temperature < target - 1.5 ? 'cold' : 'fine'",
+        "states": { "fine": { "label": "Comfortable", "tone": "green" }, "stuffy": { "label": "Stuffy", "tone": "amber" }, "cold": { "label": "Warming up", "tone": "blue" } }
+      },
+      "line": "{name} · {temperature | 1} °C",
+      "list": { "columns": ["name", "temperature"] },
+      "commands": {
+        "set": {
+          "label": "Set the temperature",
+          "inputs": { "to": { "label": "Temperature", "unit": "°C", "min": 14, "max": 25, "step": 0.5, "initial": "target" } },
+          "set": { "target": "input.to", "usual": "input.to" },
+          "say": "{name} is set to {input.to | 1} °C"
+        },
+        "dark": { "label": "Lights off", "when": "sum('light[room].watts') > 0", "set": { "light[room].on": "false" } },
+        "bright": { "label": "Lights on", "when": "sum('light[room].watts') == 0 && count('light[room]') > 0", "set": { "light[room].on": "true" } }
+      },
+      "simulate": {
+        "heat": "clamp((target - temperature) * 200, 0, 100)",
+        "temperature": "temperature + dt * ((total('home.outside') - temperature) * (0.0009 + 0.008 * sum('window[room].gap')) + heat * 0.0004 + count('person[at]') * 0.0012)",
+        "air": "clamp(air + dt * (count('person[at]') * 5.5 - (air - 420) * (0.006 + 0.09 * sum('window[room].gap'))), 420, 4000)"
+      }
+    },
+    "light": {
+      "label": "Light",
+      "plural": "Lights",
+      "icon": "light",
+      "size": [0.6, 1.9, 0.6],
+      "zoom": 50,
+      "parts": [
+        { "shape": "cylinder", "size": [0.05, 1.35], "at": [0, 0.02, 0], "color": "#8fa0cc" },
+        { "shape": "cylinder", "size": [0.34, 0.03], "color": "#8fa0cc" },
+        { "shape": "cylinder", "size": [0.28, 0.26, 0.42], "at": [0, 1.3, 0], "status": true },
+        { "shape": "cylinder", "size": [0.5, 1.3, 1.9], "at": [0, 0.02, 0], "color": "#ffe08a", "glass": true, "when": "on" }
+      ],
+      "properties": {
+        "room": { "label": "Room", "kind": "ref" },
+        "on": { "label": "On", "kind": "flag", "initial": false },
+        "level": { "label": "Brightness", "unit": "%", "decimals": 0, "min": 0, "max": 100, "initial": 100 },
+        "watts": { "label": "Power", "unit": "W", "decimals": 0, "initial": 0 },
+        "most": { "label": "At its brightest", "unit": "W", "decimals": 0, "initial": 12 }
+      },
+      "status": { "value": "on ? 'on' : 'off'", "states": { "on": { "label": "On", "tone": "amber" }, "off": { "label": "Off", "tone": "grey" } } },
+      "line": "{on ? 'On' : 'Off'}",
+      "list": { "columns": ["room", "watts"] },
+      "commands": {
+        "on": { "label": "Switch on", "when": "on == false", "set": { "on": "true" } },
+        "off": { "label": "Switch off", "when": "on", "set": { "on": "false" } },
+        "dim": {
+          "label": "Set the brightness",
+          "inputs": { "to": { "label": "Brightness", "unit": "%", "min": 5, "max": 100, "step": 5, "initial": "level" } },
+          "set": { "level": "input.to", "on": "true" }
+        }
+      },
+      "simulate": { "watts": "on ? most * level / 100 : 0" }
+    },
+    "window": {
+      "label": "Window",
+      "plural": "Windows",
+      "icon": "blinds",
+      "size": [1.4, 1.3, 0.3],
+      "zoom": 50,
+      "parts": [
+        { "size": [1.4, 1.1, 0.24], "at": [0, 0.02, 0], "color": "#9db8f5", "when": "open == false", "glass": true },
+        { "size": [1.5, 0.08, 0.28], "at": [0, 1.08, 0], "status": true },
+        { "size": [0.08, 1.1, 0.9], "at": [-0.66, 0.02, 0.5], "color": "#9db8f5", "when": "open" }
+      ],
+      "properties": {
+        "room": { "label": "Room", "kind": "ref" },
+        "open": { "label": "Open", "kind": "flag", "initial": false },
+        "gap": { "label": "Open", "decimals": 0, "initial": 0, "hidden": true },
+        "since": { "label": "Open for", "unit": "min", "decimals": 0, "initial": 0 },
+        "airs": { "label": "Aired at", "initial": 0, "hidden": true }
+      },
+      "status": { "value": "open ? 'open' : 'shut'", "states": { "open": { "label": "Open", "tone": "amber" }, "shut": { "label": "Shut", "tone": "green" } } },
+      "line": "{open ? 'Open' : 'Shut'}",
+      "list": { "columns": ["room", "since"] },
+      "commands": { "open": { "label": "Open it", "when": "open == false", "set": { "open": "true" } }, "shut": { "label": "Shut it", "when": "open", "set": { "open": "false" } } },
+      "simulate": {
+        "open": "airs > 0 && clock >= airs && clock - dt < airs ? true : airs > 0 && clock >= airs + 12 && clock - dt < airs + 12 ? false : open",
+        "gap": "open ? 1 : 0",
+        "since": "open ? since + dt : 0"
+      }
+    },
+    "door": {
+      "label": "Front door",
+      "plural": "Doors",
+      "icon": "lock",
+      "size": [1.1, 1.5, 0.3],
+      "zoom": 50,
+      "parts": [
+        { "size": [1.1, 1.35, 0.12], "at": [0, 0.02, 0], "color": "#3c4b7a", "round": 0.03 },
+        { "shape": "sphere", "size": [0.16], "at": [0.36, 0.62, 0.1], "status": true }
+      ],
+      "properties": { "locked": { "label": "Locked", "kind": "flag", "initial": false }, "since": { "label": "Unlocked for", "unit": "min", "decimals": 0, "initial": 0 } },
+      "status": {
+        "value": "locked ? 'locked' : 'unlocked'",
+        "states": {
+          "locked": { "label": "Locked", "tone": "green", "say": "The front door is locked" },
+          "unlocked": { "label": "Unlocked", "tone": "amber", "say": "The front door is unlocked" }
+        }
+      },
+      "list": false,
+      "commands": {
+        "lock": { "label": "Lock", "when": "locked == false", "set": { "locked": "true" } },
+        "unlock": { "label": "Unlock", "when": "locked", "set": { "locked": "false" } }
+      },
+      "simulate": { "locked": "clock >= 1390 && clock - dt < 1390 ? true : clock >= 400 && clock - dt < 400 ? false : locked", "since": "locked ? 0 : since + dt" }
+    },
+    "appliance": {
+      "label": "Appliance",
+      "plural": "Appliances",
+      "icon": "washer",
+      "size": [0.62, 0.9, 0.6],
+      "zoom": 52,
+      "parts": [
+        { "size": [0.62, 0.86, 0.6], "color": "#f8f9fd", "round": 0.04 },
+        { "shape": "cylinder", "size": [0.36, 0.03], "at": [0, 0.42, 0.31], "turn": [90, 0, 0], "color": "#8fa0cc" },
+        { "size": [0.5, 0.05, 0.02], "at": [0, 0.76, 0.31], "status": true }
+      ],
+      "properties": {
+        "kind": { "label": "Kind", "kind": "text" },
+        "left": { "label": "Time left", "unit": "min", "decimals": 0, "initial": 0 },
+        "power": { "label": "Power", "unit": "kW", "decimals": 2, "min": 0, "max": 2.5, "initial": 0, "chart": true },
+        "done": { "label": "Finished", "unit": "min", "decimals": 0, "initial": 0, "hidden": true },
+        "draws": { "label": "Draws", "unit": "kW", "hidden": true },
+        "begins": { "label": "Begins", "hidden": true },
+        "lasts": { "label": "Lasts", "unit": "min", "hidden": true }
+      },
+      "status": {
+        "value": "left > 0 ? 'running' : done > 0 ? 'done' : 'off'",
+        "states": {
+          "running": { "label": "Running", "tone": "blue" },
+          "done": { "label": "Finished", "tone": "amber", "say": "{kind} has finished" },
+          "off": { "label": "Off", "tone": "grey" }
+        }
+      },
+      "line": "{kind} · {left > 0 ? 'Running' : done > 0 ? 'Finished' : 'Off'}",
+      "list": { "columns": ["kind", "left"] },
+      "commands": {
+        "start": {
+          "label": "Start",
+          "when": "left <= 0",
+          "inputs": { "for": { "label": "Programme", "kind": "choice", "options": { "normal": "Normal", "quick": "Quick" } } },
+          "set": { "left": "input.for == 'quick' ? lasts * 0.4 : lasts", "done": "0" }
+        },
+        "empty": { "label": "Mark as emptied", "when": "left <= 0 && done > 0", "set": { "done": "0" } },
+        "stop": { "label": "Stop", "when": "left > 0", "set": { "left": "0" } }
+      },
+      "simulate": {
+        "done": "left > 0 && left <= dt ? 1 : done > 0 && done < 90 ? done + dt : left > 0 ? done : done >= 90 ? 0 : done",
+        "left": "left > 0 ? max(0, left - dt) : clock >= begins && clock - dt < begins ? lasts : 0",
+        "power": "left > 0 ? draws * (0.55 + 0.45 * sin(clock * 9)) : 0"
+      }
+    },
+    "panel": {
+      "label": "Solar panel",
+      "plural": "Solar panels",
+      "icon": "sun",
+      "size": [1.65, 0.6, 3.1],
+      "zoom": 34,
+      "parts": [
+        { "size": [1.6, 0.06, 3.0], "at": [0, 0.3, 0], "color": "#1b2f86", "lean": { "axis": "x", "degrees": "10" } },
+        { "size": [0.22, 0.07, 0.1], "at": [0.62, 0.24, 1.42], "status": true },
+        { "size": [1.62, 0.05, 0.06], "at": [0, 0.32, 0], "color": "#5d88f6", "lean": { "axis": "x", "degrees": "10" } }
+      ],
+      "properties": { "power": { "label": "Power", "unit": "kW", "decimals": 2, "min": 0, "max": 0.45, "initial": 0.2, "chart": true } },
+      "status": {
+        "value": "power > 0.004 ? 'producing' : 'dark'",
+        "states": { "producing": { "label": "Producing", "tone": "green" }, "dark": { "label": "No sun", "tone": "grey" } }
+      },
+      "line": "{power | 2} kW",
+      "list": { "columns": ["power"] },
+      "simulate": { "power": "0.42 * max(0, sin((clock - 420) / 3.4)) * lever('sunshine') / 100 * (0.9 + 0.1 * sin(clock * 5))" }
+    },
+    "battery": {
+      "label": "Home battery",
+      "plural": "Battery",
+      "icon": "battery-charging",
+      "size": [0.8, 1.1, 0.3],
+      "zoom": 52,
+      "parts": [
+        { "size": [0.8, 1.05, 0.26], "color": "#eef1fa", "round": 0.05 },
+        { "size": [0.08, 0.8, 0.02], "at": [-0.25, 0.12, 0.14], "color": "#33b36b", "level": "level / 100" },
+        { "size": [0.3, 0.05, 0.02], "at": [0.15, 0.85, 0.14], "status": true }
+      ],
+      "properties": {
+        "level": {
+          "label": "Charge",
+          "unit": "%",
+          "decimals": 0,
+          "min": 0,
+          "max": 100,
+          "initial": 46,
+          "chart": true,
+          "forecast": [{ "reach": "100", "label": "Full in" }, { "reach": "5", "label": "Empty in" }]
+        },
+        "power": { "label": "Taking in", "unit": "kW", "decimals": 2, "initial": 0 }
+      },
+      "status": {
+        "value": "power > 0.02 ? 'charging' : power < -0.02 ? 'supplying' : 'idle'",
+        "states": { "charging": { "label": "Charging", "tone": "blue" }, "supplying": { "label": "Supplying", "tone": "green" }, "idle": { "label": "Idle", "tone": "grey" } }
+      },
+      "line": "{level | 0} %",
+      "list": false,
+      "simulate": { "power": "clamp(sum('panel.power') - sum('meter.use'), level > 5 ? -4 : 0, level < 100 ? 4 : 0)", "level": "clamp(level + power * dt / 60 / 10 * 100, 0, 100)" }
+    },
+    "meter": {
+      "label": "Electricity meter",
+      "plural": "Meter",
+      "icon": "power",
+      "size": [0.4, 1.5, 0.25],
+      "zoom": 52,
+      "parts": [{ "size": [0.4, 0.55, 0.16], "at": [0, 0.8, 0], "color": "#eef1fa", "round": 0.03 }, { "size": [0.26, 0.14, 0.02], "at": [0, 1.1, 0.09], "status": true }],
+      "properties": {
+        "use": { "label": "In use", "unit": "kW", "decimals": 2, "min": 0, "max": 12, "initial": 1, "chart": true },
+        "grid": { "label": "From the grid", "unit": "kW", "decimals": 2, "initial": 0, "chart": true },
+        "bought": { "label": "Bought today", "unit": "kWh", "decimals": 1, "initial": 2.4 },
+        "sold": { "label": "Sold today", "unit": "kWh", "decimals": 1, "initial": 0.6 }
+      },
+      "status": {
+        "value": "grid > 0.05 ? 'buying' : grid < -0.05 ? 'selling' : 'own'",
+        "states": { "buying": { "label": "Buying", "tone": "amber" }, "selling": { "label": "Selling", "tone": "green" }, "own": { "label": "On its own power", "tone": "green" } }
+      },
+      "line": "{use | 1} kW",
+      "list": false,
+      "simulate": {
+        "use": "0.25 + sum('light.watts') / 1000 + sum('appliance.power') + sum('heatpump.power') + sum('car.power')",
+        "grid": "use - sum('panel.power') + sum('battery.power')",
+        "bought": "clock < dt ? 0 : bought + max(0, grid) * dt / 60",
+        "sold": "clock < dt ? 0 : sold + max(0, -grid) * dt / 60"
+      }
+    },
+    "heatpump": {
+      "label": "Heat pump",
+      "plural": "Heat pump",
+      "icon": "fan",
+      "size": [1.1, 1.1, 0.5],
+      "zoom": 50,
+      "parts": [
+        { "size": [1.1, 1, 0.45], "at": [0, 0.08, 0], "color": "#eef1fa", "round": 0.05 },
+        { "shape": "cylinder", "size": [0.76, 0.03], "at": [-0.12, 0.2, 0.23], "turn": [90, 0, 0], "color": "#8fa0cc" },
+        { "size": [0.7, 0.08, 0.03], "at": [-0.12, 0.54, 0.26], "color": "#5c6b94", "spin": { "axis": "z", "rpm": "power * 60" } },
+        { "size": [0.12, 0.12, 0.03], "at": [0.42, 0.85, 0.23], "status": true }
+      ],
+      "properties": { "power": { "label": "Power", "unit": "kW", "decimals": 2, "min": 0, "max": 3, "initial": 0.8, "chart": true } },
+      "status": { "value": "power > 0.05 ? 'on' : 'off'", "states": { "on": { "label": "Heating", "tone": "blue" }, "off": { "label": "Off", "tone": "grey" } } },
+      "line": "{power | 1} kW",
+      "list": false,
+      "simulate": { "power": "approach(power, avg('room.heat') / 100 * 3 * (1.3 - 0.02 * total('home.outside')), 0.2 * dt)" }
+    },
+    "car": {
+      "label": "Car",
+      "plural": "Car",
+      "icon": "car",
+      "size": [1.9, 1.5, 4.3],
+      "zoom": 32,
+      "parts": [
+        { "size": [1.8, 0.65, 4.2], "at": [0, 0.3, 0], "color": "#2f5cea", "round": 0.2 },
+        { "size": [1.55, 0.55, 2.2], "at": [0, 0.88, -0.2], "color": "#1f2b52", "round": 0.18 },
+        { "shape": "cylinder", "size": [0.62, 0.2], "at": [-0.8, 0.31, -1.3], "turn": [0, 0, 90], "color": "#20263a" },
+        { "shape": "cylinder", "size": [0.62, 0.2], "at": [-0.8, 0.31, 1.3], "turn": [0, 0, 90], "color": "#20263a" },
+        { "shape": "cylinder", "size": [0.62, 0.2], "at": [0.8, 0.31, -1.3], "turn": [0, 0, 90], "color": "#20263a" },
+        { "shape": "cylinder", "size": [0.62, 0.2], "at": [0.8, 0.31, 1.3], "turn": [0, 0, 90], "color": "#20263a" },
+        { "size": [0.25, 1.1, 0.2], "at": [1.5, 0, 1.8], "color": "#eef1fa", "round": 0.03 },
+        { "size": [0.14, 0.1, 0.02], "at": [1.5, 0.9, 1.91], "status": true }
+      ],
+      "properties": {
+        "charge": { "label": "Charge", "unit": "%", "decimals": 0, "min": 0, "max": 100, "initial": 58, "chart": true, "forecast": [{ "reach": "80", "label": "At 80 % in" }] },
+        "how": { "label": "Charge it", "kind": "text", "initial": "sun", "names": { "sun": "With spare sun", "now": "At once", "not": "Not now" } },
+        "power": { "label": "Power", "unit": "kW", "decimals": 1, "min": 0, "max": 7, "initial": 0, "chart": true }
+      },
+      "status": {
+        "value": "power > 0.05 ? 'charging' : charge >= 80 ? 'ready' : 'waiting'",
+        "states": {
+          "charging": { "label": "Charging", "tone": "blue" },
+          "ready": { "label": "Charged", "tone": "green", "say": "The car is charged" },
+          "waiting": { "label": "Plugged in", "tone": "grey" }
+        }
+      },
+      "line": "{charge | 0} %",
+      "list": false,
+      "commands": {
+        "charge": {
+          "label": "Choose when to charge",
+          "inputs": { "how": { "label": "Charge it", "kind": "choice", "options": { "sun": "With spare sun", "now": "At once", "not": "Not now" } } },
+          "set": { "how": "input.how" }
+        }
+      },
+      "simulate": {
+        "power": "charge >= 80 || how == 'not' ? 0 : how == 'now' ? 7 : clamp(power - sum('meter.grid') - 0.1, 0, 7)",
+        "charge": "charge < 30 ? 78 : charge + power * dt / 60 / 60 * 100 - 0.002 * dt"
+      }
+    },
+    "person": {
+      "label": "Person",
+      "plural": "People",
+      "icon": "user",
+      "size": [0.5, 1.7, 0.5],
+      "zoom": 50,
+      "stands": "at",
+      "speed": "9",
+      "parts": [
+        { "shape": "cylinder", "size": [0.28, 1.1, 0.44], "at": [0, 0.05, 0], "color": "#5c6b94" },
+        { "shape": "cylinder", "size": [0.3, 0.1], "at": [0, 1.08, 0], "status": true },
+        { "shape": "sphere", "size": [0.34], "at": [0, 1.15, 0], "color": "#f1c9a5" }
+      ],
+      "properties": {
+        "at": { "label": "Where", "kind": "ref" },
+        "wakes": { "label": "Wakes at", "hidden": true },
+        "goes": { "label": "Leaves at", "hidden": true },
+        "back": { "label": "Back at", "hidden": true },
+        "dinner": { "label": "Eats at", "hidden": true },
+        "evening": { "label": "Sits down at", "hidden": true },
+        "sleeps": { "label": "Sleeps at", "hidden": true },
+        "bed": { "label": "Sleeps in", "kind": "text", "hidden": true }
+      },
+      "status": {
+        "value": "at == 'STREET' ? 'out' : clock < wakes || clock > sleeps ? 'asleep' : 'in'",
+        "states": { "in": { "label": "At home", "tone": "green" }, "out": { "label": "Out", "tone": "grey" }, "asleep": { "label": "Asleep", "tone": "blue" } }
+      },
+      "list": { "columns": ["at"] },
+      "simulate": {
+        "at": "clock < wakes || clock > sleeps ? bed : clock < wakes + 15 ? 'BATH' : clock < wakes + 45 ? 'KITCHEN' : goes > 0 && clock > goes && clock < back ? 'STREET' : clock < dinner ? (goes > 0 ? (clock < goes ? 'HALL' : bed) : (clock > 740 && clock < 790 ? 'KITCHEN' : 'STUDY')) : clock < evening ? 'KITCHEN' : 'LIVING'"
+      }
+    },
+    "street": { "label": "Street", "size": [2, 0.1, 1], "list": false, "parts": [{ "size": [2.4, 0.04, 1.2], "color": "#dfe4f0", "round": 0.01 }], "properties": {} }
+  },
+  "flows": [{ "place": "HOME", "points": [[13, 9.6], [13, -1.0], [7.4, -1.0]], "value": "sum('meter.grid')", "max": 8, "color": "#f6cf86", "width": 0.18 }],
+  "entities": [
+    { "id": "HUB", "type": "home", "place": "HOME", "floor": "G", "at": [1.25, 3.6, 90] },
+    {
+      "id": "LIVING",
+      "type": "room",
+      "place": "HOME",
+      "floor": "G",
+      "outline": [[-6.9, -0.12], [0.94, -0.12], [0.94, 4.4], [-6.9, 4.4]],
+      "y": 0.1,
+      "properties": { "name": "Living room", "target": 21, "usual": 21, "temperature": 20.7, "air": 620 }
+    },
+    {
+      "id": "KITCHEN",
+      "type": "room",
+      "place": "HOME",
+      "floor": "G",
+      "outline": [[-6.9, -4.4], [0.94, -4.4], [0.94, -0.28], [-6.9, -0.28]],
+      "y": 0.1,
+      "properties": { "name": "Kitchen", "target": 20.5, "usual": 20.5, "temperature": 20.2, "air": 620 }
+    },
+    {
+      "id": "HALL",
+      "type": "room",
+      "place": "HOME",
+      "floor": "G",
+      "outline": [[1.06, -4.4], [3.14, -4.4], [3.14, 4.4], [1.06, 4.4]],
+      "y": 0.1,
+      "properties": { "name": "Hall", "target": 19, "usual": 19, "temperature": 18.7, "air": 620 }
+    },
+    {
+      "id": "UTILITY",
+      "type": "room",
+      "place": "HOME",
+      "floor": "G",
+      "outline": [[3.26, -4.4], [6.9, -4.4], [6.9, -0.28], [3.26, -0.28]],
+      "y": 0.1,
+      "properties": { "name": "Utility room", "target": 18, "usual": 18, "temperature": 17.7, "air": 620 }
+    },
+    {
+      "id": "STUDY",
+      "type": "room",
+      "place": "HOME",
+      "floor": "G",
+      "outline": [[3.26, -0.12], [6.9, -0.12], [6.9, 4.4], [3.26, 4.4]],
+      "y": 0.1,
+      "properties": { "name": "Study", "target": 21, "usual": 21, "temperature": 20.7, "air": 620 }
+    },
+    {
+      "id": "BEDROOM",
+      "type": "room",
+      "place": "HOME",
+      "floor": "1",
+      "outline": [[-6.9, -0.12], [0.94, -0.12], [0.94, 4.4], [-6.9, 4.4]],
+      "y": 0.1,
+      "properties": { "name": "Main bedroom", "target": 19, "usual": 19, "temperature": 18.7, "air": 780 }
+    },
+    {
+      "id": "KIDS",
+      "type": "room",
+      "place": "HOME",
+      "floor": "1",
+      "outline": [[-6.9, -4.4], [0.94, -4.4], [0.94, -0.28], [-6.9, -0.28]],
+      "y": 0.1,
+      "properties": { "name": "Children’s room", "target": 20, "usual": 20, "temperature": 19.7, "air": 780 }
+    },
+    {
+      "id": "LANDING",
+      "type": "room",
+      "place": "HOME",
+      "floor": "1",
+      "outline": [[1.06, -4.4], [3.14, -4.4], [3.14, 4.4], [1.06, 4.4]],
+      "y": 0.1,
+      "properties": { "name": "Landing", "target": 19, "usual": 19, "temperature": 18.7, "air": 780 }
+    },
+    {
+      "id": "BATH",
+      "type": "room",
+      "place": "HOME",
+      "floor": "1",
+      "outline": [[3.26, -4.4], [6.9, -4.4], [6.9, -0.28], [3.26, -0.28]],
+      "y": 0.1,
+      "properties": { "name": "Bathroom", "target": 22, "usual": 22, "temperature": 21.7, "air": 780 }
+    },
+    {
+      "id": "GUEST",
+      "type": "room",
+      "place": "HOME",
+      "floor": "1",
+      "outline": [[3.26, -0.12], [6.9, -0.12], [6.9, 4.4], [3.26, 4.4]],
+      "y": 0.1,
+      "properties": { "name": "Guest room", "target": 18, "usual": 18, "temperature": 17.7, "air": 780 }
+    },
+    { "id": "L-LIVING", "type": "light", "place": "HOME", "floor": "G", "at": [-2.4, 2.4], "y": 0.1, "properties": { "room": "LIVING", "on": true, "most": 24 } },
+    { "id": "L-SOFA", "type": "light", "place": "HOME", "floor": "G", "at": [-6.4, 3.9], "y": 0.1, "properties": { "room": "LIVING", "on": true, "most": 9 } },
+    { "id": "L-KITCHEN", "type": "light", "place": "HOME", "floor": "G", "at": [-3.4, -1.6], "y": 0.1, "properties": { "room": "KITCHEN", "on": true, "most": 30 } },
+    { "id": "L-HALL", "type": "light", "place": "HOME", "floor": "G", "at": [2.0, 0.6], "y": 0.1, "properties": { "room": "HALL", "on": true, "most": 12 } },
+    { "id": "L-UTILITY", "type": "light", "place": "HOME", "floor": "G", "at": [5.1, -1.1], "y": 0.1, "properties": { "room": "UTILITY", "on": false, "most": 12 } },
+    { "id": "L-STUDY", "type": "light", "place": "HOME", "floor": "G", "at": [4.3, 2.2], "y": 0.1, "properties": { "room": "STUDY", "on": true, "most": 15 } },
+    { "id": "L-BEDROOM", "type": "light", "place": "HOME", "floor": "1", "at": [-1.6, 1.2], "y": 0.1, "properties": { "room": "BEDROOM", "on": false, "most": 18 } },
+    { "id": "L-KIDS", "type": "light", "place": "HOME", "floor": "1", "at": [-3.4, -2.2], "y": 0.1, "properties": { "room": "KIDS", "on": false, "most": 18 } },
+    { "id": "L-LANDING", "type": "light", "place": "HOME", "floor": "1", "at": [2.0, 0.6], "y": 0.1, "properties": { "room": "LANDING", "on": false, "most": 12 } },
+    { "id": "L-BATH", "type": "light", "place": "HOME", "floor": "1", "at": [5.0, -2.2], "y": 0.1, "properties": { "room": "BATH", "on": false, "most": 16 } },
+    { "id": "L-GUEST", "type": "light", "place": "HOME", "floor": "1", "at": [3.9, 2.4], "y": 0.1, "properties": { "room": "GUEST", "on": false, "most": 12 } },
+    { "id": "W-LIVING", "type": "window", "place": "HOME", "floor": "G", "at": [-3.2, 4.5, 0], "y": 0.1, "properties": { "room": "LIVING", "airs": 1125 } },
+    { "id": "W-KITCHEN", "type": "window", "place": "HOME", "floor": "G", "at": [-1.2, -4.5, 0], "y": 0.1, "properties": { "room": "KITCHEN", "airs": 765 } },
+    { "id": "W-STUDY", "type": "window", "place": "HOME", "floor": "G", "at": [7, 2, 90], "y": 0.1, "properties": { "room": "STUDY", "airs": 630 } },
+    { "id": "W-UTILITY", "type": "window", "place": "HOME", "floor": "G", "at": [5.1, -4.5, 0], "y": 0.1, "properties": { "room": "UTILITY", "airs": 0 } },
+    { "id": "W-BEDROOM", "type": "window", "place": "HOME", "floor": "1", "at": [-3.2, 4.5, 0], "y": 0.1, "properties": { "room": "BEDROOM", "airs": 430 } },
+    { "id": "W-KIDS", "type": "window", "place": "HOME", "floor": "1", "at": [-3.4, -4.5, 0], "y": 0.1, "properties": { "room": "KIDS", "airs": 440 } },
+    { "id": "W-BATH", "type": "window", "place": "HOME", "floor": "1", "at": [5.1, -4.5, 0], "y": 0.1, "properties": { "room": "BATH", "airs": 425 } },
+    { "id": "W-GUEST", "type": "window", "place": "HOME", "floor": "1", "at": [7, 2, 90], "y": 0.1, "properties": { "room": "GUEST", "airs": 0 } },
+    { "id": "FRONT-DOOR", "type": "door", "place": "HOME", "floor": "G", "at": [2.1, 4.5], "y": 0.1 },
+    {
+      "id": "OVEN",
+      "type": "appliance",
+      "place": "HOME",
+      "floor": "G",
+      "at": [-2.6, -4.05, 0],
+      "y": 0.12,
+      "properties": { "kind": "Oven", "draws": 2.2, "begins": 1080, "lasts": 45 }
+    },
+    {
+      "id": "DISHWASHER",
+      "type": "appliance",
+      "place": "HOME",
+      "floor": "G",
+      "at": [-1.9, -4.05, 0],
+      "y": 0.12,
+      "properties": { "kind": "Dishwasher", "draws": 0.9, "begins": 1200, "lasts": 90 }
+    },
+    {
+      "id": "WASHER",
+      "type": "appliance",
+      "place": "HOME",
+      "floor": "G",
+      "at": [3.75, -4.0, 0],
+      "y": 0.12,
+      "properties": { "kind": "Washing machine", "draws": 0.8, "begins": 600, "lasts": 110, "left": 70 }
+    },
+    {
+      "id": "DRYER",
+      "type": "appliance",
+      "place": "HOME",
+      "floor": "G",
+      "at": [4.55, -4.0, 0],
+      "y": 0.12,
+      "properties": { "kind": "Tumble dryer", "draws": 1.1, "begins": 720, "lasts": 80 }
+    },
+    { "id": "BATTERY", "type": "battery", "place": "HOME", "floor": "G", "at": [6.6, -3.4, -90], "y": 0.12 },
+    { "id": "METER", "type": "meter", "place": "HOME", "floor": "G", "at": [6.7, -1.0, -90], "y": 0.12 },
+    { "id": "HEAT-PUMP", "type": "heatpump", "place": "HOME", "at": [8.6, -3] },
+    { "id": "CAR", "type": "car", "place": "HOME", "at": [10.2, 3.2, 180] },
+    { "id": "PV-{n}", "type": "panel", "place": "HOME", "floor": "R", "at": [-5.2, -2.0], "y": 0.15, "repeat": { "count": 14, "columns": 7, "step": [1.75, 3.4] } },
+    {
+      "id": "Robin",
+      "type": "person",
+      "place": "HOME",
+      "floor": "G",
+      "at": [5, 2],
+      "properties": { "at": "STUDY", "bed": "BEDROOM", "wakes": 400, "goes": 0, "back": 0, "dinner": 1110, "evening": 1170, "sleeps": 1380 }
+    },
+    {
+      "id": "Sam",
+      "type": "person",
+      "place": "HOME",
+      "floor": "G",
+      "at": [2, 2],
+      "properties": { "at": "STREET", "bed": "BEDROOM", "wakes": 410, "goes": 480, "back": 1050, "dinner": 1110, "evening": 1170, "sleeps": 1350 }
+    },
+    {
+      "id": "Kim",
+      "type": "person",
+      "place": "HOME",
+      "floor": "G",
+      "at": [2, 2],
+      "properties": { "at": "STREET", "bed": "KIDS", "wakes": 420, "goes": 470, "back": 960, "dinner": 1110, "evening": 1170, "sleeps": 1260 }
+    },
+    { "id": "STREET", "type": "street", "place": "HOME", "at": [2.1, 9.2] }
+  ],
+  "kpis": [
+    {
+      "key": "use",
+      "label": "Power in use",
+      "short": "In use",
+      "icon": "power",
+      "value": "sum('meter.use')",
+      "unit": "kW",
+      "decimals": 1,
+      "better": "less",
+      "sub": "{sum('panel.power') | 1} kW from the roof",
+      "project": true
+    },
+    {
+      "key": "grid",
+      "label": "Bought today",
+      "short": "Bought",
+      "icon": "plug",
+      "value": "sum('meter.bought')",
+      "unit": "kWh",
+      "decimals": 1,
+      "better": "less",
+      "sub": "{sum('meter.sold') | 1} kWh sold",
+      "project": true
+    },
+    {
+      "key": "warm",
+      "label": "Indoors",
+      "icon": "temperature",
+      "value": "avg('room.temperature')",
+      "unit": "°C",
+      "decimals": 1,
+      "sub": "{sum('home.outside') | 1} °C outdoors",
+      "project": true
+    }
+  ],
+  "rules": [
+    {
+      "id": "air",
+      "type": "room",
+      "when": "air > 1400 && count('person[at]') > 0",
+      "until": "air < 1000",
+      "for": 5,
+      "severity": "warning",
+      "text": "{name} needs airing: {air | 0} ppm of CO₂"
+    },
+    { "id": "window", "type": "window", "when": "open && since > 20", "severity": "warning", "text": "{id} has been open for {since | 0} min with the heating on" },
+    {
+      "id": "door",
+      "type": "door",
+      "when": "locked == false && count('person', 'out') == count('person')",
+      "for": 3,
+      "severity": "critical",
+      "text": "Nobody is at home and the front door is not locked"
+    },
+    {
+      "id": "oven",
+      "type": "appliance",
+      "when": "left > 0 && kind == 'Oven' && count('person', 'out') == count('person')",
+      "severity": "critical",
+      "text": "The oven is on and nobody is at home"
+    },
+    { "id": "laundry", "type": "appliance", "when": "done > 45 && kind != 'Oven'", "severity": "info", "text": "{kind} finished {done | 0} min ago" }
+  ],
+  "levers": [
+    { "key": "outdoors", "label": "Outdoor temperature", "unit": "°C", "min": -10, "max": 25, "step": 1, "now": 7 },
+    { "key": "sunshine", "label": "Sunshine", "unit": "%", "min": 0, "max": 100, "step": 5, "now": 75 }
+  ],
+  "horizons": [180, 720, 1440],
+  "messages": {
+    "zh": {
+      "Home": "住宅",
+      "Our House": "我们家",
+      "House": "住宅",
+      "own power": "用电自给",
+      "{avg('room.temperature') | 1} °C · {count('light', 'on')} lights on": "{avg('room.temperature') | 1} °C · 开着 {count('light', 'on')} 盏灯",
+      "Ground floor": "一楼",
+      "First floor": "二楼",
+      "Roof": "屋顶",
+      "House modes": "居家模式",
+      "Mode": "模式",
+      "At home": "在家",
+      "Away": "离家",
+      "Night": "夜间",
+      "Outdoors": "室外",
+      "The house is set to away": "已切换到离家模式",
+      "{outside | 1} °C outdoors": "室外 {outside | 1} °C",
+      "Leave home": "离家",
+      "Left home: lights off, windows shut, door locked, heating turned down": "已离家：关灯、关窗、锁门，供暖调低",
+      "Come home": "回家",
+      "Home again: every room back to its usual temperature": "已回家：各房间恢复平时的温度",
+      "Good night": "晚安",
+      "Good night: lights off, door locked, heating turned down": "晚安：关灯、锁门，供暖调低",
+      "Room": "房间",
+      "Rooms": "房间",
+      "Room temperature": "室温",
+      "Name": "名称",
+      "Temperature": "温度",
+      "Set to": "设定温度",
+      "CO₂": "二氧化碳",
+      "Stuffy in": "空气变闷还需",
+      "Heating": "供暖",
+      "Usually set to": "平时设定",
+      "Comfortable": "舒适",
+      "Stuffy": "闷",
+      "Warming up": "升温中",
+      "{name} · {temperature | 1} °C": "{name} · {temperature | 1} °C",
+      "Set the temperature": "设定温度",
+      "{name} is set to {input.to | 1} °C": "{name}已设为 {input.to | 1} °C",
+      "Lights off": "关灯",
+      "Lights on": "开灯",
+      "Light": "灯",
+      "Lights": "灯",
+      "On": "开",
+      "Brightness": "亮度",
+      "Power": "功率",
+      "At its brightest": "最亮时",
+      "Off": "关",
+      "{on ? 'On' : 'Off'}": "{on ? '开' : '关'}",
+      "Switch on": "打开",
+      "Switch off": "关闭",
+      "Set the brightness": "调节亮度",
+      "Window": "窗",
+      "Windows": "窗",
+      "Open": "开着",
+      "Open it": "开窗",
+      "Open for": "已开",
+      "Aired at": "通风时间",
+      "Shut": "关着",
+      "Shut it": "关窗",
+      "{open ? 'Open' : 'Shut'}": "{open ? '开着' : '关着'}",
+      "Front door": "大门",
+      "Doors": "门",
+      "Locked": "已锁",
+      "Unlocked for": "未锁时长",
+      "The front door is locked": "大门已锁",
+      "Unlocked": "未锁",
+      "The front door is unlocked": "大门已开锁",
+      "Lock": "上锁",
+      "Unlock": "开锁",
+      "Appliance": "家电",
+      "Appliances": "家电",
+      "Kind": "种类",
+      "Time left": "剩余时间",
+      "Finished": "已完成",
+      "Draws": "额定功率",
+      "Begins": "开始时间",
+      "Lasts": "时长",
+      "Running": "运行中",
+      "{kind} has finished": "{kind}已完成",
+      "{kind} · {left > 0 ? 'Running' : done > 0 ? 'Finished' : 'Off'}": "{kind} · {left > 0 ? '运行中' : done > 0 ? '已完成' : '关'}",
+      "Start": "启动",
+      "Programme": "程序",
+      "Normal": "标准",
+      "Quick": "快速",
+      "Mark as emptied": "标记为已取出",
+      "Stop": "停止",
+      "Solar panel": "光伏板",
+      "Solar panels": "光伏板",
+      "Producing": "发电中",
+      "No sun": "无日照",
+      "{power | 2} kW": "{power | 2} kW",
+      "Home battery": "家用电池",
+      "Battery": "电池",
+      "Charge": "电量",
+      "Full in": "充满还需",
+      "Empty in": "放空还需",
+      "Taking in": "充电功率",
+      "Charging": "充电中",
+      "Supplying": "供电中",
+      "Idle": "待机",
+      "{level | 0} %": "{level | 0} %",
+      "Electricity meter": "电表",
+      "Meter": "电表",
+      "In use": "用电",
+      "From the grid": "取自电网",
+      "Bought today": "今日购电",
+      "Sold today": "今日售电",
+      "Buying": "购电中",
+      "Selling": "售电中",
+      "On its own power": "自给",
+      "{use | 1} kW": "{use | 1} kW",
+      "Heat pump": "热泵",
+      "{power | 1} kW": "{power | 1} kW",
+      "Car": "汽车",
+      "At 80 % in": "充到 80% 还需",
+      "Charge it": "充电方式",
+      "With spare sun": "用多余的光伏电",
+      "At once": "立即",
+      "Not now": "暂不",
+      "Charged": "已充好",
+      "The car is charged": "汽车已充好电",
+      "Plugged in": "已插电",
+      "{charge | 0} %": "{charge | 0} %",
+      "Choose when to charge": "选择充电时机",
+      "Person": "家人",
+      "People": "家人",
+      "Where": "位置",
+      "Wakes at": "起床",
+      "Leaves at": "出门",
+      "Back at": "回家时间",
+      "Eats at": "吃饭",
+      "Sits down at": "休息",
+      "Sleeps at": "睡觉",
+      "Sleeps in": "卧室",
+      "Out": "外出",
+      "Asleep": "睡着",
+      "Street": "街道",
+      "Living room": "客厅",
+      "Kitchen": "厨房",
+      "Hall": "门厅",
+      "Utility room": "设备间",
+      "Study": "书房",
+      "Main bedroom": "主卧",
+      "Children’s room": "儿童房",
+      "Landing": "楼梯间",
+      "Bathroom": "浴室",
+      "Guest room": "客房",
+      "Oven": "烤箱",
+      "Dishwasher": "洗碗机",
+      "Washing machine": "洗衣机",
+      "Tumble dryer": "烘干机",
+      "Power in use": "当前用电",
+      "{sum('panel.power') | 1} kW from the roof": "屋顶发电 {sum('panel.power') | 1} kW",
+      "Bought": "购电",
+      "{sum('meter.sold') | 1} kWh sold": "售出 {sum('meter.sold') | 1} kWh",
+      "Indoors": "室内",
+      "{sum('home.outside') | 1} °C outdoors": "室外 {sum('home.outside') | 1} °C",
+      "{name} needs airing: {air | 0} ppm of CO₂": "{name}需要通风：二氧化碳 {air | 0} ppm",
+      "{id} has been open for {since | 0} min with the heating on": "{id} 已开 {since | 0} 分钟，供暖仍在运行",
+      "Nobody is at home and the front door is not locked": "家里没人，大门未锁",
+      "The oven is on and nobody is at home": "烤箱开着，家里没人",
+      "{kind} finished {done | 0} min ago": "{kind}已完成 {done | 0} 分钟",
+      "Outdoor temperature": "室外温度",
+      "Sunshine": "日照"
+    }
+  }
+}
