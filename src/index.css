@@ -143,6 +143,16 @@ body,
   height: 100%;
 }
 
+/* In place of the view, where it could not start: what is wrong, line by line. */
+.boot-problem {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 12vh 24px;
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
 body {
   margin: 0;
   overflow: hidden;

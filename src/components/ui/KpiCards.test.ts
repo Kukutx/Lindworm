@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { fmtChange } from '../../domains/warehouse/sim/view'
 import { Change } from './KpiCards'
 
-const draw = (by: number, text: string, judged = false) => renderToStaticMarkup(createElement(Change, { by, text, since: 9 * 60 + 40, judged }))
+const draw = (by: number, text: string, better?: 'more' | 'less') => renderToStaticMarkup(createElement(Change, { by, text, since: 9 * 60 + 40, better }))
 
 describe('KPI change', () => {
   it('is not drawn at all when nothing changed', () => {
@@ -12,17 +12,22 @@ describe('KPI change', () => {
   })
 
   it('where up is good, points up in the good tone and down in the bad tone, and says since when', () => {
-    const rise = draw(0.4, fmtChange(0.4, 1, true), true)
+    const rise = draw(0.4, fmtChange(0.4, 1, true), 'more')
     expect(rise).toContain('+0.4%')
     expect(rise).toContain('lucide-arrow-up')
     expect(rise).toContain('text-ok-ink')
     expect(rise).toContain('Change since 09:40')
 
-    const fall = draw(-0.4, fmtChange(-0.4, 1, true), true)
+    const fall = draw(-0.4, fmtChange(-0.4, 1, true), 'more')
     expect(fall).toContain('−0.4%')
     expect(fall).toContain('lucide-arrow-down')
     expect(fall).toContain('text-bad-ink')
     expect(fall).not.toContain('text-ok-ink')
+  })
+
+  it('colours a rise as bad where less is better', () => {
+    expect(draw(2, '+2', 'less')).toContain('text-bad-ink')
+    expect(draw(-2, '−2', 'less')).toContain('text-ok-ink')
   })
 
   it('leaves stock and trucks neutral: they go up and down in a normal day', () => {

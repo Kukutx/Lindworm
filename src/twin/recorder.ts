@@ -57,6 +57,8 @@ export interface RecordingFile {
   /** The domain it is of: another cannot show it. */
   domain: string
   frames: Frame[]
+  /** What the domain keeps beside the frames (`Domain.recording.past`). */
+  past?: Json
 }
 
 export interface RecorderOptions {
@@ -191,8 +193,8 @@ export class Recorder {
   }
 
   /** The recording as a file's content. */
-  save(domain: string): RecordingFile {
-    return { waretrack: 'recording', version: 1, domain, frames: this.frames }
+  save(domain: string, past?: Json): RecordingFile {
+    return { waretrack: 'recording', version: 1, domain, frames: this.frames, ...(past === undefined ? {} : { past }) }
   }
 
   /** A recording read back from a file; throws, in words, what is wrong with one that cannot be shown. */

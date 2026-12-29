@@ -90,7 +90,7 @@ function kpis(ids: readonly string[]): Kpi[] {
       label: t('On-time delivery'),
       short: t('On time'),
       value: fmtPct(now.onTime, 1),
-      change: change && { by: change.onTime, text: fmtChange(change.onTime, 1, true), since: change.since, judged: true },
+      change: change && { by: change.onTime, text: fmtChange(change.onTime, 1, true), since: change.since, better: 'more' },
       sub: t('last 30 days · {scope}', { scope }),
     },
   ]
@@ -162,7 +162,7 @@ export const warehouse: Domain = {
     link: () => world.link,
     clock: () => world.clock,
     start() {
-      if (config.live) setWorldSource(createLiveSource(httpFeed(config.apiBase)))
+      if (config.live) setWorldSource(createLiveSource(httpFeed(config.apiBase || '/api/v1')))
       worldSource().start()
       // The demo opens mid-morning, so give its bays a morning to look back on.
       if (!worldSource().live) seedHistory()

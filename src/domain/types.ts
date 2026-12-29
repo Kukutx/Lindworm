@@ -89,8 +89,8 @@ export interface Kpi {
   /** Whether `short` is used only where the strip stands beside a side sheet. */
   shortBeside?: boolean
   value: string
-  /** What this view has watched it change by, and since when; `judged`: up is good, down is bad. */
-  change?: { by: number; text: string; since: number; judged?: boolean }
+  /** What this view has watched it change by, and since when; `better`: which way is good, where one is. */
+  change?: { by: number; text: string; since: number; better?: 'more' | 'less' }
   sub: string
 }
 
@@ -206,6 +206,8 @@ export interface Recordable {
   restore(frame: Json, next: Json | null, k: number): void
   /** Whether a state is of this world as it is set up, for one that comes from a file. */
   fits(state: Json): boolean
+  /** What the domain remembers beside its frames (the readings behind its charts), which goes into a recording's file with them. */
+  past?: { read(): Json; write(past: Json): void }
 }
 
 /** One assumption of a what-if that the reader can change. */

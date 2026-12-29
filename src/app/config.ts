@@ -105,6 +105,7 @@ export interface AppConfig {
   model?: string | object
   /** Follow a backend instead of running the demo. */
   live: boolean
+  /** Base URL of the backend; empty where none is given, and then the domain's own (`/api/v1` for the warehouse). */
   apiBase: string
   ui: UiMode
   features: Record<Feature, boolean>
@@ -188,7 +189,7 @@ export function resolveConfig(file: WareTrackConfig, env: Record<string, string 
     // A URL may pick among the models of the build, never name an address to load one from.
     model: typeof file.model === 'string' ? file.model.trim() || undefined : file.model && typeof file.model === 'object' ? file.model : /^[\w-]+$/.exec(q.get('model') ?? '')?.[0],
     live: source === 'live',
-    apiBase: text(file.apiBase)?.trim() || env.VITE_API_BASE || '/api/v1',
+    apiBase: text(file.apiBase)?.trim() || env.VITE_API_BASE || '',
     ui,
     features,
     sites: record(file.sites),

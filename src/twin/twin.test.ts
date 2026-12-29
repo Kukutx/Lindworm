@@ -78,6 +78,36 @@ describe('a model file', () => {
     for (const nothing of [null, 3, [], 'x', {}]) expect(readModel(nothing).model).toBeNull()
     expect(readModel({ ...file(), entities: [{ id: 'T{n}', type: 'tank', at: [0, 0], repeat: { count: 1e9, step: [1, 1] } }] }).problems[0]).toContain('more than')
   })
+
+  it('says of every formula what it speaks of that is not there, and of every setting nobody reads', () => {
+    const bad = file()
+    Object.assign(bad.types.tank, { simualte: {} })
+    bad.types.tank.line = '{levl | 0} of {pump.flow}'
+    bad.types.pump.line = "{count('pump', 'nowhere')}"
+    bad.kpis = [
+      { key: 'a', label: 'A', value: 'level' },
+      { key: 'b', label: 'B', value: "sum('tank') + sum('tank.lvl') + sum('tnk.level') + lever('nothing')" },
+    ]
+    const { problems } = readModel(bad)
+    expect(problems).toEqual(
+      expect.arrayContaining([
+        'types.tank.simualte: there is no such setting',
+        'types.tank.line: tank has no property "levl"',
+        'types.tank.line: tank has no property "pump"',
+        'types.pump.line: pump has no state "nowhere"',
+        expect.stringContaining('kpis[0].value: "level" means nothing here'),
+        "kpis[1].value: sum('tank') needs a property: sum('tank.…')",
+        'kpis[1].value: tank has no property "lvl"',
+        'kpis[1].value: no type "tnk"',
+        'kpis[1].value: no lever "nothing"',
+      ]),
+    )
+    expect(problems).toHaveLength(9)
+    // What any formula may say, and what a thing always has, needs no property of that name.
+    const fine = file()
+    fine.types.tank.line = "{id} {place} {moving ? clock : dt + seconds} {count('pump')}"
+    expect(readModel(fine).problems).toEqual([])
+  })
 })
 
 describe('the state of a twin', () => {

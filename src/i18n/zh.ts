@@ -424,4 +424,27 @@ export const zh: Record<string, string> = {
   '{dock} · {site} reopened': '{dock} · {site} 已重新开放',
   '{forklift} sent to charge until full · {site}': '{forklift} 回去充电，充满前不接任务 · {site}',
   '{forklift} back on call · {site}': '{forklift} 已恢复待命 · {site}',
+
+  // 由模型文件描述的领域
+  '{n} alerts': '{n} 条告警',
+  '{id} has not reported for {n} min': '{id} 已 {n} 分钟没有上报',
+  'Search by id, kind, site or any text': '按编号、类型、站点或任意文字搜索',
+  'in {n} min': '{n} 分钟后',
+  'in {n} h': '{n} 小时后',
+  '{what} {when} at the current rate': '按当前速度，{when}{what}',
+  'No report for {n} min': '{n} 分钟没有上报',
+  'Last report': '最近上报',
+  '{n} s ago': '{n} 秒前',
+  '{n} min ago': '{n} 分钟前',
+  '{n} h ago': '{n} 小时前',
+  'What is here': '这里有什么',
+  'None here': '这里没有',
+  '{n} more: find one by its id in the search': '还有 {n} 个，可按编号搜索',
+  Yes: '是',
+  No: '否',
+  'No data': '无数据',
+  'Run forward from the state reported now by the formulas in this model’s file, which stand in for what your operation would do. An estimate, not a forecast from your records.':
+    '以当前上报的状态为起点，用模型文件里的公式向前推算；公式代替了实际运行，因此结果是估算，不是基于历史数据的预测。',
+  'Run forward from this moment by the same formulas that run the demo.': '以此刻为起点，用驱动演示的同一套公式向前推算。',
+  'The model this view is set up to show cannot be used:': '配置的模型无法使用：',
 }

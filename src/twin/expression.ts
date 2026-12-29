@@ -129,7 +129,16 @@ const BINARY: Record<string, (a: Value, b: Value) => Value> = {
   '%': (a, b) => (num(b) === 0 ? 0 : num(a) % num(b)),
 }
 
-function parse(source: string): Formula {
+/** What a formula speaks of, for whoever checks that there is such a thing. */
+export interface References {
+  names: Set<string>
+  /** `machine.output`: [the name, the property]. */
+  members: [string, string][]
+  /** Calls on the world whose first argument is written out: [function, first argument, second one if written out too]. */
+  calls: [string, string, string?][]
+}
+
+function parse(source: string, seen?: References): Formula {
   if (source.length > MAX_LENGTH) throw new FormulaError(`a formula longer than ${MAX_LENGTH} characters`, `${source.slice(0, 40)}…`, MAX_LENGTH)
   const list = tokens(source)
   let i = 0
@@ -206,7 +215,7 @@ function parse(source: string): Formula {
     if (name === 'false') return () => false
     if (name === 'null') return () => null
     if (is('(')) {
-      i++
+      const opened = ++i
       const args: Formula[] = []
       if (!is(')')) {
         args.push(choice())
@@ -216,6 +225,9 @@ function parse(source: string): Formula {
         }
       }
       take(')')
+      const written = (k: number) => (list[opened + k * 2]?.kind === 'string' ? list[opened + k * 2].text : undefined)
+      const [first, second] = [written(0), args.length > 1 ? written(1) : undefined]
+      if (first !== undefined) seen?.calls.push([name, first, second])
       if (Object.hasOwn(PURE, name)) {
         const f = PURE[name]
         return (s) => f(...args.map((a) => a(s)))
@@ -227,8 +239,10 @@ function parse(source: string): Formula {
       i++
       const property = list[i++]
       if (property.kind !== 'name') throw new FormulaError('expected a property after "."', source, property.at)
+      seen?.members.push([name, property.text])
       return (s) => s.member(name, property.text)
     }
+    seen?.names.add(name)
     return (s) => s.name(name)
   }
 
@@ -247,6 +261,12 @@ export function compile(source: string | number | boolean): Formula {
   return formula
 }
 
+export function referencesOf(source: string): References {
+  const seen: References = { names: new Set(), members: [], calls: [] }
+  parse(source, seen)
+  return seen
+}
+
 /**
  * Words with formulas in them: `{id} holds {level * 100 | 0} %`. After `|`, how many decimals a number keeps. `write`
  * puts a value into words, in the reader's own way with numbers.
@@ -257,6 +277,9 @@ export function fill(template: string, scope: Scope, write: (value: Value, decim
     return write(compile(cut ? cut[1] : inner)(scope), cut ? Number(cut[2]) : undefined)
   })
 }
+
+/** The types a formula adds up where it is asked, so in one place only what stands there. `total` takes in everything. */
+export const addsUp = (source: string): string[] => [...source.matchAll(/\b(?:sum|avg|count|highest|lowest)\(\s*['"]([^'".]+)/g)].map(([, type]) => type)
 
 /** The formulas in a template, to be read with the model. */
 export const formulasIn = (template: string): string[] => [...template.matchAll(/\{([^{}]+)\}/g)].map(([, inner]) => /^(.*[^|])\|\s*\d\s*$/.exec(inner)?.[1] ?? inner)

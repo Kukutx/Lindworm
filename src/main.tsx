@@ -51,6 +51,9 @@ async function setUp() {
   if (config.theme && !chosen('waretrack.theme')) useStore.setState({ theme: config.theme })
 }
 const booted = boot()
+/** What is wrong with the deployment's model, where that is what kept the view from starting. */
+let problems: readonly string[] = []
+booted.catch((error: { problems?: unknown }) => Array.isArray(error?.problems) && (problems = error.problems.map(String)))
 
 // Signage and liveries are painted onto canvases with the brand face. Give it
 // a moment to arrive so the first frame is right; if it turns up later (slow
@@ -68,7 +71,11 @@ whenReady(booted, start).then((finished) => {
   const root = document.getElementById('root')!
   // The part of the app that draws this domain never arrived, so there is nothing to mount.
   if (!hasDomain()) {
-    root.textContent = t('The view could not be loaded. Reload the page to try again.')
+    const text = document.createElement('div')
+    text.className = 'boot-problem'
+    // A deployment's own model that cannot be used: whoever wrote it is told what is wrong with it.
+    text.textContent = problems.length ? [t('The model this view is set up to show cannot be used:'), ...problems].join('\n') : t('The view could not be loaded. Reload the page to try again.')
+    root.replaceChildren(text)
     return
   }
   createRoot(root).render(

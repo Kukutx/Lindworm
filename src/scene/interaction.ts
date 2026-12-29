@@ -1,7 +1,7 @@
 import type { ThreeEvent } from '@react-three/fiber'
 import { has } from '../app/config'
 import { useStore } from '../store/useStore'
-import { isSite, type Ref } from '../domain'
+import { domain, isSite, type Ref } from '../domain'
 import { cam, panBy, turnBy, zoomBy } from './camera'
 
 let canvasEl: HTMLElement | null = null
@@ -23,19 +23,19 @@ export function pointCursor(on: boolean) {
 
 /**
  * Pointer handlers that make a mesh (or group) hoverable and selectable.
- * Pass a getter when the entity behind the mesh can change identity.
+ * Pass a getter when the entity behind the mesh can change identity, or is one of many drawn by it (`instanceId`).
  */
-export function pickable(target: Ref | (() => Ref | null)) {
+export function pickable(target: Ref | ((e: ThreeEvent<PointerEvent | MouseEvent>) => Ref | null)) {
   const get = typeof target === 'function' ? target : () => target
   return {
     onPointerOver: (e: ThreeEvent<PointerEvent>) => {
       e.stopPropagation()
       if (cam.dragging) return
-      useStore.getState().setHover(get())
+      useStore.getState().setHover(get(e))
       syncCursor()
     },
-    onPointerOut: () => {
-      const ref = get()
+    onPointerOut: (e: ThreeEvent<PointerEvent>) => {
+      const ref = get(e)
       const { hover, setHover } = useStore.getState()
       if (hover && ref && hover.kind === ref.kind && hover.id === ref.id) setHover(null)
       syncCursor()
@@ -44,15 +44,15 @@ export function pickable(target: Ref | (() => Ref | null)) {
       // a click that ends a drag is a pan, not a selection
       if (e.delta > 5) return
       e.stopPropagation()
-      const ref = get()
+      const ref = get(e)
       if (ref) useStore.getState().select(ref)
     },
     onDoubleClick: (e: ThreeEvent<MouseEvent>) => {
       e.stopPropagation()
-      const ref = get()
+      const ref = get(e)
       if (!ref) return
       // Double-clicking a building walks in; anything else is zoomed in on.
-      if (isSite(ref) && has('interior')) useStore.getState().enterSite(ref.id)
+      if (isSite(ref) && has('interior') && domain().interior?.has(ref.id)) useStore.getState().enterSite(ref.id)
       else useStore.getState().focusSelection()
     },
   }

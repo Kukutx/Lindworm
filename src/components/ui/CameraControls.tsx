@@ -209,8 +209,8 @@ function DeskControls() {
       },
       ...(inside
         ? [{ key: 'inside', title: t('Back to the yard (I)'), keys: 'I', icon: <LogOut size={14} strokeWidth={2.2} />, onClick: () => useStore.getState().exitSite(), active: true }]
-        : has('interior')
-          ? [{ key: 'inside', title: t('Step inside this building (I)'), keys: 'I', icon: <DoorOpen size={15} strokeWidth={2.1} />, onClick: () => useStore.getState().enterSite(useStore.getState().activeSite), disabled: overview }]
+        : has('interior') && domain().interior
+          ? [{ key: 'inside', title: t('Step inside this building (I)'), keys: 'I', icon: <DoorOpen size={15} strokeWidth={2.1} />, onClick: () => useStore.getState().enterSite(useStore.getState().activeSite), disabled: overview || !domain().interior?.has(useStore.getState().activeSite) }]
           : []),
     ],
     [

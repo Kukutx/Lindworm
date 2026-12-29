@@ -37,6 +37,7 @@ let watched = fresh()
 let shown: Recorder | null = null
 /** The world as it was when the replay began. */
 let resume: Json = null
+let pastBefore: Json = null
 let speedBefore: 0 | 1 | 2 | 4 = 1
 let at = 0
 let dirty = false
@@ -114,14 +115,17 @@ function letGo() {
   if (hover && !domain().exists(hover)) setHover(null)
 }
 
-function open(recorder: Recorder, file: string | null, start: (from: number, to: number) => number): boolean {
+function open(recorder: Recorder, file: string | null, past: Json | undefined, start: (from: number, to: number) => number): boolean {
   const { from, to } = recorder.span!
   const { recording, runtime } = domain()
   if (!shown) {
     resume = recording.capture()
+    pastBefore = recording.past?.read() ?? null
     speedBefore = store().speed
     runtime.hold(true)
   }
+  // What a file remembers in the place of what this view does, for as long as the file is shown.
+  recording.past?.write(past === undefined ? pastBefore : past)
   shown = recorder
   shown.gap = Math.max(perFrame(shown) * AWAY, 0.5)
   // The feed at the end of it says what happened on the way.
@@ -144,7 +148,7 @@ function open(recorder: Recorder, file: string | null, start: (from: number, to:
 export function startReplay(moment?: number): boolean {
   if (!canReplay()) return false
   if (shown && !store().replay?.file) return seek(moment ?? at)
-  return open(watched, null, (from, to) => (moment === undefined ? Math.max(from, to - (perFrame(watched) / SECONDS_PER_FRAME) * LEAD_S) : Math.min(to, Math.max(from, moment))))
+  return open(watched, null, undefined, (from, to) => (moment === undefined ? Math.max(from, to - (perFrame(watched) / SECONDS_PER_FRAME) * LEAD_S) : Math.min(to, Math.max(from, moment))))
 }
 
 /** Moves the replay to a moment of it. */
@@ -163,6 +167,7 @@ export function stopReplay() {
   if (!shown) return
   const { recording, runtime } = domain()
   recording.restore(resume, null, 0)
+  recording.past?.write(pastBefore)
   shown = null
   resume = null
   useStore.setState({ replay: null, speed: speedBefore })
@@ -172,20 +177,23 @@ export function stopReplay() {
 }
 
 /** Everything watched so far, as a file's content. */
-export const recordingFile = () => JSON.stringify((shown ?? watched).save(domain().id))
+export const recordingFile = () => JSON.stringify((shown ?? watched).save(domain().id, domain().recording.past?.read()))
 
 /** Shows a recording from a file; gives what is wrong with one that cannot be shown, in words. */
 export function openRecording(content: string, name: string): string | null {
   if (!has('replay')) return t('Replay is switched off here')
   let recorder: Recorder
+  let past: Json
   try {
-    recorder = Recorder.open(JSON.parse(content), domain().id)
+    const file = JSON.parse(content) as { past?: Json }
+    past = file.past ?? null
+    recorder = Recorder.open(file, domain().id)
     const end = recorder.at(recorder.span!.to)!
     if (recorder.length < 2 || !domain().recording.fits(end.state) || !domain().recording.fits(recorder.at(recorder.span!.from)!.state)) return t('This recording is of another setup')
   } catch {
     return t('This file is not a recording of this view')
   }
-  open(recorder, name, (from) => from)
+  open(recorder, name, past, (from) => from)
   return null
 }
 

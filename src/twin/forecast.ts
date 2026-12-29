@@ -56,12 +56,15 @@ export function minutesUntil(readings: readonly Reading[], limit: number): numbe
   return minutes > 0 && minutes <= trend.over * REACH ? minutes : null
 }
 
-/** Readings of many figures, one a minute at most, for as long as they are of use. */
+/** Readings of many figures, one every so often at most, for as long as they are of use. */
 export class Series {
   private readings = new Map<string, Reading[]>()
+  /** Minutes kept, and minutes from one reading of a figure to the next. */
   private keep: number
-  constructor(keep = 120) {
+  readonly every: number
+  constructor(keep = 120, every = 1) {
     this.keep = keep
+    this.every = every
   }
   take(key: string, at: number, value: number) {
     let list = this.readings.get(key)
@@ -69,12 +72,14 @@ export class Series {
     const last = list[list.length - 1]
     // A clock put back makes what was read before it meaningless.
     if (last && at < last.at) list.length = 0
-    else if (last && at - last.at < 1) return
+    else if (last && at - last.at < this.every - 1e-6) return
     list.push({ at, value })
     while (list[0].at < at - this.keep) list.shift()
   }
-  of(key: string): readonly Reading[] {
-    return this.readings.get(key) ?? []
+  /** The readings of a figure up to a moment, over the last so many minutes before it; all of them without either. */
+  of(key: string, until = Infinity, over = Infinity): readonly Reading[] {
+    const list = this.readings.get(key) ?? []
+    return until === Infinity && over === Infinity ? list : list.filter((r) => r.at <= until && r.at >= until - over)
   }
   clear() {
     this.readings.clear()

@@ -52,6 +52,8 @@ export class TwinState {
   seed = 20260419
   /** The assumptions in force; the model's own `now` for one that is not here. */
   levers: Record<string, number> = {}
+  /** Real seconds since the view opened, for what only moves to be seen moving; 0 where nobody is looking. */
+  seconds = 0
   /** Goes up as things come and go, for whoever keeps a list of them. */
   roster = 0
   onGone: ((entity: Entity) => void) | null = null
@@ -164,7 +166,7 @@ export class TwinState {
     }
     const own = (e: Entity, key: string): Value => (Object.hasOwn(e.properties, key) ? e.properties[key] : key === 'id' ? e.id : key === 'moving' ? e.moving : key === 'place' ? e.place : null)
     const scope: Scope = {
-      name: (name) => (name === 'dt' ? dt : name === 'clock' ? this.clock % 1440 : about ? own(about, name) : null),
+      name: (name) => (name === 'dt' ? dt : name === 'clock' ? this.clock % 1440 : name === 'seconds' ? this.seconds : about ? own(about, name) : null),
       member: (name, property) => {
         const other = about ? this.entities.get(String(own(about, name))) : undefined
         return other ? own(other, property) : null

@@ -30,7 +30,8 @@ export function OpsPanel() {
     >
       <div className="flex items-center gap-[9px] pb-[7px]">
         <DockGlyph />
-        <div className="flex rounded-[9px] bg-seg p-[2px]" role="tablist" onKeyDown={tabKeys}>
+        {/* Scrolls sideways where a domain has more lists than fit. */}
+        <div className="no-scrollbar flex min-w-0 overflow-x-auto rounded-[9px] bg-seg p-[2px]" role="tablist" onKeyDown={tabKeys}>
           {ops.tabs.map((item) => {
             const { count } = item
             return (
@@ -43,7 +44,7 @@ export function OpsPanel() {
                 tabIndex={tab === item.key ? 0 : -1}
                 onClick={() => setTab(item.key)}
                 // On a touch screen 40 px, and tapped in 44 over the strip's edge.
-                className={cx('flex h-[24px] items-center gap-[5px] rounded-[7px] px-[8px] text-[11.5px] font-semibold transition-all touch:h-[40px] touch:px-[11px] touch:hit-area', tab === item.key ? 'bg-raised text-ink shadow-seg' : 'text-ink-2 hover:text-ink')}
+                className={cx('flex h-[24px] shrink-0 items-center gap-[5px] rounded-[7px] px-[8px] text-[11.5px] font-semibold whitespace-nowrap transition-all touch:h-[40px] touch:px-[11px] touch:hit-area', tab === item.key ? 'bg-raised text-ink shadow-seg' : 'text-ink-2 hover:text-ink')}
               >
                 {item.label}
                 {count !== null && <span className={cx('tnum text-[10.5px] font-semibold', tab === item.key ? 'text-brand-ink' : 'text-mute')}>{fmtInt(count)}</span>}
@@ -51,7 +52,7 @@ export function OpsPanel() {
             )
           })}
         </div>
-        <span className="ml-auto truncate pr-[6px] text-[11px] text-ink-2">{ops.place}</span>
+        <span className="ml-auto max-w-[45%] min-w-0 truncate pr-[6px] text-[11px] text-ink-2">{ops.place}</span>
       </div>
 
       {/* A site with more bays than show has a shadow at the list's foot, so the list reads as one that scrolls. */}

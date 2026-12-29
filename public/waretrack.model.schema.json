@@ -1,0 +1,1146 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "WareTrack twin model",
+  "description": "One twin described as data: its places, its kinds of things, how they look and behave, and what to watch for. docs/MODELS.md explains it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "title",
+    "places",
+    "types",
+    "entities"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}$",
+      "description": "Names it in addresses: /api/v2/{id}."
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The words after the product's name in the page's title."
+    },
+    "about": {
+      "type": "string",
+      "minLength": 1,
+      "description": "One sentence for an assistant: what this is a model of."
+    },
+    "clock": {
+      "$ref": "#/$defs/clock"
+    },
+    "places": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/place"
+      },
+      "description": "The places it is about, each with its own floor.",
+      "minItems": 1
+    },
+    "types": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/name"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/type"
+      },
+      "description": "The kinds of things there are."
+    },
+    "routes": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/name"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/route"
+      },
+      "description": "Ways that things go along."
+    },
+    "flows": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/flow"
+      },
+      "description": "What runs from one place to another without being a thing: power, water."
+    },
+    "entities": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/entity"
+      },
+      "description": "What stands where."
+    },
+    "kpis": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/kpi"
+      },
+      "description": "The headline figures; the first three stand over the scene."
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/rule"
+      },
+      "description": "What to watch for."
+    },
+    "levers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/lever"
+      },
+      "description": "What a what-if can assume otherwise: lever('demand') in a formula."
+    },
+    "horizons": {
+      "type": "array",
+      "items": {
+        "type": "number",
+        "exclusiveMinimum": 0
+      },
+      "minItems": 1,
+      "description": "How many minutes ahead a what-if may be asked for, shortest first."
+    },
+    "messages": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "string"
+        }
+      },
+      "description": "The model's words in other languages, by language, keyed by the words as written in it."
+    }
+  },
+  "$defs": {
+    "formula": {
+      "type": [
+        "string",
+        "number",
+        "boolean"
+      ],
+      "description": "A formula such as \"clamp(level + (inflow - outflow) * dt, 0, capacity)\". docs/MODELS.md lists what one can say."
+    },
+    "name": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_]{0,39}$"
+    },
+    "color": {
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$"
+    },
+    "icon": {
+      "enum": [
+        "activity",
+        "battery",
+        "battery-charging",
+        "bot",
+        "box",
+        "boxes",
+        "building",
+        "clock",
+        "container",
+        "cpu",
+        "droplets",
+        "factory",
+        "fan",
+        "flame",
+        "forklift",
+        "gauge",
+        "home",
+        "leaf",
+        "light",
+        "pin",
+        "package",
+        "percent",
+        "plug",
+        "charger",
+        "server",
+        "cold",
+        "sun",
+        "temperature",
+        "timer",
+        "trend",
+        "truck",
+        "users",
+        "warehouse",
+        "water",
+        "wind",
+        "wrench",
+        "power"
+      ],
+      "description": "One of the icons this build has."
+    },
+    "value": {
+      "type": [
+        "number",
+        "string",
+        "boolean",
+        "null"
+      ]
+    },
+    "clock": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "start": {
+          "type": "number",
+          "description": "Minutes since midnight the demo opens at.",
+          "default": 540
+        },
+        "rate": {
+          "type": "number",
+          "description": "Minutes that pass in one real second of the demo.",
+          "exclusiveMinimum": 0,
+          "default": 1
+        }
+      }
+    },
+    "place": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "origin",
+        "size"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Its code, as on its plate: \"MACH\"."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Its name."
+        },
+        "kind": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What sort of place it is."
+        },
+        "address": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Where it is, under its name."
+        },
+        "accent": {
+          "$ref": "#/$defs/color"
+        },
+        "origin": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "World position of the middle of its floor, [x, z] in metres."
+        },
+        "size": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "Its ground, [width, depth] in metres."
+        },
+        "structures": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/part"
+          },
+          "description": "Buildings, walls, fences: what stands there and never changes."
+        },
+        "zones": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/zone"
+          },
+          "description": "Marked parts of its floor."
+        },
+        "view": {
+          "$ref": "#/$defs/view"
+        },
+        "measure": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "The one figure of its plate.",
+          "required": [
+            "value",
+            "label"
+          ],
+          "properties": {
+            "value": {
+              "$ref": "#/$defs/formula",
+              "description": "0 to 100."
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "description": "What the figure is."
+            }
+          }
+        },
+        "line": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The line on its plate: words with formulas in braces."
+        }
+      }
+    },
+    "view": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The view of it that Home goes back to.",
+      "properties": {
+        "focus": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "What it looks at, from the origin."
+        },
+        "zoom": {
+          "type": "number",
+          "description": "Pixels per metre.",
+          "exclusiveMinimum": 0
+        },
+        "turn": {
+          "type": "number",
+          "description": "Degrees turned from the usual heading."
+        }
+      }
+    },
+    "zone": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "at",
+        "size"
+      ],
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Painted on the floor."
+        },
+        "at": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "Its middle, from the place's origin."
+        },
+        "size": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "[width, depth]"
+        },
+        "color": {
+          "$ref": "#/$defs/color"
+        }
+      }
+    },
+    "part": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "size"
+      ],
+      "properties": {
+        "shape": {
+          "enum": [
+            "box",
+            "cylinder",
+            "cone",
+            "sphere"
+          ],
+          "default": "box"
+        },
+        "size": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 1,
+          "maxItems": 3,
+          "description": "Box [width, height, depth]; cylinder and cone [diameter, height] or [top, height, bottom]; sphere [diameter]."
+        },
+        "at": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3,
+          "description": "Where the middle of its foot stands, [x, y, z]."
+        },
+        "turn": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3,
+          "description": "Degrees about x, y and z."
+        },
+        "color": {
+          "$ref": "#/$defs/color"
+        },
+        "round": {
+          "type": "number",
+          "description": "How far its edges are rounded, in metres."
+        },
+        "status": {
+          "type": "boolean",
+          "description": "Drawn in the colour of the thing's state."
+        },
+        "repeat": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "count",
+            "step"
+          ],
+          "properties": {
+            "count": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "How many along x, y and z."
+            },
+            "step": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "Metres between them."
+            }
+          }
+        },
+        "spin": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Turns about its own foot.",
+          "required": [
+            "rpm"
+          ],
+          "properties": {
+            "axis": {
+              "enum": [
+                "x",
+                "y",
+                "z"
+              ],
+              "default": "y"
+            },
+            "rpm": {
+              "$ref": "#/$defs/formula",
+              "description": "Revolutions a minute."
+            }
+          }
+        },
+        "level": {
+          "$ref": "#/$defs/formula",
+          "description": "Grown upwards from its foot to this share of its height, 0 to 1."
+        },
+        "slide": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "by",
+            "to"
+          ],
+          "properties": {
+            "by": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "How far, at 1."
+            },
+            "to": {
+              "$ref": "#/$defs/formula",
+              "description": "How much of the way, 0 to 1."
+            }
+          }
+        },
+        "lean": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Turned about its foot.",
+          "required": [
+            "degrees"
+          ],
+          "properties": {
+            "axis": {
+              "enum": [
+                "x",
+                "y",
+                "z"
+              ],
+              "default": "y"
+            },
+            "degrees": {
+              "$ref": "#/$defs/formula",
+              "description": "Degrees."
+            }
+          }
+        },
+        "when": {
+          "$ref": "#/$defs/formula",
+          "description": "Drawn only while this holds."
+        },
+        "glass": {
+          "type": "boolean",
+          "description": "What stands behind it shows through."
+        }
+      }
+    },
+    "property": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "label"
+      ],
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Its name."
+        },
+        "kind": {
+          "enum": [
+            "number",
+            "text",
+            "flag",
+            "ref"
+          ],
+          "description": "A `ref` holds the id of another thing."
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "description": "After the figure."
+        },
+        "decimals": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 6
+        },
+        "min": {
+          "type": "number",
+          "description": "With `max`: drawn as a bar."
+        },
+        "max": {
+          "type": "number",
+          "description": "With `min`: drawn as a bar."
+        },
+        "initial": {
+          "$ref": "#/$defs/value"
+        },
+        "names": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "What each value is called, where the value is a code."
+        },
+        "chart": {
+          "type": "boolean",
+          "description": "Its recent past is drawn on the card."
+        },
+        "forecast": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "reach",
+              "label"
+            ],
+            "properties": {
+              "reach": {
+                "$ref": "#/$defs/formula",
+                "description": "The figure it is followed to."
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "description": "What happens then."
+              }
+            }
+          },
+          "description": "Minutes until it meets a figure, from its own recent past."
+        },
+        "hidden": {
+          "type": "boolean",
+          "description": "Known to formulas and to the host, not shown."
+        }
+      }
+    },
+    "command": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "label",
+        "set"
+      ],
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "description": "On the button."
+        },
+        "when": {
+          "$ref": "#/$defs/formula",
+          "description": "While this does not hold, the command is refused."
+        },
+        "set": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/formula"
+          },
+          "description": "What it does in the demo: a property and the formula of its new value."
+        },
+        "say": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Said in the feed once done."
+        }
+      }
+    },
+    "type": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "label",
+        "size"
+      ],
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "description": "One of them."
+        },
+        "plural": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Several of them."
+        },
+        "icon": {
+          "$ref": "#/$defs/icon"
+        },
+        "size": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3,
+          "description": "The box round one, [width, height, depth] in metres."
+        },
+        "parts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/part"
+          },
+          "description": "Its body. A plain box of its size in the colour of its state, where none is given."
+        },
+        "properties": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/name"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/property"
+          },
+          "description": "What is known of one."
+        },
+        "status": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "value",
+            "states"
+          ],
+          "properties": {
+            "value": {
+              "$ref": "#/$defs/formula",
+              "description": "Gives the name of one of `states`."
+            },
+            "states": {
+              "type": "object",
+              "propertyNames": {
+                "$ref": "#/$defs/name"
+              },
+              "additionalProperties": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "label",
+                  "tone"
+                ],
+                "properties": {
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "In words."
+                  },
+                  "tone": {
+                    "enum": [
+                      "green",
+                      "blue",
+                      "amber",
+                      "grey",
+                      "red"
+                    ]
+                  },
+                  "say": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Said in the feed when it becomes so."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "line": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What one is doing: words with formulas in braces."
+        },
+        "list": {
+          "oneOf": [
+            {
+              "const": false
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "columns"
+              ],
+              "properties": {
+                "columns": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/name"
+                  }
+                }
+              }
+            }
+          ],
+          "description": "The properties its list shows, or false for no list."
+        },
+        "zoom": {
+          "type": "number",
+          "description": "How close the camera goes to one, in pixels per metre.",
+          "exclusiveMinimum": 0
+        },
+        "commands": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/name"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/command"
+          },
+          "description": "What can be done to one."
+        },
+        "simulate": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/formula"
+          },
+          "description": "The demo: what becomes of each property in a step of `dt` minutes, in this order."
+        },
+        "speed": {
+          "$ref": "#/$defs/formula",
+          "description": "Metres a minute along its route."
+        },
+        "silent": {
+          "type": "number",
+          "description": "Minutes without a report from the backend after which one counts as silent.",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "route": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "points"
+      ],
+      "properties": {
+        "place": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Whose origin the points are from; the world's without one."
+        },
+        "points": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2,
+            "description": "[x, z] in metres."
+          },
+          "description": "The points it goes through, in metres."
+        },
+        "loop": {
+          "type": "boolean",
+          "description": "Back to the first point from the last, else there and back."
+        },
+        "color": {
+          "$ref": "#/$defs/color"
+        },
+        "stops": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "at",
+              "minutes"
+            ],
+            "properties": {
+              "at": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Which point, from 0."
+              },
+              "minutes": {
+                "$ref": "#/$defs/formula",
+                "description": "How long it waits."
+              },
+              "set": {
+                "type": "object",
+                "additionalProperties": {
+                  "$ref": "#/$defs/formula"
+                },
+                "description": "What becomes of its properties there."
+              }
+            }
+          }
+        }
+      }
+    },
+    "flow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "points",
+        "value",
+        "max"
+      ],
+      "properties": {
+        "place": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Whose origin the points are from; the world's without one."
+        },
+        "points": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2,
+            "description": "[x, z] in metres."
+          },
+          "description": "The points it goes through, in metres."
+        },
+        "y": {
+          "type": "number",
+          "description": "How high it runs."
+        },
+        "value": {
+          "$ref": "#/$defs/formula",
+          "description": "How much of it there is; below 0 it runs the other way."
+        },
+        "max": {
+          "type": "number",
+          "description": "What `value` is at its fullest.",
+          "exclusiveMinimum": 0
+        },
+        "color": {
+          "$ref": "#/$defs/color"
+        },
+        "width": {
+          "type": "number",
+          "description": "Metres.",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "entity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Its id. With `repeat`, {n} in it counts."
+        },
+        "type": {
+          "$ref": "#/$defs/name"
+        },
+        "place": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The place it stands in."
+        },
+        "at": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 3,
+          "description": "[x, z] or [x, z, heading], from its place's origin."
+        },
+        "y": {
+          "type": "number",
+          "description": "How high it stands."
+        },
+        "route": {
+          "$ref": "#/$defs/name"
+        },
+        "along": {
+          "type": "number",
+          "description": "How far along its route it starts, 0 to 1.",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "properties": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/value"
+          },
+          "description": "What differs from the type's `initial`."
+        },
+        "repeat": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "count",
+            "step"
+          ],
+          "properties": {
+            "count": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "columns": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "step": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "Metres between them, [x, z]."
+            },
+            "from": {
+              "type": "integer",
+              "default": 1
+            },
+            "pad": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 2,
+              "description": "Digits the number is written with."
+            }
+          }
+        }
+      }
+    },
+    "kpi": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "label",
+        "value"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/name"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Its name."
+        },
+        "short": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Its name where there is little room."
+        },
+        "icon": {
+          "$ref": "#/$defs/icon"
+        },
+        "value": {
+          "$ref": "#/$defs/formula",
+          "description": "sum() and the like take in the place shown; total() takes in everything."
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "description": "After the figure."
+        },
+        "decimals": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 6
+        },
+        "percent": {
+          "type": "boolean",
+          "description": "The value is a share of 1."
+        },
+        "sub": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The line under it."
+        },
+        "better": {
+          "enum": [
+            "more",
+            "less"
+          ],
+          "description": "Which way is good."
+        },
+        "project": {
+          "type": "boolean",
+          "description": "Followed by a what-if."
+        }
+      }
+    },
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "when",
+        "severity",
+        "text"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "type": {
+          "$ref": "#/$defs/name"
+        },
+        "when": {
+          "$ref": "#/$defs/formula",
+          "description": "What to tell of."
+        },
+        "for": {
+          "type": "number",
+          "description": "Minutes it has to hold first.",
+          "minimum": 0
+        },
+        "until": {
+          "$ref": "#/$defs/formula",
+          "description": "What ends it, where that is not simply `when` no longer holding."
+        },
+        "severity": {
+          "enum": [
+            "critical",
+            "warning",
+            "info"
+          ]
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What is said."
+        }
+      }
+    },
+    "lever": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "label",
+        "min",
+        "max",
+        "step",
+        "now"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/name"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Its name."
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "description": "After the figure."
+        },
+        "min": {
+          "type": "number",
+          "description": "Lowest."
+        },
+        "max": {
+          "type": "number",
+          "description": "Highest."
+        },
+        "step": {
+          "type": "number",
+          "description": "Between two settings.",
+          "exclusiveMinimum": 0
+        },
+        "now": {
+          "type": "number",
+          "description": "What holds without a what-if."
+        }
+      }
+    }
+  }
+}

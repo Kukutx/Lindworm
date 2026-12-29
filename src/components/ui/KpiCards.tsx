@@ -11,15 +11,15 @@ import { cx } from './cx'
 
 /**
  * A change the view has seen itself, with when it was measured from. Nothing
- * at all when there is no change. `judged` colours it good (up) or bad (down);
- * stock and trucks go up and down in a normal day, so theirs is left neutral.
+ * at all when there is no change. `better` says which way is good and
+ * colours it so; stock and trucks go up and down in a normal day, so theirs is left neutral.
  */
-export function Change({ by, text, since, judged = false }: { by: number; text: string; since: number; judged?: boolean }) {
+export function Change({ by, text, since, better }: { by: number; text: string; since: number; better?: 'more' | 'less' }) {
   if (!by) return null
   const up = by > 0
   const Arrow = up ? ArrowUp : ArrowDown
   const label = t('Change since {time}', { time: fmtTime(since) })
-  const tone = !judged ? 'neutral' : up ? 'good' : 'bad'
+  const tone = !better ? 'neutral' : up === (better === 'more') ? 'good' : 'bad'
   return (
     <span className="flex items-center gap-[4px]" title={label}>
       <span
