@@ -220,7 +220,7 @@ interface TruckSeed {
   delay?: number
 }
 
-const TRUCK_SEEDS: Record<SiteId, TruckSeed[]> = {
+const TRUCK_SEEDS: Record<SiteId, TruckSeed[] | undefined> = {
   'WH-01': [
     { bay: 0, id: 'TRK-2051', carrier: 'waretrack', flow: 'outbound', phase: 'working', done: 2, total: 6, capacity: 7, shipment: 'SHP-78442', customer: 'Northwind Supply', destination: 'Philadelphia, PA', driver: 'Maya Reyes', plate: 'KTR-4410' },
     { bay: 1, id: 'TRK-2287', carrier: 'bluepeak', flow: 'inbound', phase: 'gate', done: 0, total: 6, capacity: 8, shipment: 'SHP-78447', customer: 'Fairway Foods', driver: 'Omar Novak', plate: 'BPK-7731' },
@@ -283,7 +283,7 @@ export function initWorld() {
     ['truck.inbound', { truck: 'TRK-2287', carrier: 'bluepeak', site: 'WH-01', dock: 'Bay 2' }, 'blue', { kind: 'truck', id: 'TRK-2287' }, 1],
   ]
   for (const [code, params, tone, ref, minutesAgo] of past) if (hasSite(params.site)) logEvent(code, params, tone, ref, minutesAgo)
-  if (hasSite('WH-01')) {
+  if (hasSite('WH-01') && SITES['WH-01'].style === 'depot') {
     for (const c of CONTAINER_SEEDS) {
       const [cx, cz] = toWorld('WH-01', [c.x, c.z])
       world.containers.push({ ...c, siteId: 'WH-01', x: cx, z: cz })
@@ -360,9 +360,10 @@ export function initWorld() {
     })
 
     // Staged pallets
+    const seeded = siteId === 'WH-01' && L.slots[0]?.product === 'helmet'
     L.slots.forEach((sdef, i) => {
       const product = PRODUCTS[sdef.product]
-      const quantity = siteId === 'WH-01' && i === 0 ? 82 : randInt(24, 120)
+      const quantity = seeded && i === 0 ? 82 : randInt(24, 120)
       world.pallets.push({
         id: `PAL-${palletNo++}`,
         siteId,
@@ -372,9 +373,9 @@ export function initWorld() {
         slot: `Yard slot S${String(i + 1).padStart(2, '0')}`,
         quantity,
         weight: Math.round(quantity * product.unitKg + 19),
-        lot: siteId === 'WH-01' && i === 0 ? 'L2501-870' : `L25${String(randInt(1, 4)).padStart(2, '0')}-${randInt(110, 989)}`,
+        lot: seeded && i === 0 ? 'L2501-870' : `L25${String(randInt(1, 4)).padStart(2, '0')}-${randInt(110, 989)}`,
         received:
-          siteId === 'WH-01' && i === 0
+          seeded && i === 0
             ? 'Apr 19, 16:29'
             : `${pick(MONTHS)} ${randInt(11, 19)}, ${String(randInt(7, 18)).padStart(2, '0')}:${String(randInt(0, 59)).padStart(2, '0')}`,
         x: ox + sdef.p[0],
@@ -386,7 +387,7 @@ export function initWorld() {
 
     // Trucks: one recyclable slot per bay
     docks.forEach((dock, bayIndex) => {
-      const s = TRUCK_SEEDS[siteId].find((t) => t.bay === bayIndex)
+      const s = TRUCK_SEEDS[siteId]?.find((t) => t.bay === bayIndex)
       const t: Truck = {
         id: s?.id ?? `TRK-pending-${slot}`,
         carrier: s?.carrier ?? 'waretrack',
@@ -433,6 +434,15 @@ export function initWorld() {
         }
       }
       world.trucks.push(t)
+      // A site a deployment laid out has no opening scene written for it: every other bay is at work, the rest wait.
+      if (s || TRUCK_SEEDS[siteId]) return
+      t.timer = randInt(6, 20) + bayIndex * 5
+      if (bayIndex % 2) return
+      rollIdentity(t)
+      t.done = t.moved = randInt(1, 3)
+      t.phase = 'working'
+      t.timer = 0
+      dock.truckId = t.id
     })
   }
 }

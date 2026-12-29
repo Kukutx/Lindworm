@@ -47,6 +47,8 @@ export function ShortcutsHelp() {
     ...(has('interior') && domain().interior ? [[['I'], t('Step inside the building, or back out')] as [string[], string]] : []),
     ...(has('minimap') && domain().map ? [[['M'], t('Show or hide the map')] as [string[], string]] : []),
     ...(has('tour') ? [[['T'], t('Start or stop the tour')] as [string[], string]] : []),
+    ...(has('replay') ? [[['R'], t('Replay the past, or come back')] as [string[], string]] : []),
+    ...(has('whatIf') && domain().projector ? [[['W'], t('Try a what-if')] as [string[], string]] : []),
     ...(!domain().runtime.live() ? [[['Space'], t('Pause or resume')] as [string[], string]] : []),
     ...(has('search') ? [[['/'], t('Search')] as [string[], string]] : []),
     [['Esc'], t('Clear the selection')],

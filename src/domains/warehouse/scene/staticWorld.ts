@@ -356,7 +356,7 @@ export function buildStaticWorld() {
     })
     // spare slots so the staging area reads as a grid
     const sx = Math.max(...xs) + 6
-    if (id !== 'WH-01') for (let i = 0; i < 3; i++) marks.rect(X(sx + 5.2), Z(L.zf + 11.1 + i * 3), 1.9, 1.7, 0.07, YELLOW_SOFT)
+    if (SITES[id].style !== 'depot') for (let i = 0; i < 3; i++) marks.rect(X(sx + 5.2), Z(L.zf + 11.1 + i * 3), 1.9, 1.7, 0.07, YELLOW_SOFT)
     else {
       marks.rect(X(-3.5), Z(9.6), 7.4, 3.6, 0.1, YELLOW_SOFT)
       for (let i = 0; i < 2; i++) marks.rect(X(4 + i * 4.3), Z(13.6), 3.6, 5.6, 0.07, YELLOW_SOFT)
@@ -396,7 +396,7 @@ export function buildStaticWorld() {
       for (let i = 0; i < n; i++) tree(X(a + ((i + 0.5) * (b - a)) / n), Z(verge), i + ox)
     }
 
-    if (id === 'WH-01') {
+    if (SITES[id].style === 'depot') {
       // Riverside opens straight onto the road on its right
       lawn(X(35.5), Z(-8), 5.5, 15, 2)
       tree(X(35.2), Z(-12.5), 1)
@@ -416,7 +416,7 @@ export function buildStaticWorld() {
       lawn(X(edge - 5.5), Z(-BLOCK_HZ + 6.5), 9, 8, 2.4)
       tree(X(edge - 6.6), Z(-BLOCK_HZ + 6), 11)
       tree(X(edge - 3.4), Z(-BLOCK_HZ + 8.4), 12)
-      if (id !== 'WH-03' && id !== 'WH-04') for (let i = 0; i < 3; i++) trailers.add(mat4(X(L.x1 + 4.4 + i * 3.6), 0, Z(L.zf - L.depth + 6.5), 0))
+      if (SITES[id].style === 'dc' || SITES[id].style === 'highbay') for (let i = 0; i < 3; i++) trailers.add(mat4(X(L.x1 + 4.4 + i * 3.6), 0, Z(L.zf - L.depth + 6.5), 0))
     }
   }
 

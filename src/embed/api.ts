@@ -29,8 +29,8 @@ export interface ViewSummary {
   clockMinutes: number
   source: 'demo' | 'live'
   link: string
-  /** Set while the view shows a recorded moment instead of now: how many clock minutes back it is. */
-  replaying: number | null
+  /** Set while the view shows its past: the moment on screen, as `clock` above, and the stretch it can show, HH:MM. */
+  replaying: { clock: string; from: string; to: string } | null
   language: Lang
   theme: Theme
   view: { site: string; network: boolean; inside: string | null; selection: EntityRef | null; graphics: 'ok' | 'lost' | 'failed' }
@@ -67,6 +67,22 @@ export interface ModelState {
 /** The state of the warehouse, which is what is shown unless a deployment says otherwise. */
 export type StateSummary = Omit<ViewSummary, 'sites'> & WarehouseState
 
+export interface LeverInfo {
+  key: string
+  label: string
+  min: number
+  max: number
+  step: number
+  now: number
+}
+
+/** A projection: each figure's readings, `minutes` ahead of now, with everything as it is and with the changes. */
+export interface Outcome {
+  basis: string
+  minutes: number[]
+  series: { key: string; label: string; unit?: string; baseline: number[]; scenario: number[] }[]
+}
+
 export interface BridgeEvents {
   ready: { version: number }
   selection: EntityRef | null
@@ -88,6 +104,16 @@ export interface HostApi<State extends object = StateSummary> {
   enterSite(id: string): boolean
   exitSite(): void
   setTour(on: boolean): void
+  /**
+   * Shows the past the view has watched: from `minutesAgo` clock minutes before now, or a little way back. False if
+   * nothing is recorded yet. Commands are refused until `stopReplay()` brings the present back.
+   */
+  startReplay(minutesAgo?: number): boolean
+  stopReplay(): void
+  /** What can be changed in a what-if, for a site or for them all (null); empty where the domain has no projection. */
+  levers(site?: string | null): LeverInfo[]
+  /** Runs the world forward from now, as it stands and as changed. An estimate: `basis` says what it rests on. */
+  project(request: { site?: string | null; minutes: number; levers?: Record<string, number> }): Promise<Outcome>
   /** An operator action, exactly as the detail cards send it. */
   command(command: object): Promise<CommandAnswer>
   /** The API as tool definitions for a language model, and the way to run one (see `tools.ts`). */

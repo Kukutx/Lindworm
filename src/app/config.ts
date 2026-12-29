@@ -40,6 +40,10 @@ export const FEATURES = [
   /** Stepping inside a building. */
   'interior',
   'tour',
+  /** Going back in time through what the view has watched. */
+  'replay',
+  /** Trying out changed assumptions on a projection from now. */
+  'whatIf',
   /** Screenshot and full screen. */
   'capture',
   /** Operator commands. Off makes the view read-only, for hosts that only want to show. */
@@ -60,15 +64,19 @@ export interface WareTrackConfig {
   theme?: Theme
   /** Which business the view shows: the id of a domain this build has. The warehouse, without one. */
   domain?: string
+  /** With the domain `model`: the name of a model this build comes with, the address of a model file, or the model itself. */
+  model?: string | object
   source?: 'demo' | 'live'
   apiBase?: string
   ui?: UiMode
   features?: Partial<Record<Feature, boolean>>
   /**
-   * Display names for the sites, which are business data and differ per
-   * customer; and `enabled: false` for a site this deployment does not have.
+   * The sites, which are business data and differ per customer: display names, `enabled: false` for one this
+   * deployment does not have, and whatever else the domain reads (the warehouse lays out whole sites from it).
    */
   sites?: Record<string, { name?: string; address?: string; kind?: string; enabled?: boolean; [setting: string]: unknown }>
+  /** Where the sites are, as the card of them all names it. */
+  region?: string
   /** Origins allowed to drive the view from a frame, in addition to its own. */
   embedOrigins?: string[]
   /**
@@ -94,12 +102,14 @@ export interface AppConfig {
   language?: Lang
   theme?: Theme
   domain?: string
+  model?: string | object
   /** Follow a backend instead of running the demo. */
   live: boolean
   apiBase: string
   ui: UiMode
   features: Record<Feature, boolean>
   sites: NonNullable<WareTrackConfig['sites']>
+  region?: string
   /** Show the frame-rate readout. */
   stats: boolean
   embedOrigins: string[]
@@ -175,11 +185,14 @@ export function resolveConfig(file: WareTrackConfig, env: Record<string, string 
     language: typeof file.language === 'string' && /^[a-z]{2,3}(-[A-Za-z0-9]+)*$/.test(file.language) ? file.language : undefined,
     theme: file.theme === 'light' || file.theme === 'dark' ? file.theme : undefined,
     domain: text(file.domain)?.trim() || q.get('domain')?.trim() || undefined,
+    // A URL may pick among the models of the build, never name an address to load one from.
+    model: typeof file.model === 'string' ? file.model.trim() || undefined : file.model && typeof file.model === 'object' ? file.model : /^[\w-]+$/.exec(q.get('model') ?? '')?.[0],
     live: source === 'live',
     apiBase: text(file.apiBase)?.trim() || env.VITE_API_BASE || '/api/v1',
     ui,
     features,
     sites: record(file.sites),
+    region: text(file.region)?.trim() || undefined,
     stats: q.has('stats'),
     embedOrigins: [...new Set([...origins(env.VITE_EMBED_ORIGINS), ...origins(file.embedOrigins)])],
     quality: [q.get('quality'), file.quality].find(isQualityMode) ?? 'auto',

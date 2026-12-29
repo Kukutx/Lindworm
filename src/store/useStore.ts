@@ -8,6 +8,7 @@ import { fontsLoading, plateSizes } from '../scene/plates'
 import { indoorSpots, spotKey } from '../scene/spots'
 import type { Quality } from '../scene/quality'
 import type { ViewState } from '../app/urlState'
+import type { Replay } from './replay'
 
 /** One of the operations panel's lists, as the domain names it (`Domain.tabs`). */
 export type OpsTab = string
@@ -51,6 +52,10 @@ interface UIState {
   cardFocus: number
   /** Unattended tour: the camera visits each site in turn until someone touches the view. */
   tour: boolean
+  /** The stretch of the past on screen and where in it the view is; null in the present (`replay.ts`). */
+  replay: Replay | null
+  /** The what-if card is open, in the place of the detail card. */
+  whatIf: boolean
   /** On a phone: the bottom sheet is open rather than collapsed. */
   sheet: boolean
   toasts: Toast[]
@@ -75,6 +80,7 @@ interface UIState {
   /** After the scene failed: graphics marked fine again, and out of any building at once, since its hall may be what failed. */
   recoverScene: () => void
   setTour: (tour: boolean) => void
+  setWhatIf: (open: boolean) => void
   setSheet: (open: boolean) => void
   /** The layout changed under the view: it takes the hold the panels ask for now. */
   settleSheet: () => void
@@ -473,6 +479,8 @@ export const useStore = create<UIState>((set, get) => ({
   help: false,
   cardFocus: 0,
   tour: false,
+  replay: null,
+  whatIf: false,
   sheet: false,
   toasts: [],
   tick: 0,
@@ -496,7 +504,7 @@ export const useStore = create<UIState>((set, get) => ({
       // or container out in this yard, or a truck of this site on the road or at the gate) means stepping out to it.
       if (site === inside && domain().interior?.shows(ref)) {
         followOnly(null)
-        set({ selection: ref, follow: false })
+        set({ selection: ref, follow: false, whatIf: false })
         // The pick is brought into view as soon as the hall knows where it stands, as in the yard:
         // clear of the panels, or on a phone above the sheet that opens on it.
         if (fly) {
@@ -511,7 +519,7 @@ export const useStore = create<UIState>((set, get) => ({
     }
     const follow = !!domain().kinds[ref.kind]?.follows && domain().isMoving(ref)
     followOnly(follow ? ref : null)
-    set({ selection: ref, follow, overview: false, ...(site ? { activeSite: site } : {}) })
+    set({ selection: ref, follow, overview: false, whatIf: false, ...(site ? { activeSite: site } : {}) })
     if (fly && domain().poseOf(ref, pose)) {
       // Glide over at the current zoom, clear of the panels or above the sheet the pick opens; only move in when the view is far out.
       framePick(pose.x, pose.z, cam.gzoom < 13 ? 19 : undefined, pickHold)
@@ -661,6 +669,15 @@ export const useStore = create<UIState>((set, get) => ({
     if (get().tour !== tour) set({ tour })
   },
 
+  setWhatIf: (whatIf) => {
+    if (whatIf && (!has('whatIf') || !domain().projector || get().replay)) return
+    if (get().whatIf === whatIf) return
+    // The card takes the place of the pick's.
+    if (whatIf) get().select(null)
+    set({ whatIf })
+    if (whatIf && inPhoneLayout()) get().setSheet(true)
+  },
+
   setSheet: (sheet) => {
     if (get().sheet === sheet) return
     set({ sheet })
@@ -760,7 +777,7 @@ cam.perspective = useStore.getState().projection === 'perspective'
 /** Starts the view on the first place there is, with nothing picked: as a domain becomes the one shown, and once its places are settled. */
 export function openFirst() {
   const { places, place, tabs } = domain()
-  useStore.setState({ activeSite: places[0] ?? '', tab: tabs(places)[0]?.key ?? '', selection: null, hover: null, follow: false, inside: null })
+  useStore.setState({ activeSite: places[0] ?? '', tab: tabs(places)[0]?.key ?? '', selection: null, hover: null, follow: false, inside: null, whatIf: false })
   if (!places.length) return
   const home = place(places[0])
   // Opens a touch wide, and settles in.

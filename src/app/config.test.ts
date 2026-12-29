@@ -101,7 +101,7 @@ describe('settings', () => {
 
   it('are described by a schema that names every feature and every field', () => {
     expect(Object.keys(schema.properties.features.properties).sort()).toEqual([...FEATURES].sort())
-    const fields: (keyof WareTrackConfig)[] = ['brand', 'user', 'language', 'theme', 'source', 'apiBase', 'ui', 'features', 'sites', 'embedOrigins', 'quality', 'catalog', 'languages', 'messages', 'alerts', 'extensions']
+    const fields: (keyof WareTrackConfig)[] = ['brand', 'user', 'language', 'theme', 'domain', 'model', 'region', 'source', 'apiBase', 'ui', 'features', 'sites', 'embedOrigins', 'quality', 'catalog', 'languages', 'messages', 'alerts', 'extensions']
     expect(Object.keys(schema.properties).filter((key) => key !== '$schema').sort()).toEqual([...fields].sort())
   })
 

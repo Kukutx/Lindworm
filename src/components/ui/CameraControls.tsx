@@ -1,7 +1,8 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { Camera, DoorOpen, Ellipsis, House, Keyboard, LogOut, Maximize, Minimize, Minus, Play, Plus, RotateCcw, RotateCw, Square } from 'lucide-react'
+import { Camera, DoorOpen, Ellipsis, FlaskConical, History, House, Keyboard, LogOut, Maximize, Minimize, Minus, Play, Plus, RotateCcw, RotateCw, Square } from 'lucide-react'
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { has } from '../../app/config'
+import { domain } from '../../domain'
 import { DESK_RIGHT, PHONE_CONTROLS_CARD, PHONE_PEEK, PHONE_TOP, PHONE_TOP_SHORT, besideSideCss, controlsOuter, phoneSheetCss, useFinePointer, useTouchScreen } from '../../app/layout'
 import { useDrawnSize, useHeight } from '../../hooks/useHeight'
 import { useMakeWay, usePhone, useSideSheet } from '../../hooks/usePhone'
@@ -10,6 +11,7 @@ import { useUiScale } from '../../hooks/useUiScale'
 import { t } from '../../i18n'
 import { rotateBy, zoomBy } from '../../scene/camera'
 import { captureScene } from '../../scene/capture'
+import { toggleReplay } from '../../store/replay'
 import { deskMeasured, useLang, useStore } from '../../store/useStore'
 import { cx } from './cx'
 import { TOOL, TOUCH_BUTTON, phoneToolsFit, toolsThatFit, withoutKey } from './toolbar'
@@ -167,6 +169,8 @@ function DeskControls() {
   const overview = useStore((s) => s.overview)
   const tour = useStore((s) => s.tour)
   const help = useStore((s) => s.help)
+  const replaying = useStore((s) => s.replay !== null)
+  const whatIf = useStore((s) => s.whatIf)
   const perspective = projection === 'perspective'
   // A touch screen's buttons are a finger's size (`touch:`), so fewer fit; a 2-in-1 can change between the two.
   const touch = useTouchScreen()
@@ -208,6 +212,12 @@ function DeskControls() {
         : has('interior')
           ? [{ key: 'inside', title: t('Step inside this building (I)'), keys: 'I', icon: <DoorOpen size={15} strokeWidth={2.1} />, onClick: () => useStore.getState().enterSite(useStore.getState().activeSite), disabled: overview }]
           : []),
+    ],
+    [
+      ...(has('replay') ? [{ key: 'replay', title: replaying ? t('Back to now (R)') : t('Replay the past (R)'), keys: 'R', icon: <History size={15} strokeWidth={2.1} />, onClick: toggleReplay, active: replaying }] : []),
+      ...(has('whatIf') && has('detail') && domain().projector
+        ? [{ key: 'whatif', title: t('What if (W)'), keys: 'W', icon: <FlaskConical size={14} strokeWidth={2.1} />, onClick: () => useStore.getState().setWhatIf(!whatIf), active: whatIf, disabled: replaying }]
+        : []),
     ],
     [
       ...(has('tour')

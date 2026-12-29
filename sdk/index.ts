@@ -1,4 +1,4 @@
-import type { BridgeEvents, HostApi, StateSummary } from '../src/embed/api'
+import type { BridgeEvents, HostApi, LeverInfo, Outcome, StateSummary } from '../src/embed/api'
 import type { Command, CommandResult } from '../src/domains/warehouse/protocol/contract'
 import type { ToolResult, ToolSpec } from '../src/embed/toolSpec'
 
@@ -24,7 +24,7 @@ import type { ToolResult, ToolSpec } from '../src/embed/toolSpec'
  */
 export const PROTOCOL = 1
 
-export type { BridgeEvents, Command, CommandResult, StateSummary, ToolResult, ToolSpec }
+export type { BridgeEvents, Command, CommandResult, LeverInfo, Outcome, StateSummary, ToolResult, ToolSpec }
 /** Tool definitions in the shape a model API takes: `toAnthropicTools(await yard.tools())`. */
 export { toAnthropicTools, toOpenAITools } from '../src/embed/toolSpec'
 export type EntityRef = NonNullable<BridgeEvents['selection']>
@@ -191,6 +191,12 @@ export class WareTrackClient {
   setTheme = (theme: 'light' | 'dark') => this.call<null>('setTheme', theme)
   setLens = (lens: 'perspective' | 'isometric') => this.call<null>('setLens', lens)
   setTour = (on: boolean) => this.call<null>('setTour', on)
+  /** Shows the past the view has recorded, from some clock minutes before now; false if nothing is recorded yet. */
+  startReplay = (minutesAgo?: number) => this.call<boolean>('startReplay', ...(minutesAgo === undefined ? [] : [minutesAgo]))
+  stopReplay = () => this.call<null>('stopReplay')
+  /** What can be changed in a what-if, and what follows from it: an estimate (`basis` says what it rests on). */
+  levers = (site: string | null = null) => this.call<LeverInfo[]>('levers', site)
+  project = (request: Parameters<HostApi['project']>[0]) => this.call<Outcome>('project', request)
   /** An operator command. Resolves with whether it was accepted; the change itself follows in `getState`. */
   command = (command: Command) => this.call<CommandResult>('command', command)
   /** The view's capabilities as tool definitions for a language model. */

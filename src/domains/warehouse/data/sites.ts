@@ -246,11 +246,15 @@ export const LAYOUTS: Record<SiteId, SiteLayout> = {
 /* ------------------------------------------------------------------ */
 /*  Site master data                                                    */
 /* ------------------------------------------------------------------ */
-/** Every site this build knows how to draw. */
-export const ALL_SITES: readonly SiteId[] = ['WH-01', 'WH-02', 'WH-03', 'WH-04', 'WH-05']
+/** The sites this build comes with. */
+export const BUILT_IN_SITES: readonly SiteId[] = ['WH-01', 'WH-02', 'WH-03', 'WH-04', 'WH-05']
+/** Every site this build can draw: its own, then the ones a deployment has laid out (`layout.ts`). */
+export const ALL_SITES: SiteId[] = [...BUILT_IN_SITES]
 
-/** Where these sites are, as the network's card names it; it changes with the sites. */
+/** Where the sites this build comes with are, as the network's card names it. */
 export const REGION = 'Northern New Jersey'
+/** The same for this deployment (`region` in the config file). */
+export const area = { name: REGION }
 
 /**
  * The sites of this deployment, in order: all of them unless `enableSites`

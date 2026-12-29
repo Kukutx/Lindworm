@@ -1,9 +1,11 @@
+import { sendCommand } from '../app/command'
 import { config, has } from '../app/config'
 import { startupState } from '../app/startup'
 import { domain, hasPlace, type Alert } from '../domain'
 import { isLang } from '../i18n'
 import { fmtClock } from '../i18n/format'
 import { useStore } from '../store/useStore'
+import { seek, startReplay, stopReplay } from '../store/replay'
 import type { BridgeEvents, HostApi, StateSummary, ViewSummary } from './api'
 import { callTool, tools } from './tools'
 
@@ -40,7 +42,7 @@ export function summarise(): StateSummary {
     source: runtime.live() ? 'live' : 'demo',
     startup: { ...startupState, skipped: [...startupState.skipped] },
     link: runtime.link(),
-    replaying: null,
+    replaying: s.replay && { clock: fmtClock(s.replay.at), from: fmtClock(s.replay.from), to: fmtClock(s.replay.to) },
     language: s.lang,
     theme: s.theme,
     view: { site: s.activeSite, network: s.overview, inside: s.inside, selection: s.selection, graphics: s.graphics },
@@ -92,8 +94,38 @@ export function createHostApi(): { api: HostApi; emit: <K extends keyof BridgeEv
     },
     exitSite: () => store().exitSite(),
     setTour: (on) => store().setTour(!!on),
-    // The one way an operator command leaves the view: a view set up read-only sends nothing.
-    command: (command) => (has('actions') ? domain().runtime.command(command) : Promise.resolve({ ok: false, reason: 'forbidden' })),
+    startReplay(minutesAgo) {
+      if (minutesAgo === undefined) return startReplay()
+      if (typeof minutesAgo !== 'number' || !Number.isFinite(minutesAgo)) return false
+      if (!startReplay()) return false
+      const { to } = store().replay!
+      return seek(to - minutesAgo)
+    },
+    stopReplay,
+    levers(site = null) {
+      if (site !== null && !hasPlace(site)) return []
+      return (has('whatIf') ? domain().projector?.levers(site) : undefined)?.map((l) => ({ key: l.key, label: l.label(), min: l.min, max: l.max, step: l.step, now: l.now })) ?? []
+    },
+    async project(request) {
+      const { projector } = domain()
+      if (!projector || !has('whatIf')) throw new Error('this view has no projection')
+      const site = request?.site ?? null
+      if (site !== null && !hasPlace(site)) throw new Error(`unknown site: ${String(site)}`)
+      const most = Math.max(...projector.horizons)
+      const minutes = Number(request?.minutes)
+      if (!(minutes > 0 && minutes <= most)) throw new Error(`minutes: more than 0, at most ${most}`)
+      const known = new Map(projector.levers(site).map((l) => [l.key, l]))
+      const levers: Record<string, number> = {}
+      for (const [key, value] of Object.entries(request.levers ?? {})) {
+        const lever = known.get(key)
+        if (!lever) throw new Error(`unknown lever: ${key}`)
+        if (typeof value !== 'number' || !(value >= lever.min && value <= lever.max)) throw new Error(`${key}: ${lever.min} to ${lever.max}`)
+        if (value !== lever.now) levers[key] = value
+      }
+      const { minutes: at, series } = await projector.run({ site, minutes, levers })
+      return { basis: projector.basis(), minutes: at, series: series.map(({ key, label, unit, baseline, scenario }) => ({ key, label, ...(unit ? { unit } : {}), baseline, scenario })) }
+    },
+    command: sendCommand,
     // A read-only view does not offer what it would only refuse.
     tools: () => (has('actions') ? tools() : tools().filter((tool) => tool.effect !== 'operation')),
     callTool: (name, input) => callTool(api, name, input),
@@ -112,7 +144,7 @@ export function createHostApi(): { api: HostApi; emit: <K extends keyof BridgeEv
 }
 
 /** Methods a framing page may call. `on` is replaced by events posted to the parent. */
-const REMOTE: ReadonlySet<string> = new Set(['getState', 'select', 'goToSite', 'showNetwork', 'setLanguage', 'setTheme', 'setLens', 'enterSite', 'exitSite', 'setTour', 'command', 'tools', 'callTool'])
+const REMOTE: ReadonlySet<string> = new Set(['getState', 'select', 'goToSite', 'showNetwork', 'setLanguage', 'setTheme', 'setLens', 'enterSite', 'exitSite', 'setTour', 'startReplay', 'stopReplay', 'levers', 'project', 'command', 'tools', 'callTool'])
 
 /** True for the page's own origin and for the origins the build was told to trust. */
 export const trusted = (origin: string, own: string, allowed: readonly string[]) => origin === own || allowed.includes(origin)

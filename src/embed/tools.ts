@@ -1,6 +1,6 @@
 import { has } from '../app/config'
-import { domain } from '../domain'
-import type { HostApi } from './api'
+import { domain, type Projector } from '../domain'
+import type { HostApi, Outcome } from './api'
 import { ToolInputError, checkInput, type ToolResult, type ToolSpec } from './toolSpec'
 
 /**
@@ -20,43 +20,55 @@ export function viewTools(): ToolSpec[] {
   const words = describe()
   const KINDS = Object.keys(kinds)
   const SITES = [...places]
+  const site = { type: 'string', enum: SITES }
+  const projector = has('whatIf') ? domain().projector : undefined
   return [
-  {
-    name: 'get_state',
-    description: words.state,
-    input_schema: none,
-    effect: 'read',
-  },
-  {
-    name: 'find',
-    description: words.find,
-    input_schema: { type: 'object', properties: { query: { type: 'string', description: 'Text to look for.' }, kind: { type: 'string', enum: KINDS, description: 'Only return this kind of thing.' } }, required: ['query'], additionalProperties: false },
-    effect: 'read',
-  },
-  {
-    name: 'select',
-    description: 'Select something in the 3D view: the camera glides to it and its detail card opens. Use it to show the user what you are talking about.',
-    input_schema: { type: 'object', properties: { kind: { type: 'string', enum: KINDS }, id: { type: 'string', description: 'Its id, as returned by get_state or find.' } }, required: ['kind', 'id'], additionalProperties: false },
-    effect: 'view',
-  },
-  { name: 'clear_selection', description: 'Clear the selection in the 3D view.', input_schema: none, effect: 'view' },
-  {
-    name: 'go_to_site',
-    description: 'Move the 3D view to a site, outside its buildings.',
-    input_schema: { type: 'object', properties: { site: { type: 'string', enum: SITES } }, required: ['site'], additionalProperties: false },
-    effect: 'view',
-  },
-  { name: 'show_network', description: 'Zoom the 3D view out to all sites at once, each with a status card.', input_schema: none, effect: 'view' },
-  ...(interior
-    ? ([{
-    name: 'enter_building',
-    description: words.interior,
-    input_schema: { type: 'object', properties: { site: { type: 'string', enum: SITES } }, required: ['site'], additionalProperties: false },
-    effect: 'view',
-  },
-  { name: 'exit_building', description: 'Step back out of a building.', input_schema: none, effect: 'view' }] satisfies ToolSpec[])
-    : []),
+    { name: 'get_state', description: words.state, input_schema: none, effect: 'read' },
+    {
+      name: 'find',
+      description: words.find,
+      input_schema: { type: 'object', properties: { query: { type: 'string', description: 'Text to look for.' }, kind: { type: 'string', enum: KINDS, description: 'Only return this kind of thing.' } }, required: ['query'], additionalProperties: false },
+      effect: 'read',
+    },
+    {
+      name: 'select',
+      description: 'Select something in the 3D view: the camera glides to it and its detail card opens. Use it to show the user what you are talking about.',
+      input_schema: { type: 'object', properties: { kind: { type: 'string', enum: KINDS }, id: { type: 'string', description: 'Its id, as returned by get_state or find.' } }, required: ['kind', 'id'], additionalProperties: false },
+      effect: 'view',
+    },
+    { name: 'clear_selection', description: 'Clear the selection in the 3D view.', input_schema: none, effect: 'view' },
+    { name: 'go_to_site', description: 'Move the 3D view to a site, outside its buildings.', input_schema: { type: 'object', properties: { site }, required: ['site'], additionalProperties: false }, effect: 'view' },
+    { name: 'show_network', description: 'Zoom the 3D view out to all sites at once, each with a status card.', input_schema: none, effect: 'view' },
+    ...(interior
+      ? ([
+          { name: 'enter_building', description: words.interior, input_schema: { type: 'object', properties: { site }, required: ['site'], additionalProperties: false }, effect: 'view' },
+          { name: 'exit_building', description: 'Step back out of a building.', input_schema: none, effect: 'view' },
+        ] satisfies ToolSpec[])
+      : []),
+    ...(has('replay')
+      ? ([
+          {
+            name: 'show_past',
+            description: 'Show the past in the 3D view, from some minutes before now, as this view recorded it. get_state then answers for the moment shown, and commands are refused until back_to_now.',
+            input_schema: { type: 'object', properties: { minutes_ago: { type: 'number', minimum: 0, description: 'Clock minutes before now; the oldest moment recorded if that is later.' } }, required: ['minutes_ago'], additionalProperties: false },
+            effect: 'view',
+          },
+          { name: 'back_to_now', description: 'Leave the past and show the present again.', input_schema: none, effect: 'view' },
+        ] satisfies ToolSpec[])
+      : []),
+    ...(projector ? [whatIfTool(projector, site)] : []),
   ]
+}
+
+/** The projection as a tool: one number for each lever, which are the same for every site though their ranges are not. */
+function whatIfTool(projector: Projector, site: { type: string; enum: readonly string[] }): ToolSpec {
+  const levers = Object.fromEntries(projector.levers(null).map((l) => [l.key, { type: 'number', description: `${l.label()}${l.unit ? ` (${l.unit(l.now)} is how it stands)` : ''}. Left out: as now.` }]))
+  return {
+    name: 'what_if',
+    description: `Estimate what follows if some assumptions change, by running the model forward from now with and without the changes. Changes nothing in the operation. Horizon in minutes, at most ${Math.max(...projector.horizons)}. Tell the user it is an estimate and what it rests on (basis).`,
+    input_schema: { type: 'object', properties: { minutes: { type: 'number', minimum: 1, maximum: Math.max(...projector.horizons) }, site: { ...site, description: 'One site; all of them if left out.' }, ...levers }, required: ['minutes'], additionalProperties: false },
+    effect: 'read',
+  }
 }
 
 /** Everything the view offers: looking, pointing, the operator commands, and whatever a deployment has added. */
@@ -79,6 +91,16 @@ export function addTool(spec: ToolSpec, run: ToolHandler) {
   if ([...viewTools(), ...domain().tools].some((tool) => tool.name === spec.name)) return
   custom.set(spec.name, { spec, run })
 }
+
+/** A projection for a model to read: where each figure starts and ends, not every reading on the way. */
+const briefly = ({ basis, minutes, series }: Outcome) => ({
+  basis,
+  minutes: minutes[minutes.length - 1],
+  figures: series.map(({ label, unit, baseline, scenario }) => {
+    const round = (n: number) => Math.round(n * 10) / 10
+    return { figure: label, ...(unit ? { unit } : {}), now: round(baseline[0]), asItIs: round(baseline[baseline.length - 1]), withChanges: round(scenario[scenario.length - 1]) }
+  }),
+})
 
 /** Runs a tool against the host API. Never throws: a bad call is an answer too. */
 export async function callTool(api: HostApi, name: string, input: unknown): Promise<ToolResult> {
@@ -115,6 +137,15 @@ export async function callTool(api: HostApi, name: string, input: unknown): Prom
       case 'exit_building':
         api.exitSite()
         return { ok: true, result: 'back outside' }
+      case 'show_past':
+        return api.startReplay(a.minutes_ago as number) ? { ok: true, result: { showing: api.getState().replaying } } : { ok: false, error: 'nothing is recorded yet' }
+      case 'back_to_now':
+        api.stopReplay()
+        return { ok: true, result: 'showing the present' }
+      case 'what_if': {
+        const { minutes, site, ...levers } = a as { minutes: number; site?: string } & Record<string, number>
+        return { ok: true, result: briefly(await api.project({ minutes, site: site ?? null, levers })) }
+      }
       default:
         return { ok: false, error: `unknown tool: ${name}` }
     }

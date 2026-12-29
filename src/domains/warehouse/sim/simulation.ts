@@ -37,6 +37,9 @@ const HURRY = 2.3
 
 const remote = () => world.authority === 'remote'
 
+/** How fast the demo's work comes in and is done, as a share of what it was set up with: a what-if changes them (`project.ts`). */
+export const pace = { arrivals: 1, handling: 1 }
+
 /* ---------------------------------------------------------------- */
 /*  Trucks                                                            */
 /* ---------------------------------------------------------------- */
@@ -91,7 +94,7 @@ function stepTruck(t: Truck, dtRaw: number) {
       }
       // a closed bay takes no new bookings
       if (dock.closed) break
-      t.timer -= dt
+      t.timer -= dt * pace.arrivals
       if (t.timer > 0) break
       if (t.fresh) rollIdentity(t)
       t.legs = arrivalLegs(dock)
@@ -248,7 +251,7 @@ function stepForklift(f: Forklift, dtRaw: number) {
   if (!follow) f.battery = Math.max(18, f.battery - 0.085 * dtRaw)
 
   // two or more pallets behind the reported count: work faster until level
-  const dt = follow && truck && truck.done - truck.moved >= 2 ? dtRaw * 1.7 : dtRaw
+  const dt = follow && truck && truck.done - truck.moved >= 2 ? dtRaw * 1.7 : follow ? dtRaw : dtRaw * pace.handling
 
   if (f.state === 'toCharger') {
     f.lift = approach(f.lift, 0, dt)

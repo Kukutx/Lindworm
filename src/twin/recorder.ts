@@ -64,6 +64,10 @@ export interface RecorderOptions {
   every?: number
   /** Minutes kept. */
   keep?: number
+  /** Frames kept, whatever time they cover. */
+  most?: number
+  /** Minutes without a frame past which nothing is known in between: the world stands still there instead of gliding. */
+  gap?: number
   /** Frames from one key frame to the next. */
   keyEvery?: number
 }
@@ -73,6 +77,8 @@ export interface Moment {
   next: Json | null
   /** How far towards `next`, 0 to 1. */
   k: number
+  /** Where the next frame is, when nothing is known until then. */
+  until?: number
 }
 
 const DAY = 1440
@@ -80,6 +86,8 @@ const DAY = 1440
 export class Recorder {
   readonly every: number
   readonly keep: number
+  readonly most: number
+  gap: number
   private keyEvery: number
   private frames: Frame[] = []
   /** The last state taken, to tell the next one's changes from. */
@@ -90,9 +98,11 @@ export class Recorder {
   /** The state last put together, and of which frame: playing on from it takes one step. */
   private held: { index: number; state: Json } | null = null
 
-  constructor({ every = 0.1, keep = 240, keyEvery = 120 }: RecorderOptions = {}) {
+  constructor({ every = 0.1, keep = 240, most = Infinity, gap = Infinity, keyEvery = 120 }: RecorderOptions = {}) {
     this.every = every
     this.keep = keep
+    this.most = most
+    this.gap = gap
     this.keyEvery = keyEvery
   }
 
@@ -137,7 +147,8 @@ export class Recorder {
   /** Lets go of what is older than `before`, a key frame's stretch at a time: what follows a key frame needs it. */
   private trim(before: number) {
     let cut = 0
-    for (let i = 1; i < this.frames.length && this.frames[i].at <= before; i++) if ('state' in this.frames[i]) cut = i
+    const over = this.frames.length - this.most
+    for (let i = 1; i < this.frames.length && (this.frames[i].at <= before || i <= over); i++) if ('state' in this.frames[i]) cut = i
     if (!cut) return
     this.frames.splice(0, cut)
     this.held = this.held && this.held.index >= cut ? { ...this.held, index: this.held.index - cut } : null
@@ -174,6 +185,7 @@ export class Recorder {
     if (lo === n - 1 || moment <= this.frames[lo].at) return { state: this.stateOf(lo), next: null, k: 0 }
     const state = this.stateOf(lo)
     const after = this.frames[lo + 1]
+    if (after.at - this.frames[lo].at > this.gap) return { state, next: null, k: 0, until: after.at }
     const next = 'state' in after ? after.state : after.patch ? apply(state, after.patch) : state
     return { state, next, k: (moment - this.frames[lo].at) / (after.at - this.frames[lo].at) }
   }

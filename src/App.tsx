@@ -11,6 +11,7 @@ import { MiniMap } from './components/ui/MiniMap'
 import { OpsPanel } from './components/ui/OpsPanel'
 import { PerfStats } from './components/ui/PerfStats'
 import { PhoneSheet } from './components/ui/PhoneSheet'
+import { ReplayBar } from './components/ui/ReplayBar'
 import { SceneGuard } from './components/ui/SceneGuard'
 import { ShortcutsHelp } from './components/ui/ShortcutsHelp'
 import { Toasts } from './components/ui/Toasts'
@@ -22,9 +23,10 @@ import { useTour } from './hooks/useTour'
 import { useUiScale } from './hooks/useUiScale'
 import { panBy, rotateBy, zoomBy } from './scene/camera'
 import { Scene } from './scene/Scene'
+import { stopReplay, toggleReplay } from './store/replay'
 import { openView, stripMeasured, useStore, viewWaits } from './store/useStore'
 
-/** Keyboard: 1–9 sites, 0 network, arrows pan, +/− zoom, Q/E turn, H home, F follow, M map, P lens, I inside, T tour, Space pause, Esc clear, ? this list. */
+/** Keyboard: 1–9 sites, 0 network, arrows pan, +/− zoom, Q/E turn, H home, F follow, M map, P lens, I inside, T tour, R replay, W what-if, Space pause, Esc clear, ? this list. */
 function useShortcuts() {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -37,13 +39,16 @@ function useShortcuts() {
           useStore.setState({ help: !s.help })
           break
         case 'Escape':
-          // First clears the selection; with nothing selected, steps back out of a building.
-          if (s.selection || !s.inside) s.select(null)
-          else s.exitSite()
+          // First what covers the card, then the selection; with nothing selected, back out of a building, then of the past.
+          if (s.whatIf) s.setWhatIf(false)
+          else if (s.selection) s.select(null)
+          else if (s.inside) s.exitSite()
+          else if (s.replay) stopReplay()
+          else s.select(null)
           break
         case ' ':
-          // A backend's clock is not ours to stop.
-          if (domain().runtime.live()) return
+          // A backend's clock is not ours to stop; a replay's is.
+          if (domain().runtime.live() && !s.replay) return
           s.setSpeed(s.speed === 0 ? 1 : 0)
           break
         case 'm':
@@ -62,6 +67,14 @@ function useShortcuts() {
         case 't':
         case 'T':
           if (has('tour')) s.setTour(!s.tour)
+          break
+        case 'r':
+        case 'R':
+          toggleReplay()
+          break
+        case 'w':
+        case 'W':
+          s.setWhatIf(!s.whatIf)
           break
         case '0':
           s.goOverview()
@@ -152,6 +165,7 @@ export default function App() {
   const phone = usePhone()
   const side = useSideSheet()
   const [ready, setReady] = useState(false)
+  const replaying = useStore((s) => s.replay !== null)
   useShortcuts()
   useTour()
   // The bridge first: opening on a linked selection goes through it.
@@ -199,7 +213,7 @@ export default function App() {
     watch.observe(strip)
     measure()
     return () => watch.disconnect()
-  }, [phone, side])
+  }, [phone, side, replaying])
 
   // World-space pills live inside the canvas layer; hand them the same scale, in the same frame.
   useLayoutEffect(() => {
@@ -256,12 +270,12 @@ export default function App() {
           style={phone ? { top: -lift, width: '100%', height: `calc(100% + ${lift}px)` } : { top: -lift, width: `${100 / scale}vw`, height: `calc(${100 / scale}vh + ${lift}px)`, zoom: scale }}
         >
           {has('topbar') && <TopBar />}
-          {has('kpi') && <KpiCards />}
+          {has('kpi') && !(phone && replaying) && <KpiCards />}
           {has('controls') && <CameraControls />}
           {!phone && has('detail') && <DetailPanel />}
-          {!phone && has('minimap') && !inside && <MiniMap />}
+          {!phone && has('minimap') && domain().map && !inside && <MiniMap />}
           {inside && <InsideBanner />}
-          {!phone && has('tracker') && Tracker && <Tracker />}
+          {replaying ? <ReplayBar /> : !phone && has('tracker') && Tracker && <Tracker />}
           {!phone && has('operations') && <OpsPanel />}
           {/* The detail card, the operations panel and the tracker, in one sheet. */}
           {phone && <PhoneSheet />}

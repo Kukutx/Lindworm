@@ -83,6 +83,22 @@ function legsOf(dockId: string, route: Route): PathLeg[] {
   return route === 'in' ? (known.in ??= arrivalLegs(dock)) : (known.out ??= departureLegs(dock))
 }
 
+/** Whether a frame is of this yard: the same bays, forklifts and sites, in the same order. */
+export function fits(state: Json): boolean {
+  const frame = state as unknown as Partial<Frame> | null
+  if (!frame || typeof frame !== 'object' || !Array.isArray(frame.trucks) || !Array.isArray(frame.docks) || !Array.isArray(frame.forklifts) || !Array.isArray(frame.chargers) || !Array.isArray(frame.events)) return false
+  if (typeof frame.clock !== 'number' || !frame.sites || !frame.shipments || !frame.visits || !Array.isArray(frame.readings) || !frame.alerts || !frame.sequence) return false
+  return (
+    frame.docks.length === world.docks.length &&
+    frame.chargers.length === world.chargers.length &&
+    frame.trucks.length === world.trucks.length &&
+    frame.trucks.every((t, i) => t?.dockId === world.trucks[i].dockId) &&
+    frame.forklifts.length === world.forklifts.length &&
+    frame.forklifts.every((f, i) => f?.id === world.forklifts[i].id) &&
+    Object.keys(frame.sites).every((id) => !!siteById(id))
+  )
+}
+
 const between = (a: number, b: number, k: number) => a + (b - a) * k
 
 /**

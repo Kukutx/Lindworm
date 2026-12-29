@@ -1,7 +1,8 @@
 import { DoorOpen, LogOut, Navigation, X } from 'lucide-react'
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { CARRIERS, PRODUCTS } from '../data/catalog'
-import { REGION, SITES, SITE_ORDER } from '../data/sites'
+import { SITES, SITE_ORDER, area } from '../data/sites'
+import { useCanAct } from '../../../app/command'
 import { has } from '../../../app/config'
 import { useTouchScreen } from '../../../app/layout'
 import { usePhone } from '../../../hooks/usePhone'
@@ -146,8 +147,8 @@ function Meter({ value, tone, children }: { value: number; tone: 'blue' | 'green
 
 /** Row of operator actions at the foot of a card; it stays in view while the card scrolls (`card-foot`). */
 function Actions({ children, hint }: { children: ReactNode; hint?: string }) {
-  // A read-only view offers no actions at all, rather than buttons that refuse.
-  if (!has('actions')) return null
+  // A read-only view, or one that shows the past, offers no actions at all, rather than buttons that refuse.
+  if (!useCanAct()) return null
   return (
     <div className="card-foot flex items-center gap-[9px] pt-[9px] [@media(max-height:499.98px)]:pt-[6px] group-data-[short]/card:pt-[6px]">
       {children}
@@ -330,7 +331,7 @@ export function NetworkDetail() {
           <div className={EYEBROW}>{t('Network · {n} sites', { n: all.length }, all.length)}</div>
           <div className={TITLE}>{t('Network overview')}</div>
           <div className={SUB}>
-            {t(touch ? '{region} · tap a site to open it' : '{region} · click a site to open it', { region: t(REGION) })}
+            {area.name ? t(touch ? '{region} · tap a site to open it' : '{region} · click a site to open it', { region: t(area.name) }) : t(touch ? 'Tap a site to open it' : 'Click a site to open it')}
           </div>
         </div>
       </div>

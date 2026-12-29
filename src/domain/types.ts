@@ -2,6 +2,7 @@ import type { LucideIcon } from 'lucide-react'
 import type { ComponentType, ReactNode } from 'react'
 import type { Object3D } from 'three'
 import type { JsonSchema, ToolSpec } from '../embed/toolSpec'
+import type { Json } from '../twin/recorder'
 import type { AppConfig } from '../app/config'
 
 /**
@@ -179,9 +180,6 @@ export interface MiniMapSpec {
 
 export type CommandAnswer = { ok: true } | { ok: false; reason: string }
 
-/** The state a recording keeps: plain JSON, and nothing else. */
-export type Json = null | boolean | number | string | Json[] | { [key: string]: Json }
-
 /** Who moves the world on, and what time it is there. */
 export interface Runtime {
   /** True when a backend owns time, so pause and fast-forward do not apply. */
@@ -195,6 +193,8 @@ export interface Runtime {
   /** Run once a frame after the steps: what is watched and remembered from the world. */
   observe(): void
   resync(): void
+  /** While held, what a backend reports is left alone: the view shows the past, and takes the present again after. */
+  hold(on: boolean): void
   command(command: unknown): Promise<CommandAnswer>
 }
 
@@ -204,6 +204,8 @@ export interface Recordable {
   capture(): Json
   /** Puts the world in a recorded state, `k` of the way (0 to 1) towards the next one. */
   restore(frame: Json, next: Json | null, k: number): void
+  /** Whether a state is of this world as it is set up, for one that comes from a file. */
+  fits(state: Json): boolean
 }
 
 /** One assumption of a what-if that the reader can change. */
@@ -249,6 +251,7 @@ export interface ProjectionRequest {
 
 /** Runs the world forward from now, as it stands and as changed. */
 export interface Projector {
+  /** What can be changed, for a place or for them all. */
   levers(site: string | null): Lever[]
   /** How far ahead can be asked for, in minutes. */
   horizons: readonly number[]
@@ -339,4 +342,4 @@ export interface Domain {
   describe(): { state: string; find: string; interior: string }
 }
 
-export type { JsonSchema, ToolSpec }
+export type { Json, JsonSchema, ToolSpec }

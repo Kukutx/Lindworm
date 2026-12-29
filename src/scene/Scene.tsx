@@ -2,6 +2,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { config } from '../app/config'
 import { domain } from '../domain'
+import { runWorld } from '../store/replay'
 import { useStore } from '../store/useStore'
 import { FOV, cam } from './camera'
 import { recordFrame, registerCapture } from './capture'
@@ -70,17 +71,7 @@ function SimDriver() {
 
   useFrame((_, dt) => {
     recordFrame(dt, gl.info.render.calls, gl.info.render.triangles)
-    const { runtime } = domain()
-    if (runtime.live()) {
-      // A backend keeps its own time: the picture has to cover real elapsed
-      // time even when frames are slow or the tab was asleep, so take as many
-      // fixed steps as it takes (bounded, so a long sleep cannot stall a frame).
-      for (let left = Math.min(dt, 3); left > 1e-4; left -= 0.1) runtime.step(Math.min(0.1, left))
-    } else {
-      // The demo owns its time; faster rates just run whole extra steps.
-      for (let i = useStore.getState().speed; i > 0; i--) runtime.step(dt)
-    }
-    runtime.observe()
+    runWorld(dt)
     acc.current += dt
     if (acc.current > 0.2) {
       acc.current = 0

@@ -145,6 +145,11 @@ function decal(g: THREE.Object3D, tex: THREE.Texture, w: number, h: number, x: n
   return m
 }
 
+/** How many `width` wide stand `pitch` apart between two points along a wall, at most `most`. */
+const fit = (from: number, to: number, pitch: number, most: number, width = 0) => Math.min(most, Math.max(0, Math.floor((to - from - width) / pitch) + 1))
+/** Between the last two doors, where a building's sign hangs; over the door, where there is one. */
+const signAt = (doors: readonly number[]) => (doors.length > 1 ? (doors[doors.length - 2] + doors[doors.length - 1]) / 2 : doors[0])
+
 function hvacRow(g: THREE.Object3D, x: number, z: number, n: number, dx: number, y: number, ry = 0) {
   const M = mats()
   for (let i = 0; i < n; i++) {
@@ -237,7 +242,7 @@ function sawtooth(g: THREE.Group, id: SiteId) {
   L.doors.forEach((c, i) => doorway(g, 'front', c, zf, dock, M.blue, `D${i + 1}`))
   for (const x of [x0 + 0.1, x1 - 0.1]) g.add(mesh(new THREE.BoxGeometry(0.36, x === x0 + 0.1 ? h + rise : h, 0.36), M.blue, x, (x === x0 + 0.1 ? h + rise : h) / 2, zf - 0.08))
   g.add(mesh(new THREE.BoxGeometry(0.36, h, 0.36), M.blue, x1 - 0.1, h / 2, z0 + 0.08))
-  decal(g, signDecal(id, SITES[id].name), 2.3, 0.7, (L.doors[4] + L.doors[5]) / 2, 4.5, zf + 0.02)
+  decal(g, signDecal(id, SITES[id].name), 2.3, 0.7, signAt(L.doors), 4.5, zf + 0.02)
 }
 
 /* ---------------------------------------------------------------- */
@@ -257,15 +262,15 @@ function distribution(g: THREE.Group, id: SiteId) {
   g.add(mesh(new THREE.BoxGeometry(x1 - x0 - 0.5, 0.2, L.depth - 0.5), M.roofFlat, (x0 + x1) / 2, h - 0.35, (z0 + zf) / 2))
   // navy band wrapping the parapet
   const [bw, bd, by] = [x1 - x0 + 0.12, L.depth + 0.12, h - 0.33]
-  for (let i = 0; i < 4; i++) g.add(mesh(new THREE.BoxGeometry(7, 0.08, 1.5), M.skylight, x0 + 6.5 + i * 9.6, h - 0.22, z0 + 9.6, false))
+  for (let i = 0; i < fit(x0 + 6.5, x1, 9.6, 5, 4); i++) g.add(mesh(new THREE.BoxGeometry(7, 0.08, 1.5), M.skylight, x0 + 6.5 + i * 9.6, h - 0.22, z0 + 9.6, false))
   g.add(mesh(new THREE.BoxGeometry(bw, 0.62, 0.1), M.blueDarkFlat, (x0 + x1) / 2, by, zf + 0.02))
   g.add(mesh(new THREE.BoxGeometry(bw, 0.62, 0.1), M.blueDarkFlat, (x0 + x1) / 2, by, z0 - 0.02))
   g.add(mesh(new THREE.BoxGeometry(0.1, 0.62, bd), M.blueDarkFlat, x1 + 0.02, by, (z0 + zf) / 2))
   g.add(mesh(new THREE.BoxGeometry(0.1, 0.62, bd), M.blueDarkFlat, x0 - 0.02, by, (z0 + zf) / 2))
   L.doors.forEach((c, i) => doorway(g, 'front', c, zf, dock, M.blue, `D${i + 1}`))
-  hvacRow(g, x0 + 7, z0 + 5, 4, 9.5, h - 0.25)
-  hvacRow(g, x0 + 11, z0 + 14, 3, 9.5, h - 0.25)
-  decal(g, signDecal(id, SITES[id].name), 2.6, 0.8, (L.doors[4] + L.doors[5]) / 2, 4.45, zf + 0.02)
+  hvacRow(g, x0 + 7, z0 + 5, fit(x0 + 7, x1, 9.5, 5, 3), 9.5, h - 0.25)
+  hvacRow(g, x0 + 11, z0 + 14, fit(x0 + 11, x1, 9.5, 5, 3), 9.5, h - 0.25)
+  decal(g, signDecal(id, SITES[id].name), 2.6, 0.8, signAt(L.doors), 4.45, zf + 0.02)
   decal(g, roofDecal(id), 6, 3.75, (x0 + x1) / 2 + 8, h - 0.23, (z0 + zf) / 2 + 3.5, 0, -Math.PI / 2, true)
 
   // glazed office block on the left end
@@ -305,10 +310,10 @@ function coldStore(g: THREE.Group, id: SiteId) {
   }
   ring(h - 0.14, 0.3, 0.03)
   for (const [x, z] of [[x0, zf], [x1, zf], [x1, z0], [x0, z0]]) g.add(mesh(new THREE.BoxGeometry(0.34, h, 0.34), M.navy, x, h / 2, z))
-  for (const x of [x0 + 12, x0 + 24]) g.add(mesh(new THREE.BoxGeometry(0.2, h, 0.12), M.navy, x, h / 2, zf + 0.03))
+  for (let x = x0 + 12; x < x1 - 6; x += 12) g.add(mesh(new THREE.BoxGeometry(0.2, h, 0.12), M.navy, x, h / 2, zf + 0.03))
   L.doors.forEach((c, i) => doorway(g, 'front', c, zf, dock, M.navy, `D${i + 1}`, true, deck))
-  hvacRow(g, x0 + 5, z0 + 6, 5, 6.2, h - 0.2)
-  hvacRow(g, x0 + 5, zf - 6, 5, 6.2, h - 0.2)
+  hvacRow(g, x0 + 5, z0 + 6, fit(x0 + 5, x1, 6.2, 7, 3), 6.2, h - 0.2)
+  hvacRow(g, x0 + 5, zf - 6, fit(x0 + 5, x1, 6.2, 7, 3), 6.2, h - 0.2)
   decal(g, roofDecal(id), 6, 3.75, (x0 + x1) / 2, h - 0.18, (z0 + zf) / 2, 0, -Math.PI / 2, true)
   decal(g, signDecal(id, SITES[id].name), 2.6, 0.8, x1 - 3.2, 4.6, zf + 0.02)
 

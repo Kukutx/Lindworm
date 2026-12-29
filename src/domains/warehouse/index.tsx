@@ -1,10 +1,10 @@
-import { config, siteLabels } from '../../app/config'
+import { config } from '../../app/config'
 import { ClockGlyph, CubeGlyph, TruckGlyph } from '../../components/ui/icons'
 import type { Domain, Kpi, PlaceCard, Ref } from '../../domain'
 import { t } from '../../i18n'
 import { CARRIERS } from './data/catalog'
-import { ALL_SITES, SITES, SITE_ORDER, enableSites, hasSite } from './data/sites'
-import { applyCatalog, warehouseExtensionApi } from './extend'
+import { SITES, SITE_ORDER, hasSite } from './data/sites'
+import { warehouseExtensionApi } from './extend'
 import { KINDS } from './kinds'
 import { ChargerDetail, ContainerDetail, DockDetail, ForkliftDetail, PalletDetail, PlaceDetail, TruckDetail } from './panels/details'
 import { map } from './panels/map'
@@ -20,15 +20,17 @@ import { YardOverlays } from './scene/Overlays'
 import { PIN_TOP } from './scene/Pallet'
 import { portrait } from './scene/portraits'
 import { Yard } from './scene/Yard'
-import { computeAlerts, resetAlerts } from './sim/alerts'
+import { computeAlerts } from './sim/alerts'
 import { httpFeed } from '../../twin/httpFeed'
-import { recordHistory, resetHistory, seedHistory } from './sim/history'
-import { capture, restore } from './sim/recording'
+import { recordHistory, seedHistory } from './sim/history'
+import { projector } from './sim/projector'
+import { capture, fits, restore } from './sim/recording'
 import { searchWorld } from './sim/search'
 import { createLiveSource, setWorldSource, worldSource } from './sim/source'
-import { changeOf, recordTrend, resetTrend, totalOf } from './sim/trend'
+import { changeOf, recordTrend, totalOf } from './sim/trend'
 import { alertText, dockedCount, eventText, fmtChange, fmtInt, fmtPct, isMoving, labelOf, poseOf, siteLine, siteOf, siteStats, trucksLine } from './sim/view'
-import { findCharger, findContainer, findDock, findForklift, findPallet, findTruck, resetWorld, world } from './sim/world'
+import { findCharger, findContainer, findDock, findForklift, findPallet, findTruck, world } from './sim/world'
+import { setUpSites } from './setUp'
 import { summary } from './summary'
 import type { EntityKind, EntityRef } from './types'
 
@@ -151,19 +153,7 @@ export const warehouse: Domain = {
   title: () => 'Warehouse Operations',
 
   setUp(settings) {
-    // What the deployment adds — carriers, products, thresholds — before anything uses them.
-    applyCatalog(settings)
-    // Which sites this deployment has. The world was seeded for all of them, so it is built again for these.
-    const enabled = ALL_SITES.filter((id) => settings.sites[id]?.enabled !== false)
-    if (enabled.length && enabled.length < ALL_SITES.length) {
-      enableSites(enabled)
-      resetWorld()
-      resetHistory()
-      resetTrend()
-      resetAlerts()
-    }
-    // Site names are the customer's, not ours.
-    for (const [id, labels] of siteLabels(settings.sites, ALL_SITES)) for (const target of [SITES[id], world.sites[id]]) if (target) Object.assign(target, labels)
+    for (const problem of setUpSites(settings)) console.error(`[waretrack] ${problem}`)
   },
   extensionApi: { ...warehouseExtensionApi },
 
@@ -183,9 +173,11 @@ export const warehouse: Domain = {
       recordTrend()
     },
     resync: () => worldSource().resync?.(),
+    hold: (on) => worldSource().hold?.(on),
     command: (command) => worldSource().command(command as Command),
   },
-  recording: { capture, restore },
+  recording: { capture, restore, fits },
+  projector,
 
   places: SITE_ORDER,
   place: (id) => SITES[id],
