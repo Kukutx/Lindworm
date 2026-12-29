@@ -1,6 +1,6 @@
 import { SITE_ORDER } from '../data/sites'
 import type { EntityRef, ProductKey, SiteId } from '../types'
-import { forkliftForTruck, truckLateness, world } from './world'
+import { forkliftForTruck, onTheRoad, truckLateness, world } from './world'
 
 /**
  * Things that need someone's attention, worked out from the state of the
@@ -124,7 +124,7 @@ export function computeAlerts(): Alert[] {
 
   for (const t of world.trucks) {
     // Once it is there, there is nothing left to do about it.
-    if (t.phase !== 'enroute' || t.arrived != null) continue
+    if (!onTheRoad(t) || t.arrived != null) continue
     const late = truckLateness(t)
     if (late === null || late < ALERT_RULES.lateMinutes) continue
     raise(`late:${t.id}`, 'truck.late', () => 'warning', { truck: t.id, site: t.siteId, minutes: late, ...(t.delayReason ? { reason: t.delayReason } : {}) }, { kind: 'truck', id: t.id }, t.siteId)

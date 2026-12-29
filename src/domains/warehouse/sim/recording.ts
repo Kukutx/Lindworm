@@ -4,7 +4,7 @@ import { seenSince } from './alerts'
 import { allVisits, type Visit } from './history'
 import { angDiff } from './path'
 import { allReadings, type Reading } from './trend'
-import { arrivalLegs, departureLegs, findDock, sequence, siteById, world, type World } from './world'
+import { UNPLANNED, arrivalLegs, departureLegs, findDock, sequence, siteById, world, type World } from './world'
 
 /**
  * The yard as plain JSON, and back again.
@@ -123,7 +123,8 @@ export function restore(state: Json, after: Json | null = null, k = 0) {
     const truck = world.trucks[i]
     if (!truck) return
     const { route, ...rest } = was
-    Object.assign(truck, rest, { legs: legsOf(was.dockId, route) })
+    // A recording from before trucks had a plan says nothing of it, which is not what the truck here now has.
+    Object.assign(truck, UNPLANNED, rest, { legs: legsOf(was.dockId, route) })
     const to = next?.trucks[i]
     // Between two visits nothing drives from one's place to the other's.
     if (to && to.id === was.id && was.phase !== 'scheduled' && to.phase !== 'scheduled') {

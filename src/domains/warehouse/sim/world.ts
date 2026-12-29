@@ -220,6 +220,9 @@ const whole = (minutes: number) => Math.round(minutes) || 0
 /** Minutes from one time of day to another, the short way round midnight. */
 const minutesBetween = (from: number, to: number) => ((((to - from + 720) % 1440) + 1440) % 1440) - 720
 
+/** Whether a truck is on the road: by its backend where one says so, whatever the view has drawn meanwhile. */
+export const onTheRoad = (t: Truck) => (t.status === null ? t.phase === 'enroute' : t.status === 'enroute')
+
 /**
  * How many minutes after its plan a truck gets to the gate, or got there; below 0 before it. Null where that has not been
  * said: a truck is then drawn on its way at a pace of the view's own, which tells nothing of when it comes. One that is
@@ -228,7 +231,7 @@ const minutesBetween = (from: number, to: number) => ((((to - from + 720) % 1440
 export function truckLateness(t: Truck): number | null {
   if (t.planned == null) return null
   if (t.arrived != null) return whole(minutesBetween(t.planned, t.arrived))
-  if (t.status === null ? t.phase !== 'enroute' : t.status !== 'enroute') return null
+  if (!onTheRoad(t)) return null
   const soFar = Math.floor(minutesBetween(t.planned, world.clock))
   const expected = t.status === null ? world.clock + minutesToGate(t) : t.due
   if (expected === null) return soFar > 0 ? soFar : null

@@ -78,6 +78,11 @@ describe('what a backend reports', () => {
     expect(reasonText('Fähre verpasst')).toBe('Fähre verpasst')
     expect(reasonText('toString')).toBe('toString')
 
+    // The way it is drawn on has an end, which is not the gate it is reported to be short of.
+    say({ plannedAt: 580 })
+    mine.phase = 'gate'
+    expect(alert()).toMatchObject({ params: { minutes: 20 } })
+
     // There at last: how late it was goes on being said, but nobody can do anything about it.
     expect(say({ status: 'gate', plannedAt: 590, arrivedAt: 612 })).toBe(22)
     expect(alert()).toBeUndefined()
