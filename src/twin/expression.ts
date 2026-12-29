@@ -278,8 +278,14 @@ export function fill(template: string, scope: Scope, write: (value: Value, decim
   })
 }
 
+const typesIn = (functions: string) => {
+  const call = new RegExp(`\\b(?:${functions})\\(\\s*['"]([^'".]+)`, 'g')
+  return (source: string): string[] => [...source.matchAll(call)].map(([, type]) => type)
+}
 /** The types a formula adds up where it is asked, so in one place only what stands there. `total` takes in everything. */
-export const addsUp = (source: string): string[] => [...source.matchAll(/\b(?:sum|avg|count|highest|lowest)\(\s*['"]([^'".]+)/g)].map(([, type]) => type)
+export const addsUp = typesIn('sum|avg|count|highest|lowest')
+/** The types a formula takes its figures from at all. */
+export const drawsOn = typesIn('sum|avg|count|highest|lowest|total')
 
 /** The formulas in a template, to be read with the model. */
 export const formulasIn = (template: string): string[] => [...template.matchAll(/\{([^{}]+)\}/g)].map(([, inner]) => /^(.*[^|])\|\s*\d\s*$/.exec(inner)?.[1] ?? inner)

@@ -443,12 +443,13 @@ export const zh: Record<string, string> = {
   Yes: '是',
   No: '否',
   'No data': '无数据',
-  'Run forward from the state reported now by the formulas in this model’s file, which stand in for what your operation would do. An estimate, not a forecast from your records.':
-    '以当前上报的状态为起点，用模型文件里的公式向前推算；公式代替了实际运行，因此结果是估算，不是基于历史数据的预测。',
+  'Run forward from the state reported now by the formulas in this model’s file, which stand in for what your operation would do. What nobody has reported is taken to be as the model starts it. An estimate, not a forecast from your records.':
+    '以当前上报的状态为起点，用模型文件里的公式向前推算；没有上报的量取模型的初始值。公式代替了实际运行，因此结果是估算，不是基于历史数据的预测。',
   'Run forward from this moment by the same formulas that run the demo.': '以此刻为起点，用驱动演示的同一套公式向前推算。',
   'The model this view is set up to show cannot be used:': '配置的模型无法使用：',
   'Show what the backend has kept': '查看后端保存的记录',
   'The backend’s record could not be read': '无法读取后端的记录',
   'The backend keeps no record': '后端没有保存记录',
   'The backend’s record': '后端的记录',
+  'Nothing reported yet': '还没有上报',
 }

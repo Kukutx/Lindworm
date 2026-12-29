@@ -3,7 +3,7 @@ import { t } from '../../../i18n'
 import { num } from '../../../twin/expression'
 import type { TypeModel } from '../../../twin/model'
 import type { Twin } from '../twin'
-import { say } from '../words'
+import { lineKnown, say } from '../words'
 
 /** What the panels read off a model and its state; `lists.tsx` and `details.tsx` draw it. */
 
@@ -38,6 +38,7 @@ export const accentOf = (twin: Twin, place: string) => twin.model.places.find((p
 /** How a place stands, by what is found in it. */
 export function placeStatus(twin: Twin, alerts: readonly Alert[], place: string | null): Status {
   if (twin.link === 'offline' || twin.link === 'connecting') return { label: t('Status unknown'), tone: 'grey' }
+  if (![...twin.state.entities.values()].some((e) => twin.state.known(e) && (place === null || e.place === place))) return { label: t('No data'), tone: 'grey' }
   const own = alerts.filter((a) => place === null || a.siteId === place)
   if (own.some((a) => a.severity === 'critical')) return { label: t('Action needed'), tone: 'red' }
   if (own.some((a) => a.severity === 'warning')) return { label: t('Needs attention'), tone: 'amber' }
@@ -47,5 +48,12 @@ export function placeStatus(twin: Twin, alerts: readonly Alert[], place: string 
 /** The one figure of a place's plate, 0 to 100; undefined where it has none. */
 export function measureOf(twin: Twin, id: string): number | undefined {
   const { measure } = twin.model.places.find((p) => p.id === id)!
-  return measure && Math.min(100, Math.max(0, num(twin.value(measure.value, null, [id]))))
+  if (!measure || !twin.state.answers(measure.value, [id])) return undefined
+  return Math.min(100, Math.max(0, num(twin.value(measure.value, null, [id]))))
+}
+
+/** The line under a place's name on its plate; what stands there, while the line has nothing to go by. */
+export function lineOf(twin: Twin, id: string, otherwise: string): string {
+  const { line: template } = twin.model.places.find((p) => p.id === id)!
+  return (template && lineKnown(twin, template, [id])) || otherwise
 }

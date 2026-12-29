@@ -1,7 +1,7 @@
 import type { Ref, Status } from '../../domain'
 import { getLang, t } from '../../i18n'
 import { fmtNum, fmtPct } from '../../i18n/format'
-import { fill, type Value } from '../../twin/expression'
+import { fill, formulasIn, type Value } from '../../twin/expression'
 import type { KpiModel, PropertyModel } from '../../twin/model'
 import type { Entity, TwinEvent } from '../../twin/state'
 import type { Twin } from './twin'
@@ -29,6 +29,9 @@ const written = (twin: Twin) => (value: Value, decimals: number | undefined) =>
 /** Words with formulas in them, filled in for one thing, for some places or for all of it. */
 export const line = (twin: Twin, template: string, about: Entity | null, within?: readonly string[] | null) => fill(say(twin, template), twin.state.scope(about, within), written(twin))
 
+/** The same, or null while a formula in it has nothing to go by. */
+export const lineKnown = (twin: Twin, template: string, within: readonly string[] | null) => (formulasIn(template).every((formula) => twin.state.answers(formula, within)) ? line(twin, template, null, within) : null)
+
 /** A property as its row writes it. */
 export function valueText(twin: Twin, p: PropertyModel, value: Value): string {
   if (value === null || value === '') return '—'
@@ -40,7 +43,7 @@ export function valueText(twin: Twin, p: PropertyModel, value: Value): string {
 
 /** The state something is in, in words: no news of it comes before what was last known. */
 export function statusOf(twin: Twin, entity: Entity): Status {
-  if (twin.silentFor(entity) !== null) return { label: t('No data'), tone: 'grey' }
+  if (!twin.state.known(entity) || twin.silentFor(entity) !== null) return { label: t('No data'), tone: 'grey' }
   const type = twin.model.types[entity.type]
   const name = twin.state.statusOf(entity)
   const state = name === null ? null : type.status!.states[name]
@@ -49,6 +52,7 @@ export function statusOf(twin: Twin, entity: Entity): Status {
 
 /** The line about what something is doing: the model's, else its state. */
 export const doing = (twin: Twin, entity: Entity) => {
+  if (!twin.state.known(entity)) return t('Nothing reported yet')
   const { line: template } = twin.model.types[entity.type]
   return template ? line(twin, template, entity) : statusOf(twin, entity).label
 }
@@ -57,7 +61,7 @@ export const placeName = (twin: Twin, id: string | null) => (id === null ? '' : 
 
 /** A KPI's figure for some places, or for all of them (null): its number, and as it is written. */
 export function kpiOf(twin: Twin, kpi: KpiModel, places: readonly string[] | null) {
-  const value = twin.value(kpi.value, null, places)
+  const value = twin.state.answers(kpi.value, places) ? twin.value(kpi.value, null, places) : null
   return { value: typeof value === 'number' ? value : null, text: typeof value === 'number' ? kpiText(twin, kpi, value) : written(twin)(value, kpi.decimals) }
 }
 export const kpiText = (twin: Twin, kpi: KpiModel, value: number) => (kpi.percent ? fmtPct(value * 100, kpi.decimals ?? 0) : figure(value, kpi.decimals ?? 0, kpi.unit && say(twin, kpi.unit)))

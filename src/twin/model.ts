@@ -284,6 +284,12 @@ export const KEYS = {
 export const MAX_ENTITIES = 5000
 
 /**
+ * The properties of a type that change by themselves or by a command: the readings of a real thing. The others (how
+ * much it can hold, what it is allowed) are as the model says until somebody says otherwise.
+ */
+export const readingsOf = (type: TypeModel): ReadonlySet<string> => new Set([...Object.keys(type.simulate ?? {}), ...Object.values(type.commands ?? {}).flatMap((c) => Object.keys(c.set))])
+
+/**
  * Checks a model file and gives it back with its repeated entities written out. A file with anything wrong in it is
  * not used at all: half a plant on the screen would say something untrue. All that is wrong is listed at once.
  */

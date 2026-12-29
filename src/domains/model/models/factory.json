@@ -81,7 +81,7 @@
         "hours": { "label": "Hours since service", "unit": "h", "decimals": 0, "initial": 1820 }
       },
       "status": {
-        "value": "!on ? 'off' : pressure < 6 ? 'low' : 'running'",
+        "value": "on == false ? 'off' : pressure < 6 ? 'low' : 'running'",
         "states": { "off": { "label": "Off", "tone": "grey", "say": "{id} switched off" }, "low": { "label": "Low pressure", "tone": "amber", "say": "{id} is down to {pressure | 1} bar" }, "running": { "label": "Running", "tone": "green" } }
       },
       "line": "{pressure | 1} bar · {power | 0} kW",
@@ -94,7 +94,7 @@
       },
       "commands": {
         "stop": { "label": "Switch off", "when": "on", "set": { "on": "false" } },
-        "start": { "label": "Switch on", "when": "!on", "set": { "on": "true" }, "say": "{id} switched on" }
+        "start": { "label": "Switch on", "when": "on == false", "set": { "on": "true" }, "say": "{id} switched on" }
       }
     },
     "tank": {
@@ -201,7 +201,7 @@
         "air": { "label": "Air from", "kind": "ref" }
       },
       "status": {
-        "value": "!on ? 'off' : down ? 'down' : !run ? 'waiting' : 'running'",
+        "value": "on == false ? 'off' : down ? 'down' : run == false ? 'waiting' : 'running'",
         "states": {
           "off": { "label": "Off", "tone": "grey", "say": "{id} switched off" },
           "down": { "label": "Down", "tone": "red", "say": "{id} has stopped with a fault" },
@@ -225,7 +225,7 @@
         "change_tool": { "label": "Change the tool", "when": "wear > 40", "set": { "wear": "0" }, "say": "{id}: tool changed" },
         "repair": { "label": "Clear the fault", "when": "down", "set": { "down": "false" }, "say": "{id}: fault cleared" },
         "stop": { "label": "Switch off", "when": "on && !down", "set": { "on": "false" } },
-        "start": { "label": "Switch on", "when": "!on", "set": { "on": "true" }, "say": "{id} switched on" }
+        "start": { "label": "Switch on", "when": "on == false", "set": { "on": "true" }, "say": "{id} switched on" }
       }
     },
     "buffer": {
@@ -282,7 +282,7 @@
         "power": { "label": "Power", "unit": "kW", "decimals": 1, "initial": 6 }
       },
       "status": {
-        "value": "!on ? 'off' : run ? 'running' : 'waiting'",
+        "value": "on == false ? 'off' : run ? 'running' : 'waiting'",
         "states": { "off": { "label": "Off", "tone": "grey" }, "running": { "label": "Running", "tone": "green" }, "waiting": { "label": "Waiting", "tone": "amber", "say": "{id} is waiting for parts" } }
       },
       "line": "{product} · {built | 0} units",
@@ -295,7 +295,7 @@
       },
       "commands": {
         "stop": { "label": "Switch off", "when": "on", "set": { "on": "false" }, "say": "{id} switched off" },
-        "start": { "label": "Switch on", "when": "!on", "set": { "on": "true" }, "say": "{id} switched on" }
+        "start": { "label": "Switch on", "when": "on == false", "set": { "on": "true" }, "say": "{id} switched on" }
       }
     },
     "store": {

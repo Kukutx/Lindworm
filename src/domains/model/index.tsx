@@ -18,14 +18,14 @@ import { AllPlaces, EntityCard, PlaceCard } from './panels/details'
 import { iconOf } from './panels/icons'
 import { ModelList } from './panels/lists'
 import { mapOf } from './panels/map'
-import { accentOf, measureOf, tabsOf } from './panels/reading'
+import { accentOf, lineOf, measureOf, tabsOf } from './panels/reading'
 import { projectorOf } from './projector'
 import { originOf, glassMat } from './scene/crowd'
 import { buildPlace } from './scene/ground'
 import { ModelScene } from './scene/ModelScene'
 import { AT_REST, bodyOf, stand } from './scene/shapes'
 import { Twin } from './twin'
-import { doing, eventText, kpiOf, line, placeName, say, statusOf, valueText } from './words'
+import { doing, eventText, kpiOf, line, lineKnown, placeName, say, statusOf, valueText } from './words'
 
 /** Over how many minutes a KPI's change is measured. */
 const CHANGE_OVER = 60
@@ -75,7 +75,7 @@ export function modelDomain(model: TwinModel): Domain {
     const place = placeModel(id)
     const pct = measureOf(twin, id)
     const urgent = twin.findings.filter((f) => f.entity.place === id && f.rule.severity !== 'info').length
-    const words = place.line ? line(twin, place.line, null, [id]) : tabsOf(twin, [id]).filter((tab) => tab.count).slice(0, 2).map((tab) => `${tab.label} ${fmtInt(tab.count!)}`).join(' · ')
+    const words = lineOf(twin, id, tabsOf(twin, [id]).filter((tab) => tab.count).slice(0, 2).map((tab) => `${tab.label} ${fmtInt(tab.count!)}`).join(' · '))
     const measure = pct === undefined ? null : `${fmtPct(pct)} ${say(twin, place.measure!.label)}`
     return {
       pct,
@@ -109,7 +109,7 @@ export function modelDomain(model: TwinModel): Domain {
         shortBeside: true,
         value: now.text,
         change: by ? { by, text: fmtChange(by, decimals, kpi.percent), since: before.at, better: kpi.better } : undefined,
-        sub: kpi.sub ? `${line(twin, kpi.sub, null, scope)} · ${where}` : where,
+        sub: [kpi.sub && lineKnown(twin, kpi.sub, scope), where].filter(Boolean).join(' · '),
       }
     })
   }

@@ -70,6 +70,12 @@ export class Twin {
       return
     }
     this.feed = feed
+    // Nothing is known until the backend says it: the figures the model starts its demo with are not shown as readings.
+    this.state.measured = true
+    // Its clock goes by at the pace of the real one: a second, not a quarter of a minute, until something is noticed.
+    this.memory.pace = 1 / 60
+    this.state.reset()
+    prime(this.state)
     this.link = 'connecting'
     this.following = follow(feed, {
       snapshot: (snapshot) => this.take(snapshot),

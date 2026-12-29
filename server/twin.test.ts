@@ -75,6 +75,8 @@ describe('a gateway', () => {
 
   it('says once in the feed what a status says of itself, and does not send it to a view twice', () => {
     const { gateway } = made()
+    // The first report says how it is; what it was before nobody knows.
+    gateway.ingest({ id: 'T1', properties: { level: 20 } })
     gateway.ingest({ id: 'T1', properties: { level: 95 } })
     expect(gateway.snapshot().events).toEqual([])
     gateway.ingest({ id: 'T1', properties: { level: 96 } })

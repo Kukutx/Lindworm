@@ -4,6 +4,7 @@ import { readModel, type TwinModel } from '../../twin/model'
 import type { TwinCommand, TwinMessage, TwinSnapshot } from '../../twin/protocol'
 import { fitted, findModel, ModelError } from './load'
 import { Twin, type TwinFeed } from './twin'
+import { kpiOf, statusOf } from './words'
 
 const FILE = {
   id: 'cold',
@@ -84,6 +85,40 @@ describe('a twin that follows a backend', () => {
     expect(await twin.command({ type: 'command', entity: 'S1', command: 'reset' })).toEqual({ ok: true })
     expect(sent).toHaveLength(1)
     expect(twin.state.entities.get('S1')!.properties.temp).toBe(9.5)
+    twin.stop()
+  })
+
+  it('does not pass off what the demo starts with as something measured', async () => {
+    const file = structuredClone(FILE) as typeof FILE & { types: { sensor: { status?: unknown; properties: Record<string, unknown> } } }
+    file.types.sensor.status = { value: "temp > 8 ? 'warm' : 'fine'", states: { warm: { label: 'Warm', tone: 'red' }, fine: { label: 'Fine', tone: 'green' } } }
+    file.types.sensor.properties.limit = { label: 'Limit', initial: 8 }
+    file.rules[0].when = 'temp < 20'
+    const twin = new Twin(read(file))
+    const [warmest] = twin.model.kpis!
+    expect(kpiOf(twin, warmest, null).text).toBe('4')
+    const { feed, tell } = backend()
+    twin.start(feed)
+    await settle()
+    twin.observe()
+    const [s1, s2] = ['S1', 'S2'].map((id) => twin.state.entities.get(id)!)
+    // A reading is not known, a setting is.
+    expect(s1.properties).toEqual({ temp: null, limit: 8 })
+    expect(statusOf(twin, s1)).toEqual({ label: 'No data', tone: 'grey' })
+    expect(kpiOf(twin, warmest, null).text).toBe('—')
+    expect(twin.findings).toEqual([])
+    expect(twin.series.of('kpi:warmest@*', twin.state.clock, 60)).toEqual([])
+    tell({ type: 'entity', entity: { id: 'S1', properties: { temp: 9 } } })
+    twin.step(1.1)
+    twin.observe()
+    expect(statusOf(twin, s1).label).toBe('Warm')
+    expect(kpiOf(twin, warmest, ['A']).text).toBe('9')
+    expect(kpiOf(twin, warmest, ['B']).text).toBe('—')
+    expect(statusOf(twin, s2).label).toBe('No data')
+    expect(twin.findings.map((f) => f.entity.id)).toEqual(['S1'])
+    // Something is tried out from what is known, and for the rest from what the model starts with.
+    const tried = twin.state.supposed()
+    expect([tried.entities.get('S1')!.properties.temp, tried.entities.get('S2')!.properties.temp]).toEqual([9, 4])
+    expect(s2.properties.temp).toBeNull()
     twin.stop()
   })
 

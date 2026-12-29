@@ -103,7 +103,7 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
   if (simulated && !canRun(model)) throw new Error(`the model "${model.id}" has no formulas to run it by`)
   const headers = connectors.map((c) => fillHeaders(c.headers, env))
   const commandHeaders = commands && fillHeaders(commands.headers, env)
-  const state = new TwinState(model)
+  const state = new TwinState(model, !simulated)
   const recorder = new Recorder({ every: history?.every ?? HISTORY.every, keep: history?.keep ?? HISTORY.keep, most: MOST_FRAMES })
   const memory = new Memory(model, history?.keep ?? HISTORY.keep)
   const rate = model.clock?.rate ?? 1
@@ -160,7 +160,8 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
         const entity = state.entities.get(report.id)!
         const after = state.statusOf(entity)
         const become = after === null ? undefined : state.typeOf(entity.type)!.status!.states[after]
-        if (known && after !== before && become?.say) state.log({ text: become.say, tone: become.tone === 'grey' ? 'blue' : become.tone, type: entity.type, entity: entity.id, params: paramsOf(state, entity, become.say) })
+        // The first report of a thing says how it is, not that it has changed.
+        if (known && before !== null && after !== before && become?.say) state.log({ text: become.say, tone: become.tone === 'grey' ? 'blue' : become.tone, type: entity.type, entity: entity.id, params: paramsOf(state, entity, become.say) })
       }
     }
     return refused
@@ -257,6 +258,7 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
     return patch
   }
 
+  prime(state)
   // The state a restart finds itself in, and what is remembered of the time before it.
   if (journal && !simulated) {
     let first = true
@@ -268,7 +270,6 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
       record()
     }
   }
-  if (simulated) prime(state)
   tick()
   // What is already so is not news: the first poll tells what happened after.
   for (const e of state.entities.values()) if (told(e)) news(e, now())
@@ -317,7 +318,7 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
     async command(command) {
       if (simulated) return carryOut(state, command)
       // Tried on a copy first, so that what the model rules out never reaches the machines.
-      const tried = carryOut(state.fork(), command)
+      const tried = carryOut(state.supposed(), command)
       if (!tried.ok) return tried
       // Only what carries commands out can say that one was.
       if (!commands) return { ok: false, reason: 'forbidden' }

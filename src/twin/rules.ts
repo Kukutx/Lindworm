@@ -33,6 +33,7 @@ export class Watch {
     const lasting = new Set<string>()
     for (const rule of this.rules) {
       for (const entity of state.ofType(rule.type)) {
+        if (!state.known(entity)) continue
         const id = `${rule.id}:${entity.id}`
         const was = this.seen.get(id)
         const holds = truthy(state.value(rule.when, entity)) || (!!was?.told && rule.until !== undefined && !truthy(state.value(rule.until, entity)))

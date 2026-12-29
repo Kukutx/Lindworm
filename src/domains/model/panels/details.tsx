@@ -15,8 +15,8 @@ import { kpiKey } from '../../../twin/memory'
 import type { PropertyModel, TypeModel } from '../../../twin/model'
 import type { Entity } from '../../../twin/state'
 import type { Twin } from '../twin'
-import { doing, figure, kpiOf, kpiText, line, placeName, say, statusOf, valueText } from '../words'
-import { accentOf, listed, measureOf, placeStatus, share, tabsOf, thingsIn } from './reading'
+import { doing, figure, kpiOf, kpiText, placeName, say, statusOf, valueText } from '../words'
+import { accentOf, lineOf, listed, measureOf, placeStatus, share, tabsOf, thingsIn } from './reading'
 
 /** Minutes a chart on a card looks back, and minutes a trend is drawn from. */
 const LOOK_BACK = 240
@@ -173,7 +173,7 @@ export function PlaceCard({ twin, id, alerts }: { twin: Twin; id: string; alerts
   return (
     <>
       <Header thumb={`site:${id}`} eyebrow={[place.kind && say(twin, place.kind), id].filter(Boolean).join(' · ')} title={say(twin, place.name)} sub={place.address ?? contents(twin, [id])} closable={false} />
-      <StatusLine status={placeStatus(twin, alerts, id)}>{place.line ? line(twin, place.line, null, [id]) : contents(twin, [id])}</StatusLine>
+      <StatusLine status={placeStatus(twin, alerts, id)}>{lineOf(twin, id, contents(twin, [id]))}</StatusLine>
       {measure !== undefined && (
         <Meter value={measure / 100} tone="blue">
           {fmtPct(measure)} {say(twin, place.measure!.label)}
@@ -220,7 +220,7 @@ export function AllPlaces({ twin, alerts }: { twin: Twin; alerts: readonly Alert
             </span>
             <span className="min-w-0 flex-1 leading-none">
               <span className="block truncate text-[11.5px] font-semibold text-ink phone:text-[12.5px]">{say(twin, p.name)}</span>
-              <span className="tnum mt-[3px] block truncate text-[10px] text-mute phone:mt-[4px] phone:text-[11px]">{p.line ? line(twin, p.line, null, [p.id]) : contents(twin, [p.id])}</span>
+              <span className="tnum mt-[3px] block truncate text-[10px] text-mute phone:mt-[4px] phone:text-[11px]">{lineOf(twin, p.id, contents(twin, [p.id]))}</span>
             </span>
             {measure !== undefined && (
               <>

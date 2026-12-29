@@ -24,7 +24,7 @@ export class Memory {
   private readonly watch: Watch
   private readonly charted: { type: string; key: string }[]
   /** Clock minutes between two looks at the rules. */
-  private readonly pace: number
+  pace: number
   private taken = -Infinity
   private looked = -Infinity
 
@@ -55,6 +55,7 @@ export class Memory {
     this.taken = at
     for (const kpi of model.kpis ?? []) {
       for (const place of [null, ...this.placesWith(kpi, state)]) {
+        if (!state.answers(kpi.value, place === null ? null : [place])) continue
         const value = state.value(kpi.value, null, place === null ? null : [place])
         if (typeof value === 'number') series.take(kpiKey(kpi.key, place), at, value)
       }

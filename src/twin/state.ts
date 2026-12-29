@@ -1,5 +1,5 @@
-import { compile, num, truthy, type Scope, type Value } from './expression'
-import type { EntityModel, TwinModel, TypeModel } from './model'
+import { addsUp, compile, drawsOn, num, truthy, type Scope, type Value } from './expression'
+import { readingsOf, type EntityModel, type TwinModel, type TypeModel } from './model'
 import type { EntityPatch } from './protocol'
 import type { Json } from './recorder'
 
@@ -57,9 +57,15 @@ export class TwinState {
   /** Goes up as things come and go, for whoever keeps a list of them. */
   roster = 0
   onGone: ((entity: Entity) => void) | null = null
+  /**
+   * Whether it is of real things, told of by a backend. A reading is then unknown until it is reported: the figure the
+   * model starts its demo with is nobody's measurement. Holds from the next `reset`.
+   */
+  measured: boolean
 
-  constructor(model: TwinModel) {
+  constructor(model: TwinModel, measured = false) {
     this.model = model
+    this.measured = measured
     this.clock = model.clock?.start ?? 8 * 60
     this.reset()
   }
@@ -80,6 +86,7 @@ export class TwinState {
     const properties: Record<string, Value> = {}
     for (const [key, p] of Object.entries(type.properties ?? {})) properties[key] = p.initial ?? null
     Object.assign(properties, e.properties)
+    if (this.measured) for (const key of readingsOf(type)) properties[key] = null
     return { id: e.id, type: e.type, place: e.place ?? null, properties, x, y: e.y ?? 0, z, heading, route: e.route ?? null, along: e.along ?? 0, wait: 0, moving: false, at: null }
   }
 
@@ -206,10 +213,21 @@ export class TwinState {
     return compile(formula)(this.scope(about, within))
   }
 
-  /** The name of the state a thing is in, as its type tells them apart; null where it does not. */
+  /** Whether anything is known of a thing beyond what the model says of it. */
+  known(entity: Entity) {
+    return !this.measured || entity.at !== null
+  }
+  /** Whether a formula has anything to go by, in some places or in all: a sum of what nobody has reported is not 0. */
+  answers(formula: string, places: readonly string[] | null) {
+    if (!this.measured) return true
+    const [types, local] = [drawsOn(formula), new Set(addsUp(formula))]
+    return !types.length || types.some((type) => this.ofType(type).some((e) => e.at !== null && (!places || !local.has(type) || (e.place !== null && places.includes(e.place)))))
+  }
+
+  /** The name of the state a thing is in, as its type tells them apart; null where it does not, or nothing is known. */
   statusOf(entity: Entity): string | null {
     const status = this.typeOf(entity.type)?.status
-    if (!status) return null
+    if (!status || !this.known(entity)) return null
     const name = String(this.value(status.value, entity))
     return Object.hasOwn(status.states, name) ? name : null
   }
@@ -261,9 +279,22 @@ export class TwinState {
 
   /** Another twin of the same model in the same state, that goes its own way from here. */
   fork(): TwinState {
-    const other = new TwinState(this.model)
+    const other = new TwinState(this.model, this.measured)
     other.restore(this.capture())
     other.levers = { ...this.levers }
+    return other
+  }
+
+  /** The same, to try something out on: what has not been reported is taken to be as the model starts it. */
+  supposed(): TwinState {
+    const other = new TwinState(this.model)
+    const own = new Map([...other.entities].map(([id, e]) => [id, e.properties]))
+    other.restore(this.capture())
+    other.levers = { ...this.levers }
+    for (const e of other.entities.values()) {
+      const known = this.typeOf(e.type)!.properties ?? {}
+      for (const key of Object.keys(known)) e.properties[key] ??= own.get(e.id)?.[key] ?? known[key].initial ?? null
+    }
     return other
   }
 }

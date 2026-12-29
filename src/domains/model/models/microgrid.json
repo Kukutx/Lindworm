@@ -103,7 +103,7 @@
         "energy": { "label": "Energy today", "unit": "kWh", "decimals": 0, "initial": 40 }
       },
       "status": {
-        "value": "!on ? 'off' : dirt > 12 ? 'dirty' : power < 0.3 ? 'dark' : 'producing'",
+        "value": "on == false ? 'off' : dirt > 12 ? 'dirty' : power < 0.3 ? 'dark' : 'producing'",
         "states": { "off": { "label": "Disconnected", "tone": "red", "say": "{id} is disconnected" }, "dirty": { "label": "Dirty", "tone": "amber" }, "dark": { "label": "No sun", "tone": "grey" }, "producing": { "label": "Producing", "tone": "green" } }
       },
       "line": "{power | 1} kW of {peak} kW",
@@ -115,7 +115,7 @@
       },
       "commands": {
         "disconnect": { "label": "Disconnect", "when": "on", "set": { "on": "false" } },
-        "connect": { "label": "Connect", "when": "!on", "set": { "on": "true" }, "say": "{id} is connected again" },
+        "connect": { "label": "Connect", "when": "on == false", "set": { "on": "true" }, "say": "{id} is connected again" },
         "clean": { "label": "Mark as cleaned", "when": "dirt > 1", "set": { "dirt": "0" }, "say": "{id} cleaned" }
       }
     },
@@ -142,7 +142,7 @@
         "gearbox": { "label": "Gearbox temperature", "unit": "°C", "decimals": 0, "min": 20, "max": 100, "initial": 52, "chart": true, "forecast": [{ "reach": "90", "label": "Too hot to run" }] }
       },
       "status": {
-        "value": "!on ? 'stopped' : wind < 3 ? 'calm' : wind > 22 ? 'storm' : 'producing'",
+        "value": "on == false ? 'stopped' : wind < 3 ? 'calm' : wind > 22 ? 'storm' : 'producing'",
         "states": { "stopped": { "label": "Stopped", "tone": "red", "say": "{id} has been stopped" }, "calm": { "label": "Too calm", "tone": "grey" }, "storm": { "label": "Too windy", "tone": "amber", "say": "{id} has cut out: {wind | 1} m/s" }, "producing": { "label": "Producing", "tone": "green" } }
       },
       "line": "{power | 0} kW at {wind | 1} m/s",
@@ -155,7 +155,7 @@
       },
       "commands": {
         "stop": { "label": "Stop", "when": "on", "set": { "on": "false" } },
-        "release": { "label": "Release", "when": "!on", "set": { "on": "true" }, "say": "{id} is released" }
+        "release": { "label": "Release", "when": "on == false", "set": { "on": "true" }, "say": "{id} is released" }
       }
     },
     "building": {
@@ -210,7 +210,7 @@
         "power": { "label": "Power", "unit": "kW", "decimals": 0, "initial": 0 },
         "sessions": { "label": "Vehicles today", "decimals": 0, "initial": 2 }
       },
-      "status": { "value": "!present ? 'free' : charge >= 99 ? 'full' : 'charging'", "states": { "free": { "label": "Free", "tone": "green" }, "charging": { "label": "Charging", "tone": "blue" }, "full": { "label": "Finished", "tone": "amber" } } },
+      "status": { "value": "present == false ? 'free' : charge >= 99 ? 'full' : 'charging'", "states": { "free": { "label": "Free", "tone": "green" }, "charging": { "label": "Charging", "tone": "blue" }, "full": { "label": "Finished", "tone": "amber" } } },
       "line": "{present ? 'Vehicle connected' : 'Free'} · {power | 0} kW",
       "list": { "columns": ["sessions", "charge"] },
       "simulate": {
@@ -320,9 +320,9 @@
     { "key": "generation", "label": "Own generation", "icon": "sun", "value": "sum('array.power') + sum('turbine.power')", "unit": "kW", "better": "more", "project": true }
   ],
   "rules": [
-    { "id": "offline", "type": "array", "when": "!on", "severity": "warning", "text": "{id} is disconnected" },
+    { "id": "offline", "type": "array", "when": "on == false", "severity": "warning", "text": "{id} is disconnected" },
     { "id": "dirty", "type": "array", "when": "dirt > 12", "severity": "info", "text": "{id} loses {dirt | 0}% to dirt" },
-    { "id": "stopped", "type": "turbine", "when": "!on", "severity": "critical", "text": "{id} is stopped" },
+    { "id": "stopped", "type": "turbine", "when": "on == false", "severity": "critical", "text": "{id} is stopped" },
     { "id": "hot", "type": "turbine", "when": "gearbox > 85", "until": "gearbox < 75", "severity": "critical", "text": "{id}: gearbox at {gearbox | 0} °C" },
     { "id": "reserve", "type": "battery", "when": "charge < 12", "until": "charge > 20", "severity": "warning", "text": "{id} is down to its reserve: {charge | 0}%" },
     { "id": "limit", "type": "grid", "when": "power > limit * 0.95", "until": "power < limit * 0.85", "for": 5, "severity": "critical", "text": "{id}: {power | 0} kW drawn of {limit} kW agreed" }

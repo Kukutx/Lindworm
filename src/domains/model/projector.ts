@@ -39,7 +39,7 @@ export function projectorOf(twin: Twin): Projector | undefined {
       })),
     async run({ site, minutes, levers: changed }) {
       const mine = ++latest
-      const from = twin.state.fork()
+      const from = twin.state.supposed()
       // Of one place, what it has a part in; of the whole where that is nothing.
       const own = site === null ? [] : figures.filter((k) => twin.placesWith(k).includes(site))
       const shown = own.length ? own : figures
@@ -80,7 +80,7 @@ export function projectorOf(twin: Twin): Projector | undefined {
     },
     basis: () =>
       twin.live
-        ? t('Run forward from the state reported now by the formulas in this model’s file, which stand in for what your operation would do. An estimate, not a forecast from your records.')
+        ? t('Run forward from the state reported now by the formulas in this model’s file, which stand in for what your operation would do. What nobody has reported is taken to be as the model starts it. An estimate, not a forecast from your records.')
         : t('Run forward from this moment by the same formulas that run the demo.'),
   }
 }
