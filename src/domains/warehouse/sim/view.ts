@@ -4,7 +4,7 @@ import type { Pose } from '../../../domain'
 import type { Dock, EntityRef, SiteId, Truck } from '../types'
 import { PALLET_SIZE } from '../scene/models'
 import { MINUTES_PER_PALLET } from './history'
-import { findCharger, findContainer, findDock, findForklift, findPallet, findTruck, secondsPerMinute, world } from './world'
+import { findCharger, findContainer, findDock, findForklift, findPallet, findTruck, minutesToGate, secondsPerMinute, world } from './world'
 
 // What the interface *says* lives in ./wording; this file is the numbers and positions.
 export * from './wording'
@@ -25,14 +25,25 @@ export function truckDistanceLeft(t: Truck) {
 /** Total length of the truck's current route, for progress bars. */
 export const truckRouteLength = (t: Truck) => t.legs.reduce((a, l) => a + l.length, 0)
 
-/** Simulated minutes until arrival (moving) or until the bay work is done. */
+/** Minutes along the legs of a truck's way from the one numbered `from` on. */
+function minutesAlong(t: Truck, from: number) {
+  let seconds = t.phase === 'gate' ? t.timer : 0
+  for (let i = from; i < t.legs.length; i++) seconds += (t.legs[i].length - (i === t.leg ? t.s : 0)) / t.legs[i].speed
+  return seconds / secondsPerMinute()
+}
+
+/** Minutes until it is on its bay, for a truck that is on its way there. */
+export const truckMinutesToBay = (t: Truck) => (t.phase === 'enroute' ? truckMinutesLeft(t) + Math.floor(minutesAlong(t, 1)) : truckMinutesLeft(t))
+
+/**
+ * Minutes until a truck is where it is going next: at the gate while it is on the road, as a backend's `etaMinutes` counts them;
+ * then on its bay; then done there.
+ */
 export function truckMinutesLeft(t: Truck) {
   // What the backend expects, where it says so.
   if (t.due !== null && (t.phase === 'working' || t.phase === 'enroute')) return Math.max(1, Math.ceil(t.due - world.clock))
   if (t.phase === 'working') return Math.max(1, Math.ceil((t.total - t.done) * MINUTES_PER_PALLET))
-  let seconds = t.phase === 'gate' ? t.timer : 0
-  for (let i = t.leg; i < t.legs.length; i++) seconds += (t.legs[i].length - (i === t.leg ? t.s : 0)) / t.legs[i].speed
-  return Math.max(1, Math.ceil(seconds / secondsPerMinute()))
+  return Math.max(1, Math.ceil(t.phase === 'enroute' ? minutesToGate(t) : minutesAlong(t, t.leg)))
 }
 
 export const truckSpeedKmh = (t: Truck) => Math.round(t.speed * 3.5)

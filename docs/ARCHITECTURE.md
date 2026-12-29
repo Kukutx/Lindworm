@@ -540,6 +540,7 @@ what lets an alert escalate with age. Thresholds are in `ALERT_RULES`.
 | `link.offline` | The connection to the backend is down | critical |
 | `truck.held` | A truck is held at the gate | warning; critical after 10 minutes |
 | `truck.stalled` | A docked truck has work left and no forklift, for 3 minutes | warning |
+| `truck.late` | A truck on the road is expected 15 minutes or more after its planned arrival; only where a plan is reported | warning |
 | `dock.closed` | A bay is closed to new trucks | info |
 | `forklift.battery` | A forklift away from its charger is below 20% | warning; critical below 10% |
 | `stock.low` | A product at a site is marked `Low Stock` | warning |

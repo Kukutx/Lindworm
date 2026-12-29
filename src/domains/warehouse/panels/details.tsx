@@ -7,7 +7,7 @@ import { Concerns } from '../../../components/ui/Concerns'
 import { usePhone } from '../../../hooks/usePhone'
 import { t } from '../../../i18n'
 import { departNow, toggleBay, toggleHold, toggleRest } from '../sim/actions'
-import { computeAlerts } from '../sim/alerts'
+import { ALERT_RULES, computeAlerts } from '../sim/alerts'
 import {
   chargerStatus,
   dockStatus,
@@ -17,11 +17,14 @@ import {
   energyText,
   fmtInt,
   fmtPct,
+  fmtTime,
   forkliftActivity,
   forkliftStatus,
+  latenessText,
   palletsMoved,
   productCategory,
   productName,
+  reasonText,
   siteStats,
   siteStatus,
   speedText,
@@ -35,7 +38,7 @@ import {
   trucksLine,
   weightText,
 } from '../sim/view'
-import { findCharger, findForklift, isCharged, world } from '../sim/world'
+import { findCharger, findForklift, isCharged, truckLateness, world } from '../sim/world'
 import { useStore } from '../../../store/useStore'
 import type { Charger, Container, Dock, Forklift, Pallet, SiteId, Truck } from '../types'
 import { textOn } from '../../../components/ui/contrast'
@@ -216,6 +219,8 @@ export function TruckDetail({ truck: tr }: { truck: Truck }) {
   const moving = tr.phase !== 'working'
   const total = truckRouteLength(tr)
   const left = truckDistanceLeft(tr)
+  const lateness = latenessText(tr)
+  const late = (truckLateness(tr) ?? 0) >= ALERT_RULES.lateMinutes
   return (
     <>
       <Header thumb={`truck:${tr.carrier}`} eyebrow={carrier.legal} title={tr.id} sub={`${tr.driver} · ${tr.plate}`} follow />
@@ -236,6 +241,19 @@ export function TruckDetail({ truck: tr }: { truck: Truck }) {
       <Row label={t('Customer')}>{shipment?.customer ?? '—'}</Row>
       <Row label={t('Destination')}>{shipment?.destination ?? '—'}</Row>
       <Row label={t('ETA')}>{truckEta(tr)}</Row>
+      {tr.planned != null && (
+        <Row label={t('Planned arrival')}>
+          {fmtTime(tr.planned)}
+          {lateness && <span className={late ? 'text-warn-ink' : undefined}> · {lateness}</span>}
+        </Row>
+      )}
+      {tr.delayReason && (
+        <Row label={t('Delay reason')}>
+          <span className="block max-w-[200px] truncate" title={reasonText(tr.delayReason)}>
+            {reasonText(tr.delayReason)}
+          </span>
+        </Row>
+      )}
       <Row label={t('Speed')}>{speedText(truckSpeedKmh(tr))}</Row>
       <Row label={t('Bay')}>
         <Link to={{ kind: 'dock', id: tr.dockId }}>{tr.dockId.split(':')[1]}</Link> · {tr.siteId}

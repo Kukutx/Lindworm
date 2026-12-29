@@ -98,7 +98,7 @@ In the warehouse; a model has the same but for halls, the dock timeline and the 
   truck away, send a forklift to charge until full. A button stays busy until the owner of the state has
   answered; a refusal is shown as a message that says why, and an accepted action appears in the scene and in
   the activity feed.
-- **See what needs attention.** Alerts are derived from the state of the world (held trucks, stalled bays,
+- **See what needs attention.** Alerts are derived from the state of the world (held and late trucks, stalled bays,
   low batteries, low stock, full sites, a lost connection) and clear by themselves.
 - **Read the dock timeline.** Per bay: who was there, who is there now and until about when, who is booked
   next.
@@ -447,7 +447,6 @@ reference backend. What it is not, yet:
 - There is exactly one world per page, so one view per iframe. Two views on one host page are two iframes.
 - The MCP server is covered by unit tests and has been driven over stdio against the reference backend. It
   has not yet been tried inside Claude Desktop, Claude Code or Codex.
-- The Docker image has not been run yet.
 - Frame time has been measured on one machine with integrated graphics, once, before the building meshes
   were merged and the rendering tiers were added; it has not been re-measured since, and nothing has been
   measured on other hardware. The figures and how to measure on your own machine (`?stats`, `__wt.bench()`)

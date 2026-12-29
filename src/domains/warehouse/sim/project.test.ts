@@ -37,6 +37,14 @@ describe('a frame of the yard', () => {
     expect(capture()).toEqual(after)
   })
 
+  it('from before trucks had a plan says nothing of one', () => {
+    const old = capture() as unknown as { trucks: Record<string, unknown>[] }
+    for (const t of old.trucks) for (const key of ['planned', 'arrived', 'delayReason']) delete t[key]
+    expect(world.trucks.some((t) => t.planned !== null)).toBe(true)
+    restore(old as never)
+    expect(world.trucks.every((t) => t.planned === null && t.arrived === null && t.delayReason === null)).toBe(true)
+  })
+
   it('part of the way to the next, what moves stands between and what is counted is as it was', () => {
     run(30)
     const a = capture()

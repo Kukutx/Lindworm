@@ -2,8 +2,7 @@ import { Dot, Line, Progress } from '../../../components/ui/ListRow'
 import { useSideSheet } from '../../../hooks/usePhone'
 import { t } from '../../../i18n'
 import { CARRIERS } from '../data/catalog'
-import { dockLabel, dockStatus, dockTruck, fmtPct, forkliftActivity, forkliftStatus, palletCount, palletFraction, truckMinutesLeft, truckStatus } from '../sim/view'
-import type { Truck } from '../types'
+import { dockLabel, dockStatus, dockTruck, fmtPct, forkliftActivity, forkliftStatus, palletCount, palletFraction, truckMinutesLeft, truckMinutesToBay, truckStatus } from '../sim/view'
 import { DockTimeline, TimelineKey } from './DockTimeline'
 import { yardOf } from './opsTabs'
 
@@ -25,7 +24,7 @@ function TruckName({ id, carrier, stack }: { id: string; carrier: string; stack:
   )
 }
 
-const minutes = (tr: Truck) => t('{n} min', { n: truckMinutesLeft(tr) })
+const minutes = (n: number) => t('{n} min', { n })
 
 /** Text with each id in it (TRK-2104, FL-03, WH-01) kept on one line where the text wraps. */
 const keepIds = (text: string) => text.split(/([A-Z]+-\d+)/).map((part, i) => (i % 2 ? <span key={i} className="whitespace-nowrap">{part}</span> : part))
@@ -52,7 +51,7 @@ export function OpsList({ tab, sites, legend = true }: { tab: string; sites: rea
                 status={dockStatus(d)}
                 stack={stack}
                 count
-                tail={!tr || tr.phase === 'docking' ? null : tr.phase === 'working' ? <Progress value={tr.done / tr.total} text={palletCount(tr.done, tr.total)} short={palletFraction(tr.done, tr.total)} stack={stack} /> : minutes(tr)}
+                tail={!tr || tr.phase === 'docking' ? null : tr.phase === 'working' ? <Progress value={tr.done / tr.total} text={palletCount(tr.done, tr.total)} short={palletFraction(tr.done, tr.total)} stack={stack} /> : minutes(truckMinutesToBay(tr))}
               >
                 {tr ? (
                   <>
@@ -92,7 +91,7 @@ export function OpsList({ tab, sites, legend = true }: { tab: string; sites: rea
               count
               tail={
                 // The chip names the state; this column holds a measure, and docking or leaving has none.
-                tr.phase === 'working' ? <Progress value={tr.done / tr.total} text={palletCount(tr.done, tr.total)} short={palletFraction(tr.done, tr.total)} stack={stack} /> : tr.phase === 'docking' || tr.phase === 'departing' ? null : minutes(tr)
+                tr.phase === 'working' ? <Progress value={tr.done / tr.total} text={palletCount(tr.done, tr.total)} short={palletFraction(tr.done, tr.total)} stack={stack} /> : tr.phase === 'docking' || tr.phase === 'departing' ? null : minutes(truckMinutesLeft(tr))
               }
             >
               <Dot color={CARRIERS[tr.carrier].color} keep={stack} />

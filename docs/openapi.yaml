@@ -358,6 +358,15 @@ components:
         etaMinutes:
           type: number
           description: Minutes until arrival at the gate, while `enroute`; until the work on it is done, while `docked`.
+        plannedAt:
+          type: number
+          description: When it is due at the gate by the plan, in minutes since midnight.
+        arrivedAt:
+          type: number
+          description: When it got to the gate, in minutes since midnight.
+        delayReason:
+          type: string
+          description: Why it is late. `traffic`, `weather`, `breakdown`, `customs`, `loading` and `earlier_stop` are shown in the reader's language, any other text as it is.
         position:
           $ref: '#/components/schemas/Position'
         shipment:

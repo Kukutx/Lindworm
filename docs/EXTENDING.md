@@ -186,6 +186,7 @@ These are the thresholds of the built-in rules (`ALERT_RULES` in `src/domains/wa
 | --- | --- | --- |
 | `heldCriticalMinutes` | 10 | A truck held at the gate becomes critical after this many minutes |
 | `stalledMinutes` | 3 | A docked truck with work left and no forklift is reported after this long |
+| `lateMinutes` | 15 | A truck on the road is reported once it is expected this many minutes after its planned arrival |
 | `batteryWarning` | 20 | A forklift away from its charger below this percentage is a warning |
 | `batteryCritical` | 10 | Below this percentage it is critical |
 | `siteFull` | 90 | A site at or above this percentage of capacity is reported |

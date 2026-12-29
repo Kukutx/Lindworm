@@ -3,14 +3,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 // Alerts and bay history are read off the world, so each test loads its own.
 async function fresh() {
   vi.resetModules()
-  const { world } = await import('./world')
+  const { truckLateness, world } = await import('./world')
   const { primeWorld, stepWorld } = await import('./simulation')
   const alerts = await import('./alerts')
   const history = await import('./history')
   const { applyCommand } = await import('./commands')
   const { affectedBy } = await import('./affected')
   primeWorld()
-  return { world, stepWorld, applyCommand, affectedBy, ...alerts, ...history }
+  return { truckLateness, world, stepWorld, applyCommand, affectedBy, ...alerts, ...history }
 }
 
 describe('alerts', () => {
@@ -37,6 +37,39 @@ describe('alerts', () => {
 
     applyCommand({ type: 'dock.setClosed', dockId: dock.id, closed: false })
     expect(computeAlerts().some((a) => a.code === 'dock.closed')).toBe(false)
+  })
+
+  it('has a plan for every truck of the demo, and names the ones well behind it while they are on the road', () => {
+    const { world, stepWorld, computeAlerts, ALERT_RULES, truckLateness } = ctx
+    const seen = new Map<string, number>()
+    const named = new Set<string>()
+    for (let i = 0; i < 9000; i++) {
+      stepWorld(0.1)
+      const late = new Set(computeAlerts().filter((a) => a.code === 'truck.late').map((a) => a.ref!.id))
+      for (const t of world.trucks) {
+        if (t.phase === 'scheduled') continue
+        const by = truckLateness(t)!
+        // The plan does not move, and what is said on the way holds at the gate.
+        expect(Math.abs(by - (seen.get(t.id) ?? by)), t.id).toBeLessThanOrEqual(1)
+        seen.set(t.id, by)
+        expect(late.has(t.id), t.id).toBe(t.phase === 'enroute' && by >= ALERT_RULES.lateMinutes)
+        expect(!!t.delayReason, t.id).toBe(by >= ALERT_RULES.lateMinutes)
+        if (late.has(t.id)) named.add(t.id)
+      }
+    }
+    expect(seen.size).toBeGreaterThan(20)
+    expect(named.size).toBeGreaterThan(1)
+    expect(named.size).toBeLessThan(seen.size / 2)
+  }, 20_000)
+
+  it('counts the minutes on the road to the gate, as a backend does, and a booking from when the truck is on its bay', async () => {
+    const { world, bookingsOf } = ctx
+    const { truckMinutesLeft, truckMinutesToBay } = await import('./view')
+    const { minutesToGate } = await import('./world')
+    const truck = world.trucks.find((t) => t.phase === 'enroute')!
+    expect(truckMinutesLeft(truck)).toBe(Math.max(1, Math.ceil(minutesToGate(truck))))
+    expect(truckMinutesToBay(truck)).toBeGreaterThan(truckMinutesLeft(truck))
+    expect(bookingsOf(truck.dockId, truckMinutesToBay)[0].start).toBe(world.clock + truckMinutesToBay(truck))
   })
 
   it('escalates a truck left held at the gate', () => {

@@ -6,6 +6,7 @@ import { seatTruck, takePending, tasksKnown } from './remote'
 import {
   SECONDS_PER_SIM_MINUTE,
   arrivalLegs,
+  bookSlot,
   clockwork,
   departureLegs,
   findCharger,
@@ -13,6 +14,7 @@ import {
   forkliftForTruck,
   isCharged,
   logEvent,
+  minutesToGate,
   pick,
   rand,
   randInt,
@@ -145,6 +147,8 @@ function stepTruck(t: Truck, dtRaw: number) {
       t.heading = Math.atan2(p.dx, p.dz)
       t.phase = 'enroute'
       dock.truckId = t.id
+      t.arrived = null
+      bookSlot(t, world.clock + minutesToGate(t))
       logEvent('truck.inbound', { truck: t.id, carrier: t.carrier, site: t.siteId, dock: dock.label }, 'blue', { kind: 'truck', id: t.id })
       break
     }
@@ -156,7 +160,10 @@ function stepTruck(t: Truck, dtRaw: number) {
       if (advance(t, dt, true)) {
         t.phase = 'gate'
         t.timer = 2.4
-        if (!follow) logEvent('truck.gate', { truck: t.id, site: t.siteId }, 'blue', { kind: 'truck', id: t.id })
+        if (!follow) {
+          t.arrived = world.clock
+          logEvent('truck.gate', { truck: t.id, site: t.siteId }, 'blue', { kind: 'truck', id: t.id })
+        }
       }
       break
     case 'gate':
