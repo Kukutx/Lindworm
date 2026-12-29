@@ -115,7 +115,7 @@ In the warehouse; a model has the same but for halls, the dock timeline and the 
   so a link reopens it.
 - **Leave it running.** Tour mode visits the network and each site in turn until someone touches the view.
 - **Screenshot** the scene as a PNG, switch between **light and dark**, and between **English and 中文**.
-- **Touch.** One finger pans; two fingers pinch to zoom and twist to turn.
+- **Touch.** One finger pans; two fingers zoom, turn and pan, and the ground between them stays under them.
 
 What the view does for itself:
 
@@ -154,7 +154,7 @@ Open the live URL in two tabs and both show the same yard, because the simulatio
 | Input | Action |
 | --- | --- |
 | Drag, arrow keys | Pan |
-| Wheel, `+` / `-` | Zoom |
+| Wheel; `+` / `-` | Zoom to the pointer; about the middle |
 | Right-drag, Shift-drag, `Q` / `E`, rotate buttons | Turn the scene (elevation is fixed); `Q`, `E` and the buttons turn about the selection, which stays in place |
 | One finger; two fingers | Pan; pinch to zoom and twist to turn |
 | Click an object | Select it: detail card, world label, camera glide |

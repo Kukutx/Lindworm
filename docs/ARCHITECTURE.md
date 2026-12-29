@@ -298,11 +298,13 @@ outside React: UI code nudges the goal values (`flyTo`, `zoomBy`, `rotateBy`, `p
   `src/scene/camera.ts`: `deskHold()` on a desktop, `sheetHold()` above the open sheet, `NO_HOLD` while it is
   collapsed); without a right-hand card (`ui=none`, `features=-detail`) it is none, and a site's hand-set
   desktop home view (and the opening view) puts in the middle of the view what it shows in the middle of the
-  room beside the card. Framing a pick, centring, following, turning (Q, E, the rotate buttons, a right-drag,
-  a two-finger twist and the tour's slow turn all turn about that point, so a pick stays where it is:
-  `rotateBy()` for the goal, `turnBy()` for the live view and the goal at once), zooming (the wheel, + and -,
-  the buttons and a pinch zoom about it too, `zoomBy()`), the hall's pan limit and its entry view all go by
-  it. A window that changes size, a phone turned, frames the pick again once it settles (about 0.2 s), where
+  room beside the card. Framing a pick, centring, following, turning (Q, E, the rotate buttons, a right-drag
+  and the tour's slow turn all turn about that point, so a pick stays where it is:
+  `rotateBy()` for the goal, `turnBy()` for the live view and the goal at once), zooming by + and - and
+  the buttons (`zoomBy()`), the hall's pan limit and its entry view all go by
+  it. A pointer has a point of its own: the wheel keeps the ground under it where it is, at every zoom on the way
+  (`zoomAt()`, `cam.pivot`; while something is followed, that stays in the middle), and two fingers keep the ground between them
+  under them as they zoom, turn and pan (`gripBy()`). A window that changes size, a phone turned, frames the pick again once it settles (about 0.2 s), where
   it now is, while the view is still where the pick was framed (turning or zooming the view, or the sheet
   opening, keeps it there; letting go of a followed pick by Stop following or F frames it where it was then,
   a drag that lets go of it moves the view); otherwise, a view moved off the pick too, it keeps what was in the middle of
@@ -439,6 +441,11 @@ outside React: UI code nudges the goal values (`flyTo`, `zoomBy`, `rotateBy`, `p
   `history.replaceState`. They are applied before the first paint: `?inside=` enters the hall at once,
   without a curtain, and its way out is that site's home. A link that opens inside a hall on a pick makes the
   pick once the hall is entered (`linkedPick`), since stepping in clears what was selected.
+- **Back on a phone.** `src/hooks/useBack.ts` keeps one entry in the history above the page while a card is open or a building
+  is entered; Back takes that entry, and the card closes or the building is left. In a frame it does nothing, since the history
+  is the host page's too.
+- **Other examples.** `src/domains/examples.ts` lists what else the build can show, `src/main.tsx` hands it to the shell
+  (`src/app/examples.ts`), and the list of sites shows it, unless a deployment, a backend or a host page decides what is shown.
 - **Persistence.** Language, theme, lens and minimap visibility are remembered in `localStorage` under
   `lindworm.*` keys. Nothing else is stored.
 
@@ -642,6 +649,10 @@ work as anywhere else, and what is on the others is not drawn. The whole buildin
 the place's own structures round them. A place whose file gives no `zoom` is framed whole in the room the panels leave
 (`deskFit` in `src/scene/camera.ts`, `Place.fits`).
 
+**What is drawn and listed.** The store keeps which types are left out of the scene (`hidden`, where the domain says it `hides`
+them) and the one state a list is narrowed to (`only`). Picking something draws its type again, so a pick is never invisible.
+The rows that set both are `Kinds` in `src/domains/model/panels/details.tsx`.
+
 **Size.** A place may be a pump room or a quarter of a town. The limits of the zoom, the lens's reach, the light and its
 shadows and the plates over the sites go by the size of the network (`zoomMin()`, `networkScale()`), and a pick is framed no closer
 than its own size allows (`Domain.zoomOf`); `Domain.outlineOf` gives the marker round it its form.
@@ -736,8 +747,9 @@ module registry and import them afresh. What the files cover:
 | `src/twin/twin.test.ts` | Models and their problems, state and roll-ups, sums over what refers to a thing, the order of things, the clock's step, commands and their inputs, mappings, following, rules, forecasts, simulation, paired what-if runs |
 | `src/twin/hosts.test.ts` | What stands at another thing, arrivals and departures, one free thing for each who asks, storeys in reports and old recordings, the problems a file with these can have |
 | `src/twin/plan.test.ts` | Outlines and lines of a thing's own, the strip round a line; maps and drawings read, their units, arcs and origins, what is left out and said |
+| `src/domains/examples.test.ts` | The other examples: what each link keeps, and where none are offered |
 | `src/domains/model/scene/oneMesh.test.ts`, `plans.test.ts` | Things of their own outline in one mesh: each hit, moved, turned, coloured and left out by itself, only what changed sent to the graphics card; parts that come and go with a formula or the pick |
-| `src/domains/model/storeys.test.ts` | Storeys in the shell: which is shown, picks, lists, links, the host API and the tool; a building whole beside the panels at any desktop size |
+| `src/domains/model/storeys.test.ts` | Types left out of the scene by a link or the host. Storeys in the shell: which is shown, picks, lists, links, the host API and the tool; a building whole beside the panels at any desktop size |
 | `src/twin/recorder.test.ts` | Recordings: differences, key frames, moments between two, midnight, the limit in bytes, every kind of number to the digit, files of both versions |
 | `src/store/replay.test.ts` | Going back and returning, what is held meanwhile, gaps, files of another setup, the way a thing has come |
 | `src/scene/way.test.ts` | A trail: where it stood and for how long, breaks where nothing was seen, the ribbon round corners |
@@ -786,7 +798,7 @@ module registry and import them afresh. What the files cover:
 | `src/app/firstPaint.test.ts` | The first paint: one inline script sets the theme before the stylesheet paints, as the app picks it; the phone bar's colour; the loading bar |
 | `src/app/layout.test.ts` | The two layouts: desktop scaling up only as far as the window leaves room, the phone layout for narrow windows and touch screens, counting only the panels drawn, the lift into the strip above the sheet, the KPI strip giving way where its measured foot meets the controls, and measured with the phone's styles; what stands at the top of a phone (the KPI strip, the top bar or nothing) and the room the camera controls have without the top bar; a touch screen's larger desktop controls and where the phone's camera controls stand; no re-framing for a keyboard that resizes the page over a field being typed in, a settle as it goes down; the pointer hooks following their media queries |
 | `src/components/ui/phone.test.ts` | The phone layout drawn to markup: top bar, More menu, the sheet's tabs and a selection's details, the compact view, the way out of a hall, the network card's wording |
-| `src/components/ui/sheet.test.ts` | The phone sheet: opening on a selection and going back after, drags and pulls that open or collapse it, following the finger past the slop, tabs |
+| `src/components/ui/sheet.test.ts` | The phone sheet: opening on a selection and going back after, drags and pulls that open or collapse it, following the finger past the slop, a pull from its content told from a scroll, tabs |
 | `src/hooks/layoutChange.test.ts` | A change of layout (the sheet moving to the side or back, the phone layout coming or going) frames the view again at once, and nothing else does |
 | `src/hooks/measureOrder.test.ts` | Panels measured with the styles of the layout they are drawn in: the layout marked before any layout effect runs |
 | `src/domains/warehouse/panels/timeline.test.ts` | The dock timeline: trucks and whole bay ids, the key, a half-hour mark left out where the "now" label would cover it, opening a truck that has left |

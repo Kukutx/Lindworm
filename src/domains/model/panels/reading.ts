@@ -2,6 +2,7 @@ import type { Alert, ListTab, Status } from '../../../domain'
 import { t } from '../../../i18n'
 import { num } from '../../../twin/expression'
 import type { TypeModel } from '../../../twin/model'
+import type { Entity } from '../../../twin/state'
 import { onScreen } from '../storeys'
 import type { Twin } from '../twin'
 import { lineKnown, say } from '../words'
@@ -17,6 +18,9 @@ export const thingsIn = (twin: Twin, type: string, places: readonly string[]) =>
   if (places.length === 1 && twin.levels.has(places[0])) return all.filter((e) => e.place === places[0] && onScreen(twin, e))
   return places.length === twin.model.places.length ? all : all.filter((e) => e.place !== null && places.includes(e.place))
 }
+
+/** The state a thing is in, by the name its type gives it; an empty one where nothing is known of it. */
+export const stateOf = (twin: Twin, e: Entity) => twin.state.statusOf(e) ?? ''
 
 /** The lists of some places: those of the types that stand there, or all of them where nothing does. */
 export function tabsOf(twin: Twin, places: readonly string[]): ListTab[] {

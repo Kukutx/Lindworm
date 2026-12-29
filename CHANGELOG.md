@@ -63,9 +63,18 @@ from a model file. Nothing here is connected to a real site: out of the box ever
 - The corner map shows the outlines of what is in a place.
 - Formulas can add up what refers to a thing wherever it stands (`sum('sensor[room].heat')`), and a model can set the step its
   formulas are run in (`clock.step`).
+- **Layers and lists by state.** A place's card in a model says how many there are of each kind and how many of them are in which
+  state: a press on a state lists just those, and the eye beside a kind leaves it out of the scene and the corner map. Also
+  `?hide=`, `hide()` in the host API and the SDK.
+- On a phone, Back closes the open card, then leaves the building, before it leaves the page.
+- The demo offers its other examples in the list of sites.
+- Lindworm can be put on a phone's home screen, where it opens without the browser's bars.
 
 ### Changed
 
+- The wheel, a trackpad's pinch and two fingers zoom to what is under them, no longer to the middle of the map.
+- On a phone the open sheet follows a finger that pulls it down by its content, the tabs' counts make way so that the tabs fit,
+  and the sheet keeps its tab when the window changes its layout.
 - On a phone, the view of the whole network shows its sites whole where they are larger than their names.
 - A model's place is framed whole in the room the panels leave, at every window size; on smaller desktops and tablets
   part of it was under them.
@@ -100,6 +109,7 @@ from a model file. Nothing here is connected to a real site: out of the box ever
 
 ### Fixed
 
+- While the browser gives the 3D view back after a graphics fault, the sites' labels no longer show through its notice.
 - Esc and the other shortcuts work while a slider has the focus.
 - A model that draws with glTF files no longer has the page fetch its own script ahead a second time.
 - The site's name on the operations panel no longer pushes its tabs out of sight.

@@ -2,7 +2,7 @@ import type { ThreeEvent } from '@react-three/fiber'
 import { has } from '../app/config'
 import { useStore } from '../store/useStore'
 import { domain, isSite, type Ref } from '../domain'
-import { cam, panBy, turnBy, zoomBy } from './camera'
+import { cam, gripBy, panBy, turnBy, zoomAt } from './camera'
 
 let canvasEl: HTMLElement | null = null
 export const registerCanvas = (el: HTMLElement) => {
@@ -59,18 +59,17 @@ export function pickable(target: Ref | ((e: ThreeEvent<PointerEvent | MouseEvent
 }
 
 /**
- * What a mouse and fingers on the canvas do to the view: a drag pans, the wheel zooms, a right-drag (or
- * shift-drag) turns it; one finger pans, two pinch to zoom and twist to turn. The moves are followed on the
+ * What a mouse and fingers on the canvas do to the view: a drag pans, the wheel zooms to the pointer, a right-drag (or
+ * shift-drag) turns it; one finger pans, two hold the ground between them: apart to zoom, round to turn, along to pan. The moves are followed on the
  * window, so a drag carries on off the canvas. Returns the way to stop.
  */
 export function steer(el: HTMLElement) {
   let drag: { x: number; y: number; rotate: boolean; moved: number } | null = null
-  // Fingers on the glass: one pans, two pinch to zoom and twist to turn.
   const touches = new Map<number, { x: number; y: number }>()
-  let pinch: { distance: number; angle: number } | null = null
+  let pinch: { x: number; y: number; distance: number; angle: number } | null = null
   const span = () => {
     const [a, b] = [...touches.values()]
-    return { distance: Math.hypot(b.x - a.x, b.y - a.y), angle: Math.atan2(b.y - a.y, b.x - a.x) }
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, distance: Math.hypot(b.x - a.x, b.y - a.y), angle: Math.atan2(b.y - a.y, b.x - a.x) }
   }
   const grab = () => {
     if (cam.dragging) return
@@ -99,12 +98,10 @@ export function steer(el: HTMLElement) {
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
       if (pinch && touches.size === 2) {
         const now = span()
-        if (pinch.distance > 0) zoomBy(now.distance / pinch.distance)
         let turn = now.angle - pinch.angle
         if (turn > Math.PI) turn -= Math.PI * 2
         if (turn < -Math.PI) turn += Math.PI * 2
-        // About the middle of the room the panels leave, as the buttons turn it.
-        turnBy(-turn)
+        gripBy(pinch, now, pinch.distance > 0 ? now.distance / pinch.distance : 1, -turn)
         pinch = now
         return
       }
@@ -138,7 +135,8 @@ export function steer(el: HTMLElement) {
   }
   const wheel = (e: WheelEvent) => {
     e.preventDefault()
-    zoomBy(Math.exp(-e.deltaY * 0.0011))
+    // Two fingers drawn apart on a trackpad come as a wheel with Ctrl, in far smaller steps.
+    zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0011)), e.clientX, e.clientY)
   }
   const menu = (e: Event) => e.preventDefault()
 

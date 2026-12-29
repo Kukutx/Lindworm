@@ -933,6 +933,8 @@ export const cam = {
    * change of the window or of the sheet moves the goal by the difference.
    */
   hold: NO_HOLD,
+  /** The ground point a zoom keeps where it is on screen, while it glides there (`zoomAt`). */
+  pivot: null as { x: number; z: number } | null,
   follow: null as Ref | null,
   /** Viewport width / 1440, so framing is identical on any screen. */
   scale: 1,
@@ -997,6 +999,7 @@ export function siteInView(hold = cam.hold): string | null {
 }
 
 export function flyTo(x: number, z: number, zoom?: number, az?: number) {
+  cam.pivot = null
   cam.gx = x
   cam.gz = z
   if (zoom !== undefined) cam.gzoom = zoom
@@ -1009,20 +1012,70 @@ export function flyTo(x: number, z: number, zoom?: number, az?: number) {
   }
 }
 
+/** A zoom the view may have: no further out than all of it takes, or than a hall lets it be. */
+const zoomTo = (zoom: number) => Math.max(zoomMin(), cam.bounds?.zoomMin ?? 0, Math.min(ZOOM_MAX, zoom))
+
 /**
- * Zooms the view about the middle of the room the panels leave, where a pick is framed, as `rotateBy` turns it: a
- * wheel, the +/- keys and buttons, and a pinch leave that point where it is. No further out than a hall lets it be.
+ * Zooms the view about the middle of the room the panels leave, where a pick is framed, as `rotateBy` turns it: the +/-
+ * keys and buttons leave that point where it is.
  */
 export const zoomBy = (factor: number) => {
+  cam.pivot = null
   const [ax, az] = holdAt(cam.hold)
-  cam.gzoom = Math.max(zoomMin(), cam.bounds?.zoomMin ?? 0, Math.min(ZOOM_MAX, cam.gzoom * factor))
+  cam.gzoom = zoomTo(cam.gzoom * factor)
   const [bx, bz] = holdAt(cam.hold)
   cam.gx += bx - ax
   cam.gz += bz - az
 }
 
+/** The ground point the lens draws at a point of the window, as the view stands now. */
+export function groundAt(sx: number, sy: number) {
+  const w = window.innerWidth
+  const h = window.innerHeight
+  const px = cam.zoom * frameScale(w, h)
+  const [a, b] = [(sx - w / 2) / px, (sy - h / 2) / px]
+  const [sinE, cosE] = [Math.sin(ELEVATION), Math.cos(ELEVATION)]
+  if (!cam.perspective) {
+    const { x, z } = onGround(a, b, cam.az)
+    return { x: cam.x + x, z: cam.z + z }
+  }
+  // From the lens through that point, `distance` before the middle, down to the ground.
+  const distance = h / (2 * px * Math.tan((FOV * Math.PI) / 360))
+  const t = (distance * sinE) / (distance * sinE + b * cosE)
+  const toward = distance * cosE + t * (b * sinE - distance * cosE)
+  return { x: cam.x + a * t * Math.cos(cam.az) + toward * Math.sin(cam.az), z: cam.z - a * t * Math.sin(cam.az) + toward * Math.cos(cam.az) }
+}
+
+/**
+ * Zooms the view to or from a point of the window, as a wheel does: what is under the pointer stays there. While a thing
+ * is followed, that stays in the middle instead.
+ */
+export function zoomAt(factor: number, sx: number, sy: number) {
+  if (cam.follow) return zoomBy(factor)
+  const at = groundAt(sx, sy)
+  const gzoom = zoomTo(cam.gzoom * factor)
+  // The view seen from further off, or closer to, is the same picture about any point of the ground.
+  const by = cam.zoom / gzoom
+  cam.gx = at.x + (cam.x - at.x) * by
+  cam.gz = at.z + (cam.z - at.z) * by
+  cam.gzoom = gzoom
+  cam.pivot = at
+}
+
+/** Two fingers on the glass, their middle gone `from` one point `to` another: the ground under them goes with them, larger by `factor` and turned. */
+export function gripBy(from: { x: number; y: number }, to: { x: number; y: number }, factor: number, turn: number) {
+  const held = groundAt(from.x, from.y)
+  cam.pivot = null
+  cam.zoom = cam.gzoom = zoomTo(cam.zoom * factor)
+  cam.az = cam.gaz = cam.az + turn
+  const now = groundAt(to.x, to.y)
+  cam.gx = cam.x += held.x - now.x
+  cam.gz = cam.z += held.z - now.z
+}
+
 /** Turns the view about the middle of the room the panels leave, where a pick is framed, not about the screen's. */
 export const rotateBy = (angle: number) => {
+  cam.pivot = null
   const [ax, az] = holdAt(cam.hold)
   cam.gaz += angle
   const [bx, bz] = holdAt(cam.hold)
@@ -1036,6 +1089,7 @@ export const rotateBy = (angle: number) => {
  * that point, so it stays where it is).
  */
 export function turnBy(angle: number) {
+  cam.pivot = null
   const to = cam.az + angle
   const [lx, lz] = holdAt(cam.hold, cam.gzoom, cam.az)
   const [gx, gz] = holdAt(cam.hold, cam.gzoom, cam.gaz)
@@ -1049,6 +1103,7 @@ export function turnBy(angle: number) {
 
 /** Drag-pan by a screen-space delta in CSS pixels. */
 export function panBy(dx: number, dy: number) {
+  cam.pivot = null
   const z = cam.zoom * cam.scale
   const rightX = Math.cos(cam.az)
   const rightZ = -Math.sin(cam.az)

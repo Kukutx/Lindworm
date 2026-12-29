@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { ChevronDown, ChevronRight, Moon, Search, Sun, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { config, has } from '../../app/config'
+import { examples } from '../../app/examples'
 import { domain, isSite, type Hit } from '../../domain'
 import { usePhone, useSideSheet } from '../../hooks/usePhone'
 import { usePopover } from '../../hooks/usePopover'
@@ -272,12 +273,12 @@ function SiteSelector({ phone = false }: { phone?: boolean }) {
             role="dialog"
             tabIndex={-1}
             aria-label={t('Choose site')}
-            onKeyDown={(e) => moveFocus(e, 'button')}
+            onKeyDown={(e) => moveFocus(e, 'button, a')}
             initial={{ opacity: 0, y: -6, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -4, scale: 0.98 }}
             transition={{ duration: 0.16, ease: 'easeOut' }}
-            className={cx('absolute origin-top rounded-[16px] pop p-[6px] shadow-pop outline-none', phone ? 'thin-scroll inset-x-[8px] top-[calc(100%+6px)] max-h-[calc(100dvh_-_80px)] overflow-y-auto' : 'top-[52px] left-0 w-[286px]')}
+            className={cx('absolute origin-top rounded-[16px] pop p-[6px] shadow-pop outline-none', phone ? 'thin-scroll inset-x-[8px] top-[calc(100%+6px)] max-h-[calc(100dvh_-_80px)] overflow-y-auto' : 'thin-scroll top-[52px] left-0 max-h-[calc(100cqh_-_80px)] w-[286px] overflow-y-auto')}
           >
             <button
               className={cx('flex w-full items-center gap-[10px] rounded-[11px] p-[7px] text-left', overview ? 'bg-brand-50 ring-1 ring-brand/25' : 'hover:bg-hover')}
@@ -322,10 +323,29 @@ function SiteSelector({ phone = false }: { phone?: boolean }) {
                 </button>
               )
             })}
+            <Examples />
           </motion.div>
         )}
       </AnimatePresence>
     </div>
+  )
+}
+
+/** Under the sites, where nobody has said what this view shows: the other examples of the build, each its own page. */
+function Examples() {
+  if (!examples.length) return null
+  return (
+    <nav aria-label={t('Other examples')} className="mt-[6px] border-t border-line pt-[6px]">
+      <div className="px-[7px] pb-[3px] text-[10.5px] font-semibold text-mute">{t('Other examples')}</div>
+      {examples.map(({ id, icon: Icon, label, link }) => (
+        <a key={id} href={link(location.search)} className="flex h-[34px] items-center gap-[10px] rounded-[10px] px-[7px] text-[12px] font-semibold text-ink hover:bg-hover phone:h-[44px] touch:h-[44px]">
+          <span className="grid w-[38px] place-items-center text-brand-ink">
+            <Icon size={16} strokeWidth={2} aria-hidden />
+          </span>
+          {label()}
+        </a>
+      ))}
+    </nav>
   )
 }
 

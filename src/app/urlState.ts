@@ -13,6 +13,7 @@ import type { OpsTab, Projection, Theme } from '../store/useStore'
  *   ?lens=iso                   isometric lens (default: perspective)
  *   ?inside=WH-02               open inside a building
  *   ?floor=2                    show one storey of the site, or its whole building (all)
+ *   ?hide=building,bus           kinds of things not drawn in the scene
  *   ?lang=zh  ?theme=dark       language and theme, when a host wants to set them
  *   ?tour=1                     start the unattended tour
  *   ?ui=compact | none          how much of the interface to draw (see app/config.ts)
@@ -25,13 +26,14 @@ export interface ViewState {
   lens?: Projection
   inside?: string
   floor?: string
+  hide?: readonly string[]
   lang?: Lang
   theme?: Theme
   tour?: boolean
 }
 
 /** The parameters this module owns; anything else in the URL is left alone. */
-const OWNED = ['site', 'view', 'select', 'tab', 'lens', 'inside', 'floor']
+const OWNED = ['site', 'view', 'select', 'tab', 'lens', 'inside', 'floor', 'hide']
 
 const flag = (value: string | null) => value === '1' || value === 'true' || value === ''
 
@@ -63,6 +65,8 @@ export function parseView(search: string): ViewState {
   if (hasPlace(inside)) view.inside = inside
   const floor = q.get('floor')
   if (floor) view.floor = floor
+  const hide = (q.get('hide') ?? '').split(',').filter((kind) => domain().hides?.includes(kind))
+  if (hide.length) view.hide = hide
   if (q.has('tour')) view.tour = flag(q.get('tour'))
 
   const lang = q.get('lang')
@@ -121,7 +125,9 @@ export function formatView(view: ViewState, search = ''): string {
   // A selection shows the storey it is on.
   if (view.floor !== undefined && !view.network && !view.select) q.set('floor', view.floor)
 
+  if (view.hide?.length) q.set('hide', view.hide.join(','))
+
   // Keep ids readable: `truck:TRK-2148`, not `truck%3ATRK-2148`.
-  const text = q.toString().replace(/%3A/gi, ':').replace(/%20/g, '+')
+  const text = q.toString().replace(/%3A/gi, ':').replace(/%2C/gi, ',').replace(/%20/g, '+')
   return text ? `?${text}` : ''
 }

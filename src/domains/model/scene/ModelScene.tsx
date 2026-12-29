@@ -1,7 +1,7 @@
 import type { Object3D } from 'three'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useLang } from '../../../store/useStore'
+import { useLang, useStore } from '../../../store/useStore'
 import { pickable } from '../../../scene/interaction'
 import type { Twin } from '../twin'
 import { refOf, say } from '../words'
@@ -88,6 +88,8 @@ function Running({ twin }: { twin: Twin }) {
 export function ModelScene({ twin }: { twin: Twin }) {
   const ground = useMemo(() => openGround(twin.model), [twin])
   const routes = useMemo(() => paintRoutes(twin.model), [twin])
+  const hidden = useStore((s) => s.hidden)
+  const kinds = Object.keys(twin.model.types).filter((type) => !hidden.includes(type))
   useFrame(() => {
     for (const line of routes.children) {
       const y = floorAt(twin, line.userData.place, line.userData.floor)
@@ -103,10 +105,10 @@ export function ModelScene({ twin }: { twin: Twin }) {
         <Place key={p.id} twin={twin} id={p.id} />
       ))}
       <Running twin={twin} />
-      {Object.keys(twin.model.types).map((type) => (
+      {kinds.map((type) => (
         <Things key={type} twin={twin} type={type} />
       ))}
-      {Object.keys(twin.model.types)
+      {kinds
         .filter((type) => Plans.of(twin, type).length)
         .map((type) => (
           <Outlined key={type} twin={twin} type={type} />

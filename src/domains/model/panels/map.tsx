@@ -1,4 +1,5 @@
 import type { MiniMapSpec } from '../../../domain'
+import { useStore } from '../../../store/useStore'
 import type { Twin } from '../twin'
 import { networkOf } from '../frame'
 import { SHADES } from '../scene/crowd'
@@ -53,6 +54,8 @@ export function mapOf(twin: Twin): MiniMapSpec {
     }
     return list
   }
+  // The map is drawn with the panels, a few times a second.
+  const drawn = (type: string) => !useStore.getState().hidden.includes(type)
   return {
     view,
     Ground: ({ active }) => (
@@ -70,7 +73,7 @@ export function mapOf(twin: Twin): MiniMapSpec {
               ))}
           </g>
         ))}
-        {plans.map(({ type, colors }, i) => (
+        {plans.filter(({ type }) => drawn(type)).map(({ type, colors }, i) => (
           <path key={i} d={shapesOf(type)} fill={colors[colors.length >> 1]} />
         ))}
       </>
@@ -78,7 +81,7 @@ export function mapOf(twin: Twin): MiniMapSpec {
     marks: () => movers().length,
     mark(index) {
       const e = movers()[index]
-      if (!e) return null
+      if (!e || !drawn(e.type)) return null
       const [ox, oz] = twin.origins.get(e.place ?? '') ?? [0, 0]
       return { x: ox + e.x, z: oz + e.z, fill: FILL[statusOf(twin, e).tone] }
     },
