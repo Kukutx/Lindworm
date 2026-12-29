@@ -39,6 +39,8 @@ export class Twin {
   private glides = new Map<string, Glide>()
   /** When each thing's position was last told, by the real clock in seconds. */
   private told = new Map<string, number>()
+  /** What stands in a place that is switched off, as last told: it is shown once it goes to one that is not. */
+  private away = new Map<string, EntityPatch>()
   private elapsed = 0
   private synced = false
   /** Since when the backend has been heard, in ms: a thing not spoken of since then has been silent as long. */
@@ -135,21 +137,31 @@ export class Twin {
     if (this.synced) this.setClock(snapshot.clock)
     else state.clock = snapshot.clock
     this.synced = true
+    this.away = new Map(this.model.off?.entities.map(({ id, type, place }) => [id, { id, type, place }]))
     const named = new Set<string>()
-    for (const patch of snapshot.entities) if (state.report(patch, now)) named.add(patch.id)
-    // What the model lists stays even where the backend says nothing of it; what only a backend knew of goes with it.
-    const listed = new Set(this.model.entities.map((e) => e.id))
+    for (const patch of snapshot.entities) {
+      const shown = this.here(patch)
+      if (shown && state.report(shown, now)) named.add(patch.id)
+    }
+    // What the model lists stays where the backend says nothing of it, unless it says that it is gone; what only a
+    // backend knew of goes with it.
+    const gone = snapshot.gone ?? []
+    const listed = new Set(this.model.entities.map((e) => e.id).filter((id) => !gone.includes(id)))
     for (const id of [...state.entities.keys()]) if (!named.has(id) && !listed.has(id)) state.remove(id)
+    prime(state, state.relist([...gone, ...this.away.keys()]))
     state.events = []
     for (const e of [...snapshot.events].reverse()) this.tell(e)
   }
 
   private hear(message: TwinMessage) {
     switch (message.type) {
-      case 'entity':
-        return this.move(message.entity)
+      case 'entity': {
+        const shown = this.here(message.entity)
+        return void (shown && this.move(shown))
+      }
       case 'gone':
         this.glides.delete(message.id)
+        this.away.delete(message.id)
         return this.state.remove(message.id)
       case 'event':
         return this.tell(message.event)
@@ -158,7 +170,26 @@ export class Twin {
     }
   }
 
+  /** A report as this view takes it: null for what stands in a place that is switched off here. */
+  private here(patch: EntityPatch): EntityPatch | null {
+    const { off } = this.model
+    if (!off) return patch
+    const { id } = patch
+    const known = this.state.entities.get(id)
+    const was = this.away.get(id) ?? (known && { id, type: known.type, place: known.place, properties: known.properties, pose: { x: known.x, y: known.y, z: known.z, heading: known.heading } })
+    const all: EntityPatch = { ...was, ...patch, properties: { ...was?.properties, ...patch.properties } }
+    if (all.place && off.places.includes(all.place)) {
+      this.away.set(id, all)
+      this.glides.delete(id)
+      if (known) this.state.remove(id)
+      return null
+    }
+    // Back from where it was not shown, it is told of whole.
+    return this.away.delete(id) ? all : patch
+  }
+
   private tell({ at, text, tone = 'blue', entity, params }: TwinEventReport) {
+    if (entity !== undefined && this.away.has(entity)) return
     const about = entity === undefined ? undefined : this.state.entities.get(entity)
     this.state.log({ text: String(text), tone, type: about?.type ?? null, entity: about?.id ?? null, ...(params ? { params } : {}) }, at ?? this.state.clock)
   }

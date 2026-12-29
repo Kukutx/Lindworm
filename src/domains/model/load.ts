@@ -35,6 +35,7 @@ export function fitted(model: TwinModel, sites: AppConfig['sites']): TwinModel {
     entities: model.entities.filter((e) => here(e.place)),
     routes: model.routes && Object.fromEntries(Object.entries(model.routes).filter(([, r]) => here(r.place))),
     flows: model.flows?.filter((f) => here(f.place)),
+    ...(off.size && places.length < model.places.length ? { off: { places: [...off], entities: model.entities.filter((e) => !here(e.place)) } } : {}),
   }
 }
 

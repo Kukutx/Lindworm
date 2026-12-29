@@ -281,6 +281,8 @@ machine it runs on.
 
 **Another backend.** The gateway is a convenience. Any server that answers `GET snapshot`, `GET stream` (server-sent
 events) and `POST commands` as in `src/twin/protocol.ts` can feed a view directly; `GET history` is optional.
+A snapshot names under `gone` what the model lists and is no longer there: what it simply leaves out is shown with no
+data.
 
 **What-if.** A projection runs the model's formulas forward from the present state, twice, with and without the
 changes. It is as good as the formulas are. Behind a gateway, readings nobody has reported are taken from the model's

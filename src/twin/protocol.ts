@@ -51,6 +51,11 @@ export interface TwinSnapshot {
   /** Minutes since midnight, where the twin is. */
   clock: number
   entities: EntityPatch[]
+  /**
+   * Things the model lists that are there no longer. One that is in neither list has only not been heard of yet, and a
+   * view shows it with no data.
+   */
+  gone?: string[]
   events: TwinEventReport[]
 }
 

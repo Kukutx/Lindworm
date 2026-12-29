@@ -96,6 +96,10 @@ describe('a gateway', () => {
     gateway.poll()
     gateway.ingest({ type: 'gone', id: 'T3' })
     expect(gateway.poll()).toMatchObject([{ type: 'gone', id: 'T3' }])
+    // One only a report spoke of is just not there; that one the model lists is gone has to be said.
+    expect(gateway.snapshot()).not.toHaveProperty('gone')
+    gateway.ingest({ type: 'gone', id: 'T1' })
+    expect(gateway.snapshot().gone).toEqual(['T1'])
   })
 
   it('reads a system’s own words by a mapping', () => {
@@ -143,6 +147,16 @@ describe('a gateway', () => {
     const recorder = Recorder.open(second.gateway.history(), 'plant')
     expect(recorder.span!.from).toBe(1430)
     expect(recorder.span!.to).toBeGreaterThanOrEqual(1449)
+  })
+
+  it('is done closing once the last report is on the disk, and starts after a line that was cut off', async () => {
+    const dir = temp()
+    writeFileSync(join(dir, 'plant-2026-04-19.jsonl'), '{"t":17')
+    const journal = () => fileJournal(dir, 'plant', 1, { now: () => NOON })
+    const { gateway } = made({ journal: journal() })
+    for (let i = 0; i < 300; i++) gateway.ingest({ id: 'T1', properties: { level: i / 10 } })
+    await gateway.close()
+    expect([...journal().read()]).toHaveLength(300)
   })
 
   it('writes what it takes in to a file a day', async () => {

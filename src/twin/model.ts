@@ -34,6 +34,11 @@ export interface TwinModel {
   horizons?: number[]
   /** The model's own words in other languages, keyed by the words as written in it. */
   messages?: Record<string, Record<string, string>>
+  /**
+   * What a deployment has switched off of it: places, and the things listed as standing in them. Never in a file; a
+   * backend serves the whole model, so a view has to know what it is to leave out of what it is told.
+   */
+  off?: { places: readonly string[]; entities: readonly EntityModel[] }
 }
 
 export type Tone = 'green' | 'blue' | 'amber' | 'grey' | 'red'

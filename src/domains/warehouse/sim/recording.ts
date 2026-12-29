@@ -100,6 +100,8 @@ export function fits(state: Json): boolean {
 }
 
 const between = (a: number, b: number, k: number) => a + (b - a) * k
+/** The same for the clock, which a backend may start again at midnight: from 23:59 to 00:01 is two minutes, not a day back. */
+const clockBetween = (a: number, b: number, k: number) => (b - a < -720 ? between(a, b + 1440, k) % 1440 : between(a, b, k))
 
 /**
  * Puts a frame back. With the frame after it and how far towards it the moment is (`k`, 0 to 1), what moves stands in
@@ -108,7 +110,7 @@ const between = (a: number, b: number, k: number) => a + (b - a) * k
 export function restore(state: Json, after: Json | null = null, k = 0) {
   const frame = state as unknown as Frame
   const next = k > 0 ? (after as unknown as Frame | null) : null
-  world.clock = next ? between(frame.clock, next.clock, k) : frame.clock
+  world.clock = next ? clockBetween(frame.clock, next.clock, k) : frame.clock
   world.elapsed = next ? between(frame.elapsed, next.elapsed, k) : frame.elapsed
   sequence.write(frame.sequence)
   for (const [id, site] of Object.entries(frame.sites)) {

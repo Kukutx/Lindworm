@@ -142,6 +142,13 @@ export class TwinState {
     return this.model.places.some((p) => p.id === id) ? (id as string) : undefined
   }
 
+  /** Adds what the model lists and is not here, but for those that are gone. */
+  relist(gone: readonly string[] = []): Entity[] {
+    const missing = this.model.entities.filter((e) => !this.entities.has(e.id) && !gone.includes(e.id)).map((e) => this.make(e))
+    for (const entity of missing) this.add(entity)
+    return missing
+  }
+
   /** Adds a line to the feed, newest first. */
   log(event: Omit<TwinEvent, 'id' | 'at'>, at = this.clock) {
     this.events.unshift({ id: ++this.lastEvent, at, ...event })

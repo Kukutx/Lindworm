@@ -210,6 +210,28 @@ describe('what a model says would happen', () => {
     expect(cart.along % 40).toBeCloseTo(at.along % 40, 0)
     expect(cart.properties.load).toBe(2)
   })
+
+  it('what goes round its route more than once in a step stays on it, and still stops', () => {
+    const file = (route: object) => ({ id: 'r', title: 'R', places: [{ id: 'A', name: 'A', origin: [0, 0], size: [9, 9] }], types: { cart: { label: 'Cart', size: [1, 1, 1], speed: '60', properties: { load: { label: 'Load', initial: 0 } } } }, routes: { r: { place: 'A', ...route } }, entities: [{ id: 'C', type: 'cart', place: 'A', route: 'r' }] })
+    const run = (route: object, minutes: number) => {
+      const { model, problems } = readModel(file(route))
+      expect(problems).toEqual([])
+      const state = new TwinState(model!)
+      prime(state)
+      advance(state, minutes)
+      return state.entities.get('C')!
+    }
+    // 30 m of a way of 1.4 m there and back: 21 rounds and 0.6 m.
+    expect(run({ points: [[0, 0], [0.7, 0]] }, 0.5)).toMatchObject({ x: expect.closeTo(0.6), z: 0 })
+    // A thousandth of that: no round is counted out, and it is still somewhere on it.
+    const { x } = run({ points: [[0, 0], [0.0007, 0]] }, 0.5)
+    expect(x).toBeGreaterThanOrEqual(0)
+    expect(x).toBeLessThanOrEqual(0.0007)
+    // 10 m round and 20 s at a stop 5 m on: 30 m a step would pass it by three times.
+    const square = { loop: true, points: [[0, 0], [2.5, 0], [2.5, 2.5], [0, 2.5]], stops: [{ at: 2, minutes: '1', set: { load: 'load + 1' } }] }
+    expect(run(square, 0.5)).toMatchObject({ x: 2.5, z: 2.5, properties: { load: 1 } })
+    expect(run(square, 2)).toMatchObject({ x: 2.5, z: 2.5, properties: { load: 2 } })
+  })
 })
 
 describe('the rules of a model', () => {

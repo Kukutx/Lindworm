@@ -122,6 +122,50 @@ describe('a twin that follows a backend', () => {
     twin.stop()
   })
 
+  it('keeps what a deployment has switched off out of what it is told, and shows what comes from there', async () => {
+    const twin = new Twin(fitted(read(), { B: { enabled: false } } as never))
+    const said = { entities: [{ id: 'S2', properties: { temp: 50 } }, { id: 'S9', type: 'sensor', place: 'B', properties: { temp: 60 } }, { id: 'S1', type: 'sensor', place: 'A', properties: { temp: 5 } }] }
+    const { feed, tell } = backend(said)
+    twin.start(feed)
+    await settle()
+    const shown = () => [...twin.state.entities.keys()].sort()
+    expect(shown()).toEqual(['C1', 'S1'])
+    tell({ type: 'entity', entity: { id: 'S9', properties: { temp: 61 } } })
+    tell({ type: 'entity', entity: { id: 'S8', type: 'sensor', place: 'B' } })
+    tell({ type: 'event', event: { text: 'Alarm at S9', entity: 'S9' } })
+    expect(shown()).toEqual(['C1', 'S1'])
+    expect(twin.state.events).toEqual([])
+    expect(twin.value(twin.model.kpis![0].value, null)).toBe(5)
+    // One goes there, and one comes from there with what was last told of it.
+    tell({ type: 'entity', entity: { id: 'C1', place: 'B' } })
+    tell({ type: 'entity', entity: { id: 'S9', place: 'A' } })
+    expect(shown()).toEqual(['S1', 'S9'])
+    expect(twin.state.entities.get('S9')).toMatchObject({ place: 'A', properties: { temp: 61 } })
+    tell({ type: 'entity', entity: { id: 'C1', place: 'A' } })
+    expect(shown()).toEqual(['C1', 'S1', 'S9'])
+    twin.stop()
+  })
+
+  it('lets go of what went while it was away, and takes back what the model lists once it is there again', async () => {
+    const twin = new Twin(read())
+    const said: Partial<TwinSnapshot> = { entities: [{ id: 'S1', properties: { temp: 9 } }] }
+    const { feed } = backend(said)
+    twin.start(feed)
+    await settle()
+    expect([...twin.state.entities.keys()]).toEqual(['S1', 'S2', 'C1'])
+    Object.assign(said, { entities: [], gone: ['S1'] })
+    twin.resync()
+    await settle()
+    expect([...twin.state.entities.keys()]).toEqual(['S2', 'C1'])
+    Object.assign(said, { gone: undefined })
+    twin.resync()
+    await settle()
+    expect([...twin.state.entities.keys()].sort()).toEqual(['C1', 'S1', 'S2'])
+    // It is there; what it reads, nobody has said.
+    expect(twin.state.entities.get('S1')!.properties.temp).toBeNull()
+    twin.stop()
+  })
+
   it('draws the way between two reports of a position, over about the time between them', async () => {
     const twin = new Twin(read())
     const { feed, tell } = backend()

@@ -50,6 +50,8 @@ function assign(state: TwinState, entity: Entity, set: Record<string, string>, d
 
 /** Degrees a minute a thing turns at a corner: fast enough to be round it, slow enough to be seen turning. */
 const TURN_RATE = 1400
+/** Most rounds of its route a thing makes in one step with every stop on the way kept. */
+const MOST_ROUNDS = 50
 
 function drive(state: TwinState, entity: Entity, route: RouteModel, speed: number, dt: number) {
   const path = pathOf(route)
@@ -59,8 +61,11 @@ function drive(state: TwinState, entity: Entity, route: RouteModel, speed: numbe
     return
   }
   let left = Math.max(0, speed) * dt
-  if (left <= 0) return
+  // Every point of it in one spot is no way to go.
+  if (!(left > 0) || !(path.length > 0)) return
   entity.moving = true
+  // What goes round more often than this in one step is only put where it ends up: its stops would be a blur.
+  if (left > path.length * MOST_ROUNDS) left %= path.length
   while (left > 0) {
     // The next point it has to wait at, if one comes before this step ends.
     const stop = route.stops
@@ -75,16 +80,20 @@ function drive(state: TwinState, entity: Entity, route: RouteModel, speed: numbe
       if (entity.wait > 0) return
       continue
     }
-    entity.along += left
-    if (entity.along >= path.length) entity.along -= path.length
-    break
+    if (entity.along + left < path.length) {
+      entity.along += left
+      break
+    }
+    // Round, and on from the start with what is left, where it may have to stop again.
+    left -= path.length - entity.along
+    entity.along = 0
   }
   place(entity, path, TURN_RATE * dt)
 }
 
-/** Sets everything with a route on its way, where the model says along it. */
-export function prime(state: TwinState) {
-  for (const entity of state.entities.values()) {
+/** Sets everything with a route, or only these, on its way: where the model says along it. */
+export function prime(state: TwinState, which: Iterable<Entity> = state.entities.values()) {
+  for (const entity of which) {
     const route = entity.route ? state.model.routes?.[entity.route] : undefined
     if (!route) continue
     const path = pathOf(route)

@@ -53,6 +53,14 @@ describe('a frame of the yard', () => {
     expect(world.docks.map((d) => d.truckId)).toEqual(docks)
   })
 
+  it('goes through midnight by the two minutes there are, where a backend starts its clock again', () => {
+    const at = (clock: number) => ({ ...(capture() as object), clock }) as never
+    restore(at(1439.5), at(0.5), 0.25)
+    expect(world.clock).toBeCloseTo(1439.75)
+    restore(at(1439.5), at(0.5), 0.75)
+    expect(world.clock).toBeCloseTo(0.25)
+  })
+
   it('writes onto the bays, trucks and forklifts the scene holds, not in their place', () => {
     const held = [...world.docks, ...world.trucks, ...world.forklifts, ...world.chargers]
     const kept = capture()

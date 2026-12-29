@@ -47,6 +47,8 @@ export interface Journal {
   write(entry: JournalEntry): void
   /** From the oldest that is still of use. */
   read(): Iterable<JournalEntry>
+  /** Resolves once all that was written is where a restart finds it. */
+  settled?(): Promise<void>
 }
 export interface JournalEntry {
   /** When, in ms since 1970. */
@@ -133,7 +135,8 @@ export interface Gateway extends Backend {
   health(): Record<string, unknown>
   /** Asks every connector once, now. */
   ask(): Promise<void>
-  close(): void
+  /** Asks no more, and resolves once what was taken in is written down. */
+  close(): Promise<void>
 }
 
 export function createGateway({ model, connectors = [], mappings = {}, simulate, commands, history, journal, env = {}, now = Date.now, log = console.warn }: GatewayOptions): Gateway {
@@ -388,6 +391,7 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
       clock: state.clock % DAY,
       // What nobody has reported yet is as the model says, which the view has too.
       entities: [...state.entities.values()].filter(told).map(whole),
+      ...(model.entities.every((e) => state.entities.has(e.id)) ? {} : { gone: model.entities.filter((e) => !state.entities.has(e.id)).map((e) => e.id) }),
       // Those still to go out are left for the stream, or they would be there twice.
       events: state.events.filter((e) => e.id <= lastEvent).map(eventOf),
     }),
@@ -459,7 +463,10 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
     }),
 
     ask: async () => void (await Promise.all(connectors.map((_, i) => askOne(i)))),
-    close: () => timers.forEach(clearInterval),
+    close: async () => {
+      timers.forEach(clearInterval)
+      await journal?.settled?.()
+    },
   }
 }
 

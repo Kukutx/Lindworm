@@ -1,4 +1,4 @@
-import { appendFile, mkdirSync, readdirSync, readFileSync } from 'node:fs'
+import { appendFile, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Journal, JournalEntry } from './twin'
 
@@ -17,14 +17,19 @@ export function fileJournal(dir: string, id: string, days: number, { now = Date.
   }
   let queue = Promise.resolve()
   let failing = false
+  /** The files written to since the start. */
+  const begun = new Set<string>()
   return {
     write(entry) {
       const file = join(dir, fileOf(entry.t))
+      // The last line there may have been cut off: this one is not to be added to it.
+      const start = begun.has(file) || !existsSync(file) ? '' : '\n'
+      begun.add(file)
       // One after another, so that lines are in the order things were said.
       queue = queue.then(
         () =>
           new Promise((resolve) =>
-            appendFile(file, `${JSON.stringify(entry)}\n`, (error) => {
+            appendFile(file, `${start}${JSON.stringify(entry)}\n`, (error) => {
               if (error && !failing) log(`[waretrack] ${file} cannot be written, so a restart will not know of this: ${error.message}`)
               failing = !!error
               resolve()
@@ -32,6 +37,7 @@ export function fileJournal(dir: string, id: string, days: number, { now = Date.
           ),
       )
     },
+    settled: () => queue,
     *read() {
       const from = now() - days * DAY_MS
       const files = readdirSync(dir)

@@ -91,7 +91,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => {
     api.close()
     for (const twin of twins.values()) twin.close()
-    for (const gateway of gateways) gateway.close()
-    server.close(() => process.exit(0))
+    // The last of what was reported is still on its way to the disk once the last request is answered.
+    server.close(() => void Promise.all(gateways.map((gateway) => gateway.close())).then(() => process.exit(0)))
   })
 }

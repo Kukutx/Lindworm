@@ -20,6 +20,8 @@ reader sees, then where the code is and when it was found.
   (`Domain.interior`, `src/domains/model/`)
 - A model's shapes are boxes, cylinders and the like. A floor plan drawn elsewhere (DXF, GeoJSON) or a model file (glTF)
   cannot be loaded; positions are typed in or reported. (`src/domains/model/scene/`)
+- A view with one of a model's places switched off cannot show the gateway's own record, which is of all of them; it says
+  that the recording is of another setup. Its own replay works. (`Memory.fits` in `src/twin/memory.ts`)
 - Neither the server nor the view knows who is looking: roles, and who may give which command, are left to a proxy and
   to the systems behind. (SECURITY.md)
 
