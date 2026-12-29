@@ -33,8 +33,8 @@ export const guestsOf = (state: TwinState, host: Entity): Entity[] => standsIn(s
 /** Where the nth of some things stands at another, from its middle: at one of its spots, else in rows across its floor. */
 function spotAt(state: TwinState, host: Entity, guest: Entity, n: number): readonly [number, number, number] {
   const { spots } = state.typeOf(host.type)!
-  if (spots) {
-    const [x, z, y = 0] = spots[n % spots.length]
+  if (spots && n < spots.length) {
+    const [x, z, y = 0] = spots[n]
     return [x, y, z]
   }
   const [w, , d] = state.sizeOf(host)
@@ -42,7 +42,7 @@ function spotAt(state: TwinState, host: Entity, guest: Entity, n: number): reado
   const columns = Math.max(1, Math.floor(w / (gw + GAP)))
   const rows = Math.max(1, Math.floor(d / (gd + GAP)))
   // More than there is room for stand where the first ones do.
-  const i = n % (columns * rows)
+  const i = (n - (spots?.length ?? 0)) % (columns * rows)
   return [((i % columns) + 0.5) * (w / columns) - w / 2, 0, (Math.floor(i / columns) + 0.5) * (d / rows) - d / 2]
 }
 

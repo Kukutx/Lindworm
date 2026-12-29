@@ -90,6 +90,9 @@ describe('a gateway', () => {
     pass(1)
     expect(floors()).toContainEqual(['C1', '1'])
     expect(gateway.snapshot().entities.find((e) => e.id === 'C1')).toMatchObject({ floor: '1', place: 'A' })
+    // Said of none as well: a view that comes now has the one its model file starts with.
+    gateway.ingest({ id: 'T1', floor: null })
+    expect(gateway.snapshot().entities.find((e) => e.id === 'T1')).toHaveProperty('floor', null)
   })
 
   it('says once in the feed what a status says of itself, and does not send it to a view twice', () => {

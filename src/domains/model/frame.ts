@@ -8,8 +8,9 @@ const HOME = (52 * Math.PI) / 180
 /** As close as a home view comes to a small place, in px per metre. */
 const NEAREST = 26
 
-/** How high the buildings of a place reach. */
-const topOf = (place: Pick<PlaceModel, 'structures'>) => Math.max(3, ...(place.structures ?? []).map((s) => (s.at?.[1] ?? 0) + (s.shape === 'prism' ? s.size[0] : (s.size[1] ?? s.size[0]))))
+/** How high the buildings of a place reach, and its storeys, each from where its floor lies. */
+const topOf = ({ structures = [], floors = [] }: Pick<PlaceModel, 'structures' | 'floors'>): number =>
+  Math.max(3, ...structures.map((s) => (s.at?.[1] ?? 0) + (s.shape === 'prism' ? s.size[0] : (s.size[1] ?? s.size[0]))), ...floors.map((f) => f.y + topOf({ structures: f.structures })))
 
 /** A place as the camera takes it: the whole of it, or one of its storeys, which is framed for itself. */
 export function placeOf(place: PlaceModel, name: string, floor?: FloorModel): Place {

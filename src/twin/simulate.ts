@@ -195,7 +195,8 @@ function step(state: TwinState, dt: number) {
     if (leaves === undefined) continue
     // Who has gone counts for the next type already.
     state.touch()
-    for (const entity of things.filter((e) => truthy(state.value(leaves, e)))) state.remove(entity.id)
+    const goes = compile(leaves)
+    for (const entity of things.filter((e) => truthy(goes(scope.of(e))))) state.remove(entity.id)
   }
   state.touch()
   settle(state, dt)
@@ -234,4 +235,4 @@ export function carryOut(state: TwinState, command: unknown): CommandOutcome {
 }
 
 /** Whether a model says what would happen at all: without that it has no demo and no what-if. */
-export const canRun = (model: TwinModel) => Object.values(model.types).some((t) => t.simulate) || !!model.arrivals?.length || model.entities.some((e) => e.route)
+export const canRun = (model: TwinModel) => Object.values(model.types).some((t) => t.simulate || t.leaves !== undefined) || !!model.arrivals?.length || model.entities.some((e) => e.route)

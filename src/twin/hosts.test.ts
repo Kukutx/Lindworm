@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { guestsOf, settle } from './hosts'
 import { readModel, type TwinModel } from './model'
-import { advance, prime } from './simulate'
+import { advance, canRun, prime } from './simulate'
 import { TwinState } from './state'
 
 /** A clinic of two buildings, one of them with storeys: people come, wait for a bed, lie in it and go. */
@@ -102,6 +102,14 @@ describe('what stands at another thing', () => {
     expect(`${late.x.toFixed(2)},${late.z.toFixed(2)}`).toBe(spots[0])
   })
 
+  it('past the last of its spots stand apart on its floor, not on one another', () => {
+    const state = made()
+    const all = ['a', 'b', 'c'].map((id) => guest(state, id, 'CART'))
+    state.typeOf('cart')!.spots = [[0, 0]]
+    settle(state, Infinity)
+    expect(new Set(all.map((e) => `${e.x.toFixed(2)},${e.z.toFixed(2)}`)).size).toBe(3)
+  })
+
   it('that stand at each other hang nothing up', () => {
     const state = made((m) => {
       m.entities.push({ id: 'BOX-2', type: 'crate', properties: { on: 'BOX-3' } }, { id: 'BOX-3', type: 'crate', properties: { on: 'BOX-2' } })
@@ -120,6 +128,19 @@ describe('what comes and goes', () => {
     advance(state, 40)
     expect(state.entities.has('a')).toBe(false)
     expect(all[2].properties.at).toBe('BED-1')
+  })
+
+  it('may go by chance, so many a minute, in a model that says nothing else of what happens', () => {
+    const state = made((m) => {
+      for (const t of Object.values(m.types)) delete t.simulate
+      m.types.guest.leaves = 'chance(0.1)'
+    })
+    expect(canRun(state.model)).toBe(true)
+    for (let i = 0; i < 400; i++) guest(state, `g${i}`, null)
+    advance(state, 1)
+    // One in ten a minute, give or take what 400 of them give or take.
+    expect(state.ofType('guest').length).toBeGreaterThan(330)
+    expect(state.ofType('guest').length).toBeLessThan(390)
   })
 
   it('comes as often as its rate says, whatever the step, and is the same from the same start', () => {

@@ -263,7 +263,9 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
   const propertiesOf = (e: Entity) => Object.fromEntries(Object.entries(e.properties).map(([key, v]) => [key, typeof v === 'number' ? tidy(v) : v]))
   const poseOf = (e: Entity) => ({ x: tidy(e.x), z: tidy(e.z), y: tidy(e.y), heading: tidy(e.heading) })
   const told = (e: Entity) => simulated || e.at !== null
-  const whole = (e: Entity): EntityPatch => ({ id: e.id, type: e.type, place: e.place, ...(e.floor === null ? {} : { floor: e.floor }), properties: propertiesOf(e), pose: poseOf(e), ...(e.at === null ? {} : { at: e.at }) })
+  /** Said even where it is none: a view would otherwise keep the one its model file starts with. */
+  const storeyed = model.places.some((p) => p.floors?.length)
+  const whole = (e: Entity): EntityPatch => ({ id: e.id, type: e.type, place: e.place, ...(storeyed ? { floor: e.floor } : {}), properties: propertiesOf(e), pose: poseOf(e), ...(e.at === null ? {} : { at: e.at }) })
   const eventOf = ({ at, text, tone, entity, params }: TwinEvent): TwinEventReport => ({ at: at % DAY, text, tone, ...(entity === null ? {} : { entity }), ...(params ? { params } : {}) })
 
   /** What has changed of one thing since the views were told, or null. */

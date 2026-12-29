@@ -79,6 +79,15 @@ describe('a building with storeys', () => {
     expect(await callTool(api, 'show_floor', { site: 'MAIN', floor: '4' })).toMatchObject({ ok: false })
   })
 
+  it('is as high as its storeys reach, though nothing stands around them', async () => {
+    const { placeOf } = await import('./frame')
+    const wall = { shape: 'box' as const, size: [1, 3, 1] }
+    const floors = [{ id: 'G', name: 'Ground', y: 0 }, { id: '9', name: 'Ninth', y: 36, structures: [wall] }]
+    const place = { id: 'T', name: 'Tower', origin: [0, 0] as [number, number], size: [20, 20] as [number, number], floors }
+    expect(placeOf(place, 'Tower').bounds.s[1]).toBe(39)
+    expect(placeOf(place, 'Tower', floors[1]).bounds.s[1]).toBe(3)
+  })
+
   it('stands whole in the room the panels leave, on every size of desktop', async () => {
     for (const [w, h] of [[1440, 900], [1920, 1080], [1280, 720], [1024, 768], [2560, 1080]]) {
       const { shown, cam } = await open(w, h)
