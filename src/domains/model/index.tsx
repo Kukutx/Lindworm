@@ -8,7 +8,8 @@ import { t } from '../../i18n'
 import { fmtChange, fmtInt, fmtPct } from '../../i18n/format'
 import { HOME_AZIMUTH } from '../../scene/camera'
 import { mats } from '../../scene/materials'
-import { httpFeed } from '../../twin/httpFeed'
+import { httpFeed, readHistory } from '../../twin/httpFeed'
+import { kpiKey } from '../../twin/memory'
 import type { TwinModel } from '../../twin/model'
 import type { Entity } from '../../twin/state'
 import { Group, Mesh, type BufferGeometry } from 'three'
@@ -23,7 +24,7 @@ import { originOf, glassMat } from './scene/crowd'
 import { buildPlace } from './scene/ground'
 import { ModelScene } from './scene/ModelScene'
 import { AT_REST, bodyOf, stand } from './scene/shapes'
-import { Twin, kpiKey } from './twin'
+import { Twin } from './twin'
 import { doing, eventText, kpiOf, line, placeName, say, statusOf, valueText } from './words'
 
 /** Over how many minutes a KPI's change is measured. */
@@ -42,6 +43,7 @@ export function modelDomain(model: TwinModel): Domain {
   const places = model.places.map((p) => p.id)
   const placeModel = (id: string) => model.places.find((p) => p.id === id)!
   const { network } = networkOf(model)
+  const base = config.apiBase || `/api/v2/${model.id}`
   const known = new Map(model.places.map((p) => [p.id, placeOf(p, p.name)]))
   const find = (ref: Ref): Entity | undefined => {
     const entity = state.entities.get(ref.id)
@@ -178,14 +180,15 @@ export function modelDomain(model: TwinModel): Domain {
       live: () => twin.live,
       link: () => twin.link,
       clock: () => state.clock,
-      start: () => twin.start(config.live ? httpFeed(config.apiBase || `/api/v2/${model.id}`) : null),
+      start: () => twin.start(config.live ? httpFeed(base) : null),
       step: (dt) => twin.step(dt),
       observe: () => twin.observe(),
       resync: () => twin.resync(),
       hold: (on) => twin.hold(on),
       command: (command) => twin.command(command),
+      history: () => (twin.live ? readHistory(base) : Promise.resolve(null)),
     },
-    recording: { capture: () => twin.capture(), restore: (frame, next, k) => twin.restore(frame, next, k), fits: (frame) => twin.fits(frame), past: twin.past },
+    recording: { capture: () => twin.memory.capture(state), restore: (frame, next, k) => twin.memory.restore(state, frame, next, k), fits: (frame) => twin.memory.fits(frame), past: twin.memory.past },
     projector: projectorOf(twin),
 
     places,

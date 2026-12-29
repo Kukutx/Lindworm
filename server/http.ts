@@ -5,11 +5,12 @@ import type { Api } from './api.ts'
 import { resolveStatic, securityHeaders } from './static.ts'
 
 /**
- * What the standalone reference server (`standalone.ts`) does with a request:
- * the API under `/api/v1`, and the built app from a folder if it was given one.
+ * What the standalone server (`standalone.ts`) does with a request: the warehouse's API under `/api/v1`, that of each
+ * modelled twin under `/api/v2/{model}`, and the built app from a folder if it was given one.
  * Kept apart from the process that listens, so it can be tested.
  */
 export const BASE = '/api/v1'
+export const TWINS = '/api/v2'
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -65,7 +66,10 @@ export function corsHeaders(cors: Cors, origin: string | undefined): Record<stri
 }
 
 export interface HandlerOptions {
-  api: Api
+  /** The warehouse's; none where only models are served. */
+  api: Api | null
+  /** Those of the modelled twins, by the model's id. */
+  twins?: ReadonlyMap<string, Api>
   /** Absolute path of a folder of static files to serve as well, or null. */
   staticDir: string | null
   /** Who may frame the app, as a CSP source list. */
@@ -181,18 +185,26 @@ export function noteRefused(log: { names: Set<string>; since: number; full: bool
   warn(`[waretrack] refused a request for the host name ${name}: to serve it, add it to ALLOWED_HOSTS (or --allowed-hosts)`)
 }
 
-export function createHandler({ api, staticDir, frameAncestors, cors, allowedHosts = 'any' }: HandlerOptions) {
+export function createHandler({ api, twins = new Map(), staticDir, frameAncestors, cors, allowedHosts = 'any' }: HandlerOptions) {
   // Each refused name is logged once an hour, so an operator sees which name to allow. A flood of names can
   // fill the hour's fifty, and a line then says so; the refused page names its host either way.
   const refused = { names: new Set<string>(), since: 0, full: false }
+  /** Which API a path is of, and the path within it; null for one that is of none. */
+  const apiOf = (path: string): { api: Api | null; rest: string } | null => {
+    if (path === BASE || path.startsWith(`${BASE}/`)) return { api, rest: path.slice(BASE.length) }
+    if (path !== TWINS && !path.startsWith(`${TWINS}/`)) return null
+    const [, id = '', ...rest] = path.slice(TWINS.length).split('/')
+    return { api: twins.get(id) ?? null, rest: `/${rest.join('/')}` }
+  }
   const route = async (req: IncomingMessage, res: ServerResponse) => {
     const path = (req.url ?? '/').split('?')[0]
+    const asked = apiOf(path)
 
     // Every name it was sent to: behind a proxy the browser's own is in X-Forwarded-Host.
     const host = requestedHosts(req.headers).find((value) => !hostAllowed(value, allowedHosts))
     if (host !== undefined) {
       noteRefused(refused, host)
-      if (path === BASE || path.startsWith(`${BASE}/`)) {
+      if (asked) {
         // An API caller gets the protocol's refusal, readable where CORS allows, instead of a page of text.
         for (const [header, value] of Object.entries(corsHeaders(cors, req.headers.origin))) res.setHeader(header, value)
         res.writeHead(403, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
@@ -204,14 +216,14 @@ export function createHandler({ api, staticDir, frameAncestors, cors, allowedHos
       return
     }
 
-    if (path === BASE || path.startsWith(`${BASE}/`)) {
+    if (asked) {
       for (const [name, value] of Object.entries(corsHeaders(cors, req.headers.origin))) res.setHeader(name, value)
       if (req.method === 'OPTIONS') {
         res.writeHead(204, { 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '600' })
         res.end()
         return
       }
-      if (await api.handle(req, res, path.slice(BASE.length))) return
+      if (await asked.api?.handle(req, res, asked.rest)) return
       res.writeHead(404, { 'Content-Type': 'application/json' })
       res.end(JSON.stringify({ ok: false, reason: 'not_found' }))
       return
@@ -267,11 +279,17 @@ export function serverOptions(argv: readonly string[], env: Record<string, strin
   // This machine only, unless asked: the server has no authentication. Not `HOST`, which some
   // shells and CI images set to the machine's own name for other reasons.
   const host = flag('host') || env.WARETRACK_HOST || '127.0.0.1'
+  const flags = (name: string) => argv.flatMap((word, i) => (i > 0 && word === `--${name}` && argv[i + 1] ? [argv[i + 1]] : []))
+  const twins = flags('twin').length ? flags('twin') : (env.WARETRACK_TWINS ?? '').split(',')
   const hosts = flag('allowed-hosts') ?? env.ALLOWED_HOSTS
   return {
     port: Number(flag('port') ?? env.PORT) || 8787,
     host,
     staticDir: staticDir || null,
+    /** Models to serve: a name, or a file. */
+    twins: twins.map((t) => t.trim()).filter(Boolean),
+    dataDir: (flag('data') ?? env.WARETRACK_DATA) || null,
+    ingestToken: env.WARETRACK_INGEST_TOKEN || undefined,
     frameAncestors: flag('frame-ancestors') ?? env.FRAME_ANCESTORS,
     cors: parseCors(env.CORS_ORIGIN),
     // This machine's names and IP addresses, wherever it listens, unless told more. Published only on

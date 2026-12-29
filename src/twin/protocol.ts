@@ -6,7 +6,7 @@ import type { Value } from './expression'
  *   GET  {base}/snapshot    → TwinSnapshot       everything as it stands
  *   GET  {base}/stream      → SSE of TwinMessage one JSON message per `data:` line, numbered
  *   POST {base}/commands    ← TwinCommand        → { ok: true } or { ok: false, reason }
- *   POST {base}/telemetry   ← EntityPatch | EntityPatch[]   (the gateway's own way in, `server/twin.ts`)
+ *   POST {base}/telemetry   ← Report | Report[]  the gateway's own way in (`server/twin.ts`)
  *   GET  {base}/history     → RecordingFile      what the gateway has kept
  *
  * A thing is told of by what has changed: properties and a pose left out stay as they were, so a sensor that knows one
@@ -38,6 +38,8 @@ export interface TwinEventReport {
   text: string
   tone?: 'green' | 'blue' | 'amber' | 'red'
   entity?: string
+  /** What stands in the text's braces, for one that is the model's own line: it can then be said in another language. */
+  params?: Record<string, string>
 }
 
 export type TwinMessage = { type: 'entity'; entity: EntityPatch } | { type: 'gone'; id: string } | { type: 'event'; event: TwinEventReport } | { type: 'clock'; clock: number }
@@ -78,4 +80,24 @@ export function patchProblem(value: unknown): string | null {
     for (const key of ['y', 'heading']) if (value.pose[key] !== undefined && !finite(value.pose[key])) return `"pose.${key}" is a number`
   }
   return null
+}
+
+/** What the gateway is told: a patch of one thing, that one is gone, or a line for the feed. */
+export type Report = EntityPatch | { type: 'gone'; id: string } | { type: 'event'; event: TwinEventReport }
+
+export const isGone = (r: Report): r is { type: 'gone'; id: string } => r.type === 'gone'
+export const isEvent = (r: Report): r is { type: 'event'; event: TwinEventReport } => r.type === 'event' && 'event' in r
+
+/** What is wrong with a report from outside, or null. */
+export function reportProblem(value: unknown): string | null {
+  if (!isObject(value)) return 'expected an object'
+  if (value.type === 'event' && 'event' in value) {
+    const { event } = value
+    if (!isObject(event) || typeof event.text !== 'string' || !event.text.trim() || event.text.length > 300) return '"event.text" is a line of at most 300 characters'
+    if (event.tone !== undefined && !['green', 'blue', 'amber', 'red'].includes(event.tone as string)) return '"event.tone" is green, blue, amber or red'
+    if (event.entity !== undefined && typeof event.entity !== 'string') return '"event.entity" is an id'
+    if (event.at !== undefined && !finite(event.at)) return '"event.at" is minutes since midnight'
+    return null
+  }
+  return patchProblem(value)
 }

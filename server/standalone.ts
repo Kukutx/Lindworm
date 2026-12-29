@@ -1,15 +1,21 @@
 import { createServer } from 'node:http'
 import { resolve } from 'node:path'
 import { createMockBackend } from '../src/domains/warehouse/backend/mockBackend.ts'
-import { createApi } from './api.ts'
-import { BASE, createHandler, isLoopback, serverOptions } from './http.ts'
+import { createApi, type Api } from './api.ts'
+import { BASE, createHandler, isLoopback, serverOptions, TWINS } from './http.ts'
+import { fileJournal } from './journal.ts'
 import { securityHeaders } from './static.ts'
+import { createGateway, type Gateway } from './twin.ts'
+import { readTwin } from './twins.ts'
 
 /**
- * The reference backend as its own process, with no Vite involved:
+ * The backend as its own process, with no Vite involved. It is two things: a stand-in for a warehouse's own system, to
+ * develop and demonstrate against, and a gateway that connects a modelled twin to the systems that know how things are.
  *
  *   npm run api          the API alone on :8787
  *   npm run serve        the API plus the built app from dist/, one origin
+ *   npm run api -- --twin plant.json
+ *                        and a gateway for a model at /api/v2/{model}
  *
  * Options, as flags or environment variables:
  *
@@ -25,26 +31,55 @@ import { securityHeaders } from './static.ts'
  *   --frame-ancestors, FRAME_ANCESTORS
  *                         who may frame the app, as a CSP source list, for example
  *                         "'self' https://erp.example.com" (default: anyone)
+ *   --twin, WARETRACK_TWINS
+ *                         a model to serve: `factory`, `microgrid`, a model file, or a file of settings that
+ *                         names a model and what to connect it to (docs/MODELS.md). The flag may be given several
+ *                         times; the variable takes a list with commas.
+ *   --data, WARETRACK_DATA
+ *                         folder where a gateway keeps what it was told, to find it again after a restart
+ *   WARETRACK_INGEST_TOKEN
+ *                         what a program has to show to send telemetry (`Authorization: Bearer …`). Without it
+ *                         only programs on this machine may.
  *   CORS_ORIGIN   who may read the API from a page on another origin: `*` (the
  *                 default, since this server holds no credentials and no real
  *                 data) or a list of origins. Commands from a page on another
  *                 origin are accepted only from origins named in the list.
  *
- * It is a stand-in to develop and demonstrate against. A production backend
- * implements the same routes over its own records and adds authentication.
+ * It does not know who is looking: whoever can reach it can read it and send commands. Put a proxy that signs people
+ * in before it (SECURITY.md).
  */
 const options = serverOptions(process.argv, process.env)
-const { port: PORT, host: HOST, frameAncestors: FRAME_ANCESTORS, cors, allowedHosts } = options
+const { port: PORT, host: HOST, frameAncestors: FRAME_ANCESTORS, cors, allowedHosts, ingestToken } = options
 const STATIC_DIR = options.staticDir ? resolve(options.staticDir) : null
 
 const api = createApi(createMockBackend, { trustedOrigins: cors.origins })
-const server = createServer(createHandler({ api, staticDir: STATIC_DIR, frameAncestors: FRAME_ANCESTORS, cors, allowedHosts }))
+const twins = new Map<string, Api>()
+const gateways: Gateway[] = []
+for (const which of options.twins) {
+  try {
+    const { model, settings } = await readTwin(which)
+    if (twins.has(model.id)) throw new Error(`there are two models with the id "${model.id}"`)
+    const days = Math.ceil((settings.history?.keep ?? 1440) / 1440)
+    const gateway = createGateway({ ...settings, model, env: process.env, journal: options.dataDir ? fileJournal(resolve(options.dataDir), model.id, days) : undefined })
+    gateways.push(gateway)
+    const own = createApi(() => gateway, { trustedOrigins: cors.origins, ingestToken })
+    twins.set(model.id, own)
+    // Not only once someone looks: what is reported meanwhile is part of the record.
+    await own.start()
+  } catch (error) {
+    console.error(`[waretrack] --twin ${which}: ${(error as Error).message}`)
+    process.exit(1)
+  }
+}
+const server = createServer(createHandler({ api, twins, staticDir: STATIC_DIR, frameAncestors: FRAME_ANCESTORS, cors, allowedHosts }))
 
 server.listen(PORT, HOST, () => {
   const local = isLoopback(HOST)
   // A wildcard address is not somewhere to point a browser at; this machine is one of the places it answers.
   const shown = local || HOST === '0.0.0.0' || HOST === '::' ? 'localhost' : HOST.includes(':') ? `[${HOST}]` : HOST
   console.log(`WareTrack reference backend on http://${shown}:${PORT}${BASE}`)
+  for (const [i, id] of [...twins.keys()].entries()) console.log(`Model ${id} on http://${shown}:${PORT}${TWINS}/${id}${gateways[i].health().simulated ? ' (a demo: its own formulas run it)' : ''}`)
+  if (twins.size && !local && !ingestToken) console.log('Telemetry is taken from this machine only; set WARETRACK_INGEST_TOKEN to take it from others.')
   console.log(local ? 'Reachable from this machine only; start with --host 0.0.0.0 to accept other machines.' : `Listening on ${HOST}: other machines can reach it, and it has no authentication (see SECURITY.md).`)
   if (allowedHosts !== 'any') console.log(`Answers to localhost and IP addresses${allowedHosts.length ? ` and ${allowedHosts.join(', ')}` : ''}; to reach it by another name, add the name to ALLOWED_HOSTS.`)
   if (STATIC_DIR) console.log(`Serving ${STATIC_DIR} — open http://${shown}:${PORT}/?source=live`)
@@ -55,6 +90,8 @@ server.listen(PORT, HOST, () => {
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => {
     api.close()
+    for (const twin of twins.values()) twin.close()
+    for (const gateway of gateways) gateway.close()
     server.close(() => process.exit(0))
   })
 }

@@ -197,6 +197,16 @@ export function openRecording(content: string, name: string): string | null {
   return null
 }
 
+/** Shows what the backend has kept, from before this view was opened too. */
+export async function openHistory(): Promise<string | null> {
+  const { runtime } = domain()
+  const content = await runtime.history?.().catch(() => undefined)
+  // Left, or another file opened, while it was on its way.
+  if (!store().replay) return null
+  if (content === undefined) return t('The backend’s record could not be read')
+  return content === null ? t('The backend keeps no record') : openRecording(content, t('The backend’s record'))
+}
+
 // Another domain has another past.
 onDomain(() => {
   watched = fresh()

@@ -20,5 +20,5 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["server/standalone.ts", "server/mcp.ts", "server/mcpCore.ts", "server/mcp.test.ts", "src/i18n/i18n.test.ts"]
+  "include": ["server/standalone.ts", "server/twin.ts", "server/twins.ts", "server/journal.ts", "server/twin.test.ts", "server/mcp.ts", "server/mcpCore.ts", "server/mcp.test.ts", "src/i18n/i18n.test.ts"]
 }

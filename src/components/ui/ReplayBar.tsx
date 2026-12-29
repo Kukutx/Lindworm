@@ -1,18 +1,20 @@
 import { motion } from 'framer-motion'
-import { Download, FolderOpen, History, Pause, Play, X } from 'lucide-react'
+import { DatabaseBackup, Download, FolderOpen, History, Pause, Play, X } from 'lucide-react'
 import { useRef, type ReactNode } from 'react'
 import { besideSideCss, sideStripRight } from '../../app/layout'
 import { useMakeWay, usePhone, useSideSheet } from '../../hooks/usePhone'
 import { useRoomAbove } from '../../hooks/useRoomAbove'
 import { t } from '../../i18n'
 import { fmtTime } from '../../i18n/format'
-import { openRecording, recordingFile, seek, stopReplay } from '../../store/replay'
+import { openHistory, openRecording, recordingFile, seek, stopReplay } from '../../store/replay'
 import { useLang, useStore, type SimSpeed } from '../../store/useStore'
 import { domain } from '../../domain'
 import { cx } from './cx'
 
 const RATES: SimSpeed[] = [1, 2, 4]
 const MARK: Record<string, string> = { green: 'bg-ok', blue: 'bg-brand', amber: 'bg-warn', red: 'bg-bad' }
+
+const complain = (wrong: string | null) => void (wrong && useStore.getState().toast(wrong, 'amber'))
 
 function save() {
   const url = URL.createObjectURL(new Blob([recordingFile()], { type: 'application/json' }))
@@ -134,6 +136,11 @@ function DeskBar() {
           <Icon title={t('Save this recording')} onClick={save}>
             <Download size={14} strokeWidth={2.2} />
           </Icon>
+          {domain().runtime.live() && domain().runtime.history && (
+            <Icon title={t('Show what the backend has kept')} onClick={() => void openHistory().then(complain)}>
+              <DatabaseBackup size={14} strokeWidth={2.2} />
+            </Icon>
+          )}
           <Icon title={t('Open a recording')} onClick={() => file.current?.click()}>
             <FolderOpen size={14} strokeWidth={2.2} />
           </Icon>
@@ -145,10 +152,7 @@ function DeskBar() {
             onChange={(e) => {
               const chosen = e.target.files?.[0]
               e.target.value = ''
-              void chosen?.text().then((content) => {
-                const wrong = openRecording(content, chosen.name)
-                if (wrong) useStore.getState().toast(wrong, 'amber')
-              })
+              void chosen?.text().then((content) => complain(openRecording(content, chosen.name)))
             }}
           />
           <button onClick={stopReplay} className="ml-[5px] flex h-[27px] items-center gap-[6px] rounded-[8px] bg-brand px-[11px] text-[11.5px] font-semibold text-white transition-colors hover:bg-brand-600 touch:hit-area">

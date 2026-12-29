@@ -94,3 +94,11 @@ export function httpFeed<S extends { seq: number }, M, C>(base: string): Feed<S,
     },
   }
 }
+
+/** What a gateway has kept, as a recording's file; null from a backend that keeps nothing. */
+export const readHistory = (base: string): Promise<string | null> =>
+  within(`${base}/history`, { cache: 'no-store' }, async (res) => {
+    if (res.status === 404) return null
+    if (!res.ok) throw new Error(`history failed: ${res.status}`)
+    return res.text()
+  })

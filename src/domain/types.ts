@@ -196,6 +196,8 @@ export interface Runtime {
   /** While held, what a backend reports is left alone: the view shows the past, and takes the present again after. */
   hold(on: boolean): void
   command(command: unknown): Promise<CommandAnswer>
+  /** What the backend itself has kept, as a recording's file; null where it keeps nothing. */
+  history?(): Promise<string | null>
 }
 
 /** How a world's past is kept and shown again (see `src/twin/recorder.ts`). */

@@ -1,10 +1,9 @@
-import type { CommandAnswer, Json } from '../../domain'
+import type { CommandAnswer } from '../../domain'
 import { follow, type Feed, type Link } from '../../twin/follow'
-import { Series } from '../../twin/forecast'
-import { addsUp, compile, type Value } from '../../twin/expression'
+import type { Value } from '../../twin/expression'
+import { Memory } from '../../twin/memory'
 import type { KpiModel, TwinModel } from '../../twin/model'
-import type { EntityPatch, TwinCommand, TwinMessage, TwinSnapshot } from '../../twin/protocol'
-import { Watch, type Finding } from '../../twin/rules'
+import type { EntityPatch, TwinCommand, TwinEventReport, TwinMessage, TwinSnapshot } from '../../twin/protocol'
 import { advance, carryOut, prime } from '../../twin/simulate'
 import { TwinState, turnTo, type Entity } from '../../twin/state'
 
@@ -12,11 +11,6 @@ export type TwinFeed = Feed<TwinSnapshot, TwinMessage, TwinCommand>
 
 /** How long a replay reaches back, in real seconds at normal speed (`store/replay.ts`): what a chart can show then. */
 const REACH_S = 1800
-/** Most readings kept of one figure. */
-const READINGS = 600
-/** Most figures of single things that are kept: past it a chart costs more than it tells. */
-const CHARTED = 2000
-
 /** Where something reported is drawn on its way from the last place to the next. */
 interface Glide {
   from: Pick<Entity, 'x' | 'y' | 'z' | 'heading'>
@@ -39,10 +33,7 @@ export class Twin {
   /** Minutes of the demo that pass in a real second. */
   readonly rate: number
   link: 'demo' | 'connecting' | 'live' | 'offline' = 'demo'
-  findings: readonly Finding[] = []
-  readonly series: Series
-  private readonly watch: Watch
-  private readonly charted: { type: string; key: string }[]
+  readonly memory: Memory
   private feed: TwinFeed | null = null
   private following: Link | null = null
   private glides = new Map<string, Glide>()
@@ -58,10 +49,7 @@ export class Twin {
     this.state = new TwinState(model)
     this.origins = new Map(model.places.map((p) => [p.id, p.origin]))
     this.rate = model.clock?.rate ?? 1
-    this.watch = new Watch(model)
-    const reach = Math.max(120, REACH_S * this.rate)
-    this.series = new Series(reach, Math.max(0.25, reach / READINGS))
-    this.charted = Object.entries(model.types).flatMap(([type, { properties = {} }]) => Object.entries(properties).flatMap(([key, p]) => (p.chart || p.forecast ? [{ type, key }] : [])))
+    this.memory = new Memory(model, Math.max(120, REACH_S * this.rate), Math.min(0.25, this.rate / 4))
     prime(this.state)
   }
 
@@ -164,9 +152,9 @@ export class Twin {
     }
   }
 
-  private tell({ at, text, tone = 'blue', entity }: { at?: number; text: string; tone?: 'green' | 'blue' | 'amber' | 'red'; entity?: string }) {
+  private tell({ at, text, tone = 'blue', entity, params }: TwinEventReport) {
     const about = entity === undefined ? undefined : this.state.entities.get(entity)
-    this.state.log({ text: String(text), tone, type: about?.type ?? null, entity: about?.id ?? null }, at ?? this.state.clock)
+    this.state.log({ text: String(text), tone, type: about?.type ?? null, entity: about?.id ?? null, ...(params ? { params } : {}) }, at ?? this.state.clock)
   }
 
   /** A report: its figures at once, its position by a way that takes about as long as reports are apart. */
@@ -195,47 +183,17 @@ export class Twin {
     return minutes > silent ? minutes : null
   }
 
-  /**
-   * The places a KPI says something of: where something stands that it adds up. One that is always of the whole
-   * (`total`) has none, and would show the same figure under each name.
-   */
-  placesWith(kpi: KpiModel): string[] {
-    const types = addsUp(kpi.value)
-    const { state } = this
-    return this.model.places.filter((p) => types.some((type) => state.ofType(type).some((e) => e.place === p.id))).map((p) => p.id)
+  get findings() {
+    return this.memory.findings
   }
-
-  /** What is watched and remembered. Run after each step; most of it once every few minutes of the clock. */
+  get series() {
+    return this.memory.series
+  }
+  placesWith(kpi: KpiModel) {
+    return this.memory.placesWith(kpi, this.state)
+  }
   observe() {
-    this.look()
-    const { state, series, model } = this
-    const at = state.clock
-    if (at - this.taken < 0 || at - this.taken >= this.series.every) {
-      this.taken = at
-      for (const kpi of model.kpis ?? []) {
-        for (const place of [null, ...this.placesWith(kpi)]) {
-          const value = state.value(kpi.value, null, place === null ? null : [place])
-          if (typeof value === 'number') series.take(kpiKey(kpi.key, place), at, value)
-        }
-      }
-      let left = CHARTED
-      for (const { type, key } of this.charted) {
-        for (const e of state.ofType(type)) {
-          const value = e.properties[key]
-          if (typeof value === 'number' && left-- > 0) series.take(`${e.id}.${key}`, at, value)
-        }
-      }
-    }
-  }
-  private taken = -Infinity
-  private looked = -Infinity
-
-  /** Goes by the model's rules, a few times a second at most. */
-  private look() {
-    const { clock } = this.state
-    if (Math.abs(clock - this.looked) < Math.min(0.25, this.rate / 4)) return
-    this.looked = clock
-    this.findings = this.watch.look(this.state)
+    this.memory.observe(this.state)
   }
 
   command(command: unknown): Promise<CommandAnswer> {
@@ -245,36 +203,10 @@ export class Twin {
   }
 
   value(formula: string, about: Entity | null, within?: readonly string[] | null): Value {
-    return compile(formula)(this.state.scope(about, within))
+    return this.state.value(formula, about, within)
   }
 
-  capture(): Json {
-    return { state: this.state.capture(), watch: this.watch.read() as unknown as Json }
-  }
-  restore(frame: Json, next: Json | null, k: number) {
-    const { state, watch } = frame as unknown as { state: Json; watch: ReturnType<Watch['read']> }
-    this.state.restore(state, next && (next as unknown as { state: Json }).state, k)
-    this.watch.write(watch)
-    this.findings = this.watch.look(this.state)
-    this.looked = this.state.clock
-  }
-  /** Whether a frame is of this model: things of the types it knows, in the places it has. */
-  fits(frame: Json): boolean {
-    const { state, watch } = (frame ?? {}) as { state?: { clock?: unknown; events?: unknown; entities?: Record<string, Partial<Entity>> }; watch?: unknown }
-    if (!state || typeof state.clock !== 'number' || !Array.isArray(state.events) || typeof state.entities !== 'object' || !state.entities || typeof watch !== 'object' || !watch) return false
-    return Object.values(state.entities).every((e) => typeof e?.type === 'string' && !!this.state.typeOf(e.type) && typeof e.properties === 'object' && (e.place === null || this.model.places.some((p) => p.id === e.place)))
-  }
-  readonly past = {
-    read: (): Json => this.series.read() as unknown as Json,
-    write: (past: Json) => {
-      const lists = typeof past === 'object' && past && !Array.isArray(past) ? Object.entries(past) : []
-      const sound = lists.filter(([, list]) => Array.isArray(list) && list.every((r) => typeof r === 'object' && r !== null && !Array.isArray(r) && typeof r.at === 'number' && typeof r.value === 'number'))
-      this.series.write(Object.fromEntries(sound) as unknown as Record<string, { at: number; value: number }[]>)
-    },
-  }
 }
-
-export const kpiKey = (key: string, place: string | null) => `kpi:${key}@${place ?? '*'}`
 
 /** The way something faces that went from one place to another; as it was, where it hardly moved. */
 function facing(from: { x: number; z: number; heading: number }, to: { x: number; z: number }) {
