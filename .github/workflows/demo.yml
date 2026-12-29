@@ -34,10 +34,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # Pages serves the repository under its name; with the source fixed, a link cannot ask for a backend that is not there.
+      # Relative addresses work under whatever name the repository has. With the source fixed, a link cannot ask for a
+      # backend that is not there.
       - name: Build for the address of the demo
         run: |
-          npx vite build --base=/Lindworm/
+          npx vite build --base=./
           npm run build:sdk
           echo '{ "source": "demo" }' > dist/lindworm.config.json
 
