@@ -87,7 +87,7 @@ export function SceneGuard({ children }: { children: ReactNode }) {
         {children}
       </Boundary>
       {graphics === 'lost' && (
-        <div className="absolute inset-0 grid place-items-center bg-app/80 backdrop-blur-sm" role="status">
+        <div className="absolute inset-0 z-50 grid place-items-center bg-app/80 backdrop-blur-sm" role="status">
           <div className="card flex items-center gap-[10px] px-[16px] py-[11px] text-[12.5px] font-medium text-ink">
             <span className="spinner text-brand" aria-hidden />
             {t('Restoring the 3D view…')}

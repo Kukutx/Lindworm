@@ -1,4 +1,6 @@
+import { Eye, EyeOff } from 'lucide-react'
 import { useTouchScreen } from '../../../app/layout'
+import { cx } from '../../../components/ui/cx'
 import { Concerns } from '../../../components/ui/Concerns'
 import { Header, Link, Meter, StatusLine } from '../../../components/ui/card'
 import { EYEBROW, HEAD, SUB, TITLE, TUCKED_OFF } from '../../../components/ui/cardHead'
@@ -20,7 +22,7 @@ import type { Entity } from '../../../twin/state'
 import type { Twin } from '../twin'
 import { Commands } from './commands'
 import { doing, figure, kpiOf, kpiText, placeName, say, statusOf, valueText } from '../words'
-import { accentOf, lineOf, listed, measureOf, placeStatus, share, tabsOf, thingsIn } from './reading'
+import { accentOf, lineOf, listed, measureOf, placeStatus, share, stateOf, tabsOf, thingsIn } from './reading'
 
 /** Minutes a chart on a card looks back, and minutes a trend is drawn from. */
 const LOOK_BACK = 240
@@ -156,9 +158,14 @@ function Kpis({ twin, place }: { twin: Twin; place: string | null }) {
 
 const ORDER: readonly Tone[] = ['red', 'amber', 'blue', 'green', 'grey']
 
-/** Each kind of thing there: how many, and how many in each state. A row opens its list. */
+/**
+ * Each kind of thing there: how many, and how many in each state. Its name opens its list, a state the list of those in it,
+ * and the eye leaves the kind out of the scene.
+ */
 function Kinds({ twin, places }: { twin: Twin; places: readonly string[] }) {
   const setTab = useStore((s) => s.setTab)
+  const hidden = useStore((s) => s.hidden)
+  const hide = useStore((s) => s.hide)
   const rows = tabsOf(twin, places).filter((tab) => tab.count)
   if (!rows.length) return null
   return (
@@ -167,26 +174,33 @@ function Kinds({ twin, places }: { twin: Twin; places: readonly string[] }) {
       {rows.map((tab) => {
         const states = new Map<string, { status: Status; n: number }>()
         for (const e of thingsIn(twin, tab.key, places)) {
-          const status = statusOf(twin, e)
-          const known = states.get(status.label)
+          const name = stateOf(twin, e)
+          const known = states.get(name)
           if (known) known.n++
-          else states.set(status.label, { status, n: 1 })
+          else states.set(name, { status: statusOf(twin, e), n: 1 })
         }
-        const list = [...states.values()].sort((a, b) => ORDER.indexOf(a.status.tone) - ORDER.indexOf(b.status.tone))
+        const list = [...states].sort(([, a], [, b]) => ORDER.indexOf(a.status.tone) - ORDER.indexOf(b.status.tone))
+        const off = hidden.includes(tab.key)
+        const eye = off ? t('Show in the scene: {what}', { what: tab.label }) : t('Leave out of the scene: {what}', { what: tab.label })
         return (
-          <button key={tab.key} onClick={() => setTab(tab.key)} className="flex min-h-[30px] w-full items-center gap-[8px] border-b border-line py-[4px] text-left last:border-b-0 hover:bg-hover phone:min-h-[44px] touch:min-h-[44px]">
-            <span className="tnum min-w-0 flex-1 truncate text-[11.5px] text-ink-2 phone:text-[12.5px]">
-              {tab.label} <b className="font-semibold text-ink">{fmtInt(tab.count!)}</b>
-            </span>
+          <div key={tab.key} className="flex min-h-[30px] items-center gap-[6px] border-b border-line py-[2px] last:border-b-0 phone:min-h-[44px] touch:min-h-[44px]">
+            <button onClick={() => setTab(tab.key)} className={cx('tnum min-w-[72px] flex-1 truncate rounded-[6px] py-[4px] text-left text-[11.5px] hover:text-brand-ink phone:min-h-[44px] phone:text-[12.5px] touch:min-h-[44px]', off ? 'text-mute' : 'text-ink-2')}>
+              {tab.label} <b className={cx('font-semibold', !off && 'text-ink')}>{fmtInt(tab.count!)}</b>
+            </button>
             <span className="flex flex-wrap justify-end gap-[4px]">
               {twin.model.types[tab.key].status &&
-                list.map(({ status, n }) => (
-                  <Chip key={status.label} tone={status.tone} className="!h-[19px] !px-[6px] text-[10.5px]">
-                    {status.label} {fmtInt(n)}
-                  </Chip>
+                list.map(([name, { status, n }]) => (
+                  <button key={name} onClick={() => setTab(tab.key, name)} className="grid place-items-center rounded-md hover:brightness-95 phone:min-h-[40px] touch:min-h-[40px]">
+                    <Chip tone={status.tone} className="!h-[19px] !px-[6px] text-[10.5px]">
+                      {status.label} {fmtInt(n)}
+                    </Chip>
+                  </button>
                 ))}
             </span>
-          </button>
+            <button aria-label={eye} title={eye} aria-pressed={off} onClick={() => hide(off ? hidden.filter((kind) => kind !== tab.key) : [...hidden, tab.key])} className="grid h-[24px] w-[24px] shrink-0 place-items-center rounded-[6px] text-mute hover:bg-tile hover:text-ink phone:h-[44px] phone:w-[34px] touch:h-[44px] touch:w-[34px]">
+              {off ? <EyeOff size={14} strokeWidth={2} /> : <Eye size={14} strokeWidth={2} />}
+            </button>
+          </div>
         )
       })}
     </>

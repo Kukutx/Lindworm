@@ -76,6 +76,9 @@ export function CameraRig() {
     // With reduced motion the camera cuts to where it is going instead of gliding there.
     const cut = reducedMotion()
     const k = cut ? 1 : 1 - Math.exp(-dt * 4.2)
+    const near = cut ? 1 : 1 - Math.exp(-dt * 5)
+    cam.gzoom = Math.max(zoomMin(), Math.min(ZOOM_MAX, cam.gzoom))
+    const { pivot } = cam
     // What eases is the point in the middle of the room the panels leave (the hold off the centre), not the
     // screen's middle, so that a turn keeps that point, where a pick is framed, in place.
     const hs = cam.hold.side / cam.gzoom
@@ -91,10 +94,20 @@ export function CameraRig() {
     cam.az += (cam.gaz - cam.az) * (cut ? 1 : 1 - Math.exp(-dt * 6))
     cos = Math.cos(cam.az)
     sin = Math.sin(cam.az)
-    cam.x = mx + cos * hs + sin * hu
-    cam.z = mz + cos * hu - sin * hs
-    cam.gzoom = Math.max(zoomMin(), Math.min(ZOOM_MAX, cam.gzoom))
-    cam.zoom *= Math.pow(cam.gzoom / cam.zoom, cut ? 1 : 1 - Math.exp(-dt * 5))
+    const before = cam.zoom
+    cam.zoom *= Math.pow(cam.gzoom / cam.zoom, near)
+    if (pivot) {
+      // Zooming to the pointer: that point of the ground keeps its place on screen at every zoom on the way.
+      const [by, left] = [before / cam.zoom, cam.gzoom / cam.zoom]
+      cam.x = pivot.x + (cam.x - pivot.x) * by
+      cam.z = pivot.z + (cam.z - pivot.z) * by
+      cam.x += (pivot.x + (cam.gx - pivot.x) * left - cam.x) * k
+      cam.z += (pivot.z + (cam.gz - pivot.z) * left - cam.z) * k
+      if (Math.abs(left - 1) < 1e-4) cam.pivot = null
+    } else {
+      cam.x = mx + cos * hs + sin * hu
+      cam.z = mz + cos * hu - sin * hs
+    }
 
     // Both lenses show the focus point at the same scale: `px` pixels per metre.
     const px = cam.zoom * cam.scale

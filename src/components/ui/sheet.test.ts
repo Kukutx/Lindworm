@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PULL, SLOP, SWIPE, dragTo, followSelection, pulledClosed, rest, swipeEnd, swipeMove, swipeStart, swipeTo, tapTab, travelOf } from './sheet'
+import { PULL, SLOP, SWIPE, dragTo, followSelection, pullStarts, pulledClosed, rest, swipeEnd, swipeMove, swipeStart, swipeTo, tapTab, travelOf } from './sheet'
 
 describe('the phone sheet', () => {
   it('opens on a selection and goes back to how it was once the selection is cleared', () => {
@@ -116,5 +116,14 @@ describe('a drag on the sheet, by one finger', () => {
     expect(travelOf(400, false)).toBe(400 - 88)
     expect(travelOf(326, true)).toBe(156)
     expect(travelOf(200, true)).toBe(200 - 88)
+  })
+})
+
+describe('a finger on the content of the open sheet', () => {
+  it('pulls the sheet once it has gone down further than sideways, and otherwise leaves it to scroll', () => {
+    expect(pullStarts(5, 2)).toBeNull()
+    expect(pullStarts(12, 3)).toBe(true)
+    expect(pullStarts(-12, 3)).toBe(false)
+    expect(pullStarts(10, 14)).toBe(false)
   })
 })

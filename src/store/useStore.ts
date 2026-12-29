@@ -40,6 +40,12 @@ interface UIState {
   theme: Theme
   /** The storey shown of each place whose storeys have been looked through; null for its whole building. */
   floors: Readonly<Record<string, string | null>>
+  /** The kinds of things left out of the scene. */
+  hidden: readonly string[]
+  /** The state the shown list is narrowed to; null for all of it. */
+  only: string | null
+  /** On a phone, the sheet's own tab for the site, rather than one of the lists. */
+  onSite: boolean
   /** The building whose interior is on screen, or null out in the yard. */
   inside: string | null
   /** Curtain drawn across the scene while it changes between yard and interior. */
@@ -69,7 +75,12 @@ interface UIState {
   setActiveSite: (id: string) => void
   goOverview: () => void
   goHome: () => void
-  setTab: (tab: OpsTab) => void
+  /** Shows a list; `only`, those of it in one state. */
+  setTab: (tab: OpsTab, only?: string | null) => void
+  /** On a phone: whether the sheet shows the site rather than a list. */
+  showSite: (on: boolean) => void
+  /** Leaves kinds of things out of the scene (`Domain.hides`), these and no others. */
+  hide: (kinds: readonly string[]) => void
   setSpeed: (speed: SimSpeed) => void
   toggleMap: () => void
   toggleProjection: () => void
@@ -498,6 +509,9 @@ export const useStore = create<UIState>((set, get) => ({
   lang: getLang(),
   theme: initialTheme(),
   floors: {},
+  hidden: [],
+  only: null,
+  onSite: false,
   inside: null,
   veil: false,
   tier: 'high',
@@ -545,7 +559,9 @@ export const useStore = create<UIState>((set, get) => ({
     }
     const follow = !!domain().kinds[ref.kind]?.follows && domain().isMoving(ref)
     followOnly(follow ? ref : null)
-    set({ selection: ref, follow, overview: false, whatIf: false, ...floorsFor(ref), ...(site ? { activeSite: site } : {}) })
+    // What is picked is drawn, though its kind was left out.
+    const hidden = get().hidden.includes(ref.kind) ? { hidden: get().hidden.filter((kind) => kind !== ref.kind) } : {}
+    set({ selection: ref, follow, overview: false, whatIf: false, ...hidden, ...floorsFor(ref), ...(site ? { activeSite: site } : {}) })
     if (fly && domain().poseOf(ref, pose)) {
       // Glide over at the current zoom, clear of the panels or above the sheet the pick opens; only move in when the view is far out.
       const near = focusZoom(ref)
@@ -594,7 +610,15 @@ export const useStore = create<UIState>((set, get) => ({
     markWhole()
   },
 
-  setTab: (tab) => set({ tab }),
+  setTab: (tab, only = null) => set({ tab, only, onSite: false }),
+  showSite: (onSite) => set({ onSite }),
+
+  hide: (kinds) => {
+    const { selection } = get()
+    const hidden = [...new Set(kinds)].filter((kind) => domain().hides?.includes(kind))
+    set({ hidden, hover: null, ...(selection && hidden.includes(selection.kind) ? { selection: null, follow: false } : {}) })
+    if (cam.follow && hidden.includes(cam.follow.kind)) followOnly(null)
+  },
 
   setSpeed: (speed) => set({ speed }),
 
@@ -816,7 +840,7 @@ cam.perspective = useStore.getState().projection === 'perspective'
 /** Starts the view on the first place there is, with nothing picked: as a domain becomes the one shown, and once its places are settled. */
 export function openFirst() {
   const { places, place, tabs } = domain()
-  useStore.setState({ activeSite: places[0] ?? '', tab: tabs(places)[0]?.key ?? '', selection: null, hover: null, follow: false, floors: {}, inside: null, whatIf: false })
+  useStore.setState({ activeSite: places[0] ?? '', tab: tabs(places)[0]?.key ?? '', selection: null, hover: null, follow: false, floors: {}, hidden: [], only: null, inside: null, whatIf: false })
   if (!places.length) return
   const home = place(places[0])
   // Opens a touch wide, and settles in.
@@ -847,6 +871,7 @@ export function openView(view: ViewState) {
   if (view.theme) s.setTheme(view.theme)
   if (view.lens) s.setProjection(view.lens)
   if (view.tab) s.setTab(view.tab)
+  if (view.hide) s.hide(view.hide)
   if (view.network) s.goOverview()
   else if (view.site) s.goToSite(view.site)
   else if (inPhoneLayout() || !has('detail') || (s.activeSite && domain().place(s.activeSite).fits)) s.goToSite(s.activeSite)

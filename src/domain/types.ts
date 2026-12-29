@@ -339,6 +339,8 @@ export interface Domain {
   framing?(site: string, lens: boolean): number[][]
 
   kinds: Readonly<Record<string, KindSpec>>
+  /** The kinds its scene can leave out, as the store's `hidden` says; none, where it cannot. */
+  hides?: readonly string[]
   /** How close the camera comes to one thing (px per metre), where that is not as close as to every other of its kind. */
   zoomOf?(ref: Ref): number | undefined
   /** Its shape on the ground, from where it stands, where that is not the box round it: what marks a pick follows it. */

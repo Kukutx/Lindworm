@@ -90,6 +90,12 @@ export const PULL = 48
 
 export const pulledClosed = (dy: number, dx = 0) => dy > PULL && dy > Math.abs(dx)
 
+/**
+ * Whether a finger on the open sheet's content, at the top of what it scrolls, has begun to pull the sheet down (true) or
+ * something else (false); null while it has not moved far enough to say.
+ */
+export const pullStarts = (dy: number, dx: number): boolean | null => (Math.max(Math.abs(dy), Math.abs(dx)) < SLOP ? null : dy > Math.abs(dx))
+
 /** A tab of the sheet tapped: another one switches to it and opens; the current one opens or collapses. */
 export function tapTab(open: boolean, current: boolean): boolean {
   return current ? !open : true

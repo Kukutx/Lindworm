@@ -71,6 +71,24 @@ describe('a building with storeys', () => {
     expect(floorShown('MAIN')).toBeNull()
   })
 
+  it('leaves out of the scene the kinds a link or the host names, until one of them is picked', async () => {
+    const { api } = await open()
+    const { useStore, openView } = await import('../../store/useStore')
+    const { parseView, formatView } = await import('../../app/urlState')
+    expect(parseView('?hide=bay,dragon')).toEqual({ hide: ['bay'] })
+    openView(parseView('?hide=bay'))
+    expect(api.getState().view.hidden).toEqual(['bay'])
+    expect(api.hide(['bay', 'dragon'])).toBe(false)
+    expect(api.hide(['bay', 'patient'])).toBe(true)
+    expect(formatView({ hide: useStore.getState().hidden })).toBe('?hide=bay,patient')
+    api.select({ kind: 'theatre', id: 'TABLE-1' })
+    expect(api.getState().view.hidden).toEqual(['bay', 'patient'])
+    const bay = api.getState() as unknown as { entities: { id: string; type: string }[] }
+    api.select({ kind: 'bay', id: bay.entities.find((e) => e.type === 'bay')!.id })
+    expect(api.getState().view.hidden).toEqual(['patient'])
+    api.hide([])
+  })
+
   it('is a tool for an assistant, told which there are', async () => {
     const { tools, callTool, floorShown, api } = await open()
     expect(tools().find((tool) => tool.name === 'show_floor')!.description).toContain('MAIN: G (')

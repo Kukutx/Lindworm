@@ -23,6 +23,7 @@ import { useMarkLayout, usePhone, useReframeOnLayout, useSideSheet } from './hoo
 import { useTour } from './hooks/useTour'
 import { useUiScale } from './hooks/useUiScale'
 import { panBy, rotateBy, zoomBy } from './scene/camera'
+import { useBack } from './hooks/useBack'
 import { Scene } from './scene/Scene'
 import { stopReplay, toggleReplay } from './store/replay'
 import { floorShown, openView, stripMeasured, useStore, viewWaits } from './store/useStore'
@@ -158,10 +159,10 @@ function useViewInUrl() {
     let written = location.search
     return useStore.subscribe((state) => {
       if (pick(state)) return
-      const next = formatView({ site: state.activeSite, network: state.overview, select: state.selection ?? undefined, tab: state.tab, lens: state.projection, inside: state.inside ?? undefined, floor: linkedFloor(state.activeSite) }, location.search)
+      const next = formatView({ site: state.activeSite, network: state.overview, select: state.selection ?? undefined, tab: state.tab, lens: state.projection, inside: state.inside ?? undefined, floor: linkedFloor(state.activeSite), hide: state.hidden }, location.search)
       if (next === written) return
       written = next
-      history.replaceState(null, '', location.pathname + next + location.hash)
+      history.replaceState(history.state, '', location.pathname + next + location.hash)
     })
   }, [])
 }
@@ -196,6 +197,7 @@ export default function App() {
   // The bridge first: opening on a linked selection goes through it.
   useLayoutEffect(() => installBridge(), [])
   useViewInUrl()
+  useBack()
 
   // The panels move with the window: once a resize has settled (a phone turned, a window dragged), and at
   // once where the layout changes (the phone's or the desktop's, the sheet at the foot or the side), what is

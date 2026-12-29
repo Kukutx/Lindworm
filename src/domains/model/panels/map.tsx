@@ -1,4 +1,5 @@
 import type { MiniMapSpec } from '../../../domain'
+import { useStore } from '../../../store/useStore'
 import type { Twin } from '../twin'
 import { networkOf } from '../frame'
 import { SHADES } from '../scene/crowd'
@@ -53,32 +54,37 @@ export function mapOf(twin: Twin): MiniMapSpec {
     }
     return list
   }
+  // The map is drawn with the panels, a few times a second.
+  const drawn = (type: string) => !useStore.getState().hidden.includes(type)
   return {
     view,
-    Ground: ({ active }) => (
-      <>
-        {places.map((p) => (
-          <g key={p.id} transform={`translate(${p.origin[0]} ${p.origin[1]})`}>
-            <rect x={-p.size[0] / 2} y={-p.size[1] / 2} width={p.size[0]} height={p.size[1]} rx={5 * unit} fill="var(--color-card)" stroke={p.id === active ? (p.accent ?? '#2f5cea') : 'none'} strokeWidth={3 * unit} />
-            {(p.zones ?? []).map((z, i) => (
-              <rect key={i} x={z.at[0] - z.size[0] / 2} y={z.at[1] - z.size[1] / 2} width={z.size[0]} height={z.size[1]} rx={2 * unit} fill="var(--color-seg)" />
-            ))}
-            {(p.structures ?? [])
-              .filter((s) => (s.shape ?? 'box') === 'box' && !s.repeat && !s.turn && Math.min(s.size[0], s.size[2]) > 2)
-              .map((s, i) => (
-                <rect key={`s${i}`} x={(s.at?.[0] ?? 0) - s.size[0] / 2} y={(s.at?.[2] ?? 0) - s.size[2] / 2} width={s.size[0]} height={s.size[2]} rx={unit} fill={p.accent ?? '#2f5cea'} opacity={0.75} />
+    Ground({ active }) {
+      const hidden = useStore((s) => s.hidden)
+      return (
+        <>
+          {places.map((p) => (
+            <g key={p.id} transform={`translate(${p.origin[0]} ${p.origin[1]})`}>
+              <rect x={-p.size[0] / 2} y={-p.size[1] / 2} width={p.size[0]} height={p.size[1]} rx={5 * unit} fill="var(--color-card)" stroke={p.id === active ? (p.accent ?? '#2f5cea') : 'none'} strokeWidth={3 * unit} />
+              {(p.zones ?? []).map((z, i) => (
+                <rect key={i} x={z.at[0] - z.size[0] / 2} y={z.at[1] - z.size[1] / 2} width={z.size[0]} height={z.size[1]} rx={2 * unit} fill="var(--color-seg)" />
               ))}
-          </g>
-        ))}
-        {plans.map(({ type, colors }, i) => (
-          <path key={i} d={shapesOf(type)} fill={colors[colors.length >> 1]} />
-        ))}
-      </>
-    ),
+              {(p.structures ?? [])
+                .filter((s) => (s.shape ?? 'box') === 'box' && !s.repeat && !s.turn && Math.min(s.size[0], s.size[2]) > 2)
+                .map((s, i) => (
+                  <rect key={`s${i}`} x={(s.at?.[0] ?? 0) - s.size[0] / 2} y={(s.at?.[2] ?? 0) - s.size[2] / 2} width={s.size[0]} height={s.size[2]} rx={unit} fill={p.accent ?? '#2f5cea'} opacity={0.75} />
+                ))}
+            </g>
+          ))}
+          {plans.filter(({ type }) => !hidden.includes(type)).map(({ type, colors }, i) => (
+            <path key={i} d={shapesOf(type)} fill={colors[colors.length >> 1]} />
+          ))}
+        </>
+      )
+    },
     marks: () => movers().length,
     mark(index) {
       const e = movers()[index]
-      if (!e) return null
+      if (!e || !drawn(e.type)) return null
       const [ox, oz] = twin.origins.get(e.place ?? '') ?? [0, 0]
       return { x: ox + e.x, z: oz + e.z, fill: FILL[statusOf(twin, e).tone] }
     },

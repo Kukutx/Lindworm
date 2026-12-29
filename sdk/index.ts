@@ -45,6 +45,8 @@ export interface EmbedOptions {
   inside?: SiteId
   /** Show one storey of the site, by its id, or its whole building (`all`). */
   floor?: string
+  /** Kinds of things left out of the scene, by the names of a model's types. */
+  hide?: string[]
   select?: EntityRef
   /** `en`, `zh`, or a language the deployment has added. */
   lang?: string
@@ -70,6 +72,7 @@ export function viewUrl(options: EmbedOptions, base: string = typeof location ==
   else if (options.select) url.searchParams.set('select', `${options.select.kind}:${options.select.id}`)
   else set('site', options.site)
   if (options.floor && !options.network) url.searchParams.set('floor', options.floor)
+  set('hide', options.hide?.join(','))
   set('lang', options.lang)
   set('theme', options.theme)
   if (options.lens === 'isometric') url.searchParams.set('lens', 'iso')
@@ -192,6 +195,8 @@ export class LindwormClient {
   exitSite = () => this.call<null>('exitSite')
   /** Shows one storey of a building, or the whole of it (null). */
   showFloor = (site: SiteId, floor: string | null) => this.call<boolean>('showFloor', site, floor)
+  /** Leaves these types of a model out of the scene, and shows every other. */
+  hide = (kinds: string[]) => this.call<boolean>('hide', kinds)
   setLanguage = (lang: string) => this.call<null>('setLanguage', lang)
   setTheme = (theme: 'light' | 'dark') => this.call<null>('setTheme', theme)
   setLens = (lens: 'perspective' | 'isometric') => this.call<null>('setLens', lens)
@@ -269,6 +274,7 @@ export function defineElement(tag = 'lindworm-view') {
           site: attr('site') as SiteId | undefined,
           inside: attr('inside') as SiteId | undefined,
           floor: attr('floor'),
+          hide: attr('hide')?.split(',').map((s) => s.trim()).filter(Boolean),
           network: this.hasAttribute('network'),
           select: select && at > 0 ? ({ kind: select.slice(0, at), id: select.slice(at + 1) } as EntityRef) : undefined,
           lang: attr('lang') as EmbedOptions['lang'],

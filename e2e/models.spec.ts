@@ -3,7 +3,7 @@ import { audit, report, type Finding } from './axe'
 import { expect, expectSceneDrawn, isPhone, openApp, press, test } from './fixtures'
 
 type Api = {
-  getState(): { domain: string; clock: string; replaying: unknown; view: { floor?: string | null; selection: { kind: string; id: string } | null }; entities: { id: string; type: string; status: string | null }[] }
+  getState(): { domain: string; clock: string; replaying: unknown; view: { floor?: string | null; hidden?: string[]; selection: { kind: string; id: string } | null }; entities: { id: string; type: string; status: string | null }[] }
   startReplay(minutesAgo?: number): boolean
   stopReplay(): void
   select(ref: { kind: string; id: string } | null): boolean
@@ -68,6 +68,74 @@ for (const [model, type] of [
         await expect.poll(async () => (await state(page)).view.floor).toBeNull()
         await page.evaluate(() => (window as unknown as { Lindworm: Api }).Lindworm.select({ kind: 'theatre', id: 'TABLE-1' }))
         await expect.poll(async () => (await state(page)).view.floor).toBe('2')
+      })
+
+    if (model === 'city')
+      await test.step('a state narrows the list, and a kind can be left out of the scene', async () => {
+        await page.keyboard.press('Escape')
+        await page.evaluate(() => (window as unknown as { Lindworm: Api }).Lindworm.select(null))
+        if (phone) await press(page.locator('#sheet-tab-site'), info)
+        const eye = page.getByRole('button', { name: 'Leave out of the scene: Buildings' })
+        await eye.scrollIntoViewIfNeeded()
+        await press(eye, info)
+        await expect.poll(async () => (await state(page)).view.hidden).toEqual(['building'])
+        await expect(page).toHaveURL(/hide=building/)
+        await audit(page, info, `${model}, a kind left out`, found)
+        await press(page.getByRole('button', { name: /^Free-flowing \d/ }), info)
+        const all = page.getByRole('button', { name: /Show all$/ })
+        await expect(all).toContainText('Free-flowing')
+        await audit(page, info, `${model}, a list narrowed`, found)
+        await press(all, info)
+        await expect(all).toBeHidden()
+        // What is picked is drawn, though its kind was left out.
+        await page.evaluate(() => (window as unknown as { Lindworm: Api }).Lindworm.select({ kind: 'building', id: 'B-001' }))
+        await expect.poll(async () => (await state(page)).view.hidden).toEqual([])
+      })
+
+    if (model === 'city' && phone)
+      await test.step('Back closes the card, and a finger pulls the sheet down', async () => {
+        await expect(page.locator('[data-card-head]').first()).toContainText('B-001')
+        await page.goBack()
+        await expect.poll(async () => (await state(page)).view.selection).toBeNull()
+        expect((await state(page)).domain).toBe('city')
+        const sheet = page.locator('[data-sheet-handle]')
+        if ((await sheet.getAttribute('aria-expanded')) !== 'true') await press(sheet, info)
+        await expect(sheet).toHaveAttribute('aria-expanded', 'true')
+        // By its handle, down and up again.
+        const drag = async (by: number) => {
+          const box = (await sheet.boundingBox())!
+          const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
+          await page.mouse.move(x, y)
+          await page.mouse.down()
+          await page.mouse.move(x, y + by / 2, { steps: 4 })
+          await page.mouse.move(x, y + by, { steps: 4 })
+          await page.mouse.up()
+        }
+        await drag(200)
+        await expect(sheet).toHaveAttribute('aria-expanded', 'false')
+        await page.waitForTimeout(500)
+        await drag(-200)
+        await expect(sheet).toHaveAttribute('aria-expanded', 'true')
+        await page.waitForTimeout(500)
+        const pull = (to: number) =>
+          page.locator('#sheet-body').evaluate((el, y) => {
+            el.scrollTop = 0
+            const touch = (at: number) => new Touch({ identifier: 1, target: el, clientX: 200, clientY: at })
+            const send = (type: string, at: number, on = true) => el.dispatchEvent(new TouchEvent(type, { touches: on ? [touch(at)] : [], changedTouches: [touch(at)], cancelable: true, bubbles: true }))
+            send('touchstart', 500)
+            send('touchmove', 520)
+            send('touchmove', y)
+            const drawn = el.closest<HTMLElement>('section')!.style.transform
+            send('touchend', y, false)
+            return drawn
+          }, to)
+        // Webkit's test build has no Touch to make one with.
+        if (await page.evaluate(() => { try { return !!new Touch({ identifier: 1, target: document.body }) } catch { return false } })) {
+          expect(await pull(530)).toBe('translateY(30px)')
+          await expect(sheet).toHaveAttribute('aria-expanded', 'true')
+          expect(await pull(600)).toBe('translateY(100px)')
+          await expect(sheet).toHaveAttribute('aria-expanded', 'false')
+        }
       })
 
     await test.step('a what-if is worked out', async () => {

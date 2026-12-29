@@ -264,6 +264,7 @@ export function modelDomain(model: TwinModel): Domain {
       const entity = find(ref)
       return entity && state.outlineOf(entity)?.outline
     },
+    hides: Object.keys(model.types),
     exists: (ref) => (ref.kind === SITE ? places.includes(ref.id) : !!find(ref)),
     poseOf(ref, out) {
       if (ref.kind === SITE) {

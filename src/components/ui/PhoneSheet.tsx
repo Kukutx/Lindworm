@@ -13,7 +13,7 @@ import { useOps } from '../../hooks/useOps'
 import { useSideSheet } from '../../hooks/usePhone'
 import { useReturnFocus } from './returnFocus'
 import { tabKeys } from './roving'
-import { followSelection, pulledClosed, rest, swipeEnd, swipeMove, swipeStart, tapTab, travelOf, type Swipe } from './sheet'
+import { dragTo, followSelection, pullStarts, pulledClosed, rest, swipeEnd, swipeMove, swipeStart, tapTab, travelOf, type Swipe } from './sheet'
 
 type Section = 'site' | OpsTab
 
@@ -47,7 +47,7 @@ export function PhoneSheet() {
   const showOps = has('operations')
   const side = useSideSheet()
   // The Site tab rather than one of the lists; it is the only one without the lists.
-  const [onSite, setOnSite] = useState(!showOps)
+  const onSite = useStore((s) => s.onSite) || !showOps
   const head = useRef<HTMLDivElement>(null)
   const body = useRef<HTMLDivElement>(null)
   const back = useRef<boolean | null>(null)
@@ -65,7 +65,6 @@ export function PhoneSheet() {
       card.current = null
     }
   }, [])
-  const pull = useRef<{ x: number; y: number } | null>(null)
   const sheet = useRef<HTMLElement>(null)
   useReturnFocus(useCallback(() => sheet.current, []))
 
@@ -114,6 +113,56 @@ export function PhoneSheet() {
     body.current?.scrollTo({ top: 0 })
   }, [open, selected, current])
 
+  // Pulled down from the top of what it shows, the open sheet follows the finger, and collapses if it was pulled far enough.
+  // The page's own listeners, not React's: only those may stop the browser from scrolling meanwhile.
+  useEffect(() => {
+    const [el, box] = [sheet.current, body.current]
+    if (!el || !box || !open) return
+    let from: { x: number; y: number } | null = null
+    let pulling = false
+    const rests = (to: boolean) => {
+      el.style.transition = ''
+      el.style.transform = rest(to, side)
+    }
+    const start = (e: TouchEvent) => {
+      if (pulling) rests(true)
+      pulling = false
+      from = e.touches.length === 1 && box.scrollTop <= 0 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null
+    }
+    const move = (e: TouchEvent) => {
+      if (!from) return
+      const [dx, dy] = [e.touches[0].clientX - from.x, e.touches[0].clientY - from.y]
+      if (!pulling) {
+        const way = pullStarts(dy, dx)
+        if (way === null) return
+        // Up, or along something that scrolls sideways: the browser's.
+        if (!way || !e.cancelable) return void (from = null)
+        pulling = true
+      }
+      e.preventDefault()
+      el.style.transition = 'none'
+      el.style.transform = `translateY(${dragTo(true, dy, travelOf(el.offsetHeight, side))}px)`
+    }
+    const end = (e: TouchEvent) => {
+      if (!pulling || !from) return
+      const closes = e.type === 'touchend' && pulledClosed(e.changedTouches[0].clientY - from.y)
+      pulling = false
+      from = null
+      rests(!closes)
+      if (closes) useStore.getState().setSheet(false)
+    }
+    box.addEventListener('touchstart', start, { passive: true })
+    box.addEventListener('touchmove', move, { passive: false })
+    box.addEventListener('touchend', end)
+    box.addEventListener('touchcancel', end)
+    return () => {
+      box.removeEventListener('touchstart', start)
+      box.removeEventListener('touchmove', move)
+      box.removeEventListener('touchend', end)
+      box.removeEventListener('touchcancel', end)
+    }
+  }, [open, side])
+
   if (!showDetail && !showOps && !(has('tracker') && TrackerSection)) return null
 
   const tabs: { key: Section; label: string; count: number | null }[] = [
@@ -123,8 +172,8 @@ export function PhoneSheet() {
   const strip = selected === null && tabs.length > 1
   const choose = (key: Section) => {
     setSheet(tapTab(open, key === current))
-    setOnSite(key === 'site')
-    if (key !== 'site') setTab(key)
+    if (key === 'site') useStore.getState().showSite(true)
+    else setTab(key)
   }
 
   // A swipe on the head, or anywhere on the sheet while it is collapsed; an open sheet's body scrolls instead.
@@ -244,7 +293,7 @@ export function PhoneSheet() {
                 >
                   {item.label}
                   {/* The narrowest screens keep the names whole and leave the counts to the lists. */}
-                  {item.count !== null && <span className={cx('tnum text-[11px] font-semibold @max-[360px]/sheet:hidden', on ? 'text-brand-ink' : 'text-mute')}>{fmtInt(item.count)}</span>}
+                  {item.count !== null && <span className={cx('tnum text-[11px] font-semibold @max-[410px]/sheet:hidden', on ? 'text-brand-ink' : 'text-mute')}>{fmtInt(item.count)}</span>}
                   {on && <span className="absolute inset-x-[8px] bottom-0 h-[2.5px] rounded-full bg-brand" />}
                 </button>
               )
@@ -259,16 +308,6 @@ export function PhoneSheet() {
         // Tabbing into the collapsed sheet opens it on what took the focus; a tap on the head's buttons does not.
         onFocus={(e) => {
           if (!open && e.target.matches(':focus-visible')) setSheet(true)
-        }}
-        // Pulled down from the top of what it shows, the open sheet collapses.
-        onTouchStart={(e) => {
-          pull.current = open && e.currentTarget.scrollTop <= 0 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null
-        }}
-        onTouchEnd={(e) => {
-          const from = pull.current
-          pull.current = null
-          const to = e.changedTouches[0]
-          if (from && e.currentTarget.scrollTop <= 0 && pulledClosed(to.clientY - from.y, to.clientX - from.x)) setSheet(false)
         }}
         className={cx(
           // No bottom padding here, but a spacer at the end: a card's action row pinned at the foot then meets the edge.

@@ -4,9 +4,11 @@ import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
 import { config, loadConfig } from './app/config'
 import { bootInOrder, startupState, whenReady } from './app/startup'
+import { setExamples } from './app/examples'
 import { applyConfigExtensions, loadExtensionModules, runExtensions } from './app/extensions'
 import { domain, hasDomain, setDomain } from './domain'
 import { loadDomain } from './domains'
+import { otherExamples } from './domains/examples'
 import './index.css'
 import { restoreLang, t } from './i18n'
 import { repaintDecals } from './scene/materials'
@@ -28,6 +30,7 @@ async function boot() {
 async function setUp() {
   await loadConfig()
   setDomain(await loadDomain(config))
+  setExamples(otherExamples(config, startupState.config !== 'none', window.parent !== window))
   // Languages and wording first: a domain names things as it is set up.
   applyConfigExtensions(config)
   await domain().setUp?.(config)
