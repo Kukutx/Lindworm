@@ -112,6 +112,13 @@ export interface PathLeg {
   speed: number
 }
 
+/** A reported place, in the world's metres; `heading` in radians as a vehicle's, or null where it is not reported. */
+export interface Fix {
+  x: number
+  z: number
+  heading: number | null
+}
+
 export interface Truck {
   id: string
   carrier: CarrierId
@@ -144,6 +151,10 @@ export interface Truck {
   status: import('./protocol/contract').TruckStatus | null
   /** Pallets the forklift has visibly handled; trails `done` when `done` comes from a backend. */
   moved: number
+  /** When a backend says it will be at the gate, or done on its bay, on the world's clock. */
+  due: number | null
+  /** Where a backend that knows says it is, in the world; it is then drawn there instead of along its route. */
+  fix: Fix | null
 }
 
 export type ForkliftState = 'charging' | 'toWork' | 'toPick' | 'pick' | 'toDrop' | 'drop' | 'back' | 'toCharger'
@@ -171,6 +182,8 @@ export interface Forklift {
   resting: boolean
   /** Truck the backend has assigned it to, when the world is driven remotely. */
   task: string | null
+  /** As a truck's. */
+  fix: Fix | null
 }
 
 export interface Pallet {

@@ -4,7 +4,7 @@ import type { Pose } from '../../../domain'
 import type { Dock, EntityRef, SiteId, Truck } from '../types'
 import { PALLET_SIZE } from '../scene/models'
 import { MINUTES_PER_PALLET } from './history'
-import { SECONDS_PER_SIM_MINUTE, findCharger, findContainer, findDock, findForklift, findPallet, findTruck, world } from './world'
+import { findCharger, findContainer, findDock, findForklift, findPallet, findTruck, secondsPerMinute, world } from './world'
 
 // What the interface *says* lives in ./wording; this file is the numbers and positions.
 export * from './wording'
@@ -27,10 +27,12 @@ export const truckRouteLength = (t: Truck) => t.legs.reduce((a, l) => a + l.leng
 
 /** Simulated minutes until arrival (moving) or until the bay work is done. */
 export function truckMinutesLeft(t: Truck) {
+  // What the backend expects, where it says so.
+  if (t.due !== null && (t.phase === 'working' || t.phase === 'enroute')) return Math.max(1, Math.ceil(t.due - world.clock))
   if (t.phase === 'working') return Math.max(1, Math.ceil((t.total - t.done) * MINUTES_PER_PALLET))
   let seconds = t.phase === 'gate' ? t.timer : 0
   for (let i = t.leg; i < t.legs.length; i++) seconds += (t.legs[i].length - (i === t.leg ? t.s : 0)) / t.legs[i].speed
-  return Math.max(1, Math.ceil(seconds / SECONDS_PER_SIM_MINUTE))
+  return Math.max(1, Math.ceil(seconds / secondsPerMinute()))
 }
 
 export const truckSpeedKmh = (t: Truck) => Math.round(t.speed * 3.5)

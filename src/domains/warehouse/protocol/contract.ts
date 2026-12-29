@@ -8,6 +8,8 @@ import type { CarrierId, EntityRef, ProductKey, SiteId } from '../types'
  * pallets are done, whether a bay is closed, what a forklift is assigned to.
  * It does not need to know where anything is in the yard — the client animates
  * vehicles along its own routes so that the picture matches the reported state.
+ * One that does know (telematics, RTLS) may say so: a vehicle reported with a
+ * `position` is drawn there, and moves as its reports do.
  *
  * Transport (reference implementation in `server/mockApi.ts`):
  *
@@ -38,6 +40,19 @@ export interface ShipmentState {
   transitAt: number
 }
 
+/**
+ * Where a vehicle is, in metres in its site's own frame: the origin in the
+ * middle of the site's block, x to the right along the dock wall, z out of the
+ * doors into the yard. As every message is the whole entity, one without a
+ * position says that it is not known, and the client goes back to its routes.
+ */
+export interface Position {
+  x: number
+  z: number
+  /** Where its front points, in degrees: 0 out of the doors (+z), 90 to the right (+x). Taken from its movement if left out. */
+  heading?: number
+}
+
 export interface TruckState {
   id: string
   siteId: SiteId
@@ -55,8 +70,9 @@ export interface TruckState {
   palletsTotal: number
   /** Pallet positions in the trailer. */
   capacity: number
-  /** Minutes until arrival at the gate, while `enroute`. */
+  /** Minutes until arrival at the gate, while `enroute`; until the work on it is done, while `docked`. */
   etaMinutes?: number
+  position?: Position
   shipment: ShipmentState
 }
 
@@ -78,6 +94,7 @@ export interface ForkliftState {
   operator?: string
   /** Optional: the site it works at. With it, a summary of one site can list that site's idle forklifts too. */
   siteId?: string
+  position?: Position
 }
 
 export interface ChargerState {

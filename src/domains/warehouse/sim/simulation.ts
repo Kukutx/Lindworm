@@ -1,11 +1,12 @@
 import { PRODUCTS } from '../data/catalog'
 import { LAYOUTS, SITES, TRUCK } from '../data/sites'
-import type { Dock, Forklift, PalletLook, Truck } from '../types'
+import type { Dock, Fix, Forklift, PalletLook, Truck } from '../types'
 import { angDiff, approach, sampleLeg } from './path'
 import { seatTruck, takePending, tasksKnown } from './remote'
 import {
   SECONDS_PER_SIM_MINUTE,
   arrivalLegs,
+  clockwork,
   departureLegs,
   findCharger,
   findDock,
@@ -16,6 +17,7 @@ import {
   rand,
   randInt,
   rollIdentity,
+  secondsPerMinute,
   world,
 } from './world'
 
@@ -48,6 +50,35 @@ const STATUS_RANK = { enroute: 0, gate: 1, docking: 2, docked: 3, departed: 4 } 
 
 /** How far the reported status has got, on the same scale as the animation phases. */
 const reported = (t: Truck) => (t.status ? STATUS_RANK[t.status] : -1)
+
+/**
+ * Whether a truck on its way is early: it would be at the gate well before the backend says it will. It then waits
+ * where it is (out on the road, beyond the city's edge, if it has yet to appear) rather than at the gate, unannounced.
+ */
+function early(t: Truck) {
+  if (t.due === null) return false
+  const minute = secondsPerMinute()
+  return (t.due - world.clock) * minute - (t.legs[0].length - t.s) / t.legs[0].speed > minute * 1.5
+}
+
+/** How quickly a vehicle closes on where it was last reported, per second: a report a second is drawn as steady driving. */
+const CLOSING = 2.2
+
+/** Draws a vehicle where it is reported to be, gliding there from where it was last. */
+function glide(v: { x: number; z: number; heading: number; speed: number; fix: Fix | null }, dt: number) {
+  const { x, z, heading } = v.fix!
+  const [dx, dz] = [x - v.x, z - v.z]
+  const left = Math.hypot(dx, dz)
+  const k = 1 - Math.exp(-CLOSING * dt)
+  v.x += dx * k
+  v.z += dz * k
+  v.speed = left < 0.05 ? 0 : (left * k) / dt
+  // Without a heading, the way it is moving, once it has moved enough to tell.
+  const want = heading ?? (left > 0.6 ? Math.atan2(dx, dz) : v.heading)
+  v.heading += angDiff(want, v.heading) * Math.min(1, dt * 4)
+}
+
+const PHASE_OF = { enroute: 'enroute', gate: 'gate', docking: 'docking', docked: 'working', departed: 'departing' } as const
 
 /** Moves a truck along its current leg. Returns true when the leg is finished. */
 function advance(t: Truck, dt: number, stopAtEnd: boolean): boolean {
@@ -82,6 +113,13 @@ function beginDeparture(t: Truck, dock: Dock) {
 function stepTruck(t: Truck, dtRaw: number) {
   const dock = findDock(t.dockId)!
   const follow = remote()
+  if (follow && t.fix && t.status && t.status !== 'departed' && t.phase !== 'scheduled') {
+    // Where it is, is known, and so is what it is doing: nothing is left to act out.
+    t.phase = PHASE_OF[t.status]
+    t.moved = t.done
+    if (dtRaw > 0) glide(t, dtRaw)
+    return
+  }
   // behind what the backend has reported: catch up briskly
   const dt = follow && reported(t) > PHASE_RANK[t.phase] ? dtRaw * HURRY : dtRaw
 
@@ -111,6 +149,10 @@ function stepTruck(t: Truck, dtRaw: number) {
       break
     }
     case 'enroute':
+      if (follow && reported(t) === STATUS_RANK.enroute && early(t)) {
+        t.speed = approach(t.speed, 0, BRAKE * dt)
+        break
+      }
       if (advance(t, dt, true)) {
         t.phase = 'gate'
         t.timer = 2.4
@@ -228,6 +270,14 @@ const lookFor = (t: Truck): PalletLook => PRODUCTS[pick(world.sites[t.siteId].in
 
 function stepForklift(f: Forklift, dtRaw: number) {
   const follow = remote()
+  if (follow && f.fix) {
+    f.truckId = f.task
+    f.state = f.task ? 'toPick' : 'charging'
+    f.carrying = null
+    f.lift = approach(f.lift, 0, dtRaw)
+    if (dtRaw > 0) glide(f, dtRaw)
+    return
+  }
   const truck = f.truckId ? world.trucks.find((t) => t.id === f.truckId && t.phase === 'working') : undefined
   const working = f.state !== 'charging' && f.state !== 'toCharger'
   // Under a backend, a forklift stays on a truck only while it is assigned to it.
@@ -379,7 +429,7 @@ export function stepWorld(dtRaw: number) {
   const dt = Math.min(dtRaw, 0.1)
   world.elapsed += dt
   // a backend's clock arrives in messages; between them it just keeps ticking
-  if (remote()) world.clock += dt / SECONDS_PER_SIM_MINUTE
+  if (remote()) world.clock += dt * clockwork.pace
   else world.clock = 9 * 60 + 40 + world.elapsed / SECONDS_PER_SIM_MINUTE
   for (const t of world.trucks) stepTruck(t, dt)
   dispatch()

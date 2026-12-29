@@ -51,6 +51,20 @@ export interface PathSample {
 
 const _s: PathSample = { x: 0, z: 0, dx: 0, dz: 1 }
 
+/** The point of a leg nearest to one beside it: how far along, and how far off. */
+export function nearestOn(leg: PathLeg, x: number, z: number): { s: number; distance: number } {
+  let best = { s: 0, distance: Infinity }
+  for (let i = 0; i + 1 < leg.cum.length; i++) {
+    const [ax, az] = [leg.pts[i * 2], leg.pts[i * 2 + 1]]
+    const [dx, dz] = [leg.pts[i * 2 + 2] - ax, leg.pts[i * 2 + 3] - az]
+    const length = dx * dx + dz * dz
+    const k = length ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / length)) : 0
+    const distance = Math.hypot(x - ax - dx * k, z - az - dz * k)
+    if (distance < best.distance) best = { s: leg.cum[i] + (leg.cum[i + 1] - leg.cum[i]) * k, distance }
+  }
+  return best
+}
+
 /** Position and travel direction at distance `s` along a leg. Reuses one object. */
 export function sampleLeg(leg: PathLeg, s: number, out: PathSample = _s): PathSample {
   const { pts, cum } = leg

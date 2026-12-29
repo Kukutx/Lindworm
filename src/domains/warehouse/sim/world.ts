@@ -19,6 +19,14 @@ export const pick = <T,>(list: readonly T[]): T => list[Math.floor(rand() * list
 
 /** One simulated minute passes every five real seconds. */
 export const SECONDS_PER_SIM_MINUTE = 5
+/**
+ * Minutes a second adds to a backend's clock. The demo's is fixed. A backend has a pace of its own, a real one
+ * one minute in sixty seconds, which is what it is taken to be until its clock messages have shown it (`remote.ts`).
+ */
+export const REAL_PACE = 1 / 60
+export const clockwork = { pace: REAL_PACE }
+/** Seconds a minute of the clock takes, whoever keeps it. */
+export const secondsPerMinute = () => (world.authority === 'remote' ? 1 / clockwork.pace : SECONDS_PER_SIM_MINUTE)
 export const ROAD_LANE = 39
 export const ROAD_SPEED = 6.4
 export const YARD_SPEED = 3.1
@@ -356,6 +364,7 @@ export function initWorld() {
         homeZ: oz + c[1] + 2.5,
         resting: false,
         task: null,
+        fix: null,
       })
     })
 
@@ -414,6 +423,8 @@ export function initWorld() {
         held: false,
         status: null,
         moved: s?.done ?? 0,
+        due: null,
+        fix: null,
       }
       if (s) {
         t.shipmentId = makeShipment(t, s.shipment, s.customer, s.destination).id

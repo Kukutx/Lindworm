@@ -55,8 +55,9 @@ function begin(frame: Json, luck: number) {
   if (world.authority === 'local') return
   // A backend knew what comes next and has not said. From here the simulation decides: a free bay is booked again after
   // the time the demo leaves between two trucks.
+  for (const f of world.forklifts) f.fix = null
   for (const t of world.trucks) {
-    t.status = null
+    Object.assign(t, { status: null, due: null, fix: null })
     if (t.phase === 'scheduled') Object.assign(t, { fresh: true, timer: randInt(4, 38) })
   }
 }
