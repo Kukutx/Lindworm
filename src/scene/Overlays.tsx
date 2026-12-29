@@ -20,7 +20,7 @@ function Highlight({ target, selected }: { target: Pick; selected: boolean }) {
   useTick()
   const size = useMemo<Size>(() => (domain().poseOf(target, pose) ? [pose.w, pose.h, pose.d] : [1, 1, 1]), [target])
   const lift = domain().liftOf?.(target) ?? 0
-  return <Marker place={(out) => domain().poseOf(target, out)} size={size} text={domain().labelOf(target)} selected={selected} lift={lift} />
+  return <Marker place={(out) => domain().poseOf(target, out)} size={size} outline={domain().outlineOf?.(target)} text={domain().labelOf(target)} selected={selected} lift={lift} />
 }
 
 /* ---------------------------------------------------------------- */

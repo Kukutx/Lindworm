@@ -6,15 +6,17 @@ known of each, how they look, what may be done to them and what to watch for. Th
 cards, the KPI cards, the alerts, search, replay, what-if, the host API and the assistant's tools are all worked out
 from that file. Showing another business is writing another file, not another program.
 
-Three models come with the build, all invented: `factory` (two halls and a utilities yard), `microgrid` (a
-campus's solar field, wind turbines, batteries, grid connection and consumers) and `hospital` (a building of three
-storeys with its patients, beds, nurses and ambulances, who come, wait, are looked after and leave). They are in
+Four models come with the build, all invented: `factory` (two halls and a utilities yard), `microgrid` (a
+campus's solar field, wind turbines, batteries, grid connection and consumers), `hospital` (a building of three
+storeys with its patients, beds, nurses and ambulances, who come, wait, are looked after and leave) and `city` (two
+quarters on both banks of a river, two kilometres across: streets and their traffic, blocks, bus lines, car parks, air). They are in
 `src/domains/model/models/` and are the best place to copy from.
 
 - [Show one](#show-one)
 - [A first model](#a-first-model)
 - [What a model says](#what-a-model-says)
 - [Formulas](#formulas)
+- [From a map or a drawing](#from-a-map-or-a-drawing)
 - [Connect it to real systems](#connect-it-to-real-systems)
 - [Put it into a program of your own](#put-it-into-a-program-of-your-own)
 - [What a model cannot do](#what-a-model-cannot-do)
@@ -25,6 +27,7 @@ storeys with its patients, beds, nurses and ambulances, who come, wait, are look
 http://localhost:5173/?domain=factory
 http://localhost:5173/?domain=microgrid
 http://localhost:5173/?domain=hospital
+http://localhost:5173/?domain=city
 ```
 
 A deployment names its own in `lindworm.config.json`:
@@ -138,11 +141,11 @@ types in `src/twin/model.ts` and the schema describe every field; this is what t
 | `id`, `title`, `about` | The model's name in addresses and files, the words in the page's title, and one line that tells an assistant what it is looking at |
 | `version` | The form of the file: `1`, or left out. A later form is refused by a program that does not know it |
 | `clock` | The demo's: `start`, minutes since midnight; `rate`, minutes that pass in a second; `step`, the longest step its formulas are run in, half a minute unless said. What is over in seconds needs a shorter one |
-| `places` | The ground of each place, its buildings (`structures`), marked floor (`zones`), home `view`, and what its plate says: one figure from 0 to 100 (`measure`) and a `line`. Without a `zoom` in its `view` it is framed whole, whatever the window. A building has `floors`; see [Storeys](#storeys) |
+| `places` | The ground of each place, its buildings (`structures`), marked floor (`zones`), home `view`, and what its plate says: one figure from 0 to 100 (`measure`) and a `line`. Without a `zoom` in its `view` it is framed whole, whatever the window. `bare` leaves out the slab: a quarter of a town lies on the ground itself. A building has `floors`; see [Storeys](#storeys) |
 | `types` | The kinds of things; see below |
-| `entities` | The things themselves: type, place, position, and what is particular to one (`properties`, and `size` where it is larger or smaller than its type: a room, a field). `repeat` lays out a row or a grid of them, `{n}` in the id counting |
+| `entities` | The things themselves: type, place, position, and what is particular to one (`properties`, and `size` where it is larger or smaller than its type, or an `outline` of its own: a room, a field, a road; see [Outlines of their own](#outlines-of-their-own)). `repeat` lays out a row or a grid of them, `{n}` in the id counting |
 | `arrivals` | Things that come by themselves in the demo; see [What comes, stays and goes](#what-comes-stays-and-goes) |
-| `routes` | Paths that things with a `speed` follow, with `stops` |
+| `routes` | Paths that things with a `speed` follow, with `stops`. Drawn in its `color`, `width` metres wide; without a colour not at all, where there is a road already |
 | `flows` | What runs from one place to another without being a thing: power in a cable, water in a pipe. Drawn moving, as fast and in the direction of its `value` |
 | `kpis` | The cards at the top. `better` says which way is good; `project` puts the figure into a what-if |
 | `rules` | What to raise an alert for, how long it has to hold (`for`), what ends it (`until`), and what else it has a hold on (`affects`): `["machine[air]"]` names the machines whose `air` is the thing it was found at, `["feed"]` what its own `feed` names. The bell, the thing's card and the assistant's overview list them |
@@ -229,6 +232,33 @@ People, parcels and jobs are not there all day, and a bed or a parking space is 
 A room by how warm it is, a road by how full, a field by how dry. `colors` lists two or more, evenly spread from `from` to `to`;
 without them it goes from pale to deep blue. The card of the place shows the scale.
 
+### Outlines of their own
+
+Fields, roads, rooms and blocks have no two of the same form. A type that has a part of the shape `plan` takes the form each
+thing gives:
+
+```json
+{
+  "types": {
+    "field": { "label": "Field", "size": [100, 0.2, 100], "parts": [{ "shape": "plan", "size": [0.2], "shade": { "value": "moisture", "from": 10, "to": 40 } }] },
+    "road": { "label": "Road", "size": [100, 0.2, 8], "parts": [{ "shape": "plan", "size": [0.2], "status": true }] }
+  },
+  "entities": [
+    { "id": "F-1", "type": "field", "outline": [[0, 0], [120, 10], [110, 90], [-5, 80]], "holes": [[[40, 30], [60, 30], [50, 50]]] },
+    { "id": "R-1", "type": "road", "line": [[-20, -10], [60, -14], [140, 0]], "width": 8 }
+  ]
+}
+```
+
+- `outline` lists `[x, z]` corners, with `holes` cut out of it; `line` lists the points along the middle of a road or a pipe,
+  as wide as `width`, or as its type is deep. Both are positions in the place, or, with `at`, from there.
+- `height` is how high one is where that is not its type's: a block of eight floors beside one of three. The parts grow with it.
+- A `plan` part takes the state's colour, a `shade`, a `level` and `when` like any other. It does not turn, slide or repeat.
+- What is picked shows its outline, its card and its list are as for anything else, and those who stand at it stay within it.
+
+Such a part is one draw call for all things of its type. Outlines drawn on a map or in a drawing need not be typed in: see
+[From a map or a drawing](#from-a-map-or-a-drawing).
+
 ### Shapes
 
 | `shape` | `size` | Drawn as |
@@ -237,6 +267,7 @@ without them it goes from pale to deep blue. The card of the place shows the sca
 | `cylinder`, `cone` | diameter, height; or top, height, bottom | |
 | `sphere` | diameter | |
 | `prism` | height | The floor plan in `outline`, a list of `[x, z]` corners, standing up; `holes` are cut out of it. An L-shaped hall, a pond, a slab with a stairwell |
+| `plan` | height | Each thing's own `outline` or `line`; see [Outlines of their own](#outlines-of-their-own) |
 | `mesh` | width, height, depth to fit into | The glTF file (`.glb`) in `file`, an address beside the model's own |
 
 ```json
@@ -308,6 +339,28 @@ What is missing counts as nothing in arithmetic: an unknown property is 0 in a s
 Comparisons with something unknown are false, except `==` and `!=`. **Write `on == false`, not `!on`,** for a flag that
 a real system reports: before the first report `on` is unknown, `!on` would hold, and a card would offer to start a
 machine nobody has heard from.
+
+## From a map or a drawing
+
+Fields, roads and buildings are often in a map already (GeoJSON, which GIS programs and OpenStreetMap tools export), and halls in
+a drawing (DXF, which CAD programs export). One command turns either into the entities or structures of a model:
+
+```bash
+npm run -s plan -- town.geojson --where building --type building --place TOWN --property name=name --height height > buildings.json
+npm run -s plan -- town.geojson --where highway=residential --type road --place TOWN --width 8 > roads.json
+npm run -s plan -- hall.dxf --layer WALLS --as structures --height 3 > walls.json
+```
+
+What it writes, `{ "entities": [...] }` or `{ "structures": [...] }`, is pasted into the model file and is then like the rest of it.
+
+- A map's degrees (WGS 84) become metres from the middle of all it holds, or from `--origin LAT,LON`; give the same origin to
+  each run, so that what comes from several files fits together. `--north` turns the plan.
+- A drawing's units are those its header names; `--scale` says how many metres one is where that is wrong or missing.
+- Areas become outlines, lines become lines, points and inserted blocks become things at a place, turned as they are.
+  `--within 0.5` leaves out corners less than half a metre off the line.
+- What it cannot use (splines, hatches, dimensions, what a block is made of) it leaves out, and names.
+- `npm run -s plan -- --help` lists the options. A program can do the same with `readGeoJson`, `readDxf`, `entitiesOf` and
+  `structuresOf` from the [portable core](#put-it-into-a-program-of-your-own).
 
 ## Connect it to real systems
 
@@ -485,4 +538,3 @@ workers, a gateway forgets what it was told; it needs one that stays up.
 - Bring its own panels. A business that needs a card, a chart or a scene of its own is a domain in code: an object
   that implements `Domain` (`src/domain/types.ts`) with a line in `src/domains/index.ts`, as the warehouse does.
 - Show two storeys side by side: one is shown, or the whole building from outside.
-- Load a floor plan from a DXF or GeoJSON file. An outline is written in the model.

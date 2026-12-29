@@ -26,6 +26,7 @@ dist-ssr
 # Build output of the reference API
 dist-api
 dist-mcp
+dist-plan
 
 # Build output of the portable core
 dist-core

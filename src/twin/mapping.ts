@@ -124,7 +124,7 @@ function fromCentre(lat: number, lon: number): [number, number, number] {
   return [n * cos * Math.cos(lon * RAD), n * cos * Math.sin(lon * RAD), n * (1 - e2) * sin]
 }
 /** Metres east and north of an origin, on the level plane that touches the earth there. */
-function onPlane([lat0, lon0]: [number, number], lat: number, lon: number): [number, number] {
+export function onPlane([lat0, lon0]: [number, number], lat: number, lon: number): [number, number] {
   const [from, to] = [fromCentre(lat0, lon0), fromCentre(lat, lon)]
   const [x, y, z] = [to[0] - from[0], to[1] - from[1], to[2] - from[2]]
   const [sinLat, cosLat, sinLon, cosLon] = [Math.sin(lat0 * RAD), Math.cos(lat0 * RAD), Math.sin(lon0 * RAD), Math.cos(lon0 * RAD)]

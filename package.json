@@ -27,6 +27,7 @@
     "build:mcp": "vite build --ssr server/mcp.ts --outDir dist-mcp --emptyOutDir",
     "api": "npm run build:api && node dist-api/standalone.js",
     "serve": "npm run build && npm run build:api && node dist-api/standalone.js --static dist",
+    "plan": "vite build --ssr server/plan.ts --outDir dist-plan --emptyOutDir --logLevel error && node dist-plan/plan.js",
     "mcp": "npm run build:mcp && node dist-mcp/mcp.js",
     "typecheck": "tsc -b",
     "lint": "oxlint",

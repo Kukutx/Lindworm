@@ -1,4 +1,5 @@
 import { compile, formulasIn, readPath, referencesOf, type Value } from './expression'
+import { settled } from './outline'
 
 /**
  * A twin described as data: what kinds of things there are, what is known of each, how they look, what may be done to
@@ -63,6 +64,8 @@ export interface PlaceModel {
   /** Buildings, walls, tanks: what stands there and never changes. */
   structures?: PartModel[]
   zones?: ZoneModel[]
+  /** Nothing is drawn of its ground: what stands there covers it, as the streets and blocks of a town do. */
+  bare?: boolean
   /** The home view: what it looks at (from the origin), how close (px per metre) and the heading in degrees. */
   view?: { focus?: [number, number]; zoom?: number; turn?: number; /** The storey it opens at; the whole building without one. */ floor?: string }
   /** Its storeys, lowest first. One is shown at a time, or the whole building with its `structures` round it. */
@@ -94,14 +97,14 @@ export interface ZoneModel {
   color?: string
 }
 
-export type Shape = 'box' | 'cylinder' | 'cone' | 'sphere' | 'prism' | 'mesh'
+export type Shape = 'box' | 'cylinder' | 'cone' | 'sphere' | 'prism' | 'plan' | 'mesh'
 
 /** One solid of a thing's body. */
 export interface PartModel {
   shape?: Shape
   /**
    * Box [width, height, depth]; cylinder and cone [diameter, height] or [top, height, bottom]; sphere [diameter]; prism
-   * [height]; mesh [width, height, depth], which what the file draws is fitted into, its proportions kept.
+   * [height]; plan [height], of a thing's own `outline` or `line`; mesh [width, height, depth], which what the file draws is fitted into, its proportions kept.
    */
   size: number[]
   /** Prism: the corners of its floor plan, [x, z]; and of what is cut out of it. */
@@ -256,8 +259,9 @@ export interface RouteModel {
   points: [number, number][]
   /** Back to the first point from the last, else there and back. */
   loop?: boolean
-  /** Painted along the floor in this colour. */
+  /** Painted along the floor in this colour, and how wide, in metres. */
   color?: string
+  width?: number
   /** Waits at a point, in minutes. */
   stops?: { at: number; minutes: string; set?: Record<string, string> }[]
 }
@@ -291,6 +295,14 @@ export interface EntityModel {
   floor?: string
   /** Its own size, where that is not its type's: its body is stretched to it. A room, a field, a tank. */
   size?: [number, number, number]
+  /** Its own shape on the ground, its corners [x, z] from where it stands: a field, a block, a room that is no rectangle. */
+  outline?: [number, number][]
+  holes?: [number, number][][]
+  /** Or the line it runs along, and how wide it is: a road, a pipe, a stretch of track. */
+  line?: [number, number][]
+  width?: number
+  /** Its own height, in metres. */
+  height?: number
   route?: string
   /** How far along its route it starts, 0 to 1. */
   along?: number
@@ -370,7 +382,7 @@ export const KEYS = {
   shade: 'value from to colors label unit',
   model: '$schema version id title about clock places types routes flows entities arrivals kpis rules levers horizons messages',
   clock: 'start rate step',
-  place: 'id name kind address accent origin size floors structures zones view measure line',
+  place: 'id name kind address accent origin size bare floors structures zones view measure line',
   floor: 'id name y size at structures zones',
   view: 'focus zoom turn floor',
   zone: 'label at size color',
@@ -378,9 +390,9 @@ export const KEYS = {
   property: 'label kind unit decimals min max initial names chart forecast hidden',
   command: 'label inputs when set say',
   input: 'label kind unit min max step initial options',
-  route: 'place floor points loop color stops',
+  route: 'place floor points loop color width stops',
   flow: 'place floor points y value max color width',
-  entity: 'id type place floor at y size route along properties repeat',
+  entity: 'id type place floor at y size outline holes line width height route along properties repeat',
   arrival: 'type id place floor at rate set most',
   kpi: 'key label short icon value unit decimals percent sub better project',
   rule: 'id type when for until severity text affects',
@@ -524,7 +536,11 @@ export function readModel(value: unknown): ReadModel {
     if (shape === 'box') numbers(`${where}.size`, p.size, 3)
     else if (shape === 'cylinder' || shape === 'cone') numbers(`${where}.size`, p.size, 2, 3)
     else if (shape === 'sphere') numbers(`${where}.size`, p.size, 1)
-    else if (shape === 'prism') {
+    else if (shape === 'plan') {
+      numbers(`${where}.size`, p.size, 1)
+      if (about === null) say(`${where}.shape`, 'only a thing has an outline of its own; a structure is a "prism"')
+      for (const key of ['turn', 'repeat', 'spin', 'slide', 'lean']) if (p[key] !== undefined) say(`${where}.${key}`, 'is not for the shape "plan"')
+    } else if (shape === 'prism') {
       numbers(`${where}.size`, p.size, 1)
       corners(`${where}.outline`, p.outline)
       if (p.holes !== undefined && !Array.isArray(p.holes)) say(`${where}.holes`, 'expected a list')
@@ -532,7 +548,7 @@ export function readModel(value: unknown): ReadModel {
     } else if (shape === 'mesh') {
       numbers(`${where}.size`, p.size, 3)
       if (typeof p.file !== 'string' || !/^(?!\w+:)[^\s]+\.glb$/.test(p.file)) say(`${where}.file`, 'expected the address of a .glb file beside the model, such as "shapes/pump.glb"')
-    } else say(`${where}.shape`, 'expected box, cylinder, cone, sphere, prism or mesh')
+    } else say(`${where}.shape`, 'expected box, cylinder, cone, sphere, prism, plan or mesh')
     for (const [key, of] of [['outline', 'prism'], ['holes', 'prism'], ['file', 'mesh']] as const) if (p[key] !== undefined && shape !== of) say(`${where}.${key}`, `is for the shape "${of}"`)
     if (p.at !== undefined) numbers(`${where}.at`, p.at, 3)
     if (p.turn !== undefined) numbers(`${where}.turn`, p.turn, 3)
@@ -720,10 +736,19 @@ export function readModel(value: unknown): ReadModel {
     whereabouts(where, e)
     if (e.at !== undefined) numbers(`${where}.at`, e.at, 2, 3)
     if (e.size !== undefined && numbers(`${where}.size`, e.size, 3) && Math.min(...e.size) <= 0) say(`${where}.size`, 'has to be more than nothing')
+    if (e.outline !== undefined && e.line !== undefined) say(`${where}.line`, 'a thing has an outline or a line, not both')
+    if (e.outline !== undefined) corners(`${where}.outline`, e.outline)
+    if (e.holes !== undefined && !(Array.isArray(e.holes) && e.outline)) say(`${where}.holes`, 'expected a list, in an outline')
+    else for (const [i, hole] of (e.holes ?? []).entries()) corners(`${where}.holes[${i}]`, hole)
+    if (e.line !== undefined) {
+      if (!Array.isArray(e.line) || e.line.length < 2) say(`${where}.line`, 'needs at least two points')
+      else e.line.forEach((p, i) => numbers(`${where}.line[${i}]`, p, 2))
+    }
+    for (const key of ['width', 'height'] as const) if (e[key] !== undefined && !(typeof e[key] === 'number' && e[key] > 0)) say(`${where}.${key}`, 'has to be more than nothing')
     if (e.route !== undefined && !(isObject(model.routes) && Object.hasOwn(model.routes, e.route))) say(`${where}.route`, `no route "${e.route}"`)
     const { stands } = types[e.type] as unknown as TypeModel
     if (stands !== undefined && e.route !== undefined) say(`${where}.route`, `a ${e.type} stands at its "${stands}" and follows no route`)
-    if (e.at === undefined && e.route === undefined && !(stands !== undefined && e.properties?.[stands])) say(`${where}.at`, 'needs a position or a route')
+    if (e.at === undefined && e.route === undefined && !e.outline && !e.line && !(stands !== undefined && e.properties?.[stands])) say(`${where}.at`, 'needs a position or a route')
     for (const key of Object.keys(e.properties ?? {})) if (!Object.hasOwn(types[e.type].properties ?? {}, key)) say(`${where}.properties.${key}`, 'no such property')
     if (!e.repeat) return add(e, where)
     const { count, columns = count, step, from = 1, pad = 2 } = e.repeat
@@ -795,5 +820,5 @@ export function readModel(value: unknown): ReadModel {
   if (model.horizons !== undefined && !(Array.isArray(model.horizons) && model.horizons.length && model.horizons.every((h) => typeof h === 'number' && h > 0))) say('horizons', 'expected minutes, shortest first')
 
   for (const check of later) check()
-  return problems.length ? { model: null, problems } : { model: { ...model, entities }, problems }
+  return problems.length ? { model: null, problems } : { model: { ...model, entities: entities.map((e) => settled(e, model.types[e.type].size)) }, problems }
 }

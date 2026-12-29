@@ -6,6 +6,7 @@ export const MODELS: Record<string, () => Promise<{ default: unknown }>> = {
   factory: () => import('./models/factory.json'),
   microgrid: () => import('./models/microgrid.json'),
   hospital: () => import('./models/hospital.json'),
+  city: () => import('./models/city.json'),
 }
 export const isModel = (name: unknown): name is string => typeof name === 'string' && Object.hasOwn(MODELS, name)
 

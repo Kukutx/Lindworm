@@ -16,6 +16,7 @@ for (const [model, type] of [
   ['factory', 'machine'],
   ['microgrid', 'battery'],
   ['hospital', 'bay'],
+  ['city', 'road'],
 ] as const)
   test(`${model}: draws, lists, picks, looks ahead and back, with no WCAG A or AA violations`, async ({ page }, info) => {
     test.setTimeout(120_000)

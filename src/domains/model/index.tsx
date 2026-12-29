@@ -25,6 +25,7 @@ import { originOf, glassMat } from './scene/crowd'
 import { buildPlace } from './scene/ground'
 import { floorShown } from '../../store/useStore'
 import { ModelScene } from './scene/ModelScene'
+import { Plans } from './scene/plans'
 import { floorAt } from './storeys'
 import { AT_REST, bodyOf, stand } from './scene/shapes'
 import { Twin } from './twin'
@@ -200,11 +201,17 @@ export function modelDomain(model: TwinModel): Domain {
         stand(part, part.level === undefined ? AT_REST : { ...AT_REST, level: 0.7 }, mesh.matrix)
       }
       add(body.glass, true)
+      const sample = state.ofType(arg)[0]
+      const plan = sample && Plans.picture(twin, [{ ...sample, x: 0, y: 0, z: 0, heading: 0 }])
+      if (plan) object.add(plan)
       return { object, azimuth: 0.7, elevation: 0.45 }
     }
     if (kind === 'site' && places.includes(arg)) {
       const object = buildPlace({ ...placeModel(arg), zones: [] })
       object.position.set(0, 0, 0)
+      // A place with no ground of its own is what stands there.
+      const plan = placeModel(arg).bare ? Plans.picture(twin, [...state.entities.values()].filter((e) => e.place === arg)) : null
+      if (plan) object.add(plan)
       return { object, azimuth: HOME_AZIMUTH + (known.get(arg)!.turn ?? 0), elevation: 0.5, pad: 1.02 }
     }
     return null
@@ -245,9 +252,17 @@ export function modelDomain(model: TwinModel): Domain {
       ...Object.fromEntries(
         Object.entries(model.types).map(([key, type]) => [
           key,
-          { icon: iconOf(type.icon), label: () => say(twin, type.label), focusZoom: type.zoom ?? Math.min(38, Math.max(10, 190 / Math.max(...type.size))), follows: type.speed !== undefined || type.stands !== undefined },
+          { icon: iconOf(type.icon), label: () => say(twin, type.label), focusZoom: type.zoom ?? closeTo(type.size), follows: type.speed !== undefined || type.stands !== undefined },
         ]),
       ),
+    },
+    zoomOf(ref) {
+      const entity = find(ref)
+      return entity?.size && model.types[entity.type].zoom === undefined ? closeTo(entity.size) : undefined
+    },
+    outlineOf(ref) {
+      const entity = find(ref)
+      return entity && state.outlineOf(entity)?.outline
     },
     exists: (ref) => (ref.kind === SITE ? places.includes(ref.id) : !!find(ref)),
     poseOf(ref, out) {
@@ -321,6 +336,12 @@ export function modelDomain(model: TwinModel): Domain {
       interior: '',
     }),
   }
+}
+
+/** How close to come to a thing of a size: near enough to see it, far enough to see it whole. */
+const closeTo = (size: readonly number[]) => {
+  const most = Math.max(...size)
+  return Math.min(38, Math.max(Math.min(10, 480 / most), 190 / most))
 }
 
 const tidy = (n: number | null) => (n === null ? null : Math.round(n * 1000) / 1000 || 0)

@@ -483,7 +483,7 @@ function floorsFor(ref: Ref): Partial<UIState> {
 }
 
 /** Zoom used when the camera closes in on a single object. */
-const focusZoom = (kind: string) => domain().kinds[kind]?.focusZoom ?? 30
+const focusZoom = (ref: Ref) => domain().zoomOf?.(ref) ?? domain().kinds[ref.kind]?.focusZoom ?? 30
 
 export const useStore = create<UIState>((set, get) => ({
   activeSite: hasDomain() ? domain().places[0] : '',
@@ -548,7 +548,8 @@ export const useStore = create<UIState>((set, get) => ({
     set({ selection: ref, follow, overview: false, whatIf: false, ...floorsFor(ref), ...(site ? { activeSite: site } : {}) })
     if (fly && domain().poseOf(ref, pose)) {
       // Glide over at the current zoom, clear of the panels or above the sheet the pick opens; only move in when the view is far out.
-      framePick(pose.x, pose.z, cam.gzoom < 13 ? 19 : undefined, pickHold)
+      const near = focusZoom(ref)
+      framePick(pose.x, pose.z, cam.gzoom < Math.min(13, near * 0.68) ? Math.min(19, near) : undefined, pickHold)
     }
   },
 
@@ -802,7 +803,7 @@ export const useStore = create<UIState>((set, get) => ({
       else frameAt(INDOOR.x, INDOOR.z + 3)
       return
     }
-    if (selection && domain().poseOf(selection, pose)) framePick(pose.x, pose.z, Math.max(cam.gzoom, focusZoom(selection.kind)))
+    if (selection && domain().poseOf(selection, pose)) framePick(pose.x, pose.z, Math.max(cam.gzoom, focusZoom(selection)))
     else flyHome(activeSite)
   },
 

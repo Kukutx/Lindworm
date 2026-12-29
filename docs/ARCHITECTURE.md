@@ -24,7 +24,7 @@ Two domains ship:
 
 - **`warehouse`** is written in code. Its yard, halls, trucks and docks are its own scene and its own simulation, and
   most of this document's detail about vehicles, bays and halls is about it.
-- **`model`** draws whatever a model file describes (`docs/MODELS.md`): the factory, the microgrid and the hospital that
+- **`model`** draws whatever a model file describes (`docs/MODELS.md`): the factory, the microgrid, the hospital and the city that
   come with the build (`src/domains/model/models/`), or a deployment's own file. It has no code about any business.
 
 A new business is a model file. One that needs a scene or a behaviour no file can describe is a folder in
@@ -255,6 +255,8 @@ Everything that comes with the program is built in code when it is first needed;
   of a type's body, however many of it there are, and only what changed is written each frame. A body from a glTF file is
   baked into one geometry with its colours in its corners (`scene/meshes.ts`) and is drawn the same way; what reads such
   files is fetched only by a model that has one.
+- **Outlines.** Things of a type that has a `plan` part are each of another form, so they are no instances of one body: a
+  `BatchedMesh` for each such part (`src/domains/model/scene/plans.ts`) draws them all in one call, with a colour and a place each.
 - **Static world.** The warehouse's ground, roads, the surrounding city and site yards are built once by `buildStaticWorld()`
   and mounted as a single object (`src/domains/warehouse/scene/Environment.tsx`).
 - **Merged buildings.** A site building is assembled from a hundred or so parts. `mergeStatic` in
@@ -329,7 +331,8 @@ outside React: UI code nudges the goal values (`flyTo`, `zoomBy`, `rotateBy`, `p
   the top bar where it makes way), above the sheet and off the camera controls (`phoneControls()` in
   `src/app/layout.ts`), zoomed out by up to a third only where that hides less of them; where five stacked
   pills cannot fit (the short strip above an open sheet), what is left over is shared between the top and
-  the foot. The plates are measured, and the network framed, again after a language switch, when the
+  the foot. Sites larger than their names, such as the quarters of a town, are framed whole instead.
+  The plates are measured, and the network framed, again after a language switch, when the
   phone's KPI strip changes height, and once the fonts are in if the plates were measured before them and
   nobody has moved the view since.
 - The rig also keeps the shadow frustum wrapped around what is on screen, moves the light in whole shadow-map
@@ -618,6 +621,8 @@ model's, so a projection is as good as those rules are; nothing calibrates them 
 | `state.ts` | The things and what is known of each: a property nobody has reported is null, not a default, once a backend is in charge. Sums over a group are kept until something in it changes, so whoever changes a thing directly calls `touch()` |
 | `simulate.ts` | The demo and the runs of a what-if: each type's `simulate` formulas, in steps no longer than the model's `clock.step`, and movement along routes. A type sees itself as it was before its turn, so the order of its things makes no difference |
 | `hosts.ts` | What stands at another thing: where that puts it, on which storey, how it gets there, and which spot it keeps. The demo, a view following a gateway and the gateway itself all settle it the same way |
+| `outline.ts` | A thing's own form: the strip round a line, the box round an outline, whether a point is inside |
+| `plan.ts` | Reads a map (GeoJSON) or a drawing (DXF) into the entities or structures of a model, once; `server/plan.ts` is its command |
 | `rules.ts` | What the model's rules find, for as long as it lasts, and what is tied to it |
 | `memory.ts`, `forecast.ts` | Readings kept behind charts and changes; the line through them and when it meets a limit, only where the readings bear it out |
 | `protocol.ts`, `follow.ts`, `httpFeed.ts` | Contract version 2, following a backend, and both over HTTP with server-sent events |
@@ -634,6 +639,10 @@ the assistant's `show_floor` change it there. A shown storey is drawn on the gro
 work as anywhere else, and what is on the others is not drawn. The whole building is the storeys at their heights with
 the place's own structures round them. A place whose file gives no `zoom` is framed whole in the room the panels leave
 (`deskFit` in `src/scene/camera.ts`, `Place.fits`).
+
+**Size.** A place may be a pump room or a quarter of a town. The limits of the zoom, the lens's reach, the light and its
+shadows and the plates over the sites go by the size of the network (`zoomMin()`, `networkScale()`), and a pick is framed no closer
+than its own size allows (`Domain.zoomOf`); `Domain.outlineOf` gives the marker round it its form.
 
 ## The gateway
 
@@ -724,6 +733,7 @@ module registry and import them afresh. What the files cover:
 | `src/twin/expression.test.ts` | Formulas: precedence, null and missing values, the functions, what is refused, no way to the page's own objects |
 | `src/twin/twin.test.ts` | Models and their problems, state and roll-ups, sums over what refers to a thing, the order of things, the clock's step, commands and their inputs, mappings, following, rules, forecasts, simulation, paired what-if runs |
 | `src/twin/hosts.test.ts` | What stands at another thing, arrivals and departures, one free thing for each who asks, storeys in reports and old recordings, the problems a file with these can have |
+| `src/twin/plan.test.ts` | Outlines and lines of a thing's own, the strip round a line; maps and drawings read, their units, arcs and origins, what is left out and said |
 | `src/domains/model/storeys.test.ts` | Storeys in the shell: which is shown, picks, lists, links, the host API and the tool; a building whole beside the panels at any desktop size |
 | `src/twin/recorder.test.ts` | Recordings: differences, key frames, moments between two, midnight, the limit in bytes, every kind of number to the digit, files of both versions |
 | `src/store/replay.test.ts` | Going back and returning, what is held meanwhile, gaps, files of another setup, the way a thing has come |

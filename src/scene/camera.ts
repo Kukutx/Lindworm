@@ -9,6 +9,7 @@ export const ELEVATION = (33 * Math.PI) / 180
 export const HOME_AZIMUTH = (52 * Math.PI) / 180
 /** Field of view of the perspective lens: narrow, so depth is felt without distorting the yard. */
 export const FOV = 15
+/** As far out as a view goes of a network no larger than most; a larger one's goes on until all of it is in view (`zoomMin`). */
 export const ZOOM_MIN = 1.5
 export const ZOOM_MAX = 70
 /** Zoomed in past this, the network view gives way to the site nearest the middle (see CameraRig). */
@@ -17,6 +18,8 @@ export const OVERVIEW_LEAVE = 7.5
 const NETWORK = { across: 400, down: 250 }
 /** How much closer than that the view of this domain's whole network stands: 1 for a network of that size, 4 for one a quarter of it. */
 export const networkScale = () => Math.min(NETWORK.across / domain().network.across, NETWORK.down / domain().network.down)
+/** How far out the view goes, in px per metre at the design's size: a town is seen whole as a yard is, on a phone too. */
+export const zoomMin = () => Math.min(ZOOM_MIN, 0.6 * Math.min(1440 / domain().network.across, 666 / domain().network.down), networkScale() < 1 ? overviewZoom() : Infinity)
 /**
  * Where a building's interior is drawn: its own patch of ground, far from the
  * yard, so the two never share a frame.
@@ -49,6 +52,9 @@ function alongScreen(points: readonly (readonly number[])[], az: number) {
     down: points.map(([x, z, y]) => (x * sin + z * cos) * Math.sin(ELEVATION) - y * Math.cos(ELEVATION)),
   }
 }
+/** The corners of a site's box: x, z and height, on the ground and at its top. */
+const cornersOf = (origin: readonly number[], { c, s }: { c: readonly number[]; s: readonly number[] }) =>
+  [-1, 1].flatMap((dx) => [-1, 1].flatMap((dz) => [0, c[1] + s[1] / 2].map((y) => [origin[0] + c[0] + (dx * s[0]) / 2, origin[1] + c[2] + (dz * s[2]) / 2, y])))
 const span = (v: number[]) => Math.max(1, Math.max(...v) - Math.min(...v))
 const mid = (v: number[]) => (Math.max(...v) + Math.min(...v)) / 2
 
@@ -67,7 +73,7 @@ function fitIn(points: readonly (readonly number[])[], az: number, box: Box, roo
   const w = window.innerWidth
   const h = window.innerHeight
   const { across, down } = alongScreen(points, az)
-  const least = ZOOM_MIN * frameScale(w, h)
+  const least = zoomMin() * frameScale(w, h)
   const [wide, tall] = [box.right - box.left - room.across, box.bottom - box.top - room.up]
   let px = Math.max(least, Math.min(wide / span(across), tall / span(down), most))
   const [cx, cy] = [(box.left + box.right) / 2, (box.top + box.bottom) / 2 + low]
@@ -251,6 +257,8 @@ export function overviewFrame(
     const { x, z } = onGround(across[i], Math.max(...alongScreen(corners, az).down), az)
     return [{ i, at: [x, z, 0] }]
   })
+  // The corners of each site, from the ground to its roof.
+  const whole = phone ? sites.flatMap(({ origin, bounds }) => (bounds ? cornersOf(origin, bounds) : [])) : []
   // Where they are drawn, as `place` draws the anchors: as wide as the name over them, and from 1 px above to
   // PILL_ROOM px below, so the room's foot keeps them as far above the screen's.
   const placeFronts = (px: number, mid: { across: number; down: number }, wide = (i: number) => sizes[i].w): Box[] => {
@@ -266,7 +274,7 @@ export function overviewFrame(
       return { left: sx - (wide(i) * ui) / 2, right: sx + (wide(i) * ui) / 2, top: sy - 1, bottom: sy + PILL_ROOM }
     })
   }
-  if (phone) return phoneNetwork(names, az, open, sizes, place, fronts.map((f) => f.at), placeFronts)
+  if (phone) return phoneNetwork(names, az, open, sizes, place, fronts.map((f) => f.at), placeFronts, whole)
   const box = deskBox()
   const panels = deskPanels(w, h, mapOpen)
   const set = alongScreen([[network.x, network.z, 0]], az)
@@ -279,15 +287,15 @@ export function overviewFrame(
     const cards = place(px, mid)
     const e = extent(cards)
     const fit = Math.min(1, (box.right - box.left) / (e.right - e.left), (box.bottom - box.top) / (e.bottom - e.top))
-    const further = px > ZOOM_MIN * fs
+    const further = px > zoomMin() * fs
     if (fit < 1 && further) {
-      px = Math.max(ZOOM_MIN * fs, px * fit * 0.995)
+      px = Math.max(zoomMin() * fs, px * fit * 0.995)
       continue
     }
     // No move clears every panel: a step further out, and as far out as the view goes, the least left over them.
     const { x, y, over } = leastMove(cards, box, panels)
     if (over > 0 && further) {
-      px = Math.max(ZOOM_MIN * fs, px * 0.94)
+      px = Math.max(zoomMin() * fs, px * 0.94)
       continue
     }
     if (Math.abs(x) < 0.01 && Math.abs(y) < 0.01) break
@@ -336,6 +344,7 @@ function phoneNetwork(
   place: (px: number, mid: { across: number; down: number }, wide?: (i: number) => number) => Box[],
   fronts: number[][],
   placeFronts: (px: number, mid: { across: number; down: number }, wide?: (i: number) => number) => Box[],
+  whole: number[][],
 ) {
   const w = window.innerWidth
   const h = window.innerHeight
@@ -346,7 +355,10 @@ function phoneNetwork(
   // Beside a side sheet the room is as narrow as above the open one, and as tall as above the collapsed one, and nothing
   // hides the screen's foot: the sites' buildings are framed whole under their names, as the lens draws them (the
   // room's height lets the view come close enough for it to enlarge their front).
-  const start = fitIn(side ? [...names, ...fronts] : names, az, box, open || side ? { across: Math.max(170, widest), up: side ? 80 : 48 } : { across: Math.max(200, widest), up: 80 }, 20, 0.9 * OVERVIEW_LEAVE * networkScale() * fs, side)
+  const named = fitIn(side ? [...names, ...fronts] : names, az, box, open || side ? { across: Math.max(170, widest), up: side ? 80 : 48 } : { across: Math.max(200, widest), up: 80 }, 20, 0.9 * OVERVIEW_LEAVE * networkScale() * fs, side)
+  // Sites larger than their names (a quarter of a town, a ward block) are framed whole, though it leaves the names more room.
+  const all = whole.length ? fitIn(whole, az, box, { across: 16, up: 40 }, 12, named.zoom * fs, true) : named
+  const start = all.zoom < named.zoom * 0.98 ? all : named
   const room = side
     ? { left: PILL_ROOM, right: w - SIDE_SHEET.edge - sideWidth(w) - PILL_ROOM, top: phoneTopFoot() + PILL_ROOM, bottom: h - PILL_ROOM }
     : { left: PILL_ROOM, right: w - PILL_ROOM, top: phoneTopFoot(open ? h : Infinity) + PILL_ROOM, bottom: (open ? h * (1 - PHONE_SHEET) : h - PHONE_PEEK) - PILL_ROOM }
@@ -381,7 +393,7 @@ function phoneNetwork(
   }
   // Out a step at a time while that hides less, by more than a sliver: a smaller network only for a clear gain.
   let best = settle(px0)
-  const least = Math.max(ZOOM_MIN * fs, (2 / 3) * px0)
+  const least = Math.max(zoomMin() * fs, (2 / 3) * px0)
   for (let px = px0 * 0.96; best.hidden > 0 && px >= least; px *= 0.96) {
     const next = settle(px)
     if (next.hidden < best.hidden - 40) best = next
@@ -447,9 +459,7 @@ export function siteFrame(site: Framed, more: (lens: boolean) => number[][] = ()
   const az = HOME_AZIMUTH + (site.turn ?? 0)
   const w = window.innerWidth
   const h = window.innerHeight
-  const { c, s } = site.bounds
-  const points: number[][] = []
-  for (const dx of [-1, 1]) for (const dz of [-1, 1]) for (const y of [0, c[1] + s[1] / 2]) points.push([site.origin[0] + c[0] + (dx * s[0]) / 2, site.origin[1] + c[2] + (dz * s[2]) / 2, y])
+  const points = cornersOf(site.origin, site.bounds)
   if (!inPhoneLayout()) {
     if (site.fits) return deskFit(points, az, site.zoom * frameScale(w, h), storeys ? STOREYS : 0)
     const [ax, az0] = holdAt(cardHold(w, h), site.zoom, az)
@@ -1005,7 +1015,7 @@ export function flyTo(x: number, z: number, zoom?: number, az?: number) {
  */
 export const zoomBy = (factor: number) => {
   const [ax, az] = holdAt(cam.hold)
-  cam.gzoom = Math.max(ZOOM_MIN, cam.bounds?.zoomMin ?? ZOOM_MIN, Math.min(ZOOM_MAX, cam.gzoom * factor))
+  cam.gzoom = Math.max(zoomMin(), cam.bounds?.zoomMin ?? 0, Math.min(ZOOM_MAX, cam.gzoom * factor))
   const [bx, bz] = holdAt(cam.hold)
   cam.gx += bx - ax
   cam.gz += bz - az

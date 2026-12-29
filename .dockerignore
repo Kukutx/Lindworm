@@ -3,6 +3,7 @@ node_modules
 dist
 dist-api
 dist-mcp
+dist-plan
 dist-core
 coverage
 

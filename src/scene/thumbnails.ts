@@ -38,8 +38,11 @@ function shoot({ object, azimuth = HOME_AZIMUTH, elevation = ELEVATION, pad = 1.
   const box = new THREE.Box3().setFromObject(object)
   const centre = box.getCenter(new THREE.Vector3())
   const ce = Math.cos(elevation)
+  // Far enough back to have all of it before the lens, a town as well as a pump.
+  const back = Math.max(120, box.getSize(new THREE.Vector3()).length())
   const dir = new THREE.Vector3(Math.sin(azimuth) * ce, Math.sin(elevation), Math.cos(azimuth) * ce)
-  camera.position.copy(centre).addScaledVector(dir, 120)
+  camera.position.copy(centre).addScaledVector(dir, back)
+  camera.far = back * 3.4
   camera.lookAt(centre)
   camera.updateMatrixWorld(true)
   // fit the box's silhouette
