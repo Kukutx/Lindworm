@@ -584,6 +584,12 @@ the backend's as it is by then. A stretch in which nothing was seen is skipped, 
 A recording can be saved to a file and opened again in a view of the same setup. Where the backend keeps a record of its
 own (`GET /history` of a gateway), the replay bar can show that instead, which reaches back to before the page was opened.
 
+The trail behind a pick (`src/scene/Trail.tsx`, its geometry in `src/scene/way.ts`) is read from the same frames.
+`Recorder.read` follows a few values through them without putting whole states together, about a millisecond for the last
+half hour of the clock, and `Domain.recording.trace` says which values those are and where they put the thing. A domain answers
+null, for a thing or for a moment, where the picture only acts out a way that nobody reported. It is not drawn inside a
+hall, where the forklifts' ways are acted out too.
+
 ## What-if
 
 `src/twin/scenario.ts` runs a world forward twice, as it stands and with some assumptions changed. Where chance has a
@@ -710,7 +716,8 @@ module registry and import them afresh. What the files cover:
 | `src/twin/expression.test.ts` | Formulas: precedence, null and missing values, the functions, what is refused, no way to the page's own objects |
 | `src/twin/twin.test.ts` | Models and their problems, state and roll-ups, sums over what refers to a thing, the order of things, the clock's step, commands and their inputs, mappings, following, rules, forecasts, simulation, paired what-if runs |
 | `src/twin/recorder.test.ts` | Recordings: differences, key frames, moments between two, midnight, the limit in bytes, every kind of number to the digit, files of both versions |
-| `src/store/replay.test.ts` | Going back and returning, what is held meanwhile, gaps, files of another setup |
+| `src/store/replay.test.ts` | Going back and returning, what is held meanwhile, gaps, files of another setup, the way a thing has come |
+| `src/scene/way.test.ts` | A trail: where it stood and for how long, breaks where nothing was seen, the ribbon round corners |
 | `src/app/worker.test.ts` | A question to a worker: answered, given up for the next, failing with a reason |
 | `src/domains/model/*.test.ts` | The built-in models run for hours without a problem and say everything in both languages; the domain made of a model, live and as a demo; the schema against the reader |
 | `src/domains/warehouse/data/layout.test.ts` | Sites from the config file: every bay reachable, nothing overlapping, refusals |

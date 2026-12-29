@@ -513,6 +513,18 @@ body {
 .world-pill--on b {
   color: #fff;
 }
+/* How long a picked thing stood where its trail has a disc. */
+.trail-stop {
+  display: block;
+  zoom: var(--ui, 1);
+  white-space: nowrap;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--pill);
+  color: var(--color-ink);
+  font-size: 10.5px;
+  font-weight: 600;
+}
 .world-pill--site {
   pointer-events: auto;
   cursor: pointer;

@@ -52,6 +52,28 @@ export function apply(a: Json, patch: Patch): Json {
   return out
 }
 
+/** The keys that lead to a place in a state, from the top; an item of a list by its number. */
+export type Path = readonly string[]
+
+function valueAt(state: Json | undefined, path: Path, from = 0): Json | undefined {
+  for (let i = from; i < path.length; i++) {
+    if (typeof state !== 'object' || state === null || !Object.hasOwn(state, path[i])) return undefined
+    state = (state as Record<string, Json>)[path[i]]
+  }
+  return state
+}
+/** What stands at a path after a change, given what stood there. A path to a whole object is not followed into its parts. */
+function changedAt(was: Json | undefined, patch: Patch, path: Path): Json | undefined {
+  let change: Patch | undefined = patch
+  for (let i = 0; i < path.length; i++) {
+    if ('v' in change) return valueAt(change.v, path, i)
+    if (change.x?.includes(path[i])) return undefined
+    change = Object.hasOwn(change.k, path[i]) ? change.k[path[i]] : undefined
+    if (!change) return was
+  }
+  return 'v' in change ? change.v : was
+}
+
 /** Where in a state a number stands: the way there is up through its parents. */
 interface Spot {
   id: number
@@ -90,6 +112,12 @@ class Spots {
       this.list.push(spot)
     }
     return spot
+  }
+  /** The id of the spot a path leads to; undefined where no number that changed has stood. */
+  find(path: Path): number | undefined {
+    let spot: Spot | undefined = this.root
+    for (const key of path) spot = spot?.kids?.get(key)
+    return spot?.id
   }
 
   /** The change that makes `b` of `a`. `before`: the frame before it, whose lists are used again where they are the same. */
@@ -378,19 +406,56 @@ export class Recorder {
   at(moment: number): Moment | null {
     const n = this.frames.length
     if (!n) return null
-    let lo = 0
-    let hi = n - 1
-    while (lo < hi) {
-      const mid = (lo + hi + 1) >> 1
-      if (this.frames[mid].at <= moment) lo = mid
-      else hi = mid - 1
-    }
+    const lo = this.indexAt(moment)
     if (lo === n - 1 || moment <= this.frames[lo].at) return { state: this.stateOf(lo), next: null, k: 0 }
     const state = this.stateOf(lo)
     const after = this.frames[lo + 1]
     if (after.at - this.frames[lo].at > this.gap) return { state, next: null, k: 0, until: after.at }
     const next = 'state' in after ? after.state : this.spots.unpack(state, after.packed)
     return { state, next, k: (moment - this.frames[lo].at) / (after.at - this.frames[lo].at) }
+  }
+
+  /** The last frame at or before a moment; the first where there is none. */
+  private indexAt(moment: number) {
+    let lo = 0
+    let hi = this.frames.length - 1
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1
+      if (this.frames[mid].at <= moment) lo = mid
+      else hi = mid - 1
+    }
+    return lo
+  }
+
+  /**
+   * What stood at a few places in the state, frame by frame from one moment to another, without putting whole states
+   * together: a thing's way through the last hour costs next to nothing, however large its world is. The list handed
+   * to `each` is used again for the next frame.
+   */
+  read(paths: readonly Path[], from: number, to: number, each: (at: number, values: readonly (Json | undefined)[]) => void) {
+    if (!this.frames.length) return
+    const first = this.indexAt(from)
+    let i = first
+    while ('packed' in this.frames[i]) i--
+    const values: (Json | undefined)[] = paths.map(() => undefined)
+    const ids = paths.map((path) => this.spots.find(path))
+    for (; i < this.frames.length && this.frames[i].at <= to; i++) {
+      const frame = this.frames[i]
+      if ('state' in frame) paths.forEach((path, p) => (values[p] = valueAt(frame.state, path)))
+      else {
+        const { at4, in4, at8, in8, rest } = frame.packed
+        for (let p = 0; p < paths.length; p++) {
+          const id = ids[p]
+          if (id !== undefined) {
+            let n = at4.indexOf(id)
+            if (n >= 0) values[p] = in4[n] / SCALE
+            else if ((n = at8.indexOf(id)) >= 0) values[p] = in8[n]
+          }
+          if (rest) values[p] = changedAt(values[p], rest, paths[p])
+        }
+      }
+      if (i >= first) each(frame.at, values)
+    }
   }
 
   private *fileFrames(frames: readonly Frame[]): Generator<FileFrame> {

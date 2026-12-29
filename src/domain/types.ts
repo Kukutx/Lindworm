@@ -218,6 +218,21 @@ export interface Recordable {
   fits(state: Json): boolean
   /** What the domain remembers beside its frames (the readings behind its charts), which goes into a recording's file with them. */
   past?: { read(): Json; write(past: Json): void }
+  /**
+   * Where in a frame it stands where a thing is, for the trail behind a pick. Null for what does not move, and for what
+   * is only drawn somewhere: a trail says where a thing has been, so it is never made of a guess.
+   */
+  trace?(ref: Ref): Trace | null
+}
+
+/** How the place of one thing is read from recorded frames. */
+export interface Trace {
+  /** The values it takes, by the keys that lead to them in a frame. */
+  paths: readonly (readonly string[])[]
+  /** Where it was by those values, in world coordinates; null while that was not known. The way between two of another `run` (a visit, a building) is not drawn. */
+  at(values: readonly (Json | undefined)[]): { x: number; y: number; z: number; run: string } | null
+  /** The corners it went round from one frame's values to the next one's, where its way is known: between the two is a straight line otherwise. */
+  corners?(from: readonly (Json | undefined)[], to: readonly (Json | undefined)[]): readonly { x: number; y: number; z: number }[]
 }
 
 /** One assumption of a what-if that the reader can change. */

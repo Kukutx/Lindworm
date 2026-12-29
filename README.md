@@ -254,7 +254,8 @@ Save it beside `index.html`; `public/lindworm.config.example.json` is a starting
 `public/lindworm.config.schema.json` describes every field.
 
 - **Features.** `topbar`, `search`, `notifications`, `account`, `kpi`, `detail`, `controls`, `minimap`,
-  `tracker`, `operations`, `timeline`, `interior`, `tour`, `capture`, `replay`, `whatIf` and `actions` can each be switched off.
+  `tracker`, `operations`, `timeline`, `interior`, `tour`, `capture`, `replay`, `trail`,
+  `whatIf` and `actions` can each be switched off.
   `?ui=compact` and `?ui=none` are presets that leave only a few on.
 - **Read-only.** With `actions` off, the action buttons are hidden and every command, from a button, the
   host API or a tool, answers `{ ok: false, reason: 'forbidden' }` without being sent. This is a setting of

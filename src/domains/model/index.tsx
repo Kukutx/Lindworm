@@ -1,6 +1,6 @@
 import { config } from '../../app/config'
 import { MapPin } from 'lucide-react'
-import type { Alert, Domain, Hit, Kpi, PlaceCard as Card, Portrait, Ref } from '../../domain'
+import type { Alert, Domain, Hit, Kpi, PlaceCard as Card, Portrait, Ref, Trace } from '../../domain'
 import { SITE } from '../../domain'
 import type { ToolSpec } from '../../embed/toolSpec'
 import { checkInput } from '../../embed/toolSpec'
@@ -11,6 +11,7 @@ import { mats } from '../../scene/materials'
 import { httpFeed, readHistory } from '../../twin/httpFeed'
 import { kpiKey } from '../../twin/memory'
 import { commandWords, type TwinModel } from '../../twin/model'
+import { pathOf } from '../../twin/simulate'
 import type { Entity } from '../../twin/state'
 import { Group, Mesh, type BufferGeometry } from 'three'
 import { networkOf, placeOf } from './frame'
@@ -114,6 +115,33 @@ export function modelDomain(model: TwinModel): Domain {
     })
   }
 
+  /** Under a backend a thing stands where the model has it until something is heard of it. */
+  function trace(ref: Ref): Trace | null {
+    if (!find(ref)) return null
+    const of = (key: string) => ['state', 'entities', ref.id, key]
+    return {
+      paths: [of('x'), of('y'), of('z'), of('place'), of('at'), of('route'), of('along')],
+      at([x, y, z, place, at]) {
+        if (typeof x !== 'number' || typeof y !== 'number' || typeof z !== 'number' || (twin.live && typeof at !== 'number')) return null
+        const on = typeof place === 'string' ? place : null
+        const [ox, oz] = originOf(twin, on)
+        return { x: ox + x, y, z: oz + z, run: on ?? '' }
+      },
+      // Only the model's own rules move a thing along its route, and they keep to it.
+      corners([, y, , place, , route, from], [, , , , , same, to]) {
+        const way = typeof route === 'string' && route === same ? model.routes?.[route] : undefined
+        if (!way || typeof from !== 'number' || typeof to !== 'number' || from === to) return []
+        const { points, at, length } = pathOf(way)
+        const [ox, oz] = originOf(twin, typeof place === 'string' ? place : null)
+        const end = to > from ? to : to + length
+        return [0, length]
+          .flatMap((round) => at.map((d, i) => ({ d: d + round, p: points[i] })))
+          .filter(({ d }) => d > from && d < end)
+          .map(({ p }) => ({ x: ox + p[0], y: typeof y === 'number' ? y : 0, z: oz + p[1] }))
+      },
+    }
+  }
+
   function search(query: string, limit = 7, kind?: string): Hit[] {
     const needle = query.trim().toLowerCase()
     if (!needle) return []
@@ -188,7 +216,7 @@ export function modelDomain(model: TwinModel): Domain {
       command: (command) => twin.command(command),
       history: () => (twin.live ? readHistory(base) : Promise.resolve(null)),
     },
-    recording: { capture: () => twin.memory.capture(state), restore: (frame, next, k) => twin.memory.restore(state, frame, next, k), fits: (frame) => twin.memory.fits(frame), past: twin.memory.past },
+    recording: { capture: () => twin.memory.capture(state), restore: (frame, next, k) => twin.memory.restore(state, frame, next, k), fits: (frame) => twin.memory.fits(frame), past: twin.memory.past, trace },
     projector: projectorOf(twin),
 
     places,

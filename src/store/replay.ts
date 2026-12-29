@@ -1,7 +1,8 @@
 import { has } from '../app/config'
-import { domain, onDomain } from '../domain'
+import { domain, onDomain, type Ref } from '../domain'
 import { t } from '../i18n'
 import { Recorder, type Json, type Moment } from '../twin/recorder'
+import type { Sample } from '../scene/way'
 import { useStore } from './useStore'
 
 /**
@@ -50,6 +51,7 @@ const store = () => useStore.getState()
 const perFrame = (r: Recorder) => (r.span ? (r.span.to - r.span.from) / Math.max(1, r.length - 1) : 0)
 /** Past this many times the usual stretch between two frames, the view was away (a sleeping tab, another replay). */
 const AWAY = 12
+const gapOf = (r: Recorder) => Math.max(perFrame(r) * AWAY, 0.5)
 
 /** Whether there is a past to show yet. */
 export const canReplay = () => has('replay') && watched.length > 2
@@ -127,7 +129,7 @@ function open(recorder: Recorder, file: string | null, past: Json | undefined, s
   // What a file remembers in the place of what this view does, for as long as the file is shown.
   recording.past?.write(past === undefined ? pastBefore : past)
   shown = recorder
-  shown.gap = Math.max(perFrame(shown) * AWAY, 0.5)
+  shown.gap = gapOf(shown)
   // The feed at the end of it says what happened on the way.
   show(shown.at(to)!)
   const marks = domain()
@@ -174,6 +176,30 @@ export function stopReplay() {
   runtime.hold(false)
   letGo()
   store().bump()
+}
+
+/** How far back a trail goes, in minutes of the world's clock. */
+export const TRAIL_MINUTES = 30
+
+/** Where a thing has been, up to now or to the moment a replay shows; null where that is not recorded, or not known. */
+export function wayOf(ref: Ref): { samples: Sample[]; to: number; gap: number } | null {
+  const past = shown ?? watched
+  const trace = has('trail') && past.span ? domain().recording.trace?.(ref) : null
+  if (!trace) return null
+  const to = shown ? at : past.span!.to
+  const samples: Sample[] = []
+  let before: { at: number; run: string; values: (Json | undefined)[] } | null = null
+  past.read(trace.paths, to - TRAIL_MINUTES, to, (moment, values) => {
+    const where = trace.at(values)
+    if (where && before?.run === where.run && trace.corners) {
+      const { at: since, run } = before
+      const corners = trace.corners(before.values, values)
+      corners.forEach((c, i) => samples.push({ at: since + ((moment - since) * (i + 1)) / (corners.length + 1), run, ...c }))
+    }
+    if (where) samples.push({ at: moment, ...where })
+    before = where && { at: moment, run: where.run, values: values.slice() }
+  })
+  return { samples, to, gap: gapOf(past) }
 }
 
 /** Everything watched so far, as a file's content in parts: of a large world it can be more than one string holds. */

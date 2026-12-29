@@ -1,4 +1,5 @@
-import type { Json } from '../../../domain'
+import type { Json, Ref, Trace } from '../../../domain'
+import { groundY } from '../data/sites'
 import type { CarrierId, Forklift, PathLeg, Shipment, Truck } from '../types'
 import { seenSince } from './alerts'
 import { allVisits, type Visit } from './history'
@@ -150,6 +151,29 @@ export function restore(state: Json, after: Json | null = null, k = 0) {
   allVisits.write(Object.fromEntries(Object.entries(frame.visits).map(([dock, list]) => [dock, list.map((v) => ({ ...v, carrier: carrierNow(v.carrier) }))])))
   allReadings.write(frame.readings)
   seenSince.write(frame.alerts)
+}
+
+/**
+ * Where a truck or a forklift stands in a frame. Under a backend that is known only while it reports a position:
+ * otherwise the picture acts out a likely way, which is no record of where anything went.
+ */
+export function trace(ref: Ref): Trace | null {
+  const list = ref.kind === 'truck' ? 'trucks' : ref.kind === 'forklift' ? 'forklifts' : null
+  if (!list) return null
+  const i = world[list].findIndex((v) => v.id === ref.id)
+  if (i < 0) return null
+  const { siteId } = world[list][i]
+  const follow = world.authority === 'remote'
+  const of = (...keys: string[]) => [list, String(i), ...keys]
+  return {
+    paths: [of('x'), of('z'), of('id'), of('phase'), of('fix', 'x')],
+    at([x, z, id, phase, fix]) {
+      // A truck's place in the list is another's before and after its visit.
+      if (typeof x !== 'number' || typeof z !== 'number' || id !== ref.id || phase === 'scheduled') return null
+      if (follow && typeof fix !== 'number') return null
+      return { x, y: groundY(siteId, x, z), z, run: '' }
+    },
+  }
 }
 
 function glide(it: { x: number; z: number; heading: number; speed: number }, to: { x: number; z: number; heading: number; speed: number }, k: number) {

@@ -8,6 +8,7 @@ import { cam, networkScale } from './camera'
 import { declutter, type Box } from './declutter'
 import { Marker, type Size } from './Marker'
 import { SceneHtml } from './SceneHtml'
+import { Trail } from './Trail'
 
 const pose: Pose = { x: 0, y: 0, z: 0, heading: 0, w: 1, h: 1, d: 1 }
 const same = (a: Pick | null, b: Pick | null) => a?.kind === b?.kind && a?.id === b?.id
@@ -155,6 +156,7 @@ export function Overlays() {
       {selection && <Highlight key={`s:${selection.kind}:${selection.id}`} target={selection} selected />}
       {hover && showHover && <Highlight key={`h:${hover.kind}:${hover.id}`} target={hover} selected={false} />}
       {hover && isSite(hover) && <SiteHover id={hover.id} />}
+      {selection && !isSite(selection) && <Trail key={`t:${selection.kind}:${selection.id}`} target={selection} />}
       {More && <More selection={selection} hover={hover} />}
       <SiteLabels />
     </>

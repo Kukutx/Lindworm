@@ -48,6 +48,26 @@ describe('a recording', () => {
     expect(new Recorder().at(3)).toBeNull()
   })
 
+  it('reads a few places through it, the same as from whole states', () => {
+    const state = (n: number): Json => ({ n, list: [{ x: n * 1.5, fix: n > 20 && n < 40 ? { x: n / 3 } : null }], ...(n % 7 ? { odd: { place: `p${n % 3}`, x: n / 7 } } : {}) })
+    const r = new Recorder({ every: 1, keep: 60, keyEvery: 10 })
+    for (let n = 0; n < 100; n++) r.take(n, state(n))
+    const paths = [['list', '0', 'x'], ['list', '0', 'fix', 'x'], ['odd', 'place'], ['odd', 'x'], ['nothing', 'here']]
+    const wants = (n: number) => {
+      const { list, odd } = state(n) as { list: { x: number; fix: { x: number } | null }[]; odd?: { place: string; x: number } }
+      return [list[0].x, list[0].fix?.x, odd?.place, odd?.x, undefined]
+    }
+    for (const recorder of [r, Recorder.open(JSON.parse(JSON.stringify(r.save('w'))), 'w')]) {
+      const seen: [number, unknown[]][] = []
+      recorder.read(paths, 47, 93, (at, values) => seen.push([at, [...values]]))
+      expect(seen.map(([at]) => at)).toEqual(Array.from({ length: 47 }, (_, i) => 47 + i))
+      for (const [at, values] of seen) expect(values, `at ${at}`).toEqual(wants(at))
+    }
+    let first = -1
+    r.read(paths, -5, 50, (at) => (first = first < 0 ? at : first))
+    expect(first).toBe(r.span!.from)
+  })
+
   it('lets go of what is too old, and still gives back what it keeps', () => {
     const r = made(100, { keep: 25 })
     const { from, to } = r.span!

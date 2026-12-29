@@ -651,6 +651,7 @@ Every part of the interface and every capability that can be switched off has a 
 | `tour` | The unattended tour: the button, the `T` shortcut, `?tour=1` and `setTour()` |
 | `capture` | The screenshot and full-screen buttons |
 | `replay` | Going back through what the view has watched, saving that as a file and opening one; in live mode of a model, also what its gateway has kept |
+| `trail` | The way a picked thing has come in the last half hour, and where it stood on it. Needs `replay`, which keeps what it is read from |
 | `whatIf` | Trying out changed assumptions on a projection from now |
 | `actions` | Operator commands. Off makes the view [read-only](#read-only-mode) |
 
