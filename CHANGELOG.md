@@ -17,8 +17,8 @@ from a model file. Nothing here is connected to a real site: out of the box ever
   alter it publishes it again.
 - **Twins from a model file.** One JSON file says what kinds of things there are, what is known of each, how they look,
   what may be done to them, what to watch for and where they stand; scene, lists, cards, alerts, search, map, links,
-  replay, what-if and assistant tools all come from it, with no code. Two come with the build, a factory and a
-  microgrid: `?domain=factory`, `?domain=microgrid`. A deployment names its own under `model`. See docs/MODELS.md; the
+  replay, what-if and assistant tools all come from it, with no code. Three come with the build, a factory, a
+  microgrid and a hospital: `?domain=factory`, `?domain=microgrid`, `?domain=hospital`. A deployment names its own under `model`. See docs/MODELS.md; the
   file has a JSON Schema, and a view that cannot use a file says on screen everything that is wrong with it, and where.
 - **A gateway** (`npm run api -- --twin plant.json`) between existing systems and the views: it takes reports over
   HTTP, asks existing APIs every so often, reads their JSON by a mapping in a settings file, passes commands on, keeps a
@@ -50,11 +50,20 @@ from a model file. Nothing here is connected to a real site: out of the box ever
   that nobody is unloading, or the machines behind a compressor: in the bell, on the card, in `getState()` and for assistants.
 - **A portable core.** `npm run build:core` makes one module of the twin core and the gateway that runs in Node, Deno, Bun or a
   worker.
+- **Storeys.** A model's building can have floors. The view shows one at a time, or the whole building: a switch beside the scene,
+  `PageUp` and `PageDown`, `?floor=`, `showFloor()` in the host API and the tool `show_floor`. Picking something shows the
+  storey it is on.
+- **What comes, stays and goes.** A model's things can stand at one another (a patient at a bed, a pallet on a truck) and go
+  along with it, arrive by themselves and leave, and be given the next free one of a kind (`next('bed', 'free')`).
+- **Colour by a figure** (`shade`), such as a room by its temperature, with its scale on the card; parts drawn only while
+  their thing is picked (`picked`), such as what a camera sees; and a `size` of its own for one thing.
 - Formulas can add up what refers to a thing wherever it stands (`sum('sensor[room].heat')`), and a model can set the step its
   formulas are run in (`clock.step`).
 
 ### Changed
 
+- A model's place is framed whole in the room the panels leave, at every window size; on smaller desktops and tablets
+  part of it was under them.
 - **WareTrack is now Lindworm**, because it shows any business, not warehouses alone. Nothing answers to the old names, except
   that recordings saved under them still open. A deployment or a host page changes these:
 

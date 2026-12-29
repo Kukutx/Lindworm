@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { reducedMotion } from '../../../app/motion'
 import { num } from '../../../twin/expression'
 import type { FlowModel } from '../../../twin/model'
+import { floorAt } from '../storeys'
 import type { Twin } from '../twin'
 import { originOf } from './crowd'
 import { band, flatMat } from './ground'
@@ -19,6 +20,7 @@ const _up = new THREE.Vector3(0, 1, 0)
 
 interface Line {
   flow: FlowModel
+  band: THREE.Mesh
   /** Metres along to each point. */
   at: number[]
   long: number
@@ -57,7 +59,7 @@ export class Flows {
       for (let i = 1; i < flow.points.length; i++) at.push(at[i - 1] + Math.hypot(flow.points[i][0] - flow.points[i - 1][0], flow.points[i][1] - flow.points[i - 1][1]))
       const long = at[at.length - 1]
       const marks = Math.max(1, Math.floor(long / APART))
-      this.lines.push({ flow, at, long, first: count, marks, now: 0, want: 0, gone: 0 })
+      this.lines.push({ flow, band: mesh, at, long, first: count, marks, now: 0, want: 0, gone: 0 })
       count += marks
     }
     if (!count) return
@@ -81,7 +83,11 @@ export class Flows {
       const before = line.now
       line.now += (line.want - line.now) * (1 - Math.exp(-dt * 4))
       if (Math.abs(line.now) < 0.002 && Math.abs(line.want) < 0.002) line.now = 0
-      if (line.now === 0 && before === 0 && !look) continue
+      const floor = floorAt(twin, flow.place ?? null, flow.floor ?? null)
+      const turned = line.band.visible !== (floor !== null) || (floor !== null && line.band.position.y !== floor)
+      line.band.visible = floor !== null
+      if (floor !== null) line.band.position.y = floor
+      if (line.now === 0 && before === 0 && !look && !turned) continue
       if (!still) line.gone += line.now * FASTEST * dt
       changed = true
       const [ox, oz] = originOf(twin, flow.place ?? null)
@@ -94,9 +100,9 @@ export class Flows {
         while (k < line.at.length - 1 && line.at[k] < s) k++
         const [a, b] = [flow.points[k - 1], flow.points[k]]
         const f = (s - line.at[k - 1]) / (line.at[k] - line.at[k - 1] || 1)
-        _p.set(ox + a[0] + (b[0] - a[0]) * f, 0.24 + (flow.y ?? 0), oz + a[1] + (b[1] - a[1]) * f)
+        _p.set(ox + a[0] + (b[0] - a[0]) * f, (floor ?? 0) + 0.24 + (flow.y ?? 0), oz + a[1] + (b[1] - a[1]) * f)
         _q.setFromAxisAngle(_up, Math.atan2(-(b[1] - a[1]), b[0] - a[0]))
-        if (share < 0.002) _s.set(0, 0, 0)
+        if (share < 0.002 || floor === null) _s.set(0, 0, 0)
         else _s.set(0.5 + share * 0.9, 1, wide)
         marks.setMatrixAt(line.first + i, _m.compose(_p, _q, _s))
       }

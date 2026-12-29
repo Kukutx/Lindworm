@@ -1,3 +1,4 @@
+import type { Object3D } from 'three'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLang } from '../../../store/useStore'
@@ -6,7 +7,8 @@ import type { Twin } from '../twin'
 import { refOf, say } from '../words'
 import { Crowd } from './crowd'
 import { Flows } from './flows'
-import { buildPlace, openGround, paintRoutes } from './ground'
+import { floorAt } from '../storeys'
+import { WHOLE, buildPlace, openGround, paintRoutes } from './ground'
 
 /** Room for this many of a type before its meshes are made anew, larger. */
 const roomFor = (n: number) => (n <= 8 ? 8 : 2 ** Math.ceil(Math.log2(n)))
@@ -37,10 +39,19 @@ function Place({ twin, id }: { twin: Twin; id: string }) {
   const lang = useLang()
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the words on the floor are the reader's
   const group = useMemo(() => buildPlace(twin.model.places.find((p) => p.id === id)!, (text) => say(twin, text)), [twin, id, lang])
+  useFrame(() => {
+    if (!twin.levels.has(id)) return
+    for (const part of group.children) {
+      // The ground and the walls round it all make way for a storey shown by itself.
+      const y = floorAt(twin, id, part.name === WHOLE ? null : part.name)
+      part.visible = y !== null
+      if (y !== null) part.position.y = y
+    }
+  })
   const pick = useMemo(() => {
     const on = pickable({ kind: 'site', id })
     // The floor is open ground: only what stands on it is the place's.
-    const only = <E extends { object: { name: string } }>(f: (e: E) => void) => (e: E) => void (e.object.name === 'structures' && f(e))
+    const only = <E extends { object: Object3D }>(f: (e: E) => void) => (e: E) => void (e.object.name === 'structures' && e.object.parent?.visible && f(e))
     return { onPointerOver: only(on.onPointerOver), onPointerOut: only(on.onPointerOut), onClick: only(on.onClick), onDoubleClick: only(on.onDoubleClick) }
   }, [id])
   return <primitive object={group} {...pick} />
@@ -60,6 +71,13 @@ function Running({ twin }: { twin: Twin }) {
 export function ModelScene({ twin }: { twin: Twin }) {
   const ground = useMemo(() => openGround(), [])
   const routes = useMemo(() => paintRoutes(twin.model), [twin])
+  useFrame(() => {
+    for (const line of routes.children) {
+      const y = floorAt(twin, line.userData.place, line.userData.floor)
+      line.visible = y !== null
+      if (y !== null) line.position.y = y
+    }
+  })
   return (
     <>
       <primitive object={ground} />

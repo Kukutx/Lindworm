@@ -2,14 +2,14 @@
 
 [English](README.md)
 
-**[打开在线演示](https://kukutx.github.io/Lindworm/)**：仓储、[工厂](https://kukutx.github.io/Lindworm/?domain=factory)、[园区微电网](https://kukutx.github.io/Lindworm/?domain=microgrid) · [同一视图嵌在另一个产品的页面里](https://kukutx.github.io/Lindworm/embed-demo.html)
+**[打开在线演示](https://kukutx.github.io/Lindworm/)**：仓储、[工厂](https://kukutx.github.io/Lindworm/?domain=factory)、[园区微电网](https://kukutx.github.io/Lindworm/?domain=microgrid)、[医院](https://kukutx.github.io/Lindworm/?domain=hospital) · [同一视图嵌在另一个产品的页面里](https://kukutx.github.io/Lindworm/embed-demo.html)
 
 Lindworm 把一处作业现场显示成实时的 3D 场景：有哪些场地，里面有什么，各自处于什么状态，哪里需要关注。
 它可以跑内置的演示，也可以跟随掌握真实情况的业务系统。
 
 显示什么由**领域**决定。仓储是随附的、用代码写成的领域：若干站点连成一片场区，有卡车、叉车、泊位和库存。其他业务
 用一个**模型文件**来描述：一份 JSON，写明有什么、长什么样、每样东西有哪些数据、如何变化、要盯住什么。随附的例子是
-一座工厂和一个园区微电网。界面、告警、回放、假设推演、宿主 API 和 AI 助手工具对所有领域都是同一套。
+一座工厂、一个园区微电网和一栋三层的医院。界面、告警、回放、假设推演、宿主 API 和 AI 助手工具对所有领域都是同一套。
 
 它被打包成一个模块：按部署配置，通过 SDK 嵌入别的产品，由宿主 API 驱动，也可以作为一组工具交给 AI 助手。技术栈是
 React 19、TypeScript、React Three Fiber、three.js、Tailwind CSS v4、Zustand 和 Vite。场景里的所有物体都是程序化
@@ -53,7 +53,7 @@ React 19、TypeScript、React Three Fiber、three.js、Tailwind CSS v4、Zustand
 | 由什么描述 | `src/domains/warehouse` 里的代码 | 一个 JSON 文件：[docs/MODELS.md](docs/MODELS.md)（英文） |
 | 站点 | 内置五个，配置文件里可以再加 | 写在文件里 |
 | 如何跟随后端 | [自己的协议](docs/INTEGRATION.md#part-a-backend-contract)，第 1 版 | 网关接收上报、轮询现有 API，或订阅 WebSocket 和 MQTT（[docs/MODELS.md](docs/MODELS.md#connect-it-to-real-systems)），或直接实现第 2 版协议 |
-| 试一试 | `/` | `/?domain=factory`、`/?domain=microgrid` |
+| 试一试 | `/` | `/?domain=factory`、`/?domain=microgrid`、`/?domain=hospital` |
 
 需要自己的场景或卡片的业务，可以另写一个代码领域；外壳只通过一个接口访问所有领域，即 `src/domain/types.ts` 里的
 `Domain`。
@@ -128,7 +128,7 @@ npm run dev
 | 地址 | 运行的内容 |
 | --- | --- |
 | `http://localhost:5173/` | 演示模式：仿真在浏览器里运行 |
-| `http://localhost:5173/?domain=factory`、`?domain=microgrid` | 两个模型，由各自的公式仿真；加上 `&source=live` 则跟随开发服务器上的网关 |
+| `http://localhost:5173/?domain=factory`、`?domain=microgrid`、`?domain=hospital` | 三个模型，由各自的公式仿真；加上 `&source=live` 则跟随开发服务器上的网关 |
 | `http://localhost:5173/?source=live` | 同一个视图，跟随开发服务器挂载在 `/api/v1` 的参考后端 |
 | `http://localhost:5173/embed-demo.html` | 一个模拟的宿主页面，通过 SDK 嵌入视图 |
 
@@ -152,6 +152,7 @@ npm run dev
 | `W` | 假设推演 |
 | `H`、主页按钮 | 回到当前站点的默认视角；在室内回到刚进入时的大厅视角，保留选中 |
 | `I`、门形按钮、站点卡片上的“进入仓库”按钮 | 进入当前站点的仓库内部，或退回场区 |
+| `PageUp`、`PageDown`、左侧的楼层开关 | 显示上一层或下一层；越过最高或最低一层则显示整栋楼 |
 | `T`、播放按钮 | 开始或停止巡视。其他任意按键、点击或滚轮操作也会停止巡视 |
 | `空格`、速度按钮 | 暂停或继续演示，或以 1×、2×、4× 运行。实时模式下不可用 |
 | `M` | 显示或隐藏全网小地图（在上面单击或拖动即可飞过去） |

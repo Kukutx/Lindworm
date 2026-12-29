@@ -1,0 +1,900 @@
+{
+  "$schema": "../../../../public/lindworm.model.schema.json",
+  "version": 1,
+  "id": "hospital",
+  "title": "Hospital operations",
+  "about": "an invented hospital: an emergency department, wards and operating rooms on three floors, with ambulances and mobile equipment",
+  "clock": { "start": 600, "rate": 1 },
+  "places": [
+    {
+      "id": "MAIN",
+      "name": "Main Building",
+      "kind": "Hospital",
+      "accent": "#2f5cea",
+      "origin": [0, 0],
+      "size": [62, 44],
+      "view": { "floor": "G" },
+      "measure": { "value": "(count('bed', 'taken') + count('bed', 'due')) / count('bed') * 100", "label": "of ward beds taken" },
+      "line": "{count('patient', 'waiting')} waiting · {count('bed', 'free')} ward beds free",
+      "floors": [
+        {
+          "id": "G",
+          "name": "Emergency",
+          "y": 0,
+          "size": [48, 28],
+          "structures": [
+            { "size": [47.4, 1.15, 0.22], "at": [0, 0.12, -13.65], "color": "#cfd6ea" },
+            { "size": [47.4, 1.15, 0.22], "at": [0, 0.12, 13.65], "color": "#cfd6ea" },
+            { "size": [0.22, 1.15, 27.4], "at": [-23.65, 0.12, 0], "color": "#cfd6ea" },
+            { "size": [0.22, 1.15, 27.4], "at": [23.65, 0.12, 0], "color": "#cfd6ea" },
+            { "size": [0.16, 1.15, 12.05], "at": [-18.0, 0.12, -7.625], "color": "#cfd6ea" },
+            { "size": [0.16, 1.15, 12.05], "at": [-12.0, 0.12, -7.625], "color": "#cfd6ea" },
+            { "size": [0.16, 1.15, 12.05], "at": [-6.0, 0.12, -7.625], "color": "#cfd6ea" },
+            { "size": [0.16, 1.15, 12.05], "at": [0.0, 0.12, -7.625], "color": "#cfd6ea" },
+            { "size": [0.16, 1.15, 12.05], "at": [6.0, 0.12, -7.625], "color": "#cfd6ea" },
+            { "size": [0.16, 1.15, 12.05], "at": [12.0, 0.12, -7.625], "color": "#cfd6ea" },
+            { "size": [0.16, 1.15, 12.05], "at": [18.0, 0.12, -7.625], "color": "#cfd6ea" },
+            { "size": [0.16, 1.15, 12.05], "at": [-14, 0.12, 7.625], "color": "#cfd6ea" },
+            { "size": [0.16, 1.15, 12.05], "at": [4, 0.12, 7.625], "color": "#cfd6ea" },
+            { "size": [0.16, 1.15, 12.05], "at": [14, 0.12, 7.625], "color": "#cfd6ea" },
+            { "size": [3.6, 1.15, 0.16], "at": [-22.1, 0.12, -1.6], "color": "#cfd6ea" },
+            { "size": [3.6, 1.15, 0.16], "at": [-16.1, 0.12, -1.6], "color": "#cfd6ea" },
+            { "size": [3.6, 1.15, 0.16], "at": [-10.1, 0.12, -1.6], "color": "#cfd6ea" },
+            { "size": [3.6, 1.15, 0.16], "at": [-4.1, 0.12, -1.6], "color": "#cfd6ea" },
+            { "size": [3.6, 1.15, 0.16], "at": [1.9, 0.12, -1.6], "color": "#cfd6ea" },
+            { "size": [3.6, 1.15, 0.16], "at": [7.9, 0.12, -1.6], "color": "#cfd6ea" },
+            { "size": [3.6, 1.15, 0.16], "at": [13.9, 0.12, -1.6], "color": "#cfd6ea" },
+            { "size": [3.6, 1.15, 0.16], "at": [19.9, 0.12, -1.6], "color": "#cfd6ea" },
+            { "size": [4.6, 1.15, 0.16], "at": [-21.5, 0.12, 1.6], "color": "#cfd6ea" },
+            { "size": [8, 1.15, 0.16], "at": [-9, 0.12, 1.6], "color": "#cfd6ea" },
+            { "size": [6.4, 1.15, 0.16], "at": [8.2, 0.12, 1.6], "color": "#cfd6ea" },
+            { "size": [7.6, 1.15, 0.16], "at": [19, 0.12, 1.6], "color": "#cfd6ea" }
+          ],
+          "zones": [{ "label": "EMERGENCY", "at": [0, 0], "size": [46.6, 2.7], "color": "#d9e2fb" }]
+        },
+        {
+          "id": "1",
+          "name": "Wards",
+          "y": 4.4,
+          "size": [48, 28],
+          "structures": [
+            { "size": [47.4, 1.15, 0.22], "at": [0, 0.12, -13.65], "color": "#cfd6ea" },
+            { "size": [47.4, 1.15, 0.22], "at": [0, 0.12, 13.65], "color": "#cfd6ea" },
+            { "size": [0.22, 1.15, 27.4], "at": [-23.65, 0.12, 0], "color": "#cfd6ea" },
+            { "size": [0.22, 1.15, 27.4], "at": [23.65, 0.12, 0], "color": "#cfd6ea" },
+            { "size": [0.16, 1.15, 12.05], "at": [-12, 0.12, -7.625], "color": "#cfd6ea" },
+            { "size": [0.16, 1.15, 12.05], "at": [0, 0.12, -7.625], "color": "#cfd6ea" },
+            { "size": [0.16, 1.15, 12.05], "at": [12, 0.12, -7.625], "color": "#cfd6ea" },
+            { "size": [0.16, 1.15, 12.05], "at": [-12, 0.12, 7.625], "color": "#cfd6ea" },
+            { "size": [0.16, 1.15, 12.05], "at": [0, 0.12, 7.625], "color": "#cfd6ea" },
+            { "size": [0.16, 1.15, 12.05], "at": [12, 0.12, 7.625], "color": "#cfd6ea" },
+            { "size": [8.8, 1.15, 0.16], "at": [-19.4, 0.12, -1.6], "color": "#cfd6ea" },
+            { "size": [8.8, 1.15, 0.16], "at": [-7.4, 0.12, -1.6], "color": "#cfd6ea" },
+            { "size": [8.8, 1.15, 0.16], "at": [4.6, 0.12, -1.6], "color": "#cfd6ea" },
+            { "size": [8.8, 1.15, 0.16], "at": [16.6, 0.12, -1.6], "color": "#cfd6ea" },
+            { "size": [8.8, 1.15, 0.16], "at": [-19.4, 0.12, 1.6], "color": "#cfd6ea" },
+            { "size": [8.8, 1.15, 0.16], "at": [-7.4, 0.12, 1.6], "color": "#cfd6ea" },
+            { "size": [8.8, 1.15, 0.16], "at": [4.6, 0.12, 1.6], "color": "#cfd6ea" },
+            { "size": [8.8, 1.15, 0.16], "at": [16.6, 0.12, 1.6], "color": "#cfd6ea" }
+          ],
+          "zones": [{ "label": "WARDS", "at": [0, 0], "size": [46.6, 2.7], "color": "#d9e2fb" }]
+        },
+        {
+          "id": "2",
+          "name": "Surgery",
+          "y": 8.8,
+          "size": [48, 28],
+          "structures": [
+            { "size": [47.4, 1.15, 0.22], "at": [0, 0.12, -13.65], "color": "#cfd6ea" },
+            { "size": [47.4, 1.15, 0.22], "at": [0, 0.12, 13.65], "color": "#cfd6ea" },
+            { "size": [0.22, 1.15, 27.4], "at": [-23.65, 0.12, 0], "color": "#cfd6ea" },
+            { "size": [0.22, 1.15, 27.4], "at": [23.65, 0.12, 0], "color": "#cfd6ea" },
+            { "size": [0.16, 1.15, 12.05], "at": [-12, 0.12, -7.625], "color": "#cfd6ea" },
+            { "size": [0.16, 1.15, 12.05], "at": [0, 0.12, -7.625], "color": "#cfd6ea" },
+            { "size": [0.16, 1.15, 12.05], "at": [12, 0.12, -7.625], "color": "#cfd6ea" },
+            { "size": [0.16, 1.15, 12.05], "at": [0, 0.12, 7.625], "color": "#cfd6ea" },
+            { "size": [8.8, 1.15, 0.16], "at": [-19.4, 0.12, -1.6], "color": "#cfd6ea" },
+            { "size": [8.8, 1.15, 0.16], "at": [-7.4, 0.12, -1.6], "color": "#cfd6ea" },
+            { "size": [8.8, 1.15, 0.16], "at": [4.6, 0.12, -1.6], "color": "#cfd6ea" },
+            { "size": [8.8, 1.15, 0.16], "at": [16.6, 0.12, -1.6], "color": "#cfd6ea" },
+            { "size": [20, 1.15, 0.16], "at": [-13.5, 0.12, 1.6], "color": "#cfd6ea" },
+            { "size": [20, 1.15, 0.16], "at": [10.5, 0.12, 1.6], "color": "#cfd6ea" }
+          ],
+          "zones": [{ "label": "SURGERY", "at": [0, 0], "size": [46.6, 2.7], "color": "#d9e2fb" }]
+        }
+      ],
+      "structures": [
+        { "size": [48.3, 3.6500000000000004, 0.25], "at": [0, 0.5, -14.0], "color": "#9db8f5", "glass": true },
+        { "size": [48.3, 3.6500000000000004, 0.25], "at": [0, 0.5, 14.0], "color": "#9db8f5", "glass": true },
+        { "size": [0.25, 3.6500000000000004, 28.3], "at": [-24.0, 0.5, 0], "color": "#9db8f5", "glass": true },
+        { "size": [0.25, 3.6500000000000004, 28.3], "at": [24.0, 0.5, 0], "color": "#9db8f5", "glass": true },
+        { "size": [48.3, 3.6500000000000004, 0.25], "at": [0, 4.9, -14.0], "color": "#9db8f5", "glass": true },
+        { "size": [48.3, 3.6500000000000004, 0.25], "at": [0, 4.9, 14.0], "color": "#9db8f5", "glass": true },
+        { "size": [0.25, 3.6500000000000004, 28.3], "at": [-24.0, 4.9, 0], "color": "#9db8f5", "glass": true },
+        { "size": [0.25, 3.6500000000000004, 28.3], "at": [24.0, 4.9, 0], "color": "#9db8f5", "glass": true },
+        { "size": [48.3, 3.6500000000000004, 0.25], "at": [0, 9.3, -14.0], "color": "#9db8f5", "glass": true },
+        { "size": [48.3, 3.6500000000000004, 0.25], "at": [0, 9.3, 14.0], "color": "#9db8f5", "glass": true },
+        { "size": [0.25, 3.6500000000000004, 28.3], "at": [-24.0, 9.3, 0], "color": "#9db8f5", "glass": true },
+        { "size": [0.25, 3.6500000000000004, 28.3], "at": [24.0, 9.3, 0], "color": "#9db8f5", "glass": true },
+        { "size": [48.6, 0.45, 28.6], "at": [0, 12.9, 0], "color": "#eef1fa", "round": 0.15 },
+        { "size": [9, 2.2, 6], "at": [14, 13.350000000000001, -7], "color": "#dfe4f0", "round": 0.15 },
+        { "shape": "cylinder", "size": [13, 0.3], "at": [-12, 13.350000000000001, 0], "color": "#5c6b94" },
+        { "size": [1.1, 0.08, 6], "at": [-13.9, 13.65, 0], "color": "#ffffff" },
+        { "size": [1.1, 0.08, 6], "at": [-10.1, 13.65, 0], "color": "#ffffff" },
+        { "size": [2.9, 0.08, 1.1], "at": [-12, 13.65, 0], "color": "#ffffff" },
+        { "size": [5, 1.1, 0.3], "at": [14, 2.9, 14.35], "color": "#e04848" },
+        { "size": [8, 0.3, 4], "at": [-19, 3.4, 16.0], "color": "#2f5cea", "round": 0.1 },
+        { "size": [0.3, 3.3, 0.3], "at": [-22.4, 0.1, 17.6], "color": "#aab4d2" },
+        { "size": [0.3, 3.3, 0.3], "at": [-15.6, 0.1, 17.6], "color": "#aab4d2" }
+      ]
+    },
+    {
+      "id": "BASE",
+      "name": "Ambulance Base",
+      "kind": "Emergency service",
+      "accent": "#c2413b",
+      "origin": [74, 10],
+      "size": [34, 26],
+      "measure": { "value": "avg('charger.power') / 50 * 100", "label": "of charging power in use" },
+      "line": "{count('charger', 'charging')} of {count('charger')} chargers in use",
+      "zones": [{ "label": "PARKING", "at": [2, 5], "size": [24, 12], "color": "#f6d9d6" }],
+      "structures": [
+        { "size": [26, 4, 0.3], "at": [2, 0.12, -11.6], "color": "#e7eaf5" },
+        { "size": [0.3, 4, 9], "at": [-11, 0.12, -7.2], "color": "#e7eaf5" },
+        { "size": [0.3, 4, 9], "at": [15, 0.12, -7.2], "color": "#e7eaf5" },
+        { "size": [26.6, 0.35, 9.6], "at": [2, 4.1, -7.2], "color": "#c2413b", "round": 0.1 }
+      ]
+    }
+  ],
+  "types": {
+    "patient": {
+      "label": "Patient",
+      "plural": "Patients",
+      "icon": "user",
+      "size": [0.7, 1.6, 0.7],
+      "zoom": 30,
+      "speed": "70",
+      "stands": "at",
+      "parts": [
+        { "shape": "cylinder", "size": [0.42, 1.05, 0.62], "at": [0, 0.05, 0], "status": true },
+        { "shape": "sphere", "size": [0.46], "at": [0, 1.12, 0], "color": "#f1c9a5" }
+      ],
+      "properties": {
+        "at": { "label": "Where", "kind": "ref", "initial": "WAIT" },
+        "stage": {
+          "label": "Stage",
+          "kind": "text",
+          "initial": "waiting",
+          "names": { "waiting": "Waiting", "bay": "In treatment", "admitted": "Waiting for a ward bed", "ward": "On the ward", "done": "Discharged" }
+        },
+        "urgency": {
+          "label": "Urgency",
+          "initial": 3,
+          "decimals": 0,
+          "names": { "1": "1 · immediate", "2": "2 · very urgent", "3": "3 · urgent", "4": "4 · standard", "5": "5 · not urgent" }
+        },
+        "waited": { "label": "Waited", "unit": "min", "decimals": 0, "min": 0, "max": 120, "initial": 0 },
+        "left": { "label": "Expected to stay", "unit": "min", "decimals": 0, "initial": 0 },
+        "stays": { "label": "To be admitted", "kind": "flag", "initial": false, "hidden": true },
+        "got": { "label": "Given", "kind": "text", "hidden": true }
+      },
+      "status": {
+        "value": "stage == 'waiting' || stage == 'admitted' ? (waited > 60 ? 'long' : 'waiting') : stage == 'done' ? 'leaving' : stage == 'ward' ? 'ward' : 'treated'",
+        "states": {
+          "waiting": { "label": "Waiting", "tone": "amber" },
+          "long": { "label": "Long wait", "tone": "red" },
+          "treated": { "label": "Treated", "tone": "blue" },
+          "ward": { "label": "Ward", "tone": "green" },
+          "leaving": { "label": "Leaving", "tone": "grey", "say": "{id} has been discharged" }
+        }
+      },
+      "line": "{stage == 'waiting' ? 'Waiting' : stage == 'admitted' ? 'Waiting for a ward bed' : stage == 'done' ? 'Discharged' : 'In care'}",
+      "list": { "columns": ["urgency", "waited"] },
+      "simulate": {
+        "got": "stage == 'waiting' ? next('bay', 'free') : stage == 'admitted' ? next('bed', 'free') : null",
+        "at": "got != null ? got : stage == 'done' ? 'DOOR' : at",
+        "waited": "stage == 'waiting' || stage == 'admitted' ? waited + dt : waited",
+        "left": "got != null ? (stage == 'waiting' ? 25 + rand() * 50 : (180 + rand() * 420) * lever('stay') / 100) : left - dt",
+        "stage": "got != null ? (stage == 'waiting' ? 'bay' : 'ward') : left > 0 ? stage : stage == 'bay' ? (stays ? 'admitted' : 'done') : stage == 'ward' ? 'done' : stage"
+      },
+      "commands": {
+        "admit": { "label": "Admit to a ward", "when": "stage == 'bay' && stays == false", "set": { "stays": "true" }, "say": "{id} is to be admitted" },
+        "discharge": { "label": "Discharge", "when": "stage == 'bay' || stage == 'ward'", "set": { "stage": "'done'", "left": "0" } }
+      },
+      "leaves": "stage == 'done' && left < -1.5"
+    },
+    "nurse": {
+      "label": "Nurse",
+      "plural": "Nurses",
+      "icon": "nurse",
+      "size": [0.7, 1.6, 0.7],
+      "zoom": 30,
+      "speed": "80",
+      "stands": "at",
+      "parts": [
+        { "shape": "cylinder", "size": [0.42, 1.05, 0.62], "at": [0, 0.05, 0], "color": "#14a38b" },
+        { "shape": "sphere", "size": [0.46], "at": [0, 1.12, 0], "color": "#f1c9a5" },
+        { "shape": "cylinder", "size": [0.5, 0.12], "at": [0, 1.5, 0], "status": true }
+      ],
+      "properties": {
+        "at": { "label": "Where", "kind": "ref" },
+        "area": { "label": "Works in", "kind": "text", "initial": "Emergency" },
+        "left": { "label": "Busy for", "unit": "min", "decimals": 0, "initial": 0 },
+        "got": { "label": "Given", "kind": "text", "hidden": true }
+      },
+      "status": {
+        "value": "moving ? 'walking' : left > 0 ? 'busy' : 'free'",
+        "states": { "free": { "label": "Free", "tone": "green" }, "busy": { "label": "With a patient", "tone": "blue" }, "walking": { "label": "On the way", "tone": "blue" } }
+      },
+      "list": { "columns": ["area"] },
+      "simulate": {
+        "got": "left > 0 ? null : area == 'Wards' ? next('bed', 'due') : next('bay', 'due')",
+        "at": "got != null ? got : at",
+        "left": "got != null ? 5 + rand() * 8 : max(0, left - dt)"
+      }
+    },
+    "bay": {
+      "label": "Treatment bay",
+      "plural": "Treatment bays",
+      "icon": "bed",
+      "size": [1.4, 1.5, 2.4],
+      "parts": [
+        { "size": [1.15, 0.32, 2.2], "at": [0, 0.3, 0], "color": "#eef1fa", "round": 0.08 },
+        { "size": [1.05, 0.14, 1.5], "at": [0, 0.6, 0.3], "color": "#8fb0fa", "round": 0.05 },
+        { "size": [1.2, 1.05, 0.1], "at": [0, 0.12, -1.1], "color": "#8fa0cc" },
+        { "size": [0.1, 0.32, 2], "at": [-0.45, 0.02, 0], "color": "#8fa0cc" },
+        { "size": [0.1, 0.32, 2], "at": [0.45, 0.02, 0], "color": "#8fa0cc" },
+        { "shape": "cylinder", "size": [0.34, 0.16], "at": [0.75, 1.5, -1.1], "status": true },
+        { "size": [0.06, 1.5, 0.06], "at": [0.75, 0.05, -1.1], "color": "#8fa0cc" }
+      ],
+      "spots": [[0, -0.2, 0.66], [1.5, 0.2], [-1.5, 0.2]],
+      "properties": {
+        "since": { "label": "Since the last check", "unit": "min", "decimals": 0, "min": 0, "max": 60, "initial": 0 },
+        "cleaning": { "label": "Cleaning left", "unit": "min", "decimals": 0, "min": 0, "max": 20, "initial": 0 },
+        "was": { "label": "Was taken", "kind": "flag", "initial": false, "hidden": true }
+      },
+      "status": {
+        "value": "count('patient[at]') > 0 ? (since > 25 ? 'due' : 'taken') : cleaning > 0 ? 'cleaning' : 'free'",
+        "states": {
+          "free": { "label": "Free", "tone": "green" },
+          "taken": { "label": "Taken", "tone": "blue" },
+          "due": { "label": "Check due", "tone": "amber" },
+          "cleaning": { "label": "Cleaning", "tone": "grey" }
+        }
+      },
+      "line": "{count('patient[at]') > 0 ? 'In use' : cleaning > 0 ? 'Being cleaned' : 'Free'}",
+      "list": { "columns": ["since"] },
+      "simulate": {
+        "cleaning": "was && count('patient[at]') == 0 ? 8 + rand() * 8 : max(0, cleaning - dt)",
+        "was": "count('patient[at]') > 0",
+        "since": "count('patient[at]') == 0 || count('nurse[at]') > 0 ? 0 : since + dt"
+      }
+    },
+    "bed": {
+      "label": "Ward bed",
+      "plural": "Ward beds",
+      "icon": "bed",
+      "size": [1.4, 1.5, 2.4],
+      "parts": [
+        { "size": [1.15, 0.32, 2.2], "at": [0, 0.3, 0], "color": "#eef1fa", "round": 0.08 },
+        { "size": [1.05, 0.14, 1.5], "at": [0, 0.6, 0.3], "color": "#8fb0fa", "round": 0.05 },
+        { "size": [1.2, 1.05, 0.1], "at": [0, 0.12, -1.1], "color": "#8fa0cc" },
+        { "size": [0.1, 0.32, 2], "at": [-0.45, 0.02, 0], "color": "#8fa0cc" },
+        { "size": [0.1, 0.32, 2], "at": [0.45, 0.02, 0], "color": "#8fa0cc" },
+        { "shape": "cylinder", "size": [0.34, 0.16], "at": [0.75, 1.5, -1.1], "status": true },
+        { "size": [0.06, 1.5, 0.06], "at": [0.75, 0.05, -1.1], "color": "#8fa0cc" }
+      ],
+      "spots": [[0, -0.2, 0.66], [1.5, 0.2], [-1.5, 0.2]],
+      "properties": {
+        "since": { "label": "Since the last check", "unit": "min", "decimals": 0, "min": 0, "max": 60, "initial": 0 },
+        "cleaning": { "label": "Cleaning left", "unit": "min", "decimals": 0, "min": 0, "max": 20, "initial": 0 },
+        "was": { "label": "Was taken", "kind": "flag", "initial": false, "hidden": true }
+      },
+      "status": {
+        "value": "count('patient[at]') > 0 ? (since > 25 ? 'due' : 'taken') : cleaning > 0 ? 'cleaning' : 'free'",
+        "states": {
+          "free": { "label": "Free", "tone": "green" },
+          "taken": { "label": "Taken", "tone": "blue" },
+          "due": { "label": "Check due", "tone": "amber" },
+          "cleaning": { "label": "Cleaning", "tone": "grey" }
+        }
+      },
+      "line": "{count('patient[at]') > 0 ? 'In use' : cleaning > 0 ? 'Being cleaned' : 'Free'}",
+      "list": { "columns": ["since"] },
+      "simulate": {
+        "cleaning": "was && count('patient[at]') == 0 ? 8 + rand() * 8 : max(0, cleaning - dt)",
+        "was": "count('patient[at]') > 0",
+        "since": "count('patient[at]') == 0 || count('nurse[at]') > 0 ? 0 : since + dt"
+      }
+    },
+    "theatre": {
+      "label": "Operating room",
+      "plural": "Operating rooms",
+      "icon": "heart",
+      "size": [3, 2.6, 3],
+      "parts": [
+        { "size": [0.8, 0.9, 2.3], "at": [0, 0.05, 0], "color": "#c3cde8", "round": 0.08 },
+        { "size": [0.7, 0.14, 2.1], "at": [0, 0.95, 0], "color": "#3fb7a3", "round": 0.05 },
+        { "shape": "cylinder", "size": [1.3, 0.14], "at": [0, 2.3, 0], "status": true },
+        { "size": [0.08, 1.5, 0.08], "at": [1.3, 1, 0], "color": "#8fa0cc" },
+        { "size": [0.7, 1.1, 0.5], "at": [1.5, 0.05, 0.9], "color": "#dfe4f0", "round": 0.06 }
+      ],
+      "properties": {
+        "stage": { "label": "Stage", "kind": "text", "initial": "ready", "names": { "ready": "Ready", "operating": "Operation under way", "cleaning": "Being cleaned" } },
+        "left": { "label": "Until done", "unit": "min", "decimals": 0, "min": 0, "max": 180, "initial": 0 },
+        "done": { "label": "Operations today", "initial": 0, "decimals": 0 }
+      },
+      "status": {
+        "value": "stage",
+        "states": {
+          "ready": { "label": "Ready", "tone": "green" },
+          "operating": { "label": "In use", "tone": "blue", "say": "{id}: operation begun" },
+          "cleaning": { "label": "Cleaning", "tone": "grey" }
+        }
+      },
+      "list": { "columns": ["done", "left"] },
+      "simulate": {
+        "stage": "left > 0 ? stage : stage == 'operating' ? 'cleaning' : stage == 'cleaning' ? 'ready' : chance(0.05) ? 'operating' : 'ready'",
+        "done": "stage == 'cleaning' && left <= 0 && left > -1 && done < 99 ? done + 1 : done",
+        "left": "left > 0 ? left - dt : stage == 'operating' ? 50 + rand() * 90 : stage == 'cleaning' ? 20 : -1"
+      }
+    },
+    "room": {
+      "label": "Room",
+      "plural": "Rooms",
+      "icon": "home",
+      "size": [6, 0.06, 6],
+      "zoom": 20,
+      "parts": [
+        {
+          "size": [6, 0.06, 6],
+          "shade": { "value": "temperature", "from": 16, "to": 28, "colors": ["#7db4f5", "#cfe3f7", "#f3efe4", "#f6cda4", "#e0623f"], "label": "Room temperature", "unit": "°C" }
+        }
+      ],
+      "properties": {
+        "name": { "label": "Name", "kind": "text" },
+        "temperature": { "label": "Temperature", "unit": "°C", "decimals": 1, "min": 16, "max": 30, "initial": 22, "chart": true },
+        "people": { "label": "Patients here", "decimals": 0, "initial": 0 },
+        "base": { "label": "Set to", "unit": "°C", "decimals": 1, "initial": 22 },
+        "sun": { "label": "Heat from the sun", "initial": 0.3, "hidden": true }
+      },
+      "status": {
+        "value": "temperature > base + 3 ? 'warm' : temperature < base - 3 ? 'cold' : 'fine'",
+        "states": { "fine": { "label": "Comfortable", "tone": "green" }, "warm": { "label": "Too warm", "tone": "amber" }, "cold": { "label": "Too cold", "tone": "amber" } }
+      },
+      "line": "{name} · {temperature | 1}",
+      "list": { "columns": ["name", "temperature"] },
+      "commands": {
+        "set": {
+          "label": "Set the temperature",
+          "inputs": { "to": { "label": "Temperature", "unit": "°C", "min": 16, "max": 26, "step": 0.5, "initial": "base" } },
+          "set": { "base": "input.to" },
+          "say": "{name} is set to {input.to | 1} °C"
+        }
+      },
+      "simulate": {
+        "people": "count('patient[at]')",
+        "temperature": "approach(temperature, base + count('patient[at]') * 0.12 + sun * 2.4 * max(0, sin((clock - 420) / 4)) + sin(clock * 3) * 0.3, 0.05 * dt)"
+      }
+    },
+    "device": {
+      "label": "Equipment",
+      "plural": "Equipment",
+      "icon": "activity",
+      "size": [0.8, 1.4, 0.8],
+      "stands": "room",
+      "zoom": 28,
+      "parts": [{ "size": [0.7, 0.9, 0.6], "at": [0, 0.15, 0], "color": "#5c6b94", "round": 0.08 }, { "size": [0.6, 0.42, 0.1], "at": [0, 1.05, 0], "status": true }],
+      "properties": {
+        "kind": { "label": "Kind", "kind": "text" },
+        "room": { "label": "Room", "kind": "ref" },
+        "battery": { "label": "Battery", "unit": "%", "decimals": 0, "min": 0, "max": 100, "initial": 80, "forecast": [{ "reach": "10", "label": "Low" }] }
+      },
+      "status": {
+        "value": "battery < 15 ? 'low' : 'ready'",
+        "states": { "ready": { "label": "Ready", "tone": "green" }, "low": { "label": "Battery low", "tone": "red", "say": "The battery of {id} is low" } }
+      },
+      "line": "{kind}",
+      "list": { "columns": ["kind", "battery"] },
+      "simulate": { "battery": "battery < 6 ? 100 : battery - 0.06 * dt" }
+    },
+    "ambulance": {
+      "label": "Ambulance",
+      "plural": "Ambulances",
+      "icon": "ambulance",
+      "size": [2.2, 2.7, 5.6],
+      "speed": "260",
+      "parts": [
+        { "size": [2.1, 1.9, 3.7], "at": [0, 0.5, -0.85], "color": "#ffffff", "round": 0.12 },
+        { "size": [2, 1.3, 1.7], "at": [0, 0.5, 1.85], "color": "#ffffff", "round": 0.12 },
+        { "size": [2.14, 0.34, 5.3], "at": [0, 1.05, 0], "color": "#e04848" },
+        { "size": [1.8, 0.6, 0.1], "at": [0, 1.25, 2.68], "color": "#303a55" },
+        { "size": [1.4, 0.22, 0.4], "at": [0, 2.4, 0.6], "status": true },
+        {
+          "shape": "cylinder",
+          "size": [0.8, 0.3],
+          "at": [-0.95, 0.4, 1.7],
+          "turn": [0, 0, 90],
+          "color": "#303a55",
+          "repeat": { "count": [2, 1, 2], "step": [2.2, 0, -3.4] }
+        }
+      ],
+      "status": {
+        "value": "moving ? 'driving' : 'standing'",
+        "states": { "driving": { "label": "Under way", "tone": "blue" }, "standing": { "label": "Standing", "tone": "green" } }
+      }
+    },
+    "charger": {
+      "label": "Charger",
+      "plural": "Chargers",
+      "icon": "charger",
+      "size": [0.7, 1.9, 0.5],
+      "parts": [{ "size": [0.7, 1.8, 0.45], "color": "#e7eaf5", "round": 0.08 }, { "size": [0.45, 0.3, 0.05], "at": [0, 1.25, 0.24], "status": true }],
+      "properties": { "power": { "label": "Power", "unit": "kW", "decimals": 0, "min": 0, "max": 50, "initial": 0, "chart": true } },
+      "status": { "value": "power > 1 ? 'charging' : 'idle'", "states": { "charging": { "label": "Charging", "tone": "blue" }, "idle": { "label": "Free", "tone": "green" } } },
+      "list": { "columns": ["power"] },
+      "simulate": { "power": "approach(power, chance(0.02) ? 50 : chance(0.02) ? 0 : power > 25 ? 50 : 0, 40 * dt)" }
+    }
+  },
+  "routes": {
+    "round": {
+      "points": [[70, 16], [45, 16], [45, 27], [14, 27], [-8, 27], [-8, 33], [50, 33], [50, 22], [70, 22]],
+      "loop": true,
+      "color": "#aeb9dc",
+      "stops": [{ "at": 0, "minutes": "3 + rand() * 12" }, { "at": 3, "minutes": "2 + rand() * 3" }]
+    }
+  },
+  "entities": [
+    { "id": "BAY-1", "type": "bay", "place": "MAIN", "floor": "G", "at": [-21.0, -9.03, 0], "properties": { "since": 3 } },
+    { "id": "BAY-2", "type": "bay", "place": "MAIN", "floor": "G", "at": [-15.0, -9.03, 0], "properties": { "since": 6 } },
+    { "id": "BAY-3", "type": "bay", "place": "MAIN", "floor": "G", "at": [-9.0, -9.03, 0], "properties": { "since": 9 } },
+    { "id": "BAY-4", "type": "bay", "place": "MAIN", "floor": "G", "at": [-3.0, -9.03, 0], "properties": { "since": 12 } },
+    { "id": "BAY-5", "type": "bay", "place": "MAIN", "floor": "G", "at": [3.0, -9.03, 0], "properties": { "since": 15 } },
+    { "id": "BAY-6", "type": "bay", "place": "MAIN", "floor": "G", "at": [9.0, -9.03, 0], "properties": { "since": 18 } },
+    { "id": "BAY-7", "type": "bay", "place": "MAIN", "floor": "G", "at": [15.0, -9.03, 0], "properties": { "since": 21 } },
+    { "id": "BAY-8", "type": "bay", "place": "MAIN", "floor": "G", "at": [21.0, -9.03, 0], "properties": { "since": 24 } },
+    {
+      "id": "EMERGENCY",
+      "type": "room",
+      "place": "MAIN",
+      "floor": "G",
+      "at": [0, -7.62],
+      "size": [47, 0.06, 11.65],
+      "y": 0.13,
+      "properties": { "name": "Treatment bays", "base": 21.5, "temperature": 21.5 }
+    },
+    {
+      "id": "DOOR",
+      "type": "room",
+      "place": "MAIN",
+      "floor": "G",
+      "at": [-19, 7.62],
+      "size": [9.4, 0.06, 11.55],
+      "y": 0.13,
+      "properties": { "name": "Entrance", "base": 20, "temperature": 20 }
+    },
+    {
+      "id": "WAIT",
+      "type": "room",
+      "place": "MAIN",
+      "floor": "G",
+      "at": [-5, 7.62],
+      "size": [17.4, 0.06, 11.55],
+      "y": 0.13,
+      "properties": { "name": "Waiting area", "base": 22.5, "temperature": 22.5 }
+    },
+    {
+      "id": "TRIAGE",
+      "type": "room",
+      "place": "MAIN",
+      "floor": "G",
+      "at": [9, 7.62],
+      "size": [9.4, 0.06, 11.55],
+      "y": 0.13,
+      "properties": { "name": "Triage", "base": 22, "temperature": 22 }
+    },
+    {
+      "id": "IMAGING",
+      "type": "room",
+      "place": "MAIN",
+      "floor": "G",
+      "at": [19, 7.62],
+      "size": [9.2, 0.06, 11.55],
+      "y": 0.13,
+      "properties": { "name": "Imaging", "base": 20.5, "temperature": 20.5 }
+    },
+    {
+      "id": "WARD-A1",
+      "type": "room",
+      "place": "MAIN",
+      "floor": "1",
+      "at": [-18.0, -7.62],
+      "size": [11.4, 0.06, 11.55],
+      "y": 0.13,
+      "properties": { "name": "Ward A1", "base": 22, "temperature": 22, "sun": 0.4 }
+    },
+    { "id": "BED-01", "type": "bed", "place": "MAIN", "floor": "1", "at": [-20.9, -8.82, 0], "properties": { "since": 7 } },
+    { "id": "BED-02", "type": "bed", "place": "MAIN", "floor": "1", "at": [-15.1, -8.82, 0], "properties": { "since": 14 } },
+    {
+      "id": "WARD-A2",
+      "type": "room",
+      "place": "MAIN",
+      "floor": "1",
+      "at": [-6.0, -7.62],
+      "size": [11.4, 0.06, 11.55],
+      "y": 0.13,
+      "properties": { "name": "Ward A2", "base": 22, "temperature": 22, "sun": 0.4 }
+    },
+    { "id": "BED-03", "type": "bed", "place": "MAIN", "floor": "1", "at": [-8.9, -8.82, 0], "properties": { "since": 21 } },
+    { "id": "BED-04", "type": "bed", "place": "MAIN", "floor": "1", "at": [-3.1, -8.82, 0], "properties": { "since": 28 } },
+    {
+      "id": "WARD-A3",
+      "type": "room",
+      "place": "MAIN",
+      "floor": "1",
+      "at": [6.0, -7.62],
+      "size": [11.4, 0.06, 11.55],
+      "y": 0.13,
+      "properties": { "name": "Ward A3", "base": 22, "temperature": 22, "sun": 0.4 }
+    },
+    { "id": "BED-05", "type": "bed", "place": "MAIN", "floor": "1", "at": [3.1, -8.82, 0], "properties": { "since": 5 } },
+    { "id": "BED-06", "type": "bed", "place": "MAIN", "floor": "1", "at": [8.9, -8.82, 0], "properties": { "since": 12 } },
+    {
+      "id": "WARD-A4",
+      "type": "room",
+      "place": "MAIN",
+      "floor": "1",
+      "at": [18.0, -7.62],
+      "size": [11.4, 0.06, 11.55],
+      "y": 0.13,
+      "properties": { "name": "Ward A4", "base": 22, "temperature": 22, "sun": 0.4 }
+    },
+    { "id": "BED-07", "type": "bed", "place": "MAIN", "floor": "1", "at": [15.1, -8.82, 0], "properties": { "since": 19 } },
+    { "id": "BED-08", "type": "bed", "place": "MAIN", "floor": "1", "at": [20.9, -8.82, 0], "properties": { "since": 26 } },
+    {
+      "id": "WARD-B1",
+      "type": "room",
+      "place": "MAIN",
+      "floor": "1",
+      "at": [-18.0, 7.62],
+      "size": [11.4, 0.06, 11.55],
+      "y": 0.13,
+      "properties": { "name": "Ward B1", "base": 22.5, "temperature": 22.5, "sun": 1.4 }
+    },
+    { "id": "BED-09", "type": "bed", "place": "MAIN", "floor": "1", "at": [-20.9, 8.82, 180], "properties": { "since": 3 } },
+    { "id": "BED-10", "type": "bed", "place": "MAIN", "floor": "1", "at": [-15.1, 8.82, 180], "properties": { "since": 10 } },
+    {
+      "id": "WARD-B2",
+      "type": "room",
+      "place": "MAIN",
+      "floor": "1",
+      "at": [-6.0, 7.62],
+      "size": [11.4, 0.06, 11.55],
+      "y": 0.13,
+      "properties": { "name": "Ward B2", "base": 22.5, "temperature": 22.5, "sun": 1.4 }
+    },
+    { "id": "BED-11", "type": "bed", "place": "MAIN", "floor": "1", "at": [-8.9, 8.82, 180], "properties": { "since": 17 } },
+    { "id": "BED-12", "type": "bed", "place": "MAIN", "floor": "1", "at": [-3.1, 8.82, 180], "properties": { "since": 24 } },
+    {
+      "id": "WARD-B3",
+      "type": "room",
+      "place": "MAIN",
+      "floor": "1",
+      "at": [6.0, 7.62],
+      "size": [11.4, 0.06, 11.55],
+      "y": 0.13,
+      "properties": { "name": "Ward B3", "base": 22.5, "temperature": 22.5, "sun": 1.4 }
+    },
+    { "id": "BED-13", "type": "bed", "place": "MAIN", "floor": "1", "at": [3.1, 8.82, 180], "properties": { "since": 1 } },
+    { "id": "BED-14", "type": "bed", "place": "MAIN", "floor": "1", "at": [8.9, 8.82, 180], "properties": { "since": 8 } },
+    {
+      "id": "WARD-B4",
+      "type": "room",
+      "place": "MAIN",
+      "floor": "1",
+      "at": [18.0, 7.62],
+      "size": [11.4, 0.06, 11.55],
+      "y": 0.13,
+      "properties": { "name": "Ward B4", "base": 22.5, "temperature": 22.5, "sun": 1.4 }
+    },
+    { "id": "BED-15", "type": "bed", "place": "MAIN", "floor": "1", "at": [15.1, 8.82, 180], "properties": { "since": 15 } },
+    { "id": "BED-16", "type": "bed", "place": "MAIN", "floor": "1", "at": [20.9, 8.82, 180], "properties": { "since": 22 } },
+    {
+      "id": "OR-1",
+      "type": "room",
+      "place": "MAIN",
+      "floor": "2",
+      "at": [-18.0, -7.62],
+      "size": [11.4, 0.06, 11.55],
+      "y": 0.13,
+      "properties": { "name": "Operating room 1", "base": 19.5, "temperature": 19.5 }
+    },
+    { "id": "TABLE-1", "type": "theatre", "place": "MAIN", "floor": "2", "at": [-18.0, -7.62, 0], "properties": { "left": 35, "stage": "operating" } },
+    {
+      "id": "OR-2",
+      "type": "room",
+      "place": "MAIN",
+      "floor": "2",
+      "at": [-6.0, -7.62],
+      "size": [11.4, 0.06, 11.55],
+      "y": 0.13,
+      "properties": { "name": "Operating room 2", "base": 19.5, "temperature": 19.5 }
+    },
+    { "id": "TABLE-2", "type": "theatre", "place": "MAIN", "floor": "2", "at": [-6.0, -7.62, 0], "properties": { "left": 0, "stage": "ready" } },
+    {
+      "id": "OR-3",
+      "type": "room",
+      "place": "MAIN",
+      "floor": "2",
+      "at": [6.0, -7.62],
+      "size": [11.4, 0.06, 11.55],
+      "y": 0.13,
+      "properties": { "name": "Operating room 3", "base": 19.5, "temperature": 19.5 }
+    },
+    { "id": "TABLE-3", "type": "theatre", "place": "MAIN", "floor": "2", "at": [6.0, -7.62, 0], "properties": { "left": 80, "stage": "operating" } },
+    {
+      "id": "OR-4",
+      "type": "room",
+      "place": "MAIN",
+      "floor": "2",
+      "at": [18.0, -7.62],
+      "size": [11.4, 0.06, 11.55],
+      "y": 0.13,
+      "properties": { "name": "Operating room 4", "base": 19.5, "temperature": 19.5 }
+    },
+    { "id": "TABLE-4", "type": "theatre", "place": "MAIN", "floor": "2", "at": [18.0, -7.62, 0], "properties": { "left": 15, "stage": "cleaning" } },
+    {
+      "id": "ICU",
+      "type": "room",
+      "place": "MAIN",
+      "floor": "2",
+      "at": [-12, 7.62],
+      "size": [23.4, 0.06, 11.55],
+      "y": 0.13,
+      "properties": { "name": "Intensive care", "base": 22, "temperature": 22 }
+    },
+    {
+      "id": "RECOVERY",
+      "type": "room",
+      "place": "MAIN",
+      "floor": "2",
+      "at": [12, 7.62],
+      "size": [23.4, 0.06, 11.55],
+      "y": 0.13,
+      "properties": { "name": "Recovery", "base": 22, "temperature": 22 }
+    },
+    { "id": "IN-01", "type": "patient", "properties": { "at": "BED-01", "stage": "ward", "urgency": 3, "left": 60 } },
+    { "id": "IN-02", "type": "patient", "properties": { "at": "BED-02", "stage": "ward", "urgency": 3, "left": 105 } },
+    { "id": "IN-03", "type": "patient", "properties": { "at": "BED-03", "stage": "ward", "urgency": 3, "left": 150 } },
+    { "id": "IN-04", "type": "patient", "properties": { "at": "BED-04", "stage": "ward", "urgency": 3, "left": 195 } },
+    { "id": "IN-05", "type": "patient", "properties": { "at": "BED-05", "stage": "ward", "urgency": 3, "left": 240 } },
+    { "id": "IN-06", "type": "patient", "properties": { "at": "BED-06", "stage": "ward", "urgency": 3, "left": 285 } },
+    { "id": "IN-07", "type": "patient", "properties": { "at": "BED-07", "stage": "ward", "urgency": 3, "left": 330 } },
+    { "id": "IN-08", "type": "patient", "properties": { "at": "BED-08", "stage": "ward", "urgency": 3, "left": 375 } },
+    { "id": "IN-09", "type": "patient", "properties": { "at": "BED-09", "stage": "ward", "urgency": 3, "left": 420 } },
+    { "id": "IN-10", "type": "patient", "properties": { "at": "BED-10", "stage": "ward", "urgency": 3, "left": 465 } },
+    { "id": "NURSE-1", "type": "nurse", "place": "MAIN", "floor": "G", "at": [-6, 0], "properties": { "area": "Emergency" } },
+    { "id": "NURSE-2", "type": "nurse", "place": "MAIN", "floor": "G", "at": [-2, 0], "properties": { "area": "Emergency" } },
+    { "id": "NURSE-3", "type": "nurse", "place": "MAIN", "floor": "G", "at": [2, 0], "properties": { "area": "Emergency" } },
+    { "id": "NURSE-4", "type": "nurse", "place": "MAIN", "floor": "1", "at": [-6, 0], "properties": { "area": "Wards" } },
+    { "id": "NURSE-5", "type": "nurse", "place": "MAIN", "floor": "1", "at": [-2, 0], "properties": { "area": "Wards" } },
+    { "id": "NURSE-6", "type": "nurse", "place": "MAIN", "floor": "1", "at": [2, 0], "properties": { "area": "Wards" } },
+    { "id": "EQ-01", "type": "device", "properties": { "room": "ICU", "kind": "Ventilator", "battery": 30 } },
+    { "id": "EQ-02", "type": "device", "properties": { "room": "ICU", "kind": "Ventilator", "battery": 67 } },
+    { "id": "EQ-03", "type": "device", "properties": { "room": "ICU", "kind": "Infusion pump", "battery": 36 } },
+    { "id": "EQ-04", "type": "device", "properties": { "room": "ICU", "kind": "Infusion pump", "battery": 73 } },
+    { "id": "EQ-05", "type": "device", "properties": { "room": "RECOVERY", "kind": "Ventilator", "battery": 42 } },
+    { "id": "EQ-06", "type": "device", "properties": { "room": "RECOVERY", "kind": "Infusion pump", "battery": 79 } },
+    { "id": "EQ-07", "type": "device", "properties": { "room": "IMAGING", "kind": "Portable X-ray", "battery": 48 } },
+    { "id": "EQ-08", "type": "device", "properties": { "room": "TRIAGE", "kind": "ECG monitor", "battery": 85 } },
+    { "id": "EQ-09", "type": "device", "properties": { "room": "WARD-A2", "kind": "Infusion pump", "battery": 54 } },
+    { "id": "EQ-10", "type": "device", "properties": { "room": "WARD-B3", "kind": "Infusion pump", "battery": 91 } },
+    { "id": "EQ-11", "type": "device", "properties": { "room": "EMERGENCY", "kind": "Defibrillator", "battery": 60 } },
+    { "id": "AMB-1", "type": "ambulance", "route": "round", "along": 0.08 },
+    { "id": "AMB-2", "type": "ambulance", "route": "round", "along": 0.38 },
+    { "id": "AMB-3", "type": "ambulance", "route": "round", "along": 0.68 },
+    { "id": "CHG-{n}", "type": "charger", "place": "BASE", "at": [-6, -2.4], "repeat": { "count": 4, "step": [5, 0], "pad": 1 } }
+  ],
+  "arrivals": [
+    {
+      "type": "patient",
+      "id": "P-{n}",
+      "place": "MAIN",
+      "floor": "G",
+      "at": [-19, 12],
+      "rate": "lever('inflow') / 60 * (0.6 + 0.8 * max(0, sin((clock - 360) / 4)))",
+      "set": { "urgency": "ceil(1 + rand() * 4)", "stays": "rand() < 0.3", "at": "'WAIT'" },
+      "most": 80
+    }
+  ],
+  "kpis": [
+    {
+      "key": "waiting",
+      "label": "Waiting for treatment",
+      "short": "Waiting",
+      "icon": "users",
+      "value": "count('patient', 'waiting') + count('patient', 'long')",
+      "better": "less",
+      "project": true
+    },
+    {
+      "key": "beds",
+      "label": "Ward beds taken",
+      "short": "Beds taken",
+      "icon": "bed",
+      "value": "(count('bed', 'taken') + count('bed', 'due')) / count('bed')",
+      "percent": true,
+      "sub": "{count('bed', 'free')} free",
+      "project": true
+    },
+    { "key": "wait", "label": "Longest wait", "icon": "timer", "value": "highest('patient.waited')", "unit": "min", "better": "less", "project": true }
+  ],
+  "rules": [
+    { "id": "wait", "type": "patient", "when": "stage == 'waiting' && waited > 60", "severity": "warning", "text": "{id} has waited {waited | 0} min" },
+    {
+      "id": "urgent",
+      "type": "patient",
+      "when": "stage == 'waiting' && urgency <= 2 && waited > 15",
+      "severity": "critical",
+      "text": "{id} is very urgent and has waited {waited | 0} min"
+    },
+    { "id": "check", "type": "bed", "when": "since > 45", "severity": "warning", "text": "{id} has not been checked for {since | 0} min" },
+    {
+      "id": "warm",
+      "type": "room",
+      "when": "temperature > base + 3",
+      "until": "temperature < base + 2",
+      "for": 5,
+      "severity": "warning",
+      "text": "{name} is too warm: {temperature | 1}"
+    },
+    { "id": "battery", "type": "device", "when": "battery < 15", "severity": "warning", "text": "{kind} {id}: battery at {battery | 0} %" }
+  ],
+  "levers": [
+    { "key": "inflow", "label": "Arrivals", "unit": "/h", "min": 2, "max": 24, "step": 1, "now": 8 },
+    { "key": "stay", "label": "Length of stay", "unit": "%", "min": 50, "max": 150, "step": 5, "now": 100 }
+  ],
+  "horizons": [120, 360, 720],
+  "messages": {
+    "zh": {
+      "Hospital operations": "医院运行",
+      "Main Building": "主楼",
+      "Hospital": "医院",
+      "of ward beds taken": "病房床位已占用",
+      "{count('patient', 'waiting')} waiting · {count('bed', 'free')} ward beds free": "候诊 {count('patient', 'waiting')} 人 · 空病床 {count('bed', 'free')} 张",
+      "Emergency": "急诊",
+      "EMERGENCY": "急诊",
+      "Wards": "病房",
+      "WARDS": "病房",
+      "Surgery": "手术",
+      "SURGERY": "手术",
+      "Ambulance Base": "急救站",
+      "Emergency service": "急救",
+      "of charging power in use": "充电功率已使用",
+      "{count('charger', 'charging')} of {count('charger')} chargers in use": "{count('charger')} 个充电桩中 {count('charger', 'charging')} 个使用中",
+      "PARKING": "停车区",
+      "Patient": "患者",
+      "Patients": "患者",
+      "Where": "所在位置",
+      "Stage": "阶段",
+      "Waiting": "候诊",
+      "In treatment": "治疗中",
+      "Waiting for a ward bed": "等待病床",
+      "On the ward": "住院中",
+      "Discharged": "已出院",
+      "Urgency": "分诊级别",
+      "1 · immediate": "1 · 立即",
+      "2 · very urgent": "2 · 非常紧急",
+      "3 · urgent": "3 · 紧急",
+      "4 · standard": "4 · 一般",
+      "5 · not urgent": "5 · 不紧急",
+      "Waited": "已等待",
+      "Expected to stay": "预计还需",
+      "To be admitted": "需住院",
+      "Given": "分配到",
+      "Long wait": "等待过久",
+      "Treated": "治疗中",
+      "Ward": "住院",
+      "Leaving": "离院",
+      "{id} has been discharged": "{id} 已出院",
+      "{stage == 'waiting' ? 'Waiting' : stage == 'admitted' ? 'Waiting for a ward bed' : stage == 'done' ? 'Discharged' : 'In care'}": "{stage == 'waiting' ? '候诊' : stage == 'admitted' ? '等待病床' : stage == 'done' ? '已出院' : '诊疗中'}",
+      "Admit to a ward": "收治住院",
+      "{id} is to be admitted": "{id} 将收治住院",
+      "Discharge": "办理出院",
+      "Nurse": "护士",
+      "Nurses": "护士",
+      "Works in": "工作区域",
+      "Busy for": "还需",
+      "Free": "空闲",
+      "With a patient": "护理中",
+      "On the way": "前往中",
+      "Treatment bay": "治疗位",
+      "Treatment bays": "治疗位",
+      "Since the last check": "距上次查看",
+      "Cleaning left": "剩余清洁时间",
+      "Was taken": "曾占用",
+      "Taken": "占用",
+      "Check due": "待查看",
+      "Cleaning": "清洁中",
+      "{count('patient[at]') > 0 ? 'In use' : cleaning > 0 ? 'Being cleaned' : 'Free'}": "{count('patient[at]') > 0 ? '使用中' : cleaning > 0 ? '清洁中' : '空闲'}",
+      "Ward bed": "病床",
+      "Ward beds": "病床",
+      "Operating room": "手术室",
+      "Operating rooms": "手术室",
+      "Ready": "就绪",
+      "Operation under way": "手术中",
+      "Being cleaned": "清洁中",
+      "Until done": "距完成",
+      "Operations today": "今日手术",
+      "In use": "使用中",
+      "{id}: operation begun": "{id}：手术开始",
+      "Room": "房间",
+      "Rooms": "房间",
+      "Room temperature": "室温",
+      "Name": "名称",
+      "Temperature": "温度",
+      "Patients here": "患者人数",
+      "Set to": "设定温度",
+      "Heat from the sun": "日照得热",
+      "Comfortable": "舒适",
+      "Too warm": "过热",
+      "Too cold": "过冷",
+      "{name} · {temperature | 1}": "{name} · {temperature | 1}",
+      "Set the temperature": "设定温度",
+      "{name} is set to {input.to | 1} °C": "{name}已设为 {input.to | 1} °C",
+      "Equipment": "设备",
+      "Kind": "类型",
+      "Battery": "电量",
+      "Low": "电量偏低",
+      "Battery low": "电量低",
+      "The battery of {id} is low": "{id} 电量低",
+      "{kind}": "{kind}",
+      "Ambulance": "救护车",
+      "Ambulances": "救护车",
+      "Under way": "行驶中",
+      "Standing": "停靠",
+      "Charger": "充电桩",
+      "Chargers": "充电桩",
+      "Power": "功率",
+      "Charging": "充电中",
+      "Entrance": "入口",
+      "Waiting area": "候诊区",
+      "Triage": "分诊",
+      "Imaging": "影像科",
+      "Ward A1": "A1 病房",
+      "Ward A2": "A2 病房",
+      "Ward A3": "A3 病房",
+      "Ward A4": "A4 病房",
+      "Ward B1": "B1 病房",
+      "Ward B2": "B2 病房",
+      "Ward B3": "B3 病房",
+      "Ward B4": "B4 病房",
+      "Operating room 1": "手术室 1",
+      "Operating room 2": "手术室 2",
+      "Operating room 3": "手术室 3",
+      "Operating room 4": "手术室 4",
+      "Intensive care": "重症监护",
+      "Recovery": "术后恢复",
+      "Ventilator": "呼吸机",
+      "Infusion pump": "输液泵",
+      "Portable X-ray": "移动 X 光机",
+      "ECG monitor": "心电监护仪",
+      "Defibrillator": "除颤仪",
+      "Waiting for treatment": "等待治疗",
+      "Ward beds taken": "病床占用率",
+      "Beds taken": "床位占用",
+      "{count('bed', 'free')} free": "空床 {count('bed', 'free')} 张",
+      "Longest wait": "最长等待",
+      "{id} has waited {waited | 0} min": "{id} 已等待 {waited | 0} 分钟",
+      "{id} is very urgent and has waited {waited | 0} min": "{id} 非常紧急，已等待 {waited | 0} 分钟",
+      "{id} has not been checked for {since | 0} min": "{id} 已 {since | 0} 分钟未查看",
+      "{name} is too warm: {temperature | 1}": "{name}过热：{temperature | 1}",
+      "{kind} {id}: battery at {battery | 0} %": "{kind} {id}：电量 {battery | 0} %",
+      "Arrivals": "到诊人数",
+      "Length of stay": "住院时长",
+      "In care": "诊疗中",
+      "min": "分钟",
+      "/h": "/小时"
+    }
+  }
+}

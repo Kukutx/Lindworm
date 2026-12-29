@@ -1,28 +1,24 @@
 import type { Place } from '../../domain'
-import type { PlaceModel, TwinModel } from '../../twin/model'
+import type { FloorModel, PlaceModel, TwinModel } from '../../twin/model'
 
-/** Where the camera looks at a model's places from: worked out from their sizes, where the model does not say. */
+/** Where the camera looks at a model's places from: their whole size, where the model does not say. */
 
 const ELEVATION = (33 * Math.PI) / 180
 const HOME = (52 * Math.PI) / 180
-/** What a view keeps between the panels of a 1440 by 900 window, in px. */
-const ROOM = { across: 860, down: 600 }
+/** As close as a home view comes to a small place, in px per metre. */
+const NEAREST = 26
 
-/** How high the buildings of a place reach. */
-const topOf = (place: PlaceModel) => Math.max(3, ...(place.structures ?? []).map((s) => (s.at?.[1] ?? 0) + (s.size[1] ?? s.size[0])))
+/** How high the buildings of a place reach, and its storeys, each from where its floor lies. */
+const topOf = ({ structures = [], floors = [] }: Pick<PlaceModel, 'structures' | 'floors'>): number =>
+  Math.max(3, ...structures.map((s) => (s.at?.[1] ?? 0) + (s.shape === 'prism' ? s.size[0] : (s.size[1] ?? s.size[0]))), ...floors.map((f) => f.y + topOf({ structures: f.structures })))
 
-/** Metres along the screen a rectangle on the ground takes, at a heading. */
-function along([w, d]: readonly number[], az: number) {
-  const [sin, cos] = [Math.abs(Math.sin(az)), Math.abs(Math.cos(az))]
-  return { across: w * cos + d * sin, down: (w * sin + d * cos) * Math.sin(ELEVATION) }
-}
-
-export function placeOf(place: PlaceModel, name: string): Place {
-  const [w, d] = place.size
-  const top = topOf(place)
-  const { focus, zoom, turn = 0 } = place.view ?? {}
-  const rad = (turn * Math.PI) / 180
-  const seen = along([w, d], HOME + rad)
+/** A place as the camera takes it: the whole of it, or one of its storeys, which is framed for itself. */
+export function placeOf(place: PlaceModel, name: string, floor?: FloorModel): Place {
+  const [w, d] = floor ? (floor.size ?? place.size) : place.size
+  const [cx, cz] = floor?.at ?? [0, 0]
+  const top = topOf(floor ?? place)
+  const { turn = 0 } = place.view ?? {}
+  const { focus, zoom } = floor ? {} : (place.view ?? {})
   return {
     id: place.id,
     name,
@@ -31,10 +27,11 @@ export function placeOf(place: PlaceModel, name: string): Place {
     accent: place.accent ?? '#2f5cea',
     origin: place.origin,
     focus: focus ?? [0, 0],
-    zoom: zoom ?? Math.min(26, ROOM.across / seen.across, ROOM.down / (seen.down + top * Math.cos(ELEVATION))),
-    turn: rad,
-    labelAt: [0, Math.min(top, 12), 0],
-    bounds: { c: [0, top / 2, 0], s: [w, top, d] },
+    zoom: zoom ?? NEAREST,
+    fits: zoom === undefined,
+    turn: (turn * Math.PI) / 180,
+    labelAt: [cx, place.floors?.length ? top : Math.min(top, 12), cz],
+    bounds: { c: [cx, top / 2, cz], s: [w, top, d] },
   }
 }
 

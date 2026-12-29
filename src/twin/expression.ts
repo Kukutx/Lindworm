@@ -62,7 +62,7 @@ const PURE: Record<string, (...args: Value[]) => Value> = {
 }
 
 /** Functions a scope over a world answers (`state.ts`): checked for by name as a formula is read. */
-export const WORLD_FUNCTIONS = ['sum', 'avg', 'count', 'highest', 'lowest', 'total', 'rand', 'chance', 'lever'] as const
+export const WORLD_FUNCTIONS = ['sum', 'avg', 'count', 'highest', 'lowest', 'total', 'rand', 'chance', 'lever', 'next'] as const
 
 /** What a function over many things is asked of. */
 export interface Path {

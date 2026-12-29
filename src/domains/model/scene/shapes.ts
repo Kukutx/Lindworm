@@ -62,7 +62,7 @@ export function bake(parts: readonly PartModel[], white = false): THREE.BufferGe
 }
 
 /** Whether a part has to be placed anew as things change. */
-export const moves = (p: PartModel) => !!(p.spin || p.level !== undefined || p.slide || p.lean || p.when !== undefined)
+export const moves = (p: PartModel) => !!(p.spin || p.level !== undefined || p.slide || p.lean || p.when !== undefined || p.shade || p.picked)
 
 /** A type's body in the pieces it is drawn in. */
 export interface Body {
@@ -80,7 +80,7 @@ export function bodyOf(type: Pick<TypeModel, 'parts' | 'size'>): Body {
     status: bake(fixed.filter((p) => p.status && !p.glass), true),
     glass: bake(fixed.filter((p) => p.glass)),
     // Around its own point: what places it adds that.
-    moving: parts.filter(moves).map((part) => ({ part, geometry: bake([{ ...part, at: [0, 0, 0], turn: [0, 0, 0] }], part.status)! })),
+    moving: parts.filter(moves).map((part) => ({ part, geometry: bake([{ ...part, at: [0, 0, 0], turn: [0, 0, 0] }], part.status || !!part.shade)! })),
   }
 }
 

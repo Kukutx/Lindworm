@@ -2,6 +2,7 @@ import type { Alert, ListTab, Status } from '../../../domain'
 import { t } from '../../../i18n'
 import { num } from '../../../twin/expression'
 import type { TypeModel } from '../../../twin/model'
+import { onScreen } from '../storeys'
 import type { Twin } from '../twin'
 import { lineKnown, say } from '../words'
 
@@ -12,6 +13,8 @@ export const listed = (type: TypeModel) => (type.list === undefined ? !!type.sta
 
 export const thingsIn = (twin: Twin, type: string, places: readonly string[]) => {
   const all = twin.state.ofType(type)
+  // Of one building, what is on the storey shown.
+  if (places.length === 1 && twin.levels.has(places[0])) return all.filter((e) => e.place === places[0] && onScreen(twin, e))
   return places.length === twin.model.places.length ? all : all.filter((e) => e.place !== null && places.includes(e.place))
 }
 

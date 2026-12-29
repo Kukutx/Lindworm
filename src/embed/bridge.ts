@@ -4,7 +4,7 @@ import { startupState } from '../app/startup'
 import { domain, hasPlace, type Alert } from '../domain'
 import { isLang } from '../i18n'
 import { fmtClock } from '../i18n/format'
-import { useStore } from '../store/useStore'
+import { floorShown, useStore } from '../store/useStore'
 import { seek, startReplay, stopReplay } from '../store/replay'
 import type { BridgeEvents, HostApi, StateSummary, ViewSummary } from './api'
 import { callTool, tools } from './tools'
@@ -45,7 +45,7 @@ export function summarise(): StateSummary {
     replaying: s.replay && { clock: fmtClock(s.replay.at), from: fmtClock(s.replay.from), to: fmtClock(s.replay.to) },
     language: s.lang,
     theme: s.theme,
-    view: { site: s.activeSite, network: s.overview, inside: s.inside, selection: s.selection, graphics: s.graphics },
+    view: { site: s.activeSite, network: s.overview, inside: s.inside, ...(domain().storeys?.of(s.activeSite).length ? { floor: floorShown(s.activeSite) } : {}), selection: s.selection, graphics: s.graphics },
     sites: places.map((site) => ({ id: site, name: place(site).name, kind: place(site).kind, alerts: alerts.filter((a) => a.siteId === site && a.severity !== 'info').length })),
     alerts: alerts.map(describeAlert),
   }
@@ -93,6 +93,11 @@ export function createHostApi(): { api: HostApi; emit: <K extends keyof BridgeEv
       return true
     },
     exitSite: () => store().exitSite(),
+    showFloor(id, floor) {
+      if (!hasPlace(id) || (floor !== null && !domain().storeys?.of(id).some((f) => f.id === floor)) || !domain().storeys?.of(id).length) return false
+      store().showFloor(id, floor)
+      return true
+    },
     setTour: (on) => store().setTour(!!on),
     startReplay(minutesAgo) {
       if (minutesAgo === undefined) return startReplay()
@@ -144,7 +149,7 @@ export function createHostApi(): { api: HostApi; emit: <K extends keyof BridgeEv
 }
 
 /** Methods a framing page may call. `on` is replaced by events posted to the parent. */
-const REMOTE: ReadonlySet<string> = new Set(['getState', 'select', 'goToSite', 'showNetwork', 'setLanguage', 'setTheme', 'setLens', 'enterSite', 'exitSite', 'setTour', 'startReplay', 'stopReplay', 'levers', 'project', 'command', 'tools', 'callTool'])
+const REMOTE: ReadonlySet<string> = new Set(['getState', 'select', 'goToSite', 'showNetwork', 'setLanguage', 'setTheme', 'setLens', 'enterSite', 'exitSite', 'showFloor', 'setTour', 'startReplay', 'stopReplay', 'levers', 'project', 'command', 'tools', 'callTool'])
 
 /** True for the page's own origin and for the origins the build was told to trust. */
 export const trusted = (origin: string, own: string, allowed: readonly string[]) => origin === own || allowed.includes(origin)

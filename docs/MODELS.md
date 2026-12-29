@@ -6,8 +6,9 @@ known of each, how they look, what may be done to them and what to watch for. Th
 cards, the KPI cards, the alerts, search, replay, what-if, the host API and the assistant's tools are all worked out
 from that file. Showing another business is writing another file, not another program.
 
-Two models come with the build, both invented: `factory` (two halls and a utilities yard) and `microgrid` (a
-campus's solar field, wind turbines, batteries, grid connection and consumers). They are in
+Three models come with the build, all invented: `factory` (two halls and a utilities yard), `microgrid` (a
+campus's solar field, wind turbines, batteries, grid connection and consumers) and `hospital` (a building of three
+storeys with its patients, beds, nurses and ambulances, who come, wait, are looked after and leave). They are in
 `src/domains/model/models/` and are the best place to copy from.
 
 - [Show one](#show-one)
@@ -23,6 +24,7 @@ campus's solar field, wind turbines, batteries, grid connection and consumers). 
 ```
 http://localhost:5173/?domain=factory
 http://localhost:5173/?domain=microgrid
+http://localhost:5173/?domain=hospital
 ```
 
 A deployment names its own in `lindworm.config.json`:
@@ -136,9 +138,10 @@ types in `src/twin/model.ts` and the schema describe every field; this is what t
 | `id`, `title`, `about` | The model's name in addresses and files, the words in the page's title, and one line that tells an assistant what it is looking at |
 | `version` | The form of the file: `1`, or left out. A later form is refused by a program that does not know it |
 | `clock` | The demo's: `start`, minutes since midnight; `rate`, minutes that pass in a second; `step`, the longest step its formulas are run in, half a minute unless said. What is over in seconds needs a shorter one |
-| `places` | The ground of each place, its buildings (`structures`), marked floor (`zones`), home `view`, and what its plate says: one figure from 0 to 100 (`measure`) and a `line` |
+| `places` | The ground of each place, its buildings (`structures`), marked floor (`zones`), home `view`, and what its plate says: one figure from 0 to 100 (`measure`) and a `line`. Without a `zoom` in its `view` it is framed whole, whatever the window. A building has `floors`; see [Storeys](#storeys) |
 | `types` | The kinds of things; see below |
-| `entities` | The things themselves: type, place, position, and what is particular to one (`properties`). `repeat` lays out a row or a grid of them, `{n}` in the id counting |
+| `entities` | The things themselves: type, place, position, and what is particular to one (`properties`, and `size` where it is larger or smaller than its type: a room, a field). `repeat` lays out a row or a grid of them, `{n}` in the id counting |
+| `arrivals` | Things that come by themselves in the demo; see [What comes, stays and goes](#what-comes-stays-and-goes) |
 | `routes` | Paths that things with a `speed` follow, with `stops` |
 | `flows` | What runs from one place to another without being a thing: power in a cable, water in a pipe. Drawn moving, as fast and in the direction of its `value` |
 | `kpis` | The cards at the top. `better` says which way is good; `project` puts the figure into a what-if |
@@ -152,16 +155,79 @@ A type has:
 | --- | --- |
 | `label`, `plural`, `icon` | What it is called. Icons go by the names in `src/domains/model/panels/icons.ts` |
 | `size` | The box round it: what is picked, framed and labelled |
-| `parts` | Its body: boxes, cylinders, cones, spheres, floor plans that stand up (`prism`) and glTF files (`mesh`); see [Shapes](#shapes). A part can take the colour of the state (`status`), turn (`spin`), fill (`level`), move (`slide`), tilt (`lean`) or be there only at times (`when`), each by a formula |
+| `parts` | Its body: boxes, cylinders, cones, spheres, floor plans that stand up (`prism`) and glTF files (`mesh`); see [Shapes](#shapes). A part can take the colour of the state (`status`), turn (`spin`), fill (`level`), move (`slide`), tilt (`lean`) or be there only at times (`when`), each by a formula. It can take its colour from a figure (`shade`), and be drawn only while its thing is picked (`picked`): what a camera sees, how far a crane reaches |
 | `properties` | What is known of it: number, text, flag, or a reference to another thing. `min` and `max` draw a bar, `chart` draws its recent past, `forecast` says when it will reach a value at its present pace |
 | `status` | A formula that gives the name of one of its `states`, each with a label and a tone |
 | `line`, `list`, `zoom` | The second line of its name pill, the columns of its list (or `false` for no list), how close the camera goes |
 | `commands` | What an operator can do: when it is allowed, what it has to be told (`inputs`), and what it sets in the demo; see [Commands](#commands) |
 | `simulate` | The demo's part: what becomes of each property in a step |
-| `speed` | Metres a minute along its route |
+| `speed` | Metres a minute along its route, or to where it stands |
+| `stands`, `spots`, `leaves` | Which of its properties names the thing it stands at; where others stand at it; when it goes for good. See [What comes, stays and goes](#what-comes-stays-and-goes) |
 | `silent` | Minutes without a report after which its state reads “No data” and an alert says how long nothing has been heard of it |
 
 A model holds at most 5,000 things. Things of one type are drawn together, one draw call per part and not per thing.
+
+### Storeys
+
+A place that is a building lists its `floors` from the lowest up. Each has an `id` (short: it is what the switch at the
+side of the view shows), a `name`, its height above the ground `y`, and walls, slabs and marked floor of its own
+(`structures`, `zones`):
+
+```json
+{
+  "id": "MAIN", "name": "Main Building", "origin": [0, 0], "size": [48, 28],
+  "view": { "floor": "G" },
+  "floors": [
+    { "id": "G", "name": "Emergency", "y": 0, "structures": [{ "size": [48, 1.2, 0.2], "at": [0, 0, -14] }] },
+    { "id": "1", "name": "Wards", "y": 4 }
+  ]
+}
+```
+
+An entity, a route, a flow or an arrival says its `floor`; its `y` counts from there. The view shows one storey at a time,
+or the whole building from outside, which is where the place's own `structures`, such as the roof, are drawn. The lists
+are of the storey shown, and picking something shows the storey it is on. `view.floor` is the storey the place opens at. A report can say
+`floor`, and a mapping can read it.
+
+### What comes, stays and goes
+
+People, parcels and jobs are not there all day, and a bed or a parking space is about who is in it. Four settings say so:
+
+```json
+{
+  "types": {
+    "patient": {
+      "label": "Patient", "size": [0.6, 1.7, 0.6], "stands": "at", "speed": "60",
+      "properties": { "at": { "label": "At", "kind": "ref" }, "left": { "label": "Time left", "unit": "min", "initial": 30 } },
+      "simulate": { "at": "at == null ? next('bed', 'free') : at", "left": "at == null ? left : left - dt" },
+      "leaves": "left <= 0"
+    },
+    "bed": {
+      "label": "Bed", "size": [1, 0.6, 2], "spots": [[0, 0, 0.6]],
+      "status": { "value": "count('patient[at]') > 0 ? 'taken' : 'free'", "states": { "free": { "label": "Free", "tone": "green" }, "taken": { "label": "Taken", "tone": "blue" } } }
+    }
+  },
+  "arrivals": [{ "type": "patient", "id": "P-{n}", "place": "MAIN", "floor": "G", "at": [-20, 10], "rate": "8 / 60" }]
+}
+```
+
+- `stands` names the `ref` property that says where a thing stands: a patient at a bed, a pallet on a truck, a tool in a
+  bay. It is drawn there, on that storey, goes along when that moves, and walks there at its `speed`, straight, if it has one. The card
+  of the other lists it under “Here now”. Behind a gateway this needs no position to be reported.
+- `spots` are the places at a thing, `[x, z]` or `[x, z, y]` from its middle. Without them, or past the last, those who come stand in
+  rows on its floor, each keeping the spot it took.
+- `arrivals` bring things in the demo: `rate` a minute (a formula, so it may follow `clock` or a `lever`), with what `set`
+  gives each. Chance spreads them. `most` caps how many of them may be there at once: 500 unless said.
+- `leaves` is when one goes for good, in the demo.
+
+### Colour by a figure
+
+```json
+{ "size": [6, 0.05, 5], "shade": { "value": "temperature", "from": 16, "to": 28, "label": "Room temperature", "unit": "°C" } }
+```
+
+A room by how warm it is, a road by how full, a field by how dry. `colors` lists two or more, evenly spread from `from` to `to`;
+without them it goes from pale to deep blue. The card of the place shows the scale.
 
 ### Shapes
 
@@ -228,6 +294,7 @@ clamp(level + (inflow - outflow) * dt, 0, capacity)
 | Functions | `min max clamp abs round floor ceil sqrt pow exp sin cos` (of degrees), `approach(value, target, most)`, `ramp(value, from, to)` |
 | Over many things | `sum('pump.flow')`, `avg`, `highest`, `lowest`, `count('pump')`, `count('pump', 'running')` by state. They take in the place they are asked for; `total('pump.flow')` always takes in everything |
 | Over what refers to a thing | `sum('sensor[room].heat')` asked of a room: the sensors whose `ref` property `room` names it, wherever they stand. All of the functions above take it |
+| The next one free | `next('bed', 'free')`: the id of a bed in that state, at the thing's own place first, or `null`. Within a step it gives each only once, so two patients never get the same bed |
 | A command's inputs | `input.name`, in that command's `set` and `say` |
 | Chance | `rand()`, from 0 to 1; `chance(0.1)`, true about once in ten minutes, whatever the step |
 | What-if | `lever('demand')` |
@@ -343,7 +410,7 @@ The mapping, the record, the reconnecting state in `/health` and everything afte
 `server/sources.ts` has the types and the three kinds above as examples.
 
 **A mapping** says where in a foreign message each thing's id, position and figures are. Paths go down with dots.
-`items` leads to the list (an object's values count as one, its keys as `$key`); `type` and `place` are fixed or read
+`items` leads to the list (an object's values count as one, its keys as `$key`); `type`, `place` and `floor` are fixed or read
 from a path; `pose` gives the paths of `x` and `z` and turns their unit into metres (`scale`, `offset`, `flipZ`); a
 property can be scaled, shifted or translated from codes (`names`). `src/twin/mapping.ts` has every field.
 
@@ -363,7 +430,7 @@ curl -X POST http://localhost:8787/api/v2/waterworks/telemetry \
 ```
 
 A report says only what it knows: what it leaves out stays as it was. It can also carry a `pose` (`x`, `z`,
-`heading`) and `at`, when it was measured. A thing the model does not list appears if the report says its `type`.
+`heading`), the `place` and `floor` it is on, and `at`, when it was measured. A thing the model does not list appears if the report says its `type`.
 `{ "type": "gone", "id": … }` takes one away, and `{ "type": "event", "event": { "text": … } }` writes a line in the
 activity feed. The answer says how many reports were taken and what was wrong with the others. A
 protocol the gateway does not speak can also reach it through a bridge, such as Node-RED or Telegraf, that posts to it.
@@ -414,8 +481,8 @@ workers, a gateway forgets what it was told; it needs one that stays up.
 
 ## What a model cannot do
 
-- Show the inside of a building separately from its outside. Walls can be left low or drawn as glass.
+- Find a way round walls: what has a `speed` walks straight to where it stands, or along a route the file draws.
 - Bring its own panels. A business that needs a card, a chart or a scene of its own is a domain in code: an object
   that implements `Domain` (`src/domain/types.ts`) with a line in `src/domains/index.ts`, as the warehouse does.
-- Show more than one level above another. `y` lifts a thing off the ground, but the camera's plan is one floor.
+- Show two storeys side by side: one is shown, or the whole building from outside.
 - Load a floor plan from a DXF or GeoJSON file. An outline is written in the model.

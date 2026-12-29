@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { FONT, mats, memo, paint } from '../../../scene/materials'
-import type { PlaceModel, TwinModel } from '../../../twin/model'
+import type { FloorModel, PartModel, PlaceModel, TwinModel, ZoneModel } from '../../../twin/model'
 import { bake } from './shapes'
 
 /** What stands still under a model's things: its places' floors and buildings, the zones and routes painted on them. */
@@ -80,8 +80,36 @@ function words(text: string, high: number, x: number, z: number, wide: number) {
 export function buildPlace(place: PlaceModel, name = (text: string) => text): THREE.Group {
   const root = new THREE.Group()
   root.position.set(place.origin[0], 0, place.origin[1])
-  root.add(...slab(place))
-  for (const zone of place.zones ?? []) {
+  // Apart from its storeys, so that one of them can be shown by itself.
+  const whole = new THREE.Group()
+  whole.name = WHOLE
+  whole.add(...slab(place))
+  furnish(whole, place, name)
+  root.add(whole)
+  for (const floor of place.floors ?? []) root.add(buildFloor(place, floor, name))
+  return root
+}
+/** What a place's group calls the part of it that is no storey. */
+export const WHOLE = ' whole'
+
+/** The slab of a storey: thick enough to be seen from the side, its top where the ground's is. */
+const SLAB = 0.35
+function buildFloor(place: PlaceModel, floor: FloorModel, name: (text: string) => string) {
+  const root = new THREE.Group()
+  root.name = floor.id
+  const [w, d] = floor.size ?? place.size
+  const [x, z] = floor.at ?? [0, 0]
+  const mesh = new THREE.Mesh(new THREE.ExtrudeGeometry(roundedRect(w, d, 0.4), { depth: SLAB, bevelEnabled: false, curveSegments: 4 }).rotateX(-Math.PI / 2), mats().yard)
+  mesh.position.set(x, LAYER.slab - SLAB, z)
+  mesh.castShadow = mesh.receiveShadow = true
+  root.add(mesh)
+  furnish(root, floor, name)
+  return root
+}
+
+/** Marked floor and what is built on it. */
+function furnish(root: THREE.Group, { zones, structures = [] }: { zones?: ZoneModel[]; structures?: PartModel[] }, name: (text: string) => string) {
+  for (const zone of zones ?? []) {
     const [w, d] = zone.size
     const color = zone.color ?? '#c9d5f7'
     const mesh = new THREE.Mesh(flat(w, d, 0.8), flatMat(color, 0.55))
@@ -90,7 +118,6 @@ export function buildPlace(place: PlaceModel, name = (text: string) => text): TH
     root.add(mesh)
     if (zone.label) root.add(words(name(zone.label), Math.min(1.5, d * 0.16), zone.at[0] - w / 2 + 0.6, zone.at[1] + d / 2 - Math.min(1.1, d * 0.12), w - 1.2))
   }
-  const structures = place.structures ?? []
   for (const [geometry, clear] of [[bake(structures.filter((s) => !s.glass)), false], [bake(structures.filter((s) => s.glass)), true]] as const) {
     if (!geometry) continue
     const mesh = new THREE.Mesh(geometry, clear ? flatGlass() : mats().vc)
@@ -100,7 +127,6 @@ export function buildPlace(place: PlaceModel, name = (text: string) => text): TH
     if (clear) mesh.renderOrder = 1
     root.add(mesh)
   }
-  return root
 }
 let seeThrough: THREE.MeshStandardMaterial | null = null
 const flatGlass = () => (seeThrough ??= new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.26, roughness: 0.2, depthWrite: false }))
@@ -123,6 +149,7 @@ export function paintRoutes(model: TwinModel): THREE.Group {
     const [x, z] = model.places.find((p) => p.id === route.place)?.origin ?? [0, 0]
     mesh.position.set(x, 0, z)
     mesh.receiveShadow = true
+    mesh.userData = { place: route.place ?? null, floor: route.floor ?? null }
     root.add(mesh)
   }
   return root

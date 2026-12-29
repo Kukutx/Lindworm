@@ -12,6 +12,7 @@ import type { OpsTab, Projection, Theme } from '../store/useStore'
  *   ?tab=timeline               one of the domain's lists (docks | forklifts | trucks | timeline)
  *   ?lens=iso                   isometric lens (default: perspective)
  *   ?inside=WH-02               open inside a building
+ *   ?floor=2                    show one storey of the site, or its whole building (all)
  *   ?lang=zh  ?theme=dark       language and theme, when a host wants to set them
  *   ?tour=1                     start the unattended tour
  *   ?ui=compact | none          how much of the interface to draw (see app/config.ts)
@@ -23,13 +24,14 @@ export interface ViewState {
   tab?: OpsTab
   lens?: Projection
   inside?: string
+  floor?: string
   lang?: Lang
   theme?: Theme
   tour?: boolean
 }
 
 /** The parameters this module owns; anything else in the URL is left alone. */
-const OWNED = ['site', 'view', 'select', 'tab', 'lens', 'inside']
+const OWNED = ['site', 'view', 'select', 'tab', 'lens', 'inside', 'floor']
 
 const flag = (value: string | null) => value === '1' || value === 'true' || value === ''
 
@@ -59,6 +61,8 @@ export function parseView(search: string): ViewState {
 
   const inside = q.get('inside')
   if (hasPlace(inside)) view.inside = inside
+  const floor = q.get('floor')
+  if (floor) view.floor = floor
   if (q.has('tour')) view.tour = flag(q.get('tour'))
 
   const lang = q.get('lang')
@@ -114,6 +118,8 @@ export function formatView(view: ViewState, search = ''): string {
   if (view.tab && view.tab !== domain().tabs(domain().places)[0]?.key) q.set('tab', view.tab)
   if (view.lens === 'isometric') q.set('lens', 'iso')
   if (view.inside) q.set('inside', view.inside)
+  // A selection shows the storey it is on.
+  if (view.floor !== undefined && !view.network && !view.select) q.set('floor', view.floor)
 
   // Keep ids readable: `truck:TRK-2148`, not `truck%3ATRK-2148`.
   const text = q.toString().replace(/%3A/gi, ':').replace(/%20/g, '+')

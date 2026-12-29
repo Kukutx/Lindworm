@@ -23,7 +23,9 @@ import { accentOf, lineOf, measureOf, tabsOf } from './panels/reading'
 import { projectorOf } from './projector'
 import { originOf, glassMat } from './scene/crowd'
 import { buildPlace } from './scene/ground'
+import { floorShown } from '../../store/useStore'
 import { ModelScene } from './scene/ModelScene'
+import { floorAt } from './storeys'
 import { AT_REST, bodyOf, stand } from './scene/shapes'
 import { Twin } from './twin'
 import { doing, eventText, kpiOf, line, lineKnown, placeName, say, statusOf, valueText } from './words'
@@ -46,6 +48,8 @@ export function modelDomain(model: TwinModel): Domain {
   const { network } = networkOf(model)
   const base = config.apiBase || `/api/v2/${model.id}`
   const known = new Map(model.places.map((p) => [p.id, placeOf(p, p.name)]))
+  /** Each storey as the camera takes it, by place and storey. */
+  const storeys = new Map(model.places.map((p) => [p.id, new Map((p.floors ?? []).map((f) => [f.id, placeOf(p, p.name, f)]))]))
   const find = (ref: Ref): Entity | undefined => {
     const entity = state.entities.get(ref.id)
     return entity?.type === ref.kind ? entity : undefined
@@ -120,24 +124,30 @@ export function modelDomain(model: TwinModel): Domain {
     if (!find(ref)) return null
     const of = (key: string) => ['state', 'entities', ref.id, key]
     return {
-      paths: [of('x'), of('y'), of('z'), of('place'), of('at'), of('route'), of('along')],
-      at([x, y, z, place, at]) {
+      paths: [of('x'), of('y'), of('z'), of('place'), of('at'), of('route'), of('along'), of('floor')],
+      at([x, y, z, place, at, , , floor]) {
         if (typeof x !== 'number' || typeof y !== 'number' || typeof z !== 'number' || (twin.live && typeof at !== 'number')) return null
         const on = typeof place === 'string' ? place : null
+        const storey = typeof floor === 'string' ? floor : null
+        // Only where it was on the storey shown; its way from one to another is no line.
+        const lift = floorAt(twin, on, storey)
+        if (lift === null) return null
         const [ox, oz] = originOf(twin, on)
-        return { x: ox + x, y, z: oz + z, run: on ?? '' }
+        return { x: ox + x, y: lift + y, z: oz + z, run: `${on ?? ''}/${storey ?? ''}` }
       },
       // Only the model's own rules move a thing along its route, and they keep to it.
-      corners([, y, , place, , route, from], [, , , , , same, to]) {
+      corners([, y, , place, , route, from, floor], [, , , , , same, to]) {
         const way = typeof route === 'string' && route === same ? model.routes?.[route] : undefined
         if (!way || typeof from !== 'number' || typeof to !== 'number' || from === to) return []
         const { points, at, length } = pathOf(way)
-        const [ox, oz] = originOf(twin, typeof place === 'string' ? place : null)
+        const on = typeof place === 'string' ? place : null
+        const [ox, oz] = originOf(twin, on)
+        const lift = floorAt(twin, on, typeof floor === 'string' ? floor : null) ?? 0
         const end = to > from ? to : to + length
         return [0, length]
           .flatMap((round) => at.map((d, i) => ({ d: d + round, p: points[i] })))
           .filter(({ d }) => d > from && d < end)
-          .map(({ p }) => ({ x: ox + p[0], y: typeof y === 'number' ? y : 0, z: oz + p[1] }))
+          .map(({ p }) => ({ x: ox + p[0], y: lift + (typeof y === 'number' ? y : 0), z: oz + p[1] }))
       },
     }
   }
@@ -221,7 +231,7 @@ export function modelDomain(model: TwinModel): Domain {
 
     places,
     // Named anew each time: the reader may have changed the language.
-    place: (id) => Object.assign(known.get(id)!, { name: say(twin, placeModel(id).name) }),
+    place: (id) => Object.assign(storeys.get(id)!.get(floorShown(id) ?? '') ?? known.get(id)!, { name: say(twin, placeModel(id).name) }),
     card,
     networkLine: () => {
       const urgent = twin.findings.filter((f) => f.rule.severity !== 'info').length
@@ -235,7 +245,7 @@ export function modelDomain(model: TwinModel): Domain {
       ...Object.fromEntries(
         Object.entries(model.types).map(([key, type]) => [
           key,
-          { icon: iconOf(type.icon), label: () => say(twin, type.label), focusZoom: type.zoom ?? Math.min(38, Math.max(10, 190 / Math.max(...type.size))), follows: type.speed !== undefined },
+          { icon: iconOf(type.icon), label: () => say(twin, type.label), focusZoom: type.zoom ?? Math.min(38, Math.max(10, 190 / Math.max(...type.size))), follows: type.speed !== undefined || type.stands !== undefined },
         ]),
       ),
     },
@@ -251,8 +261,8 @@ export function modelDomain(model: TwinModel): Domain {
       const entity = find(ref)
       if (!entity) return false
       const [ox, oz] = originOf(twin, entity.place)
-      const [w, h, d] = model.types[entity.type].size
-      Object.assign(out, { x: ox + entity.x, y: entity.y, z: oz + entity.z, heading: entity.heading * RAD, w, h, d })
+      const [w, h, d] = state.sizeOf(entity)
+      Object.assign(out, { x: ox + entity.x, y: (floorAt(twin, entity.place, entity.floor) ?? 0) + entity.y, z: oz + entity.z, heading: entity.heading * RAD, w, h, d })
       return true
     },
     siteOf: (ref) => (ref.kind === SITE ? (places.includes(ref.id) ? ref.id : undefined) : (find(ref)?.place ?? undefined)),
@@ -279,6 +289,13 @@ export function modelDomain(model: TwinModel): Domain {
     map: mapOf(twin),
 
     Scene: () => <ModelScene twin={twin} />,
+    storeys: twin.levels.size
+      ? {
+          of: (site) => (placeModel(site).floors ?? []).map((f) => ({ id: f.id, name: say(twin, f.name) })),
+          on: (ref) => (ref.kind === SITE ? null : (find(ref)?.floor ?? null)),
+          opens: (site) => placeModel(site).view?.floor ?? null,
+        }
+      : undefined,
     portrait,
     palette: () => places.map((id) => accentOf(twin, id)),
 
@@ -286,9 +303,9 @@ export function modelDomain(model: TwinModel): Domain {
       const things = [...state.entities.values()]
       return {
         model: { id: model.id, title: model.title, ...(model.about ? { about: model.about } : {}) },
-        sites: model.places.map((p) => ({ id: p.id, name: placeName(twin, p.id), kind: p.kind, alerts: found.filter((a) => a.siteId === p.id && a.severity !== 'info').length, ...Object.fromEntries((model.kpis ?? []).filter((k) => twin.placesWith(k).includes(p.id)).map((k) => [k.key, tidy(kpiOf(twin, k, [p.id]).value)])) })),
+        sites: model.places.map((p) => ({ id: p.id, name: placeName(twin, p.id), kind: p.kind, ...(p.floors ? { floors: p.floors.map((f) => ({ id: f.id, name: say(twin, f.name) })) } : {}), alerts: found.filter((a) => a.siteId === p.id && a.severity !== 'info').length, ...Object.fromEntries((model.kpis ?? []).filter((k) => twin.placesWith(k).includes(p.id)).map((k) => [k.key, tidy(kpiOf(twin, k, [p.id]).value)])) })),
         kpis: (model.kpis ?? []).map((k) => ({ key: k.key, label: say(twin, k.label), text: kpiOf(twin, k, null).text })),
-        entities: things.slice(0, TOLD).map((e) => ({ id: e.id, type: e.type, site: e.place, status: state.statusOf(e), doing: doing(twin, e), values: Object.fromEntries(Object.entries(e.properties).map(([key, value]) => [key, typeof value === 'number' ? tidy(value) : value])) })),
+        entities: things.slice(0, TOLD).map((e) => ({ id: e.id, type: e.type, site: e.place, ...(e.floor === null ? {} : { floor: e.floor }), status: state.statusOf(e), doing: doing(twin, e), values: Object.fromEntries(Object.entries(e.properties).map(([key, value]) => [key, typeof value === 'number' ? tidy(value) : value])) })),
         ...(things.length > TOLD ? { more: things.length - TOLD } : {}),
       }
     },

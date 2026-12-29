@@ -17,10 +17,12 @@ export function Line({ to, head, sub, children, status, tail, stack = false, cou
   const setHover = useStore((s) => s.setHover)
   const selection = useStore((s) => s.selection)
   const on = selection?.kind === to.kind && selection.id === to.id
+  // The row of what the pointer is over in the scene, as the scene marks what it is over here.
+  const over = useStore((s) => s.hover?.kind === to.kind && s.hover.id === to.id)
   return (
     <button
       data-pick={pickKey(to)}
-      className={cx('flex h-[32px] w-full shrink-0 items-center gap-[8px] border-b border-line pr-[2px] pl-[6px] text-left transition-colors last:border-b-0 phone:h-[50px] phone:pl-[4px] touch:h-[44px]', on ? 'bg-brand-50' : 'hover:bg-hover')}
+      className={cx('flex h-[32px] w-full shrink-0 items-center gap-[8px] border-b border-line pr-[2px] pl-[6px] text-left transition-colors last:border-b-0 phone:h-[50px] phone:pl-[4px] touch:h-[44px]', on ? 'bg-brand-50' : over ? 'bg-hover' : 'hover:bg-hover')}
       onClick={() => select(to)}
       onPointerEnter={() => setHover(to)}
       onPointerLeave={() => setHover(null)}

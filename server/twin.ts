@@ -1,4 +1,5 @@
 import { carryOut, advance, canRun, paramsOf, prime } from '../src/twin/simulate'
+import { settle } from '../src/twin/hosts'
 import { Memory } from '../src/twin/memory'
 import { mapMessage, type Mapping } from '../src/twin/mapping'
 import { fill } from '../src/twin/expression'
@@ -156,7 +157,7 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
   let lastEvent = 0
   let lastMinute = -1
   /** What the views have been told of each thing. */
-  const sent = new Map<string, { properties: Record<string, unknown>; pose: string; place: string | null; at: number }>()
+  const sent = new Map<string, { properties: Record<string, unknown>; pose: string; place: string | null; floor: string | null; at: number }>()
   /** Reported since the views were last told, changed or not: a sensor that says the same again is still there. */
   const heard = new Set<string>()
   let gone: string[] = []
@@ -262,7 +263,9 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
   const propertiesOf = (e: Entity) => Object.fromEntries(Object.entries(e.properties).map(([key, v]) => [key, typeof v === 'number' ? tidy(v) : v]))
   const poseOf = (e: Entity) => ({ x: tidy(e.x), z: tidy(e.z), y: tidy(e.y), heading: tidy(e.heading) })
   const told = (e: Entity) => simulated || e.at !== null
-  const whole = (e: Entity): EntityPatch => ({ id: e.id, type: e.type, place: e.place, properties: propertiesOf(e), pose: poseOf(e), ...(e.at === null ? {} : { at: e.at }) })
+  /** Said even where it is none: a view would otherwise keep the one its model file starts with. */
+  const storeyed = model.places.some((p) => p.floors?.length)
+  const whole = (e: Entity): EntityPatch => ({ id: e.id, type: e.type, place: e.place, ...(storeyed ? { floor: e.floor } : {}), properties: propertiesOf(e), pose: poseOf(e), ...(e.at === null ? {} : { at: e.at }) })
   const eventOf = ({ at, text, tone, entity, params }: TwinEvent): TwinEventReport => ({ at: at % DAY, text, tone, ...(entity === null ? {} : { entity }), ...(params ? { params } : {}) })
 
   /** What has changed of one thing since the views were told, or null. */
@@ -272,20 +275,21 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
     const key = JSON.stringify(pose)
     const before = sent.get(e.id)
     if (!before) {
-      sent.set(e.id, { properties, pose: key, place: e.place, at: t })
+      sent.set(e.id, { properties, pose: key, place: e.place, floor: e.floor, at: t })
       return whole(e)
     }
     const changed = Object.entries(properties).filter(([name, v]) => before.properties[name] !== v)
     // A simulated thing that stays as it is would seem to have gone silent.
     const { silent } = model.types[e.type]
     const due = simulated && silent !== undefined && t - before.at > (silent * 60_000) / 3
-    if (!changed.length && before.pose === key && before.place === e.place && !heard.has(e.id) && !due) return null
+    if (!changed.length && before.pose === key && before.place === e.place && before.floor === e.floor && !heard.has(e.id) && !due) return null
     const patch: EntityPatch = { id: e.id }
     if (changed.length) patch.properties = Object.fromEntries(changed) as EntityPatch['properties']
     if (before.pose !== key) patch.pose = pose
     if (before.place !== e.place) patch.place = e.place
+    if (before.floor !== e.floor) patch.floor = e.floor
     if (e.at !== null) patch.at = e.at
-    sent.set(e.id, { properties, pose: key, place: e.place, at: t })
+    sent.set(e.id, { properties, pose: key, place: e.place, floor: e.floor, at: t })
     return patch
   }
 
@@ -373,7 +377,10 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
   return {
     step(dt) {
       if (simulated) advance(state, dt * rate)
-      else tick()
+      else {
+        tick()
+        settle(state, dt / 60)
+      }
       record()
     },
 

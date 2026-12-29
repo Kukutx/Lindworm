@@ -79,6 +79,13 @@
       },
       "description": "What stands where."
     },
+    "arrivals": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/arrival"
+      },
+      "description": "The demo's part: what comes in from outside while it runs."
+    },
     "kpis": {
       "type": "array",
       "items": {
@@ -175,7 +182,25 @@
         "water",
         "wind",
         "wrench",
-        "power"
+        "power",
+        "ambulance",
+        "bed",
+        "bus",
+        "car",
+        "camera",
+        "door",
+        "heart",
+        "lock",
+        "map",
+        "router",
+        "ship",
+        "cart",
+        "sprout",
+        "nurse",
+        "cone",
+        "train",
+        "trees",
+        "user"
       ],
       "description": "One of the icons this build has."
     },
@@ -262,6 +287,13 @@
           "maxItems": 2,
           "description": "Its ground, [width, depth] in metres."
         },
+        "floors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/floor"
+          },
+          "description": "Its storeys, lowest first. One is shown at a time, or the whole building with the place's own structures round it."
+        },
         "structures": {
           "type": "array",
           "items": {
@@ -328,6 +360,11 @@
         "turn": {
           "type": "number",
           "description": "Degrees turned from the usual heading."
+        },
+        "floor": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The storey it opens at; the whole building without one."
         }
       }
     },
@@ -456,6 +493,13 @@
         "status": {
           "type": "boolean",
           "description": "Drawn in the colour of the thing's state."
+        },
+        "shade": {
+          "$ref": "#/$defs/shade"
+        },
+        "picked": {
+          "type": "boolean",
+          "description": "Drawn only while the thing is picked: what a camera sees, how far a crane reaches."
         },
         "repeat": {
           "type": "object",
@@ -887,6 +931,28 @@
           "$ref": "#/$defs/formula",
           "description": "Metres a minute along its route."
         },
+        "stands": {
+          "$ref": "#/$defs/name",
+          "description": "The property of the kind \"ref\" that names what it stands at, in or on. It is drawn there and goes where that goes."
+        },
+        "spots": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 3,
+            "description": "[x, z] or [x, z, y], from its own middle."
+          },
+          "description": "Where things stand that stand here. In rows across its floor without any."
+        },
+        "leaves": {
+          "$ref": "#/$defs/formula",
+          "description": "The demo's part: once this holds, it is gone."
+        },
         "silent": {
           "type": "number",
           "description": "Minutes without a report from the backend after which one counts as silent.",
@@ -905,6 +971,11 @@
           "type": "string",
           "minLength": 1,
           "description": "Whose origin the points are from; the world's without one."
+        },
+        "floor": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The storey, by the id its place gives it."
         },
         "points": {
           "type": "array",
@@ -972,6 +1043,11 @@
           "minLength": 1,
           "description": "Whose origin the points are from; the world's without one."
         },
+        "floor": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The storey, by the id its place gives it."
+        },
         "points": {
           "type": "array",
           "minItems": 2,
@@ -1030,6 +1106,11 @@
           "minLength": 1,
           "description": "The place it stands in."
         },
+        "floor": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The storey, by the id its place gives it."
+        },
         "at": {
           "type": "array",
           "items": {
@@ -1042,6 +1123,15 @@
         "y": {
           "type": "number",
           "description": "How high it stands."
+        },
+        "size": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3,
+          "description": "Its own size, [width, height, depth], where that is not its type's: its body is stretched to it."
         },
         "route": {
           "$ref": "#/$defs/name"
@@ -1252,6 +1342,162 @@
         "now": {
           "type": "number",
           "description": "What holds without a what-if."
+        }
+      }
+    },
+    "floor": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "One storey of a place; what stands on it is measured from its floor.",
+      "required": [
+        "id",
+        "name",
+        "y"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Its code, as on its button: \"2\"."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Its name."
+        },
+        "y": {
+          "type": "number",
+          "description": "How high its floor lies, in metres."
+        },
+        "size": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "Its slab, [width, depth], where that is not the place's whole ground."
+        },
+        "at": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "The middle of its slab, from the place's origin."
+        },
+        "structures": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/part"
+          },
+          "description": "Walls and what else stands there and never changes."
+        },
+        "zones": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/zone"
+          },
+          "description": "Marked parts of it."
+        }
+      }
+    },
+    "shade": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Its colour by a figure; grey while that is unknown.",
+      "required": [
+        "value",
+        "from",
+        "to"
+      ],
+      "properties": {
+        "value": {
+          "$ref": "#/$defs/formula",
+          "description": "The figure."
+        },
+        "from": {
+          "type": "number",
+          "description": "Where the first colour stands."
+        },
+        "to": {
+          "type": "number",
+          "description": "Where the last colour stands."
+        },
+        "colors": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "$ref": "#/$defs/color"
+          },
+          "description": "From the first to the last; light to dark blue without any."
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What the colours tell, for the key on the place's card."
+        },
+        "unit": {
+          "type": "string",
+          "description": "The figure's unit, for the key."
+        }
+      }
+    },
+    "arrival": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Things that come while the demo runs: patients, orders, lorries.",
+      "required": [
+        "type",
+        "id",
+        "rate"
+      ],
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/name"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "\\{n\\}",
+          "description": "Its id; {n} in it counts up from 1."
+        },
+        "place": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The place it comes to."
+        },
+        "floor": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The storey, by the id its place gives it."
+        },
+        "at": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 3,
+          "description": "[x, z] or [x, z, heading], from the place's origin."
+        },
+        "rate": {
+          "$ref": "#/$defs/formula",
+          "description": "How many come in a minute, on average."
+        },
+        "set": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/formula"
+          },
+          "description": "What is particular to one, worked out as it comes."
+        },
+        "most": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5000,
+          "default": 500,
+          "description": "No more come while there are this many of the type."
         }
       }
     }

@@ -2,6 +2,7 @@ import type { CommandAnswer } from '../../domain'
 import { follow, type Feed, type Link } from '../../twin/follow'
 import type { Value } from '../../twin/expression'
 import { Memory } from '../../twin/memory'
+import { hostOf, settle } from '../../twin/hosts'
 import type { KpiModel, TwinModel } from '../../twin/model'
 import type { EntityPatch, TwinCommand, TwinEventReport, TwinMessage, TwinSnapshot } from '../../twin/protocol'
 import { advance, carryOut, prime } from '../../twin/simulate'
@@ -30,6 +31,8 @@ export class Twin {
   readonly state: TwinState
   /** World position of the middle of each place's floor. */
   readonly origins: ReadonlyMap<string, readonly [number, number]>
+  /** How high each storey lies, by place and storey, for the places that have them. */
+  readonly levels: ReadonlyMap<string, ReadonlyMap<string, number>>
   /** Minutes of the demo that pass in a real second. */
   readonly rate: number
   link: 'demo' | 'connecting' | 'live' | 'offline' = 'demo'
@@ -50,6 +53,7 @@ export class Twin {
     this.model = model
     this.state = new TwinState(model)
     this.origins = new Map(model.places.map((p) => [p.id, p.origin]))
+    this.levels = new Map(model.places.flatMap((p) => (p.floors?.length ? [[p.id, new Map(p.floors.map((f) => [f.id, f.y]))]] : [])))
     this.rate = model.clock?.rate ?? 1
     this.memory = new Memory(model, Math.max(120, REACH_S * this.rate), Math.min(0.25, this.rate / 4))
     prime(this.state)
@@ -122,6 +126,7 @@ export class Twin {
       }
       this.glides.delete(id)
     }
+    settle(this.state, dt / 60)
   }
 
   private setClock(clock: number) {
@@ -177,7 +182,7 @@ export class Twin {
     if (!off) return patch
     const { id } = patch
     const known = this.state.entities.get(id)
-    const was = this.away.get(id) ?? (known && { id, type: known.type, place: known.place, properties: known.properties, pose: { x: known.x, y: known.y, z: known.z, heading: known.heading } })
+    const was = this.away.get(id) ?? (known && { id, type: known.type, place: known.place, floor: known.floor, properties: known.properties, pose: { x: known.x, y: known.y, z: known.z, heading: known.heading } })
     const all: EntityPatch = { ...was, ...patch, properties: { ...was?.properties, ...patch.properties } }
     if (all.place && off.places.includes(all.place)) {
       this.away.set(id, all)
@@ -201,6 +206,8 @@ export class Twin {
     const { pose, ...rest } = patch
     if (!known || !pose || !Number.isFinite(pose.x) || !Number.isFinite(pose.z)) return void this.state.report(patch, Date.now())
     this.state.report(rest, Date.now())
+    // What stands at another is where that is, whatever position is given of it.
+    if (hostOf(this.state, known)) return void this.glides.delete(patch.id)
     const from = { x: known.x, y: known.y, z: known.z, heading: known.heading }
     const to = { x: pose.x, z: pose.z, y: Number.isFinite(pose.y) ? pose.y! : known.y, heading: Number.isFinite(pose.heading) ? pose.heading! : facing(from, pose) }
     const since = this.elapsed - (this.told.get(patch.id) ?? -Infinity)

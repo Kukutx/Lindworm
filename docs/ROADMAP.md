@@ -15,8 +15,6 @@ reader sees, then where the code is and when it was found.
 - Nothing calibrates a model: the numbers in its formulas are as whoever wrote them set them. A gateway keeps a record,
   so a fit of a formula's constants to it, with the error it leaves, could be worked out and shown beside a what-if.
   (`src/twin/simulate.ts`, `server/journal.ts`)
-- A model's places cannot be stepped into; only the warehouse has halls. A place with floors would need them.
-  (`Domain.interior`, `src/domains/model/`)
 - A floor plan drawn elsewhere (DXF, GeoJSON) cannot be loaded: outlines and positions are typed in or reported. Files
   compressed with Draco or meshopt, and pictures on their surfaces, are not used of a glTF body.
   (`src/domains/model/scene/meshes.ts`)

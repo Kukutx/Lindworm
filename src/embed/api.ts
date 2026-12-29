@@ -33,8 +33,8 @@ export interface ViewSummary {
   replaying: { clock: string; from: string; to: string } | null
   language: Lang
   theme: Theme
-  view: { site: string; network: boolean; inside: string | null; selection: EntityRef | null; graphics: 'ok' | 'lost' | 'failed' }
-  sites: { id: string; name: string; kind?: string; alerts: number }[]
+  view: { site: string; network: boolean; inside: string | null; /** The storey shown, where the site has them; null for the whole building. */ floor?: string | null; selection: EntityRef | null; graphics: 'ok' | 'lost' | 'failed' }
+  sites: { id: string; name: string; kind?: string; alerts: number; floors?: { id: string; name: string }[] }[]
   /** `affects`: what else each has a hold on, where that can be told. */
   alerts: { id: string; code: string; severity: string; text: string; ref: EntityRef | null; since: string; affects?: { ref: EntityRef | null; text: string }[] }[]
   /**
@@ -104,6 +104,8 @@ export interface HostApi<State extends object = StateSummary> {
   /** Steps inside a building, and back out to the yard. */
   enterSite(id: string): boolean
   exitSite(): void
+  /** Shows one storey of a building, or the whole of it (`null`). Returns false where there is no such storey. */
+  showFloor(site: string, floor: string | null): boolean
   setTour(on: boolean): void
   /**
    * Shows the past the view has watched: from `minutesAgo` clock minutes before now, or a little way back. False if

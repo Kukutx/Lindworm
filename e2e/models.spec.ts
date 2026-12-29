@@ -3,9 +3,10 @@ import { audit, report, type Finding } from './axe'
 import { expect, expectSceneDrawn, isPhone, openApp, press, test } from './fixtures'
 
 type Api = {
-  getState(): { domain: string; clock: string; replaying: unknown; view: { selection: { kind: string; id: string } | null }; entities: { id: string; type: string; status: string | null }[] }
+  getState(): { domain: string; clock: string; replaying: unknown; view: { floor?: string | null; selection: { kind: string; id: string } | null }; entities: { id: string; type: string; status: string | null }[] }
   startReplay(minutesAgo?: number): boolean
   stopReplay(): void
+  select(ref: { kind: string; id: string } | null): boolean
   setTheme(theme: string): void
 }
 const state = (page: Page) => page.evaluate(() => (window as unknown as { Lindworm: Api }).Lindworm.getState())
@@ -14,6 +15,7 @@ const state = (page: Page) => page.evaluate(() => (window as unknown as { Lindwo
 for (const [model, type] of [
   ['factory', 'machine'],
   ['microgrid', 'battery'],
+  ['hospital', 'bay'],
 ] as const)
   test(`${model}: draws, lists, picks, looks ahead and back, with no WCAG A or AA violations`, async ({ page }, info) => {
     test.setTimeout(120_000)
@@ -51,6 +53,20 @@ for (const [model, type] of [
         await expect(field).toBeHidden()
         await expect(open).toBeFocused()
         await expect(page.getByText('80 kW', { exact: true }).first()).toBeVisible()
+      })
+
+    if (model === 'hospital')
+      await test.step('a storey is chosen, and a pick shows its own', async () => {
+        const floors = page.getByRole('group', { name: 'Floors' })
+        await press(floors.getByRole('button', { name: '1 · Wards' }), info)
+        expect((await state(page)).view.floor).toBe('1')
+        // What was picked is on the storey left.
+        await expect.poll(async () => (await state(page)).view.selection).toBeNull()
+        await audit(page, info, `${model}, another storey`, found)
+        await press(floors.getByRole('button', { name: 'Whole building' }), info)
+        await expect.poll(async () => (await state(page)).view.floor).toBeNull()
+        await page.evaluate(() => (window as unknown as { Lindworm: Api }).Lindworm.select({ kind: 'theatre', id: 'TABLE-1' }))
+        await expect.poll(async () => (await state(page)).view.floor).toBe('2')
       })
 
     await test.step('a what-if is worked out', async () => {

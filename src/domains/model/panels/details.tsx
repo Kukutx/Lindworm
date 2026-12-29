@@ -9,8 +9,11 @@ import type { Alert, Status, Tone } from '../../../domain'
 import { t } from '../../../i18n'
 import { fmtInt, fmtNum, fmtPct } from '../../../i18n/format'
 import { useStore } from '../../../store/useStore'
+import { guestsOf } from '../../../twin/hosts'
+import { partsOf, type ShadeModel } from '../../../twin/model'
 import { num } from '../../../twin/expression'
 import { minutesUntil } from '../../../twin/forecast'
+import { SHADES } from '../scene/crowd'
 import { kpiKey } from '../../../twin/memory'
 import type { PropertyModel, TypeModel } from '../../../twin/model'
 import type { Entity } from '../../../twin/state'
@@ -81,16 +84,54 @@ export function EntityCard({ twin, entity }: { twin: Twin; entity: Entity }) {
   const label = say(twin, type.label)
   return (
     <>
-      <Header thumb={`type:${entity.type}`} eyebrow={entity.place === null ? label : `${label} · ${placeName(twin, entity.place)}`} title={entity.id} sub={silent === null ? doing(twin, entity) : t('No report for {n} min', { n: Math.round(silent) })} follow={type.speed !== undefined} />
+      <Header thumb={`type:${entity.type}`} eyebrow={entity.place === null ? label : `${label} · ${placeName(twin, entity.place)}`} title={entity.id} sub={silent === null ? doing(twin, entity) : t('No report for {n} min', { n: Math.round(silent) })} follow={type.speed !== undefined || type.stands !== undefined} />
       <StatusLine status={statusOf(twin, entity)}>{entity.place === null ? '' : placeName(twin, entity.place)}</StatusLine>
       <Concerns of={{ kind: entity.type, id: entity.id }} />
       {shown.map(([name, p]) => (
         <Property key={name} twin={twin} entity={entity} type={type} name={name} p={p} />
       ))}
+      <Guests twin={twin} entity={entity} />
       {twin.live && <Row label={t('Last report')}>{ago(twin.sinceReport(entity))}</Row>}
       <Commands key={entity.id} twin={twin} entity={entity} />
     </>
   )
+}
+
+/** Most of what stands at a thing that its card names. */
+const NAMED = 4
+
+/** What stands at it: who is in a room, what is on a truck. */
+function Guests({ twin, entity }: { twin: Twin; entity: Entity }) {
+  const guests = guestsOf(twin.state, entity)
+  if (!guests.length) return null
+  return (
+    <Row label={t('Here now')}>
+      <span className="flex flex-wrap justify-end gap-x-[8px] gap-y-[3px]">
+        {guests.slice(0, NAMED).map((e) => (
+          <Link key={e.id} to={{ kind: e.type, id: e.id }}>
+            {e.id}
+          </Link>
+        ))}
+        {guests.length > NAMED && <span>{t('{n} more', { n: guests.length - NAMED })}</span>}
+      </span>
+    </Row>
+  )
+}
+
+/** What the colours of the figures stand for, of the types on screen here. */
+function Shades({ twin, place }: { twin: Twin; place: string }) {
+  const keys = new Map<string, ShadeModel>()
+  for (const [name, type] of Object.entries(twin.model.types)) {
+    for (const { shade } of partsOf(type)) if (shade?.label && !keys.has(shade.label) && thingsIn(twin, name, [place]).length) keys.set(shade.label, shade)
+  }
+  return [...keys].map(([label, { from, to, unit, colors = SHADES }]) => (
+    <div key={label} className="flex items-center gap-[8px] border-b border-line py-[7px] text-[11.5px] text-ink-2 phone:text-[12.5px]">
+      <span className="min-w-0 flex-1 truncate">{say(twin, label)}</span>
+      <span className="tnum">{figure(from, 0, unit)}</span>
+      <span className="h-[7px] w-[72px] rounded-full" style={{ background: `linear-gradient(to right, ${colors.join(', ')})` }} aria-hidden />
+      <span className="tnum">{figure(to, 0, unit)}</span>
+    </div>
+  ))
 }
 
 const ago = (ms: number | null) => {
@@ -173,6 +214,7 @@ export function PlaceCard({ twin, id, alerts }: { twin: Twin; id: string; alerts
         </Meter>
       )}
       <Kpis twin={twin} place={id} />
+      <Shades twin={twin} place={id} />
       <Kinds twin={twin} places={[id]} />
     </>
   )

@@ -13,6 +13,14 @@ export interface Entity {
   y: number
   z: number
   heading: number
+  /** The storey it stands on; its height is measured from there. */
+  floor: string | null
+  /** Its own size, where that is not its type's. */
+  size: [number, number, number] | null
+  /** What it stands at (`TypeModel.stands`), which of the spots there is its own, and whether it has got there. */
+  host: string | null
+  spot: number
+  there: boolean
   route: string | null
   /** Metres along its route, and minutes it still waits where it is. */
   along: number
@@ -35,6 +43,9 @@ export interface TwinEvent {
 }
 
 const MAX_EVENTS = 40
+
+/** What recordings made before things had storeys, sizes and hosts do not say. */
+const BEFORE: Pick<Entity, 'floor' | 'size' | 'host' | 'spot' | 'there'> = { floor: null, size: null, host: null, spot: 0, there: false }
 
 /** What a property of many things comes to. Nothing reported has no part in it, or would be the lowest of all. */
 interface Sum {
@@ -101,6 +112,8 @@ class View implements Scope {
         return state.rand() < 1 - (1 - Math.min(1, Math.max(0, num(args[0])))) ** this.dt
       case 'lever':
         return state.lever(String(args[0]))
+      case 'next':
+        return state.next(String(args[0]), String(args[1]), this.here)
     }
     const text = String(args[0])
     // `count('pump', 'running')`: only those in that state, by the type's own status.
@@ -163,6 +176,10 @@ export class TwinState {
   /** What has been added up since anything last changed (`touch`), by the path it was asked by. */
   private summed = new Map<string, Groups<Sum>>()
   private counted = new Map<string, Groups<Map<string, number>>>()
+  /** What `next` still has to give of a type in a state, since anything last changed. */
+  private waiting = new Map<string, Entity[]>()
+  /** How many have come of each of the model's `arrivals`. */
+  arrived: Record<string, number> = {}
   /** The assumptions in force; the model's own `now` for one that is not here. */
   levers: Record<string, number> = {}
   /** Real seconds since the view opened, for what only moves to be seen moving; 0 where nobody is looking. */
@@ -188,6 +205,7 @@ export class TwinState {
     this.byType.clear()
     this.events = []
     this.lastEvent = 0
+    this.arrived = {}
     this.seed = 20260419
     this.clock = this.model.clock?.start ?? 8 * 60
     for (const e of this.model.entities) this.add(this.make(e))
@@ -200,6 +218,27 @@ export class TwinState {
   touch() {
     if (this.summed.size) this.summed.clear()
     if (this.counted.size) this.counted.clear()
+    if (this.waiting.size) this.waiting.clear()
+  }
+
+  /**
+   * The id of a thing of a type that is in a state, or null: one in the same place before any other, and none that has
+   * been given already since anything last changed, so that two that ask in one step get two.
+   */
+  next(type: string, status: string, place: string | null): string | null {
+    const key = `${type}:${status}`
+    let list = this.waiting.get(key)
+    if (!list) this.waiting.set(key, (list = this.ofType(type).filter((e) => this.statusOf(e) === status)))
+    const own = list.findIndex((e) => e.place === place)
+    return list.splice(Math.max(0, own), 1)[0]?.id ?? null
+  }
+
+  /** Adds one of the model's `arrivals`; null where its id is taken. */
+  arrive(id: string, e: Omit<EntityModel, 'id'>): Entity | null {
+    if (this.entities.has(id)) return null
+    const entity = this.make({ ...e, id })
+    this.add(entity)
+    return entity
   }
 
   private make(e: EntityModel): Entity {
@@ -209,7 +248,7 @@ export class TwinState {
     for (const [key, p] of Object.entries(type.properties ?? {})) properties[key] = p.initial ?? null
     Object.assign(properties, e.properties)
     if (this.measured) for (const key of readingsOf(type)) properties[key] = null
-    return { id: e.id, type: e.type, place: e.place ?? null, properties, x, y: e.y ?? 0, z, heading, route: e.route ?? null, along: e.along ?? 0, wait: 0, moving: false, at: null }
+    return { id: e.id, type: e.type, place: e.place ?? null, properties, x, y: e.y ?? 0, z, heading, floor: e.floor ?? null, size: e.size ?? null, host: null, spot: 0, there: false, route: e.route ?? null, along: e.along ?? 0, wait: 0, moving: false, at: null }
   }
 
   private add(entity: Entity) {
@@ -251,6 +290,9 @@ export class TwinState {
       entity = this.make({ id: patch.id, type: patch.type!, place: this.placeOf(patch.place) })
       this.add(entity)
     } else if (patch.place !== undefined) entity.place = this.placeOf(patch.place) ?? null
+    if (patch.floor !== undefined) entity.floor = patch.floor
+    // A storey of the place it has left is none of the one it is in.
+    if (entity.floor !== null && !this.floorOf(entity)) entity.floor = null
     const known = this.typeOf(entity.type)!.properties ?? {}
     for (const [key, value] of Object.entries(patch.properties ?? {})) {
       if (Object.hasOwn(known, key) && (value === null || typeof value === 'number' || typeof value === 'string' || typeof value === 'boolean')) entity.properties[key] = value
@@ -265,6 +307,15 @@ export class TwinState {
   }
   private placeOf(id: string | null | undefined) {
     return this.model.places.some((p) => p.id === id) ? (id as string) : undefined
+  }
+
+  /** The storey a thing stands on, as the model has it. */
+  floorOf({ place, floor }: Pick<Entity, 'place' | 'floor'>) {
+    return floor === null ? undefined : this.model.places.find((p) => p.id === place)?.floors?.find((f) => f.id === floor)
+  }
+  /** Its size: its own, or its type's. */
+  sizeOf(entity: Entity): readonly [number, number, number] {
+    return entity.size ?? this.typeOf(entity.type)!.size
   }
 
   /** Adds what the model lists and is not here, but for those that are gone. */
@@ -395,6 +446,7 @@ export class TwinState {
       clock: this.clock,
       seed: this.seed,
       lastEvent: this.lastEvent,
+      ...(Object.keys(this.arrived).length ? { arrived: { ...this.arrived } } : {}),
       // By number, so that a new one is one change and not a move of all the others.
       events: Object.fromEntries(this.events.map((e) => [e.id, e])) as unknown as Json,
       entities: Object.fromEntries([...this.entities].map(([id, e]) => [id, { ...e, properties: { ...e.properties } }])) as unknown as Json,
@@ -403,25 +455,27 @@ export class TwinState {
 
   /** Puts a state back; with the one after it, what moves stands `k` of the way towards it. */
   restore(state: Json, after: Json | null = null, k = 0) {
-    type Kept = { clock: number; seed: number; lastEvent: number; events: Record<string, TwinEvent> | TwinEvent[]; entities: Record<string, Entity> }
+    type Kept = { clock: number; seed: number; lastEvent: number; arrived?: Record<string, number>; events: Record<string, TwinEvent> | TwinEvent[]; entities: Record<string, Entity> }
     const from = state as unknown as Kept
     const to = k > 0 ? (after as unknown as Kept | null) : null
     this.clock = to ? from.clock + (to.clock - from.clock) * k : from.clock
     this.seed = from.seed
     this.lastEvent = from.lastEvent
+    this.arrived = { ...from.arrived }
     // Recordings made before events went by number have a list, newest first already.
     this.events = Array.isArray(from.events) ? from.events.slice() : Object.values(from.events).sort((a, b) => b.id - a.id)
     const same = this.entities.size === Object.keys(from.entities).length && Object.keys(from.entities).every((id) => this.entities.has(id))
     if (!same) {
       this.entities.clear()
       this.byType.clear()
-      for (const e of Object.values(from.entities)) this.add({ ...e, properties: { ...e.properties } })
+      for (const e of Object.values(from.entities)) this.add({ ...BEFORE, ...e, properties: { ...e.properties } })
     }
     for (const [id, was] of Object.entries(from.entities)) {
       const e = this.entities.get(id)!
-      Object.assign(e, was, { properties: { ...was.properties } })
+      Object.assign(e, BEFORE, was, { properties: { ...was.properties } })
       const next = to?.entities[id]
-      if (!next) continue
+      // From one storey or place to another there is no way between.
+      if (!next || next.place !== was.place || (next.floor ?? null) !== (was.floor ?? null)) continue
       e.x += (next.x - was.x) * k
       e.y += (next.y - was.y) * k
       e.z += (next.z - was.z) * k

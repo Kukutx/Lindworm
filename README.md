@@ -2,7 +2,7 @@
 
 [简体中文](README.zh-CN.md)
 
-**[Open the live demo](https://kukutx.github.io/Lindworm/)**: the warehouse, [a factory](https://kukutx.github.io/Lindworm/?domain=factory), [a campus microgrid](https://kukutx.github.io/Lindworm/?domain=microgrid) · [The same
+**[Open the live demo](https://kukutx.github.io/Lindworm/)**: the warehouse, [a factory](https://kukutx.github.io/Lindworm/?domain=factory), [a campus microgrid](https://kukutx.github.io/Lindworm/?domain=microgrid), [a hospital](https://kukutx.github.io/Lindworm/?domain=hospital) · [The same
 view inside another product's page](https://kukutx.github.io/Lindworm/embed-demo.html)
 
 Lindworm shows an operation as a live 3D scene: its places, the things in them, what state each is in and what needs
@@ -10,8 +10,8 @@ attention. It runs on a built-in demo or follows the systems that know how thing
 
 What it shows is a **domain**. The warehouse is the one it comes with in code: sites in one continuous yard, with
 trucks, forklifts, dock bays and stock. Any other business is described by a **model file**, JSON that says what there
-is, how it looks, what is known of each thing, how it behaves and what to watch for; a factory and a campus microgrid
-are included. The interface, alerts, replay, what-if projections, host API and assistant tools are the same for all of
+is, how it looks, what is known of each thing, how it behaves and what to watch for; a factory, a campus microgrid
+and a hospital of three storeys are included. The interface, alerts, replay, what-if projections, host API and assistant tools are the same for all of
 them.
 
 It is packaged as a module: configured per deployment, embedded through an SDK, driven through a host API, and offered
@@ -58,7 +58,7 @@ model file are there.
 | Described by | Code in `src/domains/warehouse` | A JSON file: [docs/MODELS.md](docs/MODELS.md) |
 | Sites | Five built in; more from the config file | In the file |
 | Follows a backend by | [Its contract](docs/INTEGRATION.md#part-a-backend-contract), version 1 | A gateway that takes in reports, asks existing APIs or listens to WebSockets and MQTT ([docs/MODELS.md](docs/MODELS.md#connect-it-to-real-systems)), or contract version 2 directly |
-| Try it | `/` | `/?domain=factory`, `/?domain=microgrid` |
+| Try it | `/` | `/?domain=factory`, `/?domain=microgrid`, `/?domain=hospital` |
 
 A business that needs a scene or cards of its own is a third kind of domain in code; the shell reaches every domain
 through one interface, `Domain` in `src/domain/types.ts`.
@@ -143,7 +143,7 @@ npm run dev
 | URL | What runs |
 | --- | --- |
 | `http://localhost:5173/` | The demo: the simulation runs in the browser |
-| `http://localhost:5173/?domain=factory`, `?domain=microgrid` | The two models, simulated by their own formulas; add `&source=live` to follow the dev server's gateway |
+| `http://localhost:5173/?domain=factory`, `?domain=microgrid`, `?domain=hospital` | The three models, simulated by their own formulas; add `&source=live` to follow the dev server's gateway |
 | `http://localhost:5173/?source=live` | The same view following the reference backend that the dev server mounts at `/api/v1` |
 | `http://localhost:5173/embed-demo.html` | A stand-in host page that embeds the view through the SDK |
 
@@ -167,6 +167,7 @@ Open the live URL in two tabs and both show the same yard, because the simulatio
 | `W` | Try a what-if |
 | `H`, home button | Home view of the active site; inside a building, the hall as you stepped in, keeping the selection |
 | `I`, door button, "Step inside" on the site card | Step inside the active site's building, and back out to the yard |
+| `PageUp`, `PageDown`, the switch at the left | Show a building's storey above or below; past the highest or the lowest, the whole building |
 | `T`, play button | Start or stop the tour. Any other key, click or wheel movement also stops it |
 | `Space`, speed buttons | Pause or resume the demo, or run it at 1×, 2× or 4×. Not available in live mode |
 | `M` | Show or hide the network minimap (click or drag on it to fly there) |
@@ -432,7 +433,7 @@ docs/             the documents below, the OpenAPI description, screenshots
 Version 0.1.9; see [CHANGELOG.md](CHANGELOG.md). The view works end to end in demo mode and against the
 reference backend. What it is not, yet:
 
-- Nothing in it is real. The warehouse, the factory and the microgrid are invented, and no real plant, warehouse or
+- Nothing in it is real. The warehouse, the factory, the microgrid and the hospital are invented, and no real plant, warehouse or
   system has been connected yet. The gateway has been tested against stand-ins only, an MQTT broker
   with invented messages among them.
 - The reference backend is a simulation without persistence. Neither it nor the gateway authenticates anyone.

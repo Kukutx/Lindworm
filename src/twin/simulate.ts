@@ -1,5 +1,6 @@
-import { compile, fill, num, talliesOf, type Formula, type Tally, type Value } from './expression'
-import { inputProblem, type RouteModel, type TwinModel, type TypeModel } from './model'
+import { compile, fill, num, talliesOf, truthy, type Formula, type Tally, type Value } from './expression'
+import { settle } from './hosts'
+import { inputProblem, type ArrivalModel, type RouteModel, type TwinModel, type TypeModel } from './model'
 import { turnTo, type Entity, type TwinState } from './state'
 
 /**
@@ -116,7 +117,7 @@ function drive(state: TwinState, entity: Entity, route: RouteModel, speed: numbe
   place(entity, path, TURN_RATE * dt)
 }
 
-/** Sets everything with a route, or only these, on its way: where the model says along it. */
+/** Sets everything with a route, or only these, on its way: where the model says along it. What stands at another is put there. */
 export function prime(state: TwinState, which: Iterable<Entity> = state.entities.values()) {
   for (const entity of which) {
     const route = entity.route ? state.model.routes?.[entity.route] : undefined
@@ -125,6 +126,7 @@ export function prime(state: TwinState, which: Iterable<Entity> = state.entities
     entity.along = (entity.along % 1) * path.length
     place(entity, path, 360)
   }
+  settle(state, Infinity)
 }
 
 /** Moves the twin on by some minutes. */
@@ -133,13 +135,45 @@ export function advance(state: TwinState, minutes: number) {
   for (let left = minutes; left > 1e-9; left -= most) step(state, Math.min(most, left))
 }
 
+/** Most of one kind that come in one step: past it a rate is a slip of the pen. */
+const MOST_AT_ONCE = 100
+
+/** How many of something come in a step, if so many do on average: Poisson's, as for anything that comes by itself. */
+function drawn(state: TwinState, mean: number) {
+  if (!(mean > 0)) return 0
+  // Of a great many, the average is near enough, and the way below would run out of digits.
+  if (mean > 30) return Math.min(MOST_AT_ONCE, Math.round(mean))
+  const until = Math.exp(-mean)
+  let n = 0
+  for (let p = state.rand(); p > until && n < MOST_AT_ONCE; p *= state.rand()) n++
+  return n
+}
+
+function arrive(state: TwinState, arrivals: readonly ArrivalModel[], dt: number) {
+  for (const { type, id, place: where, floor, at, rate, set, most = 500 } of arrivals) {
+    const n = Math.min(drawn(state, num(compile(rate)(state.scope(null, undefined, dt))) * dt), most - state.ofType(type).length)
+    for (let i = 0; i < n; i++) {
+      const next = (state.arrived[id] = (state.arrived[id] ?? 0) + 1)
+      const entity = state.arrive(id.replace('{n}', String(next)), { type, place: where, floor, at })
+      if (!entity) continue
+      if (set) assign(entity, programOf(set), state.scope(entity, undefined, dt))
+      const now = state.typeOf(type)!.status?.states[state.statusOf(entity) ?? '']
+      if (now?.say) state.log({ text: now.say, type, entity: entity.id, tone: now.tone === 'grey' ? 'blue' : now.tone, params: paramsOf(state, entity, now.say) })
+    }
+  }
+}
+
 function step(state: TwinState, dt: number) {
   const { model } = state
   state.clock += dt
+  if (model.arrivals) {
+    state.touch()
+    arrive(state, model.arrivals, dt)
+  }
   for (const [name, type] of Object.entries(model.types)) {
-    const { simulate, speed, status } = type
+    const { simulate, speed, status, leaves } = type
     const things = state.ofType(name)
-    if (!things.length || !(simulate || speed !== undefined || things.some((e) => e.route))) continue
+    if (!things.length || !(simulate || leaves !== undefined || speed !== undefined || things.some((e) => e.route))) continue
     // The types before it have changed, and what they come to with them.
     state.touch()
     state.gather(talliesIn(model, type))
@@ -158,8 +192,14 @@ function step(state: TwinState, dt: number) {
       const now = after === null ? undefined : told.states[after]
       if (after !== before && now?.say) state.log({ text: now.say, type: name, entity: entity.id, tone: now.tone === 'grey' ? 'blue' : now.tone, params: paramsOf(state, entity, now.say) })
     }
+    if (leaves === undefined) continue
+    // Who has gone counts for the next type already.
+    state.touch()
+    const goes = compile(leaves)
+    for (const entity of things.filter((e) => truthy(goes(scope.of(e))))) state.remove(entity.id)
   }
   state.touch()
+  settle(state, dt)
 }
 
 /** The formulas of a template worked out now, so that a line in the feed goes on saying what it said. */
@@ -195,4 +235,4 @@ export function carryOut(state: TwinState, command: unknown): CommandOutcome {
 }
 
 /** Whether a model says what would happen at all: without that it has no demo and no what-if. */
-export const canRun = (model: TwinModel) => Object.values(model.types).some((t) => t.simulate) || !!model.entities.some((e) => e.route)
+export const canRun = (model: TwinModel) => Object.values(model.types).some((t) => t.simulate || t.leaves !== undefined) || !!model.arrivals?.length || model.entities.some((e) => e.route)

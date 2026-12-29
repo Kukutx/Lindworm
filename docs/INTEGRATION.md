@@ -739,6 +739,7 @@ never an error.
 | `tab` | `docks`, `forklifts`, `trucks`, `timeline`, or a type of the model | Tab of the operations panel |
 | `lens` | `iso` or `isometric`; `persp` or `perspective` | Camera lens. Perspective is the default |
 | `inside` | a site's id | Open inside a building (the warehouse only) |
+| `floor` | the id of a storey, or `all` | Show one storey of a model's building, or the whole of it |
 | `lang` | `en`, `zh`, or a language the deployment has added | Interface language |
 | `theme` | `light`, `dark` | Theme |
 | `tour` | present, `1` or `true` | Start the unattended tour |
@@ -748,7 +749,7 @@ never an error.
 | `quality` | `auto`, `high`, `medium`, `low` | Rendering tier for this page load; see [PERFORMANCE.md](PERFORMANCE.md) |
 | `stats` | present | Show the frame-rate readout, with the tier in force and the time to the first frame (not under `ui=none`) |
 
-While the page is open the view keeps `site`, `view`, `select`, `tab`, `lens` and `inside` in the address bar
+While the page is open the view keeps `site`, `view`, `select`, `tab`, `lens`, `inside` and `floor` in the address bar
 up to date with `history.replaceState`, and leaves every other parameter as it was. Language and theme are
 read from a link but never written to one, so a shared link opens in the reader's own. A linked selection in
 live mode is applied once the world holds the entity; the view keeps trying for the first few seconds.
@@ -809,6 +810,7 @@ height. Each option becomes a URL parameter of the view:
 | `site` | site id | Open on a site |
 | `network` | boolean | Open on the network overview |
 | `inside` | site id | Open inside a building |
+| `floor` | storey id, or `all` | Show one storey of the site's building, or the whole of it |
 | `select` | `{ kind, id }` | Open with something selected |
 | `lang` | `en`, `zh`, or a language the deployment has added | Language |
 | `theme` | `light`, `dark` | Theme |
@@ -830,7 +832,7 @@ and listens only to messages from that frame and that origin.
 | Member | What it does |
 | --- | --- |
 | `ready` | A promise that resolves once the view has answered for the first time. The client does not wait for the view's `ready` event; it asks for the state until something answers, so it does not matter when the host starts listening |
-| `getState()`, `select(ref)`, `goToSite(site)`, `showNetwork()`, `enterSite(site)`, `exitSite()`, `setLanguage(lang)`, `setTheme(theme)`, `setLens(lens)`, `setTour(on)`, `startReplay(minutesAgo)`, `stopReplay()`, `levers(site)`, `project(request)`, `command(command)`, `tools()`, `callTool(name, input)` | The methods of [the host API](#the-host-api), each returning a promise. Each waits for `ready`, and rejects if the view does not answer within 8 seconds |
+| `getState()`, `select(ref)`, `goToSite(site)`, `showNetwork()`, `enterSite(site)`, `exitSite()`, `showFloor(site, floor)`, `setLanguage(lang)`, `setTheme(theme)`, `setLens(lens)`, `setTour(on)`, `startReplay(minutesAgo)`, `stopReplay()`, `levers(site)`, `project(request)`, `command(command)`, `tools()`, `callTool(name, input)` | The methods of [the host API](#the-host-api), each returning a promise. Each waits for `ready`, and rejects if the view does not answer within 8 seconds |
 | `call(method, ...params)` | Calls a host API method by name |
 | `on(event, handler)` | Subscribes to `selection`, `site` or `alerts`; returns the function that unsubscribes |
 | `frame`, `origin` | The iframe, and the one origin the client talks to |
@@ -857,7 +859,7 @@ Importing the module also registers a custom element, for hosts that would rathe
 
 | Part | Detail |
 | --- | --- |
-| Attributes | `src` (required), `ui`, `source`, `site`, `inside`, `network` (present or absent), `select` (`kind:id`), `lang`, `theme`, `lens`, `disable` (comma-separated feature names), `title` |
+| Attributes | `src` (required), `ui`, `source`, `site`, `inside`, `floor`, `network` (present or absent), `select` (`kind:id`), `lang`, `theme`, `lens`, `disable` (comma-separated feature names), `title` |
 | `client` property | The `LindwormClient` |
 | DOM events | `lindworm:ready`, `lindworm:error` (detail: the error), `lindworm:selection`, `lindworm:site`, `lindworm:alerts` (detail: the event's data) |
 
@@ -885,6 +887,7 @@ view it is `window.Lindworm`, installed when the app mounts. From a framing page
 | `setLens(lens)` | nothing | `'perspective'` or `'isometric'`. Anything else is ignored |
 | `enterSite(id)` | `boolean` | Steps inside a site's building. `false` for an unknown id, and when the `interior` feature is off |
 | `exitSite()` | nothing | Steps back out to the yard |
+| `showFloor(site, floor)` | `boolean` | Shows one storey of a model's building, or with `null` the whole of it. `false` where there is no such storey. `getState()` lists a site's `floors` and says which one the view shows (`view.floor`) |
 | `setTour(on)` | nothing | Starts or stops the unattended tour. Starting does nothing when the `tour` feature is off |
 | `startReplay(minutesAgo?)` | `boolean` | Shows the past the view has watched, from that many clock minutes before now. `false` while nothing is recorded. Commands are refused with `invalid_state` until `stopReplay()` |
 | `stopReplay()` | nothing | Shows the present again |
@@ -939,7 +942,7 @@ interface StateSummary {
   link: string           // demo | connecting | live | offline
   language: string       // 'en', 'zh', or a language the deployment has added
   theme: 'light' | 'dark'
-  view: { site: SiteId; network: boolean; inside: SiteId | null; selection: EntityRef | null; graphics: 'ok' | 'lost' | 'failed' }
+  view: { site: SiteId; network: boolean; inside: SiteId | null; floor?: string | null; selection: EntityRef | null; graphics: 'ok' | 'lost' | 'failed' }
   sites: { id; name; kind; fillPercent; stock; capacity; docksBusy; docksInUse; docksTotal; trucksOnSite; trucksInbound; alerts }[]
                          // trucksOnSite: reversing into or at a bay; trucksInbound: on the road or at the gate; never both
                          // docksInUse: bays with a truck docked or reversing in, what the interface shows as
@@ -1060,8 +1063,8 @@ Event, from the view to the framing page:
 ```
 
 Callable methods are `getState`, `select`, `goToSite`, `showNetwork`, `setLanguage`, `setTheme`, `setLens`,
-`enterSite`, `exitSite`, `setTour`, `startReplay`, `stopReplay`, `levers`, `project`, `command`, `tools` and
-`callTool`.
+`enterSite`, `exitSite`, `showFloor`, `setTour`, `startReplay`, `stopReplay`, `levers`, `project`, `command`, `tools`
+and `callTool`.
 
 ### Origin trust
 
@@ -1231,6 +1234,7 @@ commands.
 | `show_network` | none | view | Zooms out to all sites |
 | `enter_building` | `site` | view | Steps inside a site's building |
 | `exit_building` | none | view | Steps back out to the yard |
+| `show_floor` | `site`, optional `floor` | view | Shows one storey of a building, or the whole of it (models with storeys only) |
 | `show_past` | `minutes_ago` | view | Shows the past the view has watched |
 | `back_to_now` | none | view | Shows the present again |
 | `what_if` | `minutes`, a lever or more, optional `site` | read | Runs the world forward with changed assumptions and gives the figures beside those with everything as it is |

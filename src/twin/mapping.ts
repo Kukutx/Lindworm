@@ -17,6 +17,8 @@ export interface Mapping {
   /** The type every one of them has, or where it says so. */
   type?: string | { path: string; names?: Record<string, string> }
   place?: string | { path: string; names?: Record<string, string> }
+  /** The storey, where the place has them. */
+  floor?: string | { path: string; names?: Record<string, string> }
   /** Paths of the position, and how to turn its units into metres from the place's origin; or `lat` and `lon`. */
   pose?: PoseMapping | GeoMapping
   /** When it was measured: ms or s since 1970, or an ISO time. */
@@ -30,7 +32,7 @@ export interface Mapping {
    */
   tags?: { name: string; value: string; of: Record<string, TagMapping> }
 }
-export const MAPPING_KEYS: readonly string[] = ['items', 'id', 'prefix', 'type', 'place', 'pose', 'at', 'properties', 'property', 'tags']
+export const MAPPING_KEYS: readonly string[] = ['items', 'id', 'prefix', 'type', 'place', 'floor', 'pose', 'at', 'properties', 'property', 'tags']
 
 export interface PoseMapping {
   x: string
@@ -168,6 +170,8 @@ export function mapMessage(message: unknown, mapping: Mapping): EntityPatch[] {
     if (type !== undefined) patch.type = type
     const place = named(item, mapping.place)
     if (place !== undefined) patch.place = place
+    const floor = named(item, mapping.floor)
+    if (floor !== undefined) patch.floor = floor
     const pose = mapping.pose && poseOf(item, mapping.pose)
     if (pose) patch.pose = pose
     const at = mapping.at === undefined ? undefined : time(dig(item, mapping.at))
