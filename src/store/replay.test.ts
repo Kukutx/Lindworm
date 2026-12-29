@@ -123,6 +123,14 @@ describe('the way a thing has come', () => {
     run(2)
     world.authority = 'remote'
     expect(wayOf({ kind: 'forklift', id: f.id })!.samples.length).toBeGreaterThan(0)
+    // Not reported for a moment: it has gone a way nobody saw, which is not joined up.
+    world.authority = authority
+    f.fix = null
+    run(2)
+    f.fix = { x: 1, z: 2, heading: null }
+    run(2)
+    world.authority = 'remote'
+    expect(new Set(wayOf({ kind: 'forklift', id: f.id })!.samples.map((s) => s.run)).size).toBe(2)
     world.authority = authority
     world.forklifts[0].fix = null
     expect(wayOf({ kind: 'dock', id: world.docks[0].id })).toBeNull()

@@ -188,9 +188,13 @@ export function wayOf(ref: Ref): { samples: Sample[]; to: number; gap: number } 
   if (!trace) return null
   const to = shown ? at : past.span!.to
   const samples: Sample[] = []
+  // Counts the stretches it was known in: the way through a frame in which it was not is as unknown as one through no frames.
+  let stretch = 0
   let before: { at: number; run: string; values: (Json | undefined)[] } | null = null
   past.read(trace.paths, to - TRAIL_MINUTES, to, (moment, values) => {
-    const where = trace.at(values)
+    const known = trace.at(values)
+    if (!known && before) stretch++
+    const where = known && { ...known, run: `${stretch}:${known.run}` }
     if (where && before?.run === where.run && trace.corners) {
       const { at: since, run } = before
       const corners = trace.corners(before.values, values)
