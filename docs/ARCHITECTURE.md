@@ -590,8 +590,10 @@ figures rest on, which the card shows.
 
 - The warehouse runs its own simulation from a frame of the world in a worker (`src/domains/warehouse/sim/project.ts`,
   `projection.worker.ts`), so the page's world is never touched.
-- A model runs the formulas in its file on a copy of its state, in slices of a few milliseconds
-  (`src/domains/model/projector.ts`). A model without `simulate` formulas has no what-if.
+- A model runs the formulas in its file on a copy of its state, in a worker too (`src/domains/model/project.ts`). A
+  model without `simulate` formulas has no what-if.
+- `src/app/worker.ts` asks a worker one question at a time: a new one stops the one under way, so dragging a lever
+  never queues up work.
 
 In live mode both start from the state the backend reported. The rules they then follow are the simulation's or the
 model's, so a projection is as good as those rules are; nothing calibrates them against a real site.
@@ -690,6 +692,7 @@ module registry and import them afresh. What the files cover:
 | `src/twin/twin.test.ts` | Models and their problems, state and roll-ups, mappings, following, rules, forecasts, simulation, paired what-if runs |
 | `src/twin/recorder.test.ts` | Recordings: differences, key frames, moments between two, midnight, files |
 | `src/store/replay.test.ts` | Going back and returning, what is held meanwhile, gaps, files of another setup |
+| `src/app/worker.test.ts` | A question to a worker: answered, given up for the next, failing with a reason |
 | `src/domains/model/*.test.ts` | The built-in models run for hours without a problem and say everything in both languages; the domain made of a model, live and as a demo; the schema against the reader |
 | `src/domains/warehouse/data/layout.test.ts` | Sites from the config file: every bay reachable, nothing overlapping, refusals |
 | `src/domains/warehouse/sim/position.test.ts` | Vehicles drawn where they are reported, back to their routes without; the backend's clock setting the pace |

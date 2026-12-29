@@ -95,7 +95,12 @@ Draw calls per frame before and after, as reported by the renderer, both includi
 | Yard, one site | 236 | 162 |
 | Network overview | 1149 | 598 |
 
-The rest of the scene already avoided per-object draw calls: each vehicle is one merged vertex-coloured mesh,
+A model's scene has no code of its own to merge, so it is instanced throughout: a type takes one draw call for each
+piece of its body, however many of it there are (`src/domains/model/scene/crowd.ts`), and only instances that changed
+are written. Draw calls per frame in the opening view at 1440 × 900 on the `high` tier, shadow pass included: 158 for
+the warehouse, 90 for the factory, 68 for the microgrid.
+
+The rest of the warehouse's scene already avoided per-object draw calls: each vehicle is one merged vertex-coloured mesh,
 and things that repeat (markings, trees, fences, parked trailers, status lights, rack loads) are instanced.
 See [ARCHITECTURE.md](ARCHITECTURE.md#rendering).
 
@@ -126,6 +131,20 @@ visible, and before the building meshes were merged.
 
 **JavaScript side.** With the GPU not presenting, a frame cost about 1.3 ms. The simulation step costs about
 0.02 ms.
+
+**A machine without a GPU.** Chromium's software renderer on a 4-core Linux container, 1440 × 900, `low` tier, two
+8-second runs each, so only figures side by side mean anything:
+
+| What | Before the split into core, shell and domains | After |
+| --- | --- | --- |
+| Draw calls, warehouse, one site | 91 to 92 | 92 |
+| Script time per frame, recording for the replay included | 4.1 to 4.3 ms | 4.0 to 4.5 ms |
+
+At about 6 frames a second, almost every one of those frames also updates the panels, which an ordinary machine does on
+one frame in twelve.
+
+**What-if.** On the same machine a projection of the microgrid six hours ahead takes about 1.4 s and one of the warehouse
+an hour ahead about 1.1 s, starting the worker included. Both run in a worker, so the page goes on drawing.
 
 What these figures do not tell you:
 
