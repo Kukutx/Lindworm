@@ -7,6 +7,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- An online demo at https://kukutx.github.io/WareTrack/, with the built-in simulation. Every change on main that can alter it publishes it again.
+
 ### Security
 
 - Development tools updated: Vite 8.4.6 and cross-spawn 7.1.2 close published vulnerabilities in the development
