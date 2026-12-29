@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { domain, setDomain, SITE, type Domain } from '../../domain'
 import { setLang } from '../../i18n'
 import { readModel, type TwinModel } from '../../twin/model'
+import { pathOf } from '../../twin/simulate'
 import { MODELS } from './load'
 import { modelDomain } from './index'
 import { bodyOf } from './scene/shapes'
@@ -114,6 +115,21 @@ describe.each(Object.keys(MODELS))('the model %s', (name) => {
     expect(recording!.capture()).toEqual(kept)
     expect(recording!.fits({ state: { clock: 1, events: [], entities: { x: { type: 'nothing', properties: {}, place: null } } }, watch: {} } as never)).toBe(false)
     expect(recording!.fits(null)).toBe(false)
+  })
+
+  it('knows the way of what moves, round the corners of its route', () => {
+    if (!model.routes) return
+    const mover = model.entities.find((e) => e.route)!
+    const trace = shown.recording.trace!({ kind: mover.type, id: mover.id })!
+    const { points, at, length } = pathOf(model.routes[mover.route!])
+    const values = (along: number) => [0, 0, 0, mover.place ?? null, null, mover.route!, along]
+    const [ox, oz] = mover.place ? shown.place(mover.place).origin : [0, 0]
+    const world = (i: number) => ({ x: ox + points[i][0], y: 0, z: oz + points[i][1] })
+    expect(trace.corners!(values(at[1] - 1), values(at[1] + 1))).toEqual([world(1)])
+    expect(trace.corners!(values(at[1] + 1), values(at[1] + 1))).toEqual([])
+    // Past the end, and on from the start.
+    expect(trace.corners!(values(length - 1), values(1))).toContainEqual(world(0))
+    expect(shown.recording.trace!({ kind: mover.type, id: 'nobody' })).toBeNull()
   })
 
   it('answers a what-if, and an assumption left as it is changes nothing', async () => {

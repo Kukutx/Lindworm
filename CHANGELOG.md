@@ -37,6 +37,9 @@ from a model file. Nothing here is connected to a real site: out of the box ever
 - The warehouse contract takes a `position` for trucks and forklifts, which are then drawn where they are.
 - Assistants over MCP can be pointed at any model a gateway serves (`--api …/api/v2/{model}`), with the tools
   `get_overview`, `list_things` and `operate`.
+- **The way a pick has come.** Behind a picked vehicle the ground shows where it has been in the last half hour of the clock, and
+  where it stood and for how long, now and in a replay. It is read from what the view has recorded; under a backend that reports
+  no position there is none, as the picture then only acts out a likely way. The feature `trail` switches it off.
 - Trends on cards: where a figure is heading and when it meets its limit, only where its readings bear that out.
 - **Commands that are told something.** A model's command can ask for numbers, texts, choices and flags: the card shows a form,
   the tool `operate` says what is expected, and a gateway passes them on.
@@ -66,6 +69,10 @@ from a model file. Nothing here is connected to a real site: out of the box ever
   | The carrier `waretrack` in the warehouse contract | `lindworm` |
 
   The language, theme and lens a reader had chosen are asked for afresh, since the browser kept them under the old name.
+- In the built-in simulation trucks no longer drive through each other: they queue at the gate, and one sets off across the
+  yard, or out of it, when its way is clear. A truck held at the gate holds up those behind it.
+- Forklifts serve the truck that has waited longest. With fewer of them than bays, a truck on the last bay was never unloaded.
+  They also pull straight out from between the chargers and keep clear of the pallets waiting in the yard.
 - In live mode, what no backend has reported is shown as "No data", never as a default or a zero.
 - In live mode vehicles move at the pace of the backend's own clock.
 - A step of a large model takes about a quarter of the time and a recording about a ninth of the memory

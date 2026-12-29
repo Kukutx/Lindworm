@@ -136,6 +136,10 @@
           "type": "boolean",
           "description": "Going back in time through what the view has watched, and opening saved recordings."
         },
+        "trail": {
+          "type": "boolean",
+          "description": "The way a picked thing has come in the last half hour, on the ground behind it. Needs replay."
+        },
         "whatIf": {
           "type": "boolean",
           "description": "Trying out changed assumptions on a projection from now."

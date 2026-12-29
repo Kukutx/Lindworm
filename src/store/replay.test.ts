@@ -3,7 +3,7 @@ import { sendCommand } from '../app/command'
 import { domain, setDomain } from '../domain'
 import { warehouse } from '../domains/warehouse'
 import { ROAD_SPEED, resetWorld, world } from '../domains/warehouse/sim/world'
-import { openRecording, recordingFile, runWorld, seek, startReplay, stopReplay } from './replay'
+import { TRAIL_MINUTES, openRecording, recordingFile, runWorld, seek, startReplay, stopReplay, wayOf } from './replay'
 import { useStore } from './useStore'
 
 const run = (seconds: number) => {
@@ -83,5 +83,56 @@ describe('going back in time', () => {
     expect(openRecording(file.replace('"domain":"warehouse"', '"domain":"factory"'), 'x')).toBeTruthy()
     expect(openRecording(file.replaceAll('WH-01:Bay 1', 'WH-01:Bay 9'), 'x')).toBeTruthy()
     expect(useStore.getState().replay).toBeNull()
+  })
+})
+
+describe('the way a thing has come', () => {
+  it('ends where it is, now and in a replay, and goes back no further than it should', () => {
+    run(200)
+    const f = world.forklifts.find((v) => v.state !== 'charging')!
+    const now = wayOf({ kind: 'forklift', id: f.id })!
+    const last = now.samples.at(-1)!
+    expect(Math.hypot(last.x - f.x, last.z - f.z)).toBeLessThan(5)
+    expect(last.at - now.samples[0].at).toBeGreaterThan(TRAIL_MINUTES - 1)
+    expect(last.at - now.samples[0].at).toBeLessThan(TRAIL_MINUTES + 1)
+    startReplay(world.clock - 10)
+    runWorld(0.1)
+    const then = wayOf({ kind: 'forklift', id: f.id })!
+    expect(then.samples.at(-1)!.at).toBeLessThan(last.at - 9)
+    expect(Math.hypot(then.samples.at(-1)!.x - f.x, then.samples.at(-1)!.z - f.z)).toBeLessThan(5)
+  })
+
+  it('is only of the truck asked for, not of the one before it on its bay', () => {
+    run(400)
+    for (const truck of world.trucks.filter((v) => v.phase !== 'scheduled')) {
+      const { samples } = wayOf({ kind: 'truck', id: truck.id })!
+      expect(samples.length).toBeGreaterThan(0)
+      // A jump from where one left the map to where the next comes in would be a hundred metres.
+      for (let i = 1; i < samples.length; i++) expect(Math.hypot(samples[i].x - samples[i - 1].x, samples[i].z - samples[i - 1].z)).toBeLessThan(ROAD_SPEED * 2)
+    }
+  })
+
+  it('is not made of a way the picture only acts out, under a backend that reports no position', () => {
+    run(20)
+    const f = world.forklifts[0]
+    const authority = world.authority
+    world.authority = 'remote'
+    expect(wayOf({ kind: 'forklift', id: f.id })!.samples).toEqual([])
+    world.forklifts[0].fix = { x: 1, z: 2, heading: null }
+    world.authority = authority
+    run(2)
+    world.authority = 'remote'
+    expect(wayOf({ kind: 'forklift', id: f.id })!.samples.length).toBeGreaterThan(0)
+    // Not reported for a moment: it has gone a way nobody saw, which is not joined up.
+    world.authority = authority
+    f.fix = null
+    run(2)
+    f.fix = { x: 1, z: 2, heading: null }
+    run(2)
+    world.authority = 'remote'
+    expect(new Set(wayOf({ kind: 'forklift', id: f.id })!.samples.map((s) => s.run)).size).toBe(2)
+    world.authority = authority
+    world.forklifts[0].fix = null
+    expect(wayOf({ kind: 'dock', id: world.docks[0].id })).toBeNull()
   })
 })

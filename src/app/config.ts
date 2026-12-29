@@ -42,6 +42,8 @@ export const FEATURES = [
   'tour',
   /** Going back in time through what the view has watched. */
   'replay',
+  /** The way a picked thing has come, on the ground behind it. Needs `replay`, which keeps it. */
+  'trail',
   /** Trying out changed assumptions on a projection from now. */
   'whatIf',
   /** Screenshot and full screen. */

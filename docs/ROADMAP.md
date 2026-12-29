@@ -119,6 +119,9 @@ reader sees, then where the code is and when it was found.
 
 ## Scene and rendering
 
+- With many bays at work, forklifts drive through one another where the lane along the building crosses the way of one that
+  is loading, and on a cold store's platform; trucks wait for each other, forklifts do not. A way round, or a wait that
+  cannot block both, would be needed. (`stepForklift` in `src/domains/warehouse/sim/simulation.ts`; found 2026-12-29)
 - When the 3D view loses its graphics context, the "Restoring the 3D view" cover can be drawn under the scene's
   name pills and site cards, which then show through it: the cover has no z-index while the labels in the same
   layer have up to 40. Read in the code, not seen; check by forcing a context loss.
