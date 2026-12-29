@@ -1,5 +1,5 @@
 import type { Json, Lever, Outlook, ProjectionRequest, ProjectionResult } from '../../../domain'
-import { steps, type Run } from '../../../twin/scenario'
+import { compare, type Run } from '../../../twin/scenario'
 import { SITE_ORDER } from '../data/sites'
 import type { Forklift } from '../types'
 import { restore, type Frame } from './recording'
@@ -140,12 +140,8 @@ export type Projected = Omit<ProjectionResult, 'series'> & { series: (Omit<Outlo
 
 /** The answer to a what-if from a frame of the world. The runs follow one another in the one world this module has. */
 export function project(frame: Json, request: ProjectionRequest, runs = RUNS): Projected {
-  const work = steps({ minutes: request.minutes, readings: READINGS, runs, start: (changed, luck) => start(frame, request, changed, luck) })
-  for (;;) {
-    const { done, value } = work.next()
-    if (!done) continue
-    // Nothing of a run is left behind, the pace and the hired forklifts included.
-    begin(frame, 0)
-    return { minutes: value.minutes, runs: value.runs, series: FIGURES.map((f) => ({ ...f, baseline: value.baseline[f.key], scenario: value.scenario[f.key] })) }
-  }
+  const { minutes, baseline, scenario } = compare({ minutes: request.minutes, readings: READINGS, runs, start: (changed, luck) => start(frame, request, changed, luck) })
+  // Nothing of a run is left behind, the pace and the hired forklifts included.
+  begin(frame, 0)
+  return { minutes, runs, series: FIGURES.map((f) => ({ ...f, baseline: baseline[f.key], scenario: scenario[f.key] })) }
 }

@@ -28,44 +28,18 @@ export interface Question {
   runs?: number
 }
 
-/** The steps of a comparison, one reading of one run at a time, so whoever runs it can let others in between. */
-export function* steps({ start, minutes, readings = 24, runs = 1 }: Question): Generator<number, Comparison> {
+/** Runs both sides through and reads them on the way. It takes as long as it takes: a page asks a worker for it. */
+export function compare({ start, minutes, readings = 24, runs = 1 }: Question): Comparison {
   const at = Array.from({ length: readings + 1 }, (_, i) => (minutes * i) / readings)
   const sums = { baseline: {} as Record<string, number[]>, scenario: {} as Record<string, number[]> }
-  const all = runs * 2 * at.length
-  let done = 0
   for (let luck = 0; luck < runs; luck++) {
     for (const side of ['baseline', 'scenario'] as const) {
       const run = start(side === 'scenario', luck)
       for (let i = 0; i < at.length; i++) {
         if (i) run.step(at[i] - at[i - 1])
         for (const [key, value] of Object.entries(run.read())) (sums[side][key] ??= new Array<number>(at.length).fill(0))[i] += value / runs
-        yield ++done / all
       }
     }
   }
   return { minutes: at, ...sums, runs }
-}
-
-/** The whole comparison at once. */
-export function compare(question: Question): Comparison {
-  const work = steps(question)
-  for (;;) {
-    const { done, value } = work.next()
-    if (done) return value
-  }
-}
-
-/** The comparison in slices of a few milliseconds, so a page goes on drawing meanwhile. `still` says whether it is still wanted. */
-export async function compareGently(question: Question, still: () => boolean = () => true, slice = 6): Promise<Comparison | null> {
-  const work = steps(question)
-  for (;;) {
-    const until = performance.now() + slice
-    do {
-      const { done, value } = work.next()
-      if (done) return value
-    } while (performance.now() < until)
-    await new Promise((resolve) => setTimeout(resolve, 0))
-    if (!still()) return null
-  }
 }

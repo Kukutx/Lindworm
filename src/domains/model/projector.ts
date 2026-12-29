@@ -1,9 +1,10 @@
+import { lastAsked } from '../../app/worker'
 import type { Lever, Projector } from '../../domain'
 import { t } from '../../i18n'
-import { num } from '../../twin/expression'
 import type { KpiModel, TwinModel } from '../../twin/model'
-import { compareGently } from '../../twin/scenario'
-import { advance, canRun } from '../../twin/simulate'
+import type { Comparison } from '../../twin/scenario'
+import { canRun } from '../../twin/simulate'
+import { project, type Question } from './project'
 import type { Twin } from './twin'
 import { figure, say } from './words'
 
@@ -16,6 +17,10 @@ const chancy = (model: TwinModel) => /\b(rand|chance)\(/.test(JSON.stringify([mo
 /** The KPIs a what-if follows: those the model marks, else all of them. */
 const followed = ({ kpis = [] }: TwinModel): KpiModel[] => (kpis.some((k) => k.project) ? kpis.filter((k) => k.project) : kpis)
 
+const inWorker = lastAsked<Question, Comparison>(() => new Worker(new URL('./projection.worker.ts', import.meta.url), { type: 'module' }))
+/** Where there are no workers (a test, a program without a page) nobody is kept waiting by working it out at once. */
+const ask = async (question: Question) => (typeof Worker === 'undefined' ? project(question) : inWorker(question))
+
 /** What-if for a model that says what would happen and what can be assumed; undefined for any other. */
 export function projectorOf(twin: Twin): Projector | undefined {
   const { model } = twin
@@ -23,7 +28,6 @@ export function projectorOf(twin: Twin): Projector | undefined {
   const figures = followed(model)
   if (!canRun(model) || !levers.length || !figures.length) return undefined
   const runs = chancy(model) ? RUNS : 1
-  let latest = 0
   return {
     horizons: model.horizons ?? [60, 240, 480],
     // The same for every place: an assumption is about the world, not about where one looks.
@@ -38,29 +42,11 @@ export function projectorOf(twin: Twin): Projector | undefined {
         now: twin.state.lever(l.key),
       })),
     async run({ site, minutes, levers: changed }) {
-      const mine = ++latest
-      const from = twin.state.supposed()
       // Of one place, what it has a part in; of the whole where that is nothing.
       const own = site === null ? [] : figures.filter((k) => twin.placesWith(k).includes(site))
       const shown = own.length ? own : figures
-      const places = own.length ? [site!] : null
-      const answer = await compareGently(
-        {
-          minutes,
-          runs,
-          start(withChanges, luck) {
-            const world = from.fork()
-            world.seed += luck * 7919
-            if (withChanges) Object.assign(world.levers, changed)
-            return {
-              step: (by) => advance(world, by),
-              read: () => Object.fromEntries(shown.map((k) => [k.key, num(world.value(k.value, null, places))])),
-            }
-          },
-        },
-        () => mine === latest,
-      )
-      if (!answer) throw new Error('another question was asked meanwhile')
+      const from = twin.state.supposed()
+      const answer = await ask({ model, state: from.capture(), levers: from.levers, changed, figures: shown.map((k) => k.key), places: own.length ? [site!] : null, minutes, runs })
       return {
         minutes: answer.minutes,
         runs: answer.runs,

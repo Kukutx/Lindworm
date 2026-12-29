@@ -1,9 +1,10 @@
 import { config } from '../../../app/config'
-import type { Outlook, ProjectionResult, Projector } from '../../../domain'
+import { lastAsked } from '../../../app/worker'
+import type { Projector } from '../../../domain'
 import { t } from '../../../i18n'
 import { siteSettings } from '../setUp'
-import { leversOf } from './project'
-import type { Answered, Asked } from './projection.worker'
+import { leversOf, type project } from './project'
+import type { Question } from './projection.worker'
 import { capture } from './recording'
 import { world } from './world'
 
@@ -22,34 +23,13 @@ const FIGURES: Record<string, { label(): string; unit?(): string }> = {
   battery: { label: () => t('Lowest battery') },
 }
 
-let worker: Worker | null = null
-let asked = 0
-
-function ask(message: Omit<Asked, 'id'>): Promise<Answered & { answer: unknown }> {
-  // A new question makes the one under way pointless: its worker stops where it is.
-  if (worker && asked) worker.terminate()
-  const mine = (worker = new Worker(new URL('./projection.worker.ts', import.meta.url), { type: 'module' }))
-  const id = ++asked
-  return new Promise((resolve, reject) => {
-    mine.onmessage = ({ data }: MessageEvent<Answered>) => {
-      mine.terminate()
-      if (worker === mine) worker = null
-      if ('error' in data) reject(new Error(data.error))
-      else resolve(data as never)
-    }
-    mine.onerror = (e) => {
-      mine.terminate()
-      reject(new Error(e.message || 'the worker could not start'))
-    }
-    mine.postMessage({ id, ...message } satisfies Asked)
-  })
-}
+const ask = lastAsked<Question, ReturnType<typeof project>>(() => new Worker(new URL('./projection.worker.ts', import.meta.url), { type: 'module' }))
 
 export const projector: Projector = {
   horizons: [60, 120, 240],
   levers: (site) => leversOf(site).map((l) => ({ ...l, ...LEVERS[l.key] })),
   async run(request) {
-    const { answer } = (await ask({ settings: siteSettings(config), frame: capture(), authority: world.authority, request })) as { answer: Omit<ProjectionResult, 'series'> & { series: Outlook[] } }
+    const answer = await ask({ settings: siteSettings(config), frame: capture(), authority: world.authority, request })
     return { ...answer, series: answer.series.map((s) => ({ ...s, label: FIGURES[s.key].label(), unit: FIGURES[s.key].unit?.() })) }
   },
   basis: () =>
