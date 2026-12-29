@@ -10,6 +10,7 @@ import type { Dock, EntityRef, Forklift as ForkliftData, PalletLook, ProductKey,
 import { INDOOR, cam } from '../../../../scene/camera'
 import { atDoor, pickedSize, placePicked, showsThrough } from './picked'
 import { indoorSpots, spotKey, type Spot } from '../../../../scene/spots'
+import { picksBy } from '../../../../scene/tap'
 import { pointCursor } from '../../../../scene/interaction'
 import { Kit } from '../../../../scene/kit'
 import { Marker } from '../../../../scene/Marker'
@@ -41,24 +42,25 @@ interface Label {
 }
 type SetLabel = (label: Label | null) => void
 
-/** Pointer handlers for something indoors that can be pointed at and, optionally, selected. */
-function pointable(setLabel: SetLabel, label: () => Label | null, onClick?: () => void) {
+/** Pointer handlers for something indoors that can be pointed at, and selected as what `picks` says it is. */
+function pointable(setLabel: SetLabel, label: () => Label | null, picks: () => EntityRef | null) {
   return {
     onPointerOver: (e: ThreeEvent<PointerEvent>) => {
       e.stopPropagation()
       if (cam.dragging) return
       setLabel(label())
-      pointCursor(!!onClick)
+      pointCursor(true)
     },
     onPointerOut: () => {
       setLabel(null)
       pointCursor(false)
     },
-    onClick: (e: ThreeEvent<MouseEvent>) => {
-      if (e.delta > 5 || !onClick) return
+    onClick: picksBy((e: ThreeEvent<MouseEvent>) => {
+      const ref = e.delta > 5 ? null : picks()
+      if (!ref) return
       e.stopPropagation()
-      onClick()
-    },
+      useStore.getState().select(ref)
+    }, picks),
   }
 }
 
@@ -243,7 +245,6 @@ function DoorUnit({ door, dock, setLabel }: { door: Door; dock: Dock; setLabel: 
   const truck = useRef<THREE.Group>(null)
   const open = useRef(0)
   const [carrier, setCarrier] = useState<Truck['carrier'] | null>(null)
-  const select = useStore((s) => s.select)
   const M = mats()
   // Outward direction of the door, in the plane.
   const [ox, oz] = front ? [0, 1] : [1, 0]
@@ -279,7 +280,7 @@ function DoorUnit({ door, dock, setLabel }: { door: Door; dock: Dock; setLabel: 
   })
 
   const label = (): Label => ({ x: door.x, y: DOOR.height + 1.6, z: door.z, title: dock.label, sub: dockStatus(dock).label, key: spotKey({ kind: 'dock', id: dock.id }) })
-  const pickDock = pointable(setLabel, label, () => select({ kind: 'dock', id: dock.id }))
+  const pickDock = pointable(setLabel, label, () => ({ kind: 'dock', id: dock.id }))
   const pickTruck = pointable(
     setLabel,
     () => {
@@ -288,7 +289,7 @@ function DoorUnit({ door, dock, setLabel }: { door: Door; dock: Dock; setLabel: 
     },
     () => {
       const tr = dockTruck(dock)
-      if (tr) select({ kind: 'truck', id: tr.id })
+      return tr ? { kind: 'truck', id: tr.id } : null
     },
   )
 
@@ -342,7 +343,6 @@ function IndoorForklift({ data, index, plan, setLabel }: { data: ForkliftData; i
   const group = useRef<THREE.Group>(null)
   const forks = useRef<THREE.Group>(null)
   const load = useRef<THREE.Mesh>(null)
-  const select = useStore((s) => s.select)
   const M = mats()
   const { width: W } = plan.spec
   // Where it is, for framing it when picked; gone with it.
@@ -492,7 +492,7 @@ function IndoorForklift({ data, index, plan, setLabel }: { data: ForkliftData; i
       const at = whereabouts.get(data.id)
       return at ? { x: at.x, y: 3.1, z: at.z, title: data.id, sub: forkliftStatus(data, true).label, key: spot } : null
     },
-    () => select({ kind: 'forklift', id: data.id }),
+    () => ({ kind: 'forklift', id: data.id }),
   )
 
   return (
@@ -503,6 +503,25 @@ function IndoorForklift({ data, index, plan, setLabel }: { data: ForkliftData; i
         <mesh ref={load} geometry={palletGeo('cardboard:0')} material={M.vc} position={[0, 0.11, FORK_REACH]} visible={false} castShadow />
       </group>
     </group>
+  )
+}
+
+/** A charger, drawn with the shell: this is where it is pointed at and picked, with some room round its post. */
+function ChargerPost({ id, x, z, setLabel }: { id: string; x: number; z: number; setLabel: SetLabel }) {
+  const ref: EntityRef = { kind: 'charger', id }
+  const pick = pointable(
+    setLabel,
+    () => {
+      const [title, sub] = labelOf(ref) ?? []
+      return title === undefined ? null : { x, y: 2.2, z, title, sub: sub!, key: spotKey(ref) }
+    },
+    () => ref,
+  )
+  return (
+    <mesh position={[x + 0.1, 0.85, z]} {...pick}>
+      <boxGeometry args={[1, 1.7, 1.3]} />
+      <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+    </mesh>
   )
 }
 
@@ -598,6 +617,9 @@ export function InteriorScene({ id }: { id: SiteId }) {
         const dock = docks.find((d) => d.id === door.dockId)
         return dock ? <DoorUnit key={door.dockId} door={door} dock={dock} setLabel={setLabel} /> : null
       })}
+      {plan.chargers.map((c) => (
+        <ChargerPost key={c.id} {...c} setLabel={setLabel} />
+      ))}
       {forklifts.map((f, i) => (
         <IndoorForklift key={f.id} data={f} index={i} plan={plan} setLabel={setLabel} />
       ))}

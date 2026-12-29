@@ -8,6 +8,7 @@ import { fmtInt, fmtTime } from '../../i18n/format'
 import { useStore, useTick } from '../../store/useStore'
 import { cx } from './cx'
 import { moveFocus, tabKeys } from './roving'
+import { pointOut } from './pointOut'
 import { SEVERITY } from './severity'
 
 const DOT = { green: '#22a559', blue: '#2f5cea', amber: '#e08a1e', red: '#e04848' }
@@ -133,6 +134,17 @@ export function Notifications({ phone = false }: { phone?: boolean }) {
                       onClick={() => {
                         if (a.ref) select(a.ref)
                         close()
+                        const { part } = a
+                        if (part === undefined) return
+                        // Once the sheet has settled for what the pick let go of: a card closed puts it back as it was.
+                        requestAnimationFrame(() => {
+                          // Read on the place's own card, which a phone holds in its sheet.
+                          if (phone) {
+                            useStore.getState().showSite(true)
+                            useStore.getState().setSheet(true)
+                          }
+                          pointOut(part)
+                        })
                       }}
                     >
                       <span className="mt-[4px] h-[7px] w-[7px] shrink-0 rounded-full" style={{ background: SEVERITY[a.severity].color }} />

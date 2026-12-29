@@ -44,6 +44,8 @@ from a model file. Nothing here is connected to a real site: out of the box ever
 - Trends on cards: where a figure is heading and when it meets its limit, only where its readings bear that out.
 - **Commands that are told something.** A model's command can ask for numbers, texts, choices and flags: the card shows a form,
   the tool `operate` says what is expected, and a gateway passes them on.
+- **A finger's reach.** A tap in the scene picks the nearest thing within the 44 px of a control, not only what is exactly under it.
+- A low-stock alert opens the site's stock at the product's line and lights it up for a moment. Chargers can be picked inside a hall.
 - **One command, many things.** A model's command can change every light in a house or all that belongs to a room, and a place's
   card offers the commands of the thing that speaks for the whole of it (`desk`).
 - **Sources.** A gateway listens to WebSockets and MQTT brokers besides asking HTTP APIs, and `--plugin` adds other kinds.
@@ -117,6 +119,8 @@ from a model file. Nothing here is connected to a real site: out of the box ever
 - A model that draws with glTF files no longer has the page fetch its own script ahead a second time.
 - A place of a few metres is framed as large as the room allows.
 - The gateway serves every model of the build by its name, not the factory and the microgrid alone.
+- A phone's or tablet's sheet stands as it was left after the window went over to the desktop layout and back.
+- A click on the floor of a model's place lets go of what is picked, as one on open ground does.
 - The site's name on the operations panel no longer pushes its tabs out of sight.
 
 ### Security

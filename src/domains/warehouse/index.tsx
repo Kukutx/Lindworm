@@ -208,7 +208,7 @@ export const warehouse: Domain = {
   PlaceDetail,
   Tracker: ShipmentTracker,
   TrackerSection,
-  alerts: () => computeAlerts().map((a) => ({ ...a, text: alertText(a), affects: affectedBy(a) })),
+  alerts: () => computeAlerts().map((a) => ({ ...a, text: alertText(a), affects: affectedBy(a), ...(a.code === 'stock.low' ? { part: `${a.siteId}:${a.params.product}` } : {}) })),
   events: () => world.events.map((e) => ({ id: e.id, at: e.at, tone: e.tone, ref: e.ref, text: eventText(e) })),
   map,
 
