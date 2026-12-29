@@ -17,8 +17,8 @@ from a model file. Nothing here is connected to a real site: out of the box ever
   alter it publishes it again.
 - **Twins from a model file.** One JSON file says what kinds of things there are, what is known of each, how they look,
   what may be done to them, what to watch for and where they stand; scene, lists, cards, alerts, search, map, links,
-  replay, what-if and assistant tools all come from it, with no code. Three come with the build, a factory, a
-  microgrid and a hospital: `?domain=factory`, `?domain=microgrid`, `?domain=hospital`. A deployment names its own under `model`. See docs/MODELS.md; the
+  replay, what-if and assistant tools all come from it, with no code. Four come with the build, a factory, a
+  microgrid, a hospital and a city: `?domain=factory`, `?domain=microgrid`, `?domain=hospital`, `?domain=city`. A deployment names its own under `model`. See docs/MODELS.md; the
   file has a JSON Schema, and a view that cannot use a file says on screen everything that is wrong with it, and where.
 - **A gateway** (`npm run api -- --twin plant.json`) between existing systems and the views: it takes reports over
   HTTP, asks existing APIs every so often, reads their JSON by a mapping in a settings file, passes commands on, keeps a
@@ -57,11 +57,16 @@ from a model file. Nothing here is connected to a real site: out of the box ever
   along with it, arrive by themselves and leave, and be given the next free one of a kind (`next('bed', 'free')`).
 - **Colour by a figure** (`shade`), such as a room by its temperature, with its scale on the card; parts drawn only while
   their thing is picked (`picked`), such as what a camera sees; and a `size` of its own for one thing.
+- **Outlines of their own.** Fields, roads and blocks each have their own form (`outline`, `line`, the shape `plan`), coloured by
+  state or by a figure, picked and marked by that form. A place can be a quarter of a town, kilometres across.
+- **From a map or a drawing.** `npm run plan` turns GeoJSON and DXF files into the things or the walls of a model.
+- The corner map shows the outlines of what is in a place.
 - Formulas can add up what refers to a thing wherever it stands (`sum('sensor[room].heat')`), and a model can set the step its
   formulas are run in (`clock.step`).
 
 ### Changed
 
+- On a phone, the view of the whole network shows its sites whole where they are larger than their names.
 - A model's place is framed whole in the room the panels leave, at every window size; on smaller desktops and tablets
   part of it was under them.
 - **WareTrack is now Lindworm**, because it shows any business, not warehouses alone. Nothing answers to the old names, except

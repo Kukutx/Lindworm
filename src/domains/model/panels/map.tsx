@@ -1,6 +1,9 @@
 import type { MiniMapSpec } from '../../../domain'
 import type { Twin } from '../twin'
 import { networkOf } from '../frame'
+import { SHADES } from '../scene/crowd'
+import { DEFAULT_COLOR } from '../scene/shapes'
+import { partsOf } from '../../../twin/model'
 import { statusOf } from '../words'
 import type { Tone } from '../../../domain'
 import type { Entity } from '../../../twin/state'
@@ -8,6 +11,20 @@ import type { Entity } from '../../../twin/state'
 const FILL: Record<Tone, string> = { green: '#1fa152', blue: '#2f5cea', amber: '#e08a1e', red: '#e04848', grey: '#7d879d' }
 /** Most moving things marked on the map: it is 196 px wide. */
 const MARKS = 80
+
+/** A thing's outline and its holes on the map, where it lies. */
+function outlineAt(twin: Twin, e: Entity) {
+  const [ox, oz] = twin.origins.get(e.place ?? '') ?? [0, 0]
+  const [w, , d] = twin.state.sizeOf(e)
+  const { outline = [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]], holes = [] } = twin.state.outlineOf(e) ?? {}
+  const [sin, cos] = [Math.sin((e.heading * Math.PI) / 180), Math.cos((e.heading * Math.PI) / 180)]
+  // Outlines run one way round and holes the other: what lies over another of its kind then adds to it, and only holes are empty.
+  const wound = (ring: readonly (readonly [number, number])[], way: 1 | -1) => {
+    const area = ring.reduce((sum, [ax, az], i) => sum + ax * ring[(i + 1) % ring.length][1] - az * ring[(i + 1) % ring.length][0], 0)
+    return area * way < 0 ? [...ring].reverse() : ring
+  }
+  return [wound(outline, 1), ...holes.map((hole) => wound(hole, -1))].map((ring) => `M${ring.map(([x, z]) => `${(ox + e.x + x * cos + z * sin).toFixed(1)} ${(oz + e.z - x * sin + z * cos).toFixed(1)}`).join('L')}Z`).join('')
+}
 
 /** The corner map of a model: its places with what is built in them, and a mark for each thing on the move. */
 export function mapOf(twin: Twin): MiniMapSpec {
@@ -20,6 +37,13 @@ export function mapOf(twin: Twin): MiniMapSpec {
   const view = { x: box.x + box.w / 2 - w / 2, z: box.z + box.d / 2 - d / 2, w, d }
   const unit = w / 304
   const moving = Object.keys(types).filter((key) => types[key].speed !== undefined)
+  /** What has an outline of its own, one shape for each part of a type: a town's blocks are no more to draw than one. */
+  const plans = Object.entries(types).flatMap(([type, model]) =>
+    partsOf(model)
+      .filter((part) => part.shape === 'plan' && !part.picked && !part.when)
+      .map((part) => ({ type, colors: part.shade ? (part.shade.colors ?? SHADES) : [part.color ?? DEFAULT_COLOR] })),
+  )
+  const shapesOf = (type: string) => twin.state.ofType(type).map((e) => outlineAt(twin, e)).join('')
   let seen = -1
   let list: readonly Entity[] = []
   const movers = () => {
@@ -45,6 +69,9 @@ export function mapOf(twin: Twin): MiniMapSpec {
                 <rect key={`s${i}`} x={(s.at?.[0] ?? 0) - s.size[0] / 2} y={(s.at?.[2] ?? 0) - s.size[2] / 2} width={s.size[0]} height={s.size[2]} rx={unit} fill={p.accent ?? '#2f5cea'} opacity={0.75} />
               ))}
           </g>
+        ))}
+        {plans.map(({ type, colors }, i) => (
+          <path key={i} d={shapesOf(type)} fill={colors[colors.length >> 1]} />
         ))}
       </>
     ),

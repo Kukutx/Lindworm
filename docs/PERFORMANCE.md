@@ -146,6 +146,9 @@ one frame in twelve.
 **What-if.** On the same machine a projection of the microgrid six hours ahead takes about 1.4 s and one of the warehouse
 an hour ahead about 1.1 s, starting the worker included. Both run in a worker, so the page goes on drawing.
 
+**Many outlines.** On the same machine, a town of 4,900 blocks, each of its own outline and coloured by a figure that changes,
+is one draw call in every browser and takes less than 1 ms of script a frame.
+
 What these figures do not tell you:
 
 - They are single-machine, single-run figures. They are not a benchmark across devices.

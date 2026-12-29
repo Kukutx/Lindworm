@@ -170,6 +170,7 @@
         "percent",
         "plug",
         "charger",
+        "route",
         "server",
         "cold",
         "sun",
@@ -286,6 +287,10 @@
           "minItems": 2,
           "maxItems": 2,
           "description": "Its ground, [width, depth] in metres."
+        },
+        "bare": {
+          "type": "boolean",
+          "description": "Nothing is drawn of its ground: what stands there covers it, as the streets and blocks of a town do."
         },
         "floors": {
           "type": "array",
@@ -418,6 +423,7 @@
             "cone",
             "sphere",
             "prism",
+            "plan",
             "mesh"
           ],
           "default": "box"
@@ -429,7 +435,7 @@
           },
           "minItems": 1,
           "maxItems": 3,
-          "description": "Box and mesh [width, height, depth]; cylinder and cone [diameter, height] or [top, height, bottom]; sphere [diameter]; prism [height]."
+          "description": "Box and mesh [width, height, depth]; cylinder and cone [diameter, height] or [top, height, bottom]; sphere [diameter]; prism [height]; plan [height], of the thing's own outline or line."
         },
         "outline": {
           "type": "array",
@@ -998,6 +1004,11 @@
         "color": {
           "$ref": "#/$defs/color"
         },
+        "width": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "How wide it is painted, in metres."
+        },
         "stops": {
           "type": "array",
           "items": {
@@ -1132,6 +1143,58 @@
           "minItems": 3,
           "maxItems": 3,
           "description": "Its own size, [width, height, depth], where that is not its type's: its body is stretched to it."
+        },
+        "outline": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "minItems": 3,
+          "description": "Its own shape on the ground, its corners [x, z] from where it stands: a field, a block, a room that is no rectangle."
+        },
+        "holes": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "minItems": 3
+          },
+          "description": "What is cut out of its outline, each by its corners."
+        },
+        "line": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "minItems": 2,
+          "description": "Or the line it runs along, [x, z] by [x, z]: a road, a pipe, a stretch of track."
+        },
+        "width": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "How wide that line is, in metres; 4 unless said."
+        },
+        "height": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Its own height, in metres."
         },
         "route": {
           "$ref": "#/$defs/name"

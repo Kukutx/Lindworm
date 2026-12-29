@@ -323,6 +323,23 @@ describe('home and network views on a phone', () => {
     expect((Math.min(...ys) + Math.max(...ys)) / 2).toBeCloseTo((PHONE_TOP + h - PHONE_PEEK) / 2 + 20, 3)
   })
 
+  it('frames sites larger than their names whole on a phone', async () => {
+    const { overviewFrame } = await import('./camera')
+    const [w, h] = [390, 844]
+    vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
+    const site = (x: number) => ({ origin: [x, 0], labelAt: [0, 10, 0], bounds: { c: [0, 5, 0], s: [90, 10, 80] } })
+    const sites = [site(0), site(110)]
+    const f = overviewFrame(sites)
+    for (const { origin } of sites)
+      for (const [dx, dz] of [[-45, -40], [45, -40], [45, 40], [-45, 40]]) {
+        const [sx, sy] = onScreen(f, [origin[0] + dx, origin[1] + dz, 0], w, h)
+        expect(sx).toBeGreaterThanOrEqual(0)
+        expect(sx).toBeLessThanOrEqual(w)
+        expect(sy).toBeGreaterThanOrEqual(PHONE_TOP)
+        expect(sy).toBeLessThanOrEqual(h - PHONE_PEEK)
+      }
+  })
+
   it('stays a network view however few sites there are, within the zoom the rig allows', async () => {
     const { SITES, SITE_ORDER } = await import('../domains/warehouse/data/sites')
     const { OVERVIEW_LEAVE, ZOOM_MIN, overviewFrame } = await import('./camera')

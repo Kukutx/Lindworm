@@ -30,3 +30,6 @@
   test still failed (ee3e2fb, put right in 35c1ed3). Test, commit, push and reply stood in one chain of commands whose
   output was cut by a pipe, so the failure did not stop it. Instead: run the test as a call of its own, read its
   result, and only then commit, push and answer.
+- 2026-12-29 (PR 21): outlines were built on three's `BatchedMesh` and called "one draw call" from a run in Chromium only; in
+  Firefox it was a call for each outline and a warning, which its browser check caught (498cfba). Instead: before resting a
+  design on a WebGL extension, look up which browsers have it, and run a new scene in all three engines before the push.

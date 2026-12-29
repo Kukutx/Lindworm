@@ -7,6 +7,7 @@ import type { Twin } from '../twin'
 import { refOf, say } from '../words'
 import { Crowd } from './crowd'
 import { Flows } from './flows'
+import { Plans } from './plans'
 import { floorAt } from '../storeys'
 import { WHOLE, buildPlace, openGround, paintRoutes } from './ground'
 
@@ -32,6 +33,22 @@ function Things({ twin, type }: { twin: Twin; type: string }) {
     crowd.update(Math.min(dt, 0.1))
   })
   return <primitive object={crowd.group} {...pick} />
+}
+
+/** The parts of a type that have each thing's own outline. */
+function Outlined({ twin, type }: { twin: Twin; type: string }) {
+  const plans = useMemo(() => new Plans(twin, type), [twin, type])
+  useEffect(() => () => plans.dispose(), [plans])
+  const pick = useMemo(
+    () =>
+      pickable((e: ThreeEvent<PointerEvent | MouseEvent>) => {
+        const entity = plans.at(e.object, e.instanceId)
+        return entity && refOf(entity)
+      }),
+    [plans],
+  )
+  useFrame((_, dt) => plans.update(Math.min(dt, 0.1)))
+  return <primitive object={plans.group} {...pick} />
 }
 
 /** The buildings of one place, which stand for it when picked, on its floor. */
@@ -69,7 +86,7 @@ function Running({ twin }: { twin: Twin }) {
 }
 
 export function ModelScene({ twin }: { twin: Twin }) {
-  const ground = useMemo(() => openGround(), [])
+  const ground = useMemo(() => openGround(twin.model), [twin])
   const routes = useMemo(() => paintRoutes(twin.model), [twin])
   useFrame(() => {
     for (const line of routes.children) {
@@ -89,6 +106,11 @@ export function ModelScene({ twin }: { twin: Twin }) {
       {Object.keys(twin.model.types).map((type) => (
         <Things key={type} twin={twin} type={type} />
       ))}
+      {Object.keys(twin.model.types)
+        .filter((type) => Plans.of(twin, type).length)
+        .map((type) => (
+          <Outlined key={type} twin={twin} type={type} />
+        ))}
     </>
   )
 }

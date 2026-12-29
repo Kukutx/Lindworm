@@ -4,12 +4,12 @@ import * as THREE from 'three'
 import { reducedMotion } from '../app/motion'
 import { noRoom } from '../app/layout'
 import { trackFollow, useStore, viewWaits } from '../store/useStore'
-import { ELEVATION, FOV, OVERVIEW_LEAVE, ZOOM_MAX, ZOOM_MIN, cam, frameScale, holdInHall, keepFinite, networkScale, siteInView } from './camera'
+import { ELEVATION, FOV, OVERVIEW_LEAVE, ZOOM_MAX, cam, frameScale, holdInHall, keepFinite, networkScale, siteInView, zoomMin } from './camera'
 import { registerCanvas, steer } from './interaction'
 import { TIERS } from './quality'
 import { LOOKS } from './theme'
 
-/** How far back the orthographic camera sits; any distance gives the same picture. */
+/** How far back the orthographic camera sits at least; any distance gives the same picture, as long as all of the ground on screen lies between the lens and what it still draws. */
 const ORTHO_DISTANCE = 420
 const HALF_FOV_TAN = Math.tan((FOV * Math.PI) / 360)
 const LIGHT_DIR = new THREE.Vector3(-0.62, 1.0, 0.3).normalize()
@@ -93,13 +93,13 @@ export function CameraRig() {
     sin = Math.sin(cam.az)
     cam.x = mx + cos * hs + sin * hu
     cam.z = mz + cos * hu - sin * hs
-    cam.gzoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, cam.gzoom))
+    cam.gzoom = Math.max(zoomMin(), Math.min(ZOOM_MAX, cam.gzoom))
     cam.zoom *= Math.pow(cam.gzoom / cam.zoom, cut ? 1 : 1 - Math.exp(-dt * 5))
 
     // Both lenses show the focus point at the same scale: `px` pixels per metre.
     const px = cam.zoom * cam.scale
     const ce = Math.cos(ELEVATION)
-    let distance = ORTHO_DISTANCE
+    let distance = Math.max(ORTHO_DISTANCE, (size.height / px) * 1.2)
     if (camera instanceof THREE.PerspectiveCamera) {
       distance = size.height / (2 * px * HALF_FOV_TAN)
       camera.aspect = size.width / size.height
@@ -112,6 +112,7 @@ export function CameraRig() {
       camera.top = size.height / 2
       camera.bottom = -size.height / 2
       camera.zoom = px
+      camera.far = Math.max(1600, distance * 3.8)
     }
     camera.position.set(cam.x + Math.sin(cam.az) * ce * distance, Math.sin(ELEVATION) * distance, cam.z + Math.cos(cam.az) * ce * distance)
     camera.lookAt(cam.x, 0, cam.z)
@@ -144,6 +145,7 @@ export function CameraRig() {
     if (l) {
       const reach = cam.perspective ? 0.7 : 0.56
       const half = Math.max(38, Math.hypot(size.width / px, size.height / px / Math.sin(ELEVATION)) * reach)
+      const wide = Math.max(1, half / 420)
       if (Math.abs(half - shadowHalf.current) / half > 0.04) {
         shadowHalf.current = half
         const sc = l.shadow.camera
@@ -151,6 +153,9 @@ export function CameraRig() {
         sc.right = half
         sc.top = half
         sc.bottom = -half
+        // A wide view's light stands further off, so that all of it lies in what the light sees.
+        sc.far = 700 * wide
+        l.shadow.normalBias = 0.04 * wide
         sc.updateProjectionMatrix()
       }
       // Move the light in whole shadow-map texels so shadow edges do not crawl while panning.
@@ -163,7 +168,8 @@ export function CameraRig() {
       const ty = LIGHT_UP.y * dv
       const tz = cam.z + LIGHT_RIGHT.z * du + LIGHT_UP.z * dv
       l.target.position.set(tx, ty, tz)
-      l.position.set(tx + LIGHT_DIR.x * 300, ty + LIGHT_DIR.y * 300, tz + LIGHT_DIR.z * 300)
+      const off = 300 * wide
+      l.position.set(tx + LIGHT_DIR.x * off, ty + LIGHT_DIR.y * off, tz + LIGHT_DIR.z * off)
       l.target.updateMatrixWorld()
     }
 

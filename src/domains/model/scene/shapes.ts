@@ -73,7 +73,8 @@ export interface Body {
 }
 
 export function bodyOf(type: Pick<TypeModel, 'parts' | 'size'>): Body {
-  const parts = partsOf(type)
+  // What has each thing's own outline is drawn apart from what they share (plans.ts).
+  const parts = partsOf(type).filter((p) => p.shape !== 'plan')
   const fixed = parts.filter((p) => !moves(p))
   return {
     still: bake(fixed.filter((p) => !p.status && !p.glass)),

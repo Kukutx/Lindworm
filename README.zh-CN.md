@@ -2,14 +2,14 @@
 
 [English](README.md)
 
-**[打开在线演示](https://kukutx.github.io/Lindworm/)**：仓储、[工厂](https://kukutx.github.io/Lindworm/?domain=factory)、[园区微电网](https://kukutx.github.io/Lindworm/?domain=microgrid)、[医院](https://kukutx.github.io/Lindworm/?domain=hospital) · [同一视图嵌在另一个产品的页面里](https://kukutx.github.io/Lindworm/embed-demo.html)
+**[打开在线演示](https://kukutx.github.io/Lindworm/)**：仓储、[工厂](https://kukutx.github.io/Lindworm/?domain=factory)、[园区微电网](https://kukutx.github.io/Lindworm/?domain=microgrid)、[医院](https://kukutx.github.io/Lindworm/?domain=hospital)、[城区](https://kukutx.github.io/Lindworm/?domain=city) · [同一视图嵌在另一个产品的页面里](https://kukutx.github.io/Lindworm/embed-demo.html)
 
 Lindworm 把一处作业现场显示成实时的 3D 场景：有哪些场地，里面有什么，各自处于什么状态，哪里需要关注。
 它可以跑内置的演示，也可以跟随掌握真实情况的业务系统。
 
 显示什么由**领域**决定。仓储是随附的、用代码写成的领域：若干站点连成一片场区，有卡车、叉车、泊位和库存。其他业务
 用一个**模型文件**来描述：一份 JSON，写明有什么、长什么样、每样东西有哪些数据、如何变化、要盯住什么。随附的例子是
-一座工厂、一个园区微电网和一栋三层的医院。界面、告警、回放、假设推演、宿主 API 和 AI 助手工具对所有领域都是同一套。
+一座工厂、一个园区微电网、一栋三层的医院和一片城区。界面、告警、回放、假设推演、宿主 API 和 AI 助手工具对所有领域都是同一套。
 
 它被打包成一个模块：按部署配置，通过 SDK 嵌入别的产品，由宿主 API 驱动，也可以作为一组工具交给 AI 助手。技术栈是
 React 19、TypeScript、React Three Fiber、three.js、Tailwind CSS v4、Zustand 和 Vite。场景里的所有物体都是程序化
@@ -53,7 +53,7 @@ React 19、TypeScript、React Three Fiber、three.js、Tailwind CSS v4、Zustand
 | 由什么描述 | `src/domains/warehouse` 里的代码 | 一个 JSON 文件：[docs/MODELS.md](docs/MODELS.md)（英文） |
 | 站点 | 内置五个，配置文件里可以再加 | 写在文件里 |
 | 如何跟随后端 | [自己的协议](docs/INTEGRATION.md#part-a-backend-contract)，第 1 版 | 网关接收上报、轮询现有 API，或订阅 WebSocket 和 MQTT（[docs/MODELS.md](docs/MODELS.md#connect-it-to-real-systems)），或直接实现第 2 版协议 |
-| 试一试 | `/` | `/?domain=factory`、`/?domain=microgrid`、`/?domain=hospital` |
+| 试一试 | `/` | `/?domain=factory`、`/?domain=microgrid`、`/?domain=hospital`、`/?domain=city` |
 
 需要自己的场景或卡片的业务，可以另写一个代码领域；外壳只通过一个接口访问所有领域，即 `src/domain/types.ts` 里的
 `Domain`。
@@ -128,7 +128,7 @@ npm run dev
 | 地址 | 运行的内容 |
 | --- | --- |
 | `http://localhost:5173/` | 演示模式：仿真在浏览器里运行 |
-| `http://localhost:5173/?domain=factory`、`?domain=microgrid`、`?domain=hospital` | 三个模型，由各自的公式仿真；加上 `&source=live` 则跟随开发服务器上的网关 |
+| `http://localhost:5173/?domain=factory`、`?domain=microgrid`、`?domain=hospital`、`?domain=city` | 四个模型，由各自的公式仿真；加上 `&source=live` 则跟随开发服务器上的网关 |
 | `http://localhost:5173/?source=live` | 同一个视图，跟随开发服务器挂载在 `/api/v1` 的参考后端 |
 | `http://localhost:5173/embed-demo.html` | 一个模拟的宿主页面，通过 SDK 嵌入视图 |
 
@@ -339,6 +339,7 @@ claude mcp add lindworm -- node /absolute/path/to/dist-mcp/mcp.js
 | `npm run build:core` | 把孪生核心和网关打包到 `dist-core/lindworm-core.js`，附类型声明，供自己的程序使用 |
 | `npm run api` | 构建并只运行参考 API，端口 8787 |
 | `npm run serve` | 构建应用和 API，并从 8787 端口同时提供 |
+| `npm run plan -- <文件>` | 把地图（GeoJSON）或图纸（DXF）转成模型文件的一部分，见 [MODELS.md](docs/MODELS.md#from-a-map-or-a-drawing) |
 | `npm run mcp` | 构建并在标准输入输出上运行 MCP 服务器，用于手动试用 |
 | `npm run typecheck` | 对应用、SDK、服务器和配置文件执行 `tsc -b` |
 | `npm run lint` | oxlint |
@@ -399,7 +400,7 @@ docs/             下列文档、OpenAPI 描述、截图
 
 版本 0.1.9，见 [CHANGELOG.md](CHANGELOG.md)。演示模式和对接参考后端两种方式都已完整可用。目前还做不到的：
 
-- 里面没有任何真实内容。仓库、工厂和微电网都是虚构的，还没有接过真实的工厂、仓库或业务系统；网关只对着替身测试过，
+- 里面没有任何真实内容。仓库、工厂、微电网、医院和城区都是虚构的，还没有接过真实的工厂、仓库或业务系统；网关只对着替身测试过，
   其中包括一个收发虚构消息的 MQTT 服务器。
 - 参考后端是一个仿真，没有持久化。它和网关都不做身份认证。
 - 假设推演用的是演示自己的规则，数字没有对照真实作业校准过。

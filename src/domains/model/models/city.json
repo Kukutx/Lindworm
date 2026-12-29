@@ -1,0 +1,1823 @@
+{
+  "$schema": "../../../../public/lindworm.model.schema.json",
+  "version": 1,
+  "id": "city",
+  "title": "City District",
+  "about": "two quarters of an invented town on both banks of a river: their streets with the traffic on them, bus lines, car parks, buildings with the power they draw, air quality and the river's level",
+  "clock": { "start": 450, "rate": 1 },
+  "places": [
+    {
+      "id": "OLD",
+      "name": "Old Town",
+      "kind": "Quarter",
+      "accent": "#2f5cea",
+      "origin": [-760, 0],
+      "size": [1080, 980],
+      "bare": true,
+      "measure": { "value": "avg('road.flowing')", "label": "of free-flow speed" },
+      "line": "{count('road', 'jammed')} roads jammed · {sum('parking.capacity') - sum('parking.taken') | 0} spaces free"
+    },
+    {
+      "id": "HARBOUR",
+      "name": "Harbour Quarter",
+      "kind": "Quarter",
+      "accent": "#0f7f79",
+      "origin": [760, 0],
+      "size": [1000, 980],
+      "bare": true,
+      "measure": { "value": "avg('road.flowing')", "label": "of free-flow speed" },
+      "line": "{count('road', 'jammed')} roads jammed · {sum('parking.capacity') - sum('parking.taken') | 0} spaces free"
+    }
+  ],
+  "types": {
+    "road": {
+      "label": "Road",
+      "plural": "Roads",
+      "icon": "route",
+      "size": [200, 0.3, 12],
+      "parts": [
+        {
+          "shape": "plan",
+          "size": [0.3],
+          "shade": { "value": "flowing", "from": 25, "to": 100, "colors": ["#d9433c", "#f08a3c", "#f2cf63", "#8fcfa0", "#5fb98b"], "label": "Speed on the road", "unit": "%" }
+        }
+      ],
+      "properties": {
+        "name": { "label": "Name", "kind": "text" },
+        "flowing": { "label": "Of its free-flow speed", "unit": "%", "decimals": 0, "min": 0, "max": 100, "initial": 85, "chart": true },
+        "load": { "label": "Traffic", "unit": "%", "decimals": 0, "min": 0, "max": 140, "initial": 40 },
+        "limit": { "label": "Speed limit", "unit": "km/h", "decimals": 0, "initial": 30 },
+        "open": { "label": "Open", "kind": "flag", "initial": true },
+        "detour": { "label": "Detour over", "kind": "ref" },
+        "base": { "label": "Busiest load", "initial": 50, "hidden": true },
+        "sent": { "label": "Sent elsewhere", "initial": 0, "hidden": true }
+      },
+      "status": {
+        "value": "open == false ? 'closed' : flowing < 45 ? 'jammed' : flowing < 70 ? 'slow' : 'free'",
+        "states": {
+          "free": { "label": "Free-flowing", "tone": "green" },
+          "slow": { "label": "Slow", "tone": "amber" },
+          "jammed": { "label": "Jammed", "tone": "red", "say": "{name} is jammed" },
+          "closed": { "label": "Closed", "tone": "grey", "say": "{name} is closed" }
+        }
+      },
+      "line": "{name} · {flowing | 0}%",
+      "list": { "columns": ["name", "flowing"] },
+      "commands": {
+        "close": { "label": "Close the road", "when": "open", "set": { "open": "false" }, "say": "{name} has been closed" },
+        "open": { "label": "Open the road", "when": "open == false", "set": { "open": "true" }, "say": "{name} is open again" },
+        "limit": {
+          "label": "Change the speed limit",
+          "when": "open",
+          "inputs": { "speed": { "label": "Speed limit", "unit": "km/h", "min": 10, "max": 70, "step": 10, "initial": "limit" } },
+          "set": { "limit": "input.speed" },
+          "say": "{name}: the limit is now {input.speed | 0} km/h"
+        }
+      },
+      "simulate": {
+        "sent": "open ? 0 : base * 0.7",
+        "load": "approach(load, open ? base * (0.45 + 0.75 * max(exp(0 - pow((clock - 495) / 75, 2)), exp(0 - pow((clock - 1065) / 90, 2)))) * lever('traffic') / 100 + sum('road[detour].sent') + (rand() - 0.5) * 8 : 0, 3 * dt)",
+        "flowing": "approach(flowing, open ? clamp(118 - load * 0.75 - lever('rain') * 1.2, 8, 100) : 0, 6 * dt)"
+      }
+    },
+    "building": {
+      "label": "Building",
+      "plural": "Buildings",
+      "icon": "building",
+      "size": [60, 16, 60],
+      "parts": [
+        {
+          "shape": "plan",
+          "size": [16],
+          "at": [0, 0, 0],
+          "shade": {
+            "value": "power / area * 1000",
+            "from": 4,
+            "to": 34,
+            "colors": ["#f2f4fb", "#d5dff8", "#a9bdf3", "#7393ea"],
+            "label": "Power drawn for its floor area",
+            "unit": "W/m²"
+          }
+        }
+      ],
+      "properties": {
+        "use": { "label": "Use", "kind": "text", "initial": "homes", "names": { "homes": "Homes", "offices": "Offices", "shops": "Shops" } },
+        "power": { "label": "Power drawn", "unit": "kW", "decimals": 0, "initial": 60, "chart": true },
+        "area": { "label": "Floor area", "unit": "m²", "decimals": 0, "initial": 8000 }
+      },
+      "line": "{power | 0} kW",
+      "list": { "columns": ["use", "power"] },
+      "simulate": {
+        "power": "approach(power, area / 1000 * (use == 'homes' ? 5 + 9 * exp(0 - pow((clock - 1170) / 130, 2)) + 5 * exp(0 - pow((clock - 450) / 60, 2)) : use == 'offices' ? 4 + 24 * ramp(clock, 420, 540) * (1 - ramp(clock, 1050, 1170)) : 5 + 27 * ramp(clock, 510, 600) * (1 - ramp(clock, 1170, 1260))), area / 1000 * 0.4 * dt)"
+      }
+    },
+    "parking": {
+      "label": "Car park",
+      "plural": "Car parks",
+      "icon": "car",
+      "size": [80, 0.4, 120],
+      "parts": [
+        { "shape": "plan", "size": [0.4], "color": "#c3cbe0" },
+        { "shape": "plan", "size": [14], "color": "#5b8def", "level": "taken / capacity", "glass": true },
+        { "shape": "cylinder", "size": [3, 22], "color": "#5d6a8c" },
+        { "size": [14, 14, 2.4], "at": [0, 20, 0], "status": true, "round": 1 }
+      ],
+      "properties": {
+        "name": { "label": "Name", "kind": "text" },
+        "taken": { "label": "Spaces taken", "decimals": 0, "initial": 100, "chart": true, "min": 0, "max": 600, "forecast": [{ "reach": "capacity", "label": "Full" }] },
+        "capacity": { "label": "Spaces", "decimals": 0, "initial": 300 },
+        "price": { "label": "Price", "unit": "€/h", "decimals": 1, "initial": 2 }
+      },
+      "status": {
+        "value": "taken / capacity > 0.97 ? 'full' : taken / capacity > 0.85 ? 'filling' : 'free'",
+        "states": {
+          "free": { "label": "Spaces free", "tone": "green" },
+          "filling": { "label": "Nearly full", "tone": "amber" },
+          "full": { "label": "Full", "tone": "red", "say": "{name} is full" }
+        }
+      },
+      "line": "{name} · {capacity - taken | 0} free",
+      "list": { "columns": ["name", "taken"] },
+      "commands": {
+        "price": {
+          "label": "Change the price",
+          "inputs": { "price": { "label": "Price an hour", "unit": "€", "min": 0, "max": 8, "step": 0.5, "initial": "price" } },
+          "set": { "price": "input.price" },
+          "say": "{name} now costs {input.price | 1} € an hour"
+        }
+      },
+      "simulate": {
+        "taken": "clamp(approach(taken, capacity * clamp((0.35 + 0.72 * ramp(clock, 420, 600) * (1 - ramp(clock, 1020, 1200))) * (1.24 - price * 0.12) * lever('traffic') / 100, 0, 1), capacity * 0.008 * dt), 0, capacity)"
+      }
+    },
+    "bus": {
+      "label": "Bus",
+      "plural": "Buses",
+      "icon": "bus",
+      "size": [8, 9, 30],
+      "speed": "max(60, 330 * avg('road.flowing') / 100)",
+      "parts": [
+        { "size": [8, 7.4, 30], "at": [0, 1.2, 0], "color": "#f4f6fc", "round": 1.2 },
+        { "size": [8.3, 2.4, 26], "at": [0, 4.4, 0], "color": "#33415f" },
+        { "size": [6.4, 0.8, 18], "at": [0, 8.6, 0], "status": true },
+        { "size": [8.2, 1.2, 29], "at": [0, 0.8, 0], "color": "#2f5cea" }
+      ],
+      "properties": {
+        "line": { "label": "Line", "kind": "text" },
+        "delay": { "label": "Behind time", "unit": "min", "decimals": 0, "min": 0, "max": 20, "initial": 0, "chart": true },
+        "riders": { "label": "On board", "decimals": 0, "min": 0, "max": 90, "initial": 24 }
+      },
+      "status": {
+        "value": "delay > 6 ? 'late' : delay > 3 ? 'behind' : 'punctual'",
+        "states": {
+          "punctual": { "label": "On time", "tone": "green" },
+          "behind": { "label": "A little late", "tone": "amber" },
+          "late": { "label": "Late", "tone": "red", "say": "{id} is {delay | 0} min late" }
+        }
+      },
+      "line": "Line {line} · {riders | 0} on board",
+      "list": { "columns": ["line", "delay"] },
+      "simulate": {
+        "delay": "clamp(delay + (78 - avg('road.flowing')) / 100 * 0.35 * dt + (rand() - 0.5) * 0.2 * dt, 0, 20)",
+        "riders": "clamp(approach(riders, 18 + 60 * max(exp(0 - pow((clock - 495) / 75, 2)), exp(0 - pow((clock - 1065) / 90, 2))) + (rand() - 0.5) * 30, 4 * dt), 0, 90)"
+      }
+    },
+    "air": {
+      "label": "Air station",
+      "plural": "Air stations",
+      "icon": "wind",
+      "size": [8, 18, 8],
+      "parts": [
+        { "shape": "cylinder", "size": [1.4, 14], "color": "#8b97b5" },
+        { "shape": "sphere", "size": [8], "at": [0, 12, 0], "status": true },
+        { "shape": "cylinder", "size": [260, 0.5], "at": [0, 0.5, 0], "color": "#7ea6ff", "glass": true, "picked": true }
+      ],
+      "properties": {
+        "name": { "label": "Name", "kind": "text" },
+        "no2": {
+          "label": "Nitrogen dioxide",
+          "unit": "µg/m³",
+          "decimals": 0,
+          "min": 0,
+          "max": 120,
+          "initial": 24,
+          "chart": true,
+          "forecast": [{ "reach": "40", "label": "At the limit" }]
+        }
+      },
+      "status": {
+        "value": "no2 > 40 ? 'poor' : no2 > 30 ? 'fair' : 'good'",
+        "states": {
+          "good": { "label": "Good air", "tone": "green" },
+          "fair": { "label": "Fair air", "tone": "amber" },
+          "poor": { "label": "Poor air", "tone": "red", "say": "The air at {name} is poor: {no2 | 0} µg/m³" }
+        }
+      },
+      "line": "{name} · {no2 | 0} µg/m³",
+      "list": { "columns": ["name", "no2"] },
+      "simulate": { "no2": "approach(no2, max(4, avg('road.load') * 0.62 + (100 - avg('road.flowing')) * 0.12 - lever('rain') * 1.4 + (rand() - 0.5) * 6), 0.6 * dt)" }
+    },
+    "river": {
+      "label": "River",
+      "icon": "droplets",
+      "size": [180, 0.4, 1280],
+      "parts": [
+        {
+          "shape": "plan",
+          "size": [0.4],
+          "shade": { "value": "level", "from": 0, "to": 3, "colors": ["#a9c8f3", "#5b8fe0", "#3a5fb8"], "label": "River level", "unit": "m" }
+        }
+      ],
+      "properties": {
+        "level": {
+          "label": "Level above normal",
+          "unit": "m",
+          "decimals": 2,
+          "min": 0,
+          "max": 4,
+          "initial": 0.4,
+          "chart": true,
+          "forecast": [{ "reach": "2.5", "label": "At the flood mark" }]
+        }
+      },
+      "status": {
+        "value": "level > 2.5 ? 'flood' : level > 1.8 ? 'high' : 'normal'",
+        "states": {
+          "normal": { "label": "Normal", "tone": "green" },
+          "high": { "label": "High", "tone": "amber" },
+          "flood": { "label": "Over the flood mark", "tone": "red", "say": "The river is over the flood mark" }
+        }
+      },
+      "line": "{level | 2} m above normal",
+      "simulate": { "level": "max(0, level + (lever('rain') / 10 * 1.1 - level * 0.22) / 60 * dt)" }
+    },
+    "park": { "label": "Park", "plural": "Parks", "icon": "trees", "size": [150, 0.5, 150], "list": false, "parts": [{ "shape": "plan", "size": [0.5], "color": "#bfe3c6" }] }
+  },
+  "routes": {
+    "l1": {
+      "points": [
+        [-1228.4, -5.9],
+        [-1011.6, -12.2],
+        [-775.7, -16.8],
+        [-544.4, -12.9],
+        [-301.3, 3.3],
+        [-288.9, 231.5],
+        [315.3, 142.2],
+        [620.5, 145.1],
+        [892.7, 148.1],
+        [1181.6, 141.4]
+      ],
+      "stops": [
+        { "at": 0, "minutes": "0.4 + rand() * 0.5" },
+        { "at": 1, "minutes": "0.4 + rand() * 0.5" },
+        { "at": 2, "minutes": "0.4 + rand() * 0.5" },
+        { "at": 3, "minutes": "0.4 + rand() * 0.5" },
+        { "at": 4, "minutes": "0.4 + rand() * 0.5" },
+        { "at": 5, "minutes": "0.4 + rand() * 0.5" },
+        { "at": 6, "minutes": "0.4 + rand() * 0.5" },
+        { "at": 7, "minutes": "0.4 + rand() * 0.5" },
+        { "at": 8, "minutes": "0.4 + rand() * 0.5" },
+        { "at": 9, "minutes": "0.4 + rand() * 0.5" }
+      ]
+    },
+    "l2": {
+      "points": [
+        [-739.0, -450.0],
+        [-744.2, -224.3],
+        [-522.9, -234.2],
+        [-277.0, -206.2],
+        [322.7, -135.3],
+        [625.5, -147.7],
+        [904.3, -137.9],
+        [1191.8, -137.8],
+        [1181.6, 141.4],
+        [1185.7, 416.8]
+      ],
+      "stops": [
+        { "at": 0, "minutes": "0.4 + rand() * 0.5" },
+        { "at": 1, "minutes": "0.4 + rand() * 0.5" },
+        { "at": 2, "minutes": "0.4 + rand() * 0.5" },
+        { "at": 3, "minutes": "0.4 + rand() * 0.5" },
+        { "at": 4, "minutes": "0.4 + rand() * 0.5" },
+        { "at": 5, "minutes": "0.4 + rand() * 0.5" },
+        { "at": 6, "minutes": "0.4 + rand() * 0.5" },
+        { "at": 7, "minutes": "0.4 + rand() * 0.5" },
+        { "at": 8, "minutes": "0.4 + rand() * 0.5" },
+        { "at": 9, "minutes": "0.4 + rand() * 0.5" }
+      ]
+    },
+    "l3": {
+      "place": "OLD",
+      "points": [[-463.4, -233.8], [-238.3, -200.6], [15.8, -224.3], [-15.7, -16.8], [-8.4, 228.9], [-229.4, 234.7], [-489.4, 215.3], [-468.4, -5.9]],
+      "loop": true,
+      "stops": [
+        { "at": 0, "minutes": "0.4 + rand() * 0.5" },
+        { "at": 1, "minutes": "0.4 + rand() * 0.5" },
+        { "at": 2, "minutes": "0.4 + rand() * 0.5" },
+        { "at": 3, "minutes": "0.4 + rand() * 0.5" },
+        { "at": 4, "minutes": "0.4 + rand() * 0.5" },
+        { "at": 5, "minutes": "0.4 + rand() * 0.5" },
+        { "at": 6, "minutes": "0.4 + rand() * 0.5" },
+        { "at": 7, "minutes": "0.4 + rand() * 0.5" }
+      ]
+    },
+    "l4": {
+      "place": "HARBOUR",
+      "points": [
+        [-437.3, -135.3],
+        [-444.7, 142.2],
+        [-447.9, 432.2],
+        [-142.8, 426.3],
+        [149.1, 441.3],
+        [132.7, 148.1],
+        [144.3, -137.9],
+        [154.5, -415.0],
+        [-137.6, -425.5],
+        [-421.6, -438.2]
+      ],
+      "loop": true,
+      "stops": [
+        { "at": 0, "minutes": "0.4 + rand() * 0.5" },
+        { "at": 1, "minutes": "0.4 + rand() * 0.5" },
+        { "at": 2, "minutes": "0.4 + rand() * 0.5" },
+        { "at": 3, "minutes": "0.4 + rand() * 0.5" },
+        { "at": 4, "minutes": "0.4 + rand() * 0.5" },
+        { "at": 5, "minutes": "0.4 + rand() * 0.5" },
+        { "at": 6, "minutes": "0.4 + rand() * 0.5" },
+        { "at": 7, "minutes": "0.4 + rand() * 0.5" },
+        { "at": 8, "minutes": "0.4 + rand() * 0.5" },
+        { "at": 9, "minutes": "0.4 + rand() * 0.5" }
+      ]
+    }
+  },
+  "entities": [
+    {
+      "id": "RIVER",
+      "type": "river",
+      "outline": [[-140, -640], [-60, -420], [-100, -180], [-60, 60], [-90, 300], [-40, 640], [120, 640], [70, 310], [90, 70], [55, -170], [90, -410], [30, -640]],
+      "height": 0.4
+    },
+    { "id": "Abbey Park", "type": "park", "place": "OLD", "outline": [[-235.2, 2.5], [-30.3, -1.5], [-23.8, 214.3], [-215.7, 219.3]] },
+    { "id": "Castle Green", "type": "park", "place": "OLD", "outline": [[255.8, -420.8], [453.9, -423.6], [466.9, -223.1], [252.4, -247.6]] },
+    { "id": "Harbour Gardens", "type": "park", "place": "HARBOUR", "outline": [[-119.8, -132.2], [128.7, -123.4], [118.3, 132.9], [-124.2, 130.3]] },
+    {
+      "id": "R-01",
+      "type": "road",
+      "place": "OLD",
+      "line": [[-477.8, -445.4], [-253.9, -448.0]],
+      "width": 10,
+      "properties": { "name": "North Wall", "limit": 30, "base": 27 }
+    },
+    {
+      "id": "R-02",
+      "type": "road",
+      "place": "OLD",
+      "line": [[-253.9, -448.0], [21.0, -450.0]],
+      "width": 10,
+      "properties": { "name": "North Wall", "limit": 30, "base": 32 }
+    },
+    {
+      "id": "R-03",
+      "type": "road",
+      "place": "OLD",
+      "line": [[21.0, -450.0], [241.1, -435.6]],
+      "width": 10,
+      "properties": { "name": "North Wall", "limit": 30, "base": 50 }
+    },
+    {
+      "id": "R-04",
+      "type": "road",
+      "place": "OLD",
+      "line": [[241.1, -435.6], [467.9, -438.8]],
+      "width": 10,
+      "properties": { "name": "North Wall", "limit": 30, "base": 35 }
+    },
+    {
+      "id": "R-05",
+      "type": "road",
+      "place": "OLD",
+      "line": [[-463.4, -233.8], [-238.3, -200.6]],
+      "width": 16,
+      "properties": { "name": "Tanners Lane", "limit": 50, "base": 66 }
+    },
+    {
+      "id": "R-06",
+      "type": "road",
+      "place": "OLD",
+      "line": [[-238.3, -200.6], [15.8, -224.3]],
+      "width": 16,
+      "properties": { "name": "Tanners Lane", "limit": 50, "base": 69 }
+    },
+    {
+      "id": "R-07",
+      "type": "road",
+      "place": "OLD",
+      "line": [[15.8, -224.3], [237.1, -234.2]],
+      "width": 16,
+      "properties": { "name": "Tanners Lane", "limit": 50, "base": 74 }
+    },
+    {
+      "id": "R-08",
+      "type": "road",
+      "place": "OLD",
+      "line": [[237.1, -234.2], [483.0, -206.2]],
+      "width": 16,
+      "properties": { "name": "Tanners Lane", "limit": 50, "base": 74 }
+    },
+    {
+      "id": "R-09",
+      "type": "road",
+      "place": "OLD",
+      "line": [[-468.4, -5.9], [-251.6, -12.2]],
+      "width": 16,
+      "properties": { "name": "High Street", "limit": 50, "base": 77 }
+    },
+    {
+      "id": "R-10",
+      "type": "road",
+      "place": "OLD",
+      "line": [[-251.6, -12.2], [-15.7, -16.8]],
+      "width": 16,
+      "properties": { "name": "High Street", "limit": 50, "base": 64 }
+    },
+    {
+      "id": "R-11",
+      "type": "road",
+      "place": "OLD",
+      "line": [[-15.7, -16.8], [215.6, -12.9]],
+      "width": 16,
+      "properties": { "name": "High Street", "limit": 50, "base": 67 }
+    },
+    {
+      "id": "R-12",
+      "type": "road",
+      "place": "OLD",
+      "line": [[215.6, -12.9], [458.7, 3.3]],
+      "width": 16,
+      "properties": { "name": "High Street", "limit": 50, "base": 76 }
+    },
+    {
+      "id": "R-13",
+      "type": "road",
+      "place": "OLD",
+      "line": [[-489.4, 215.3], [-229.4, 234.7]],
+      "width": 16,
+      "properties": { "name": "Bridge Street", "limit": 50, "base": 74 }
+    },
+    {
+      "id": "R-14",
+      "type": "road",
+      "place": "OLD",
+      "line": [[-229.4, 234.7], [-8.4, 228.9]],
+      "width": 16,
+      "properties": { "name": "Bridge Street", "limit": 50, "base": 70 }
+    },
+    {
+      "id": "R-15",
+      "type": "road",
+      "place": "OLD",
+      "line": [[-8.4, 228.9], [242.9, 211.8]],
+      "width": 16,
+      "properties": { "name": "Bridge Street", "limit": 50, "base": 66 }
+    },
+    {
+      "id": "R-16",
+      "type": "road",
+      "place": "OLD",
+      "line": [[242.9, 211.8], [471.1, 231.5]],
+      "width": 16,
+      "properties": { "name": "Bridge Street", "limit": 50, "base": 75 }
+    },
+    {
+      "id": "R-17",
+      "type": "road",
+      "place": "OLD",
+      "line": [[-490.4, 427.1], [-231.6, 425.5]],
+      "width": 10,
+      "properties": { "name": "South Wall", "limit": 30, "base": 43 }
+    },
+    {
+      "id": "R-18",
+      "type": "road",
+      "place": "OLD",
+      "line": [[-231.6, 425.5], [-14.0, 433.6]],
+      "width": 10,
+      "properties": { "name": "South Wall", "limit": 30, "base": 34 }
+    },
+    {
+      "id": "R-19",
+      "type": "road",
+      "place": "OLD",
+      "line": [[-14.0, 433.6], [226.8, 433.8]],
+      "width": 10,
+      "properties": { "name": "South Wall", "limit": 30, "base": 48 }
+    },
+    {
+      "id": "R-20",
+      "type": "road",
+      "place": "OLD",
+      "line": [[226.8, 433.8], [480.1, 420.7]],
+      "width": 10,
+      "properties": { "name": "South Wall", "limit": 30, "base": 39 }
+    },
+    {
+      "id": "R-21",
+      "type": "road",
+      "place": "OLD",
+      "line": [[-477.8, -445.4], [-463.4, -233.8]],
+      "width": 10,
+      "properties": { "name": "Mill Street", "limit": 30, "base": 37 }
+    },
+    {
+      "id": "R-22",
+      "type": "road",
+      "place": "OLD",
+      "line": [[-463.4, -233.8], [-468.4, -5.9]],
+      "width": 10,
+      "properties": { "name": "Mill Street", "limit": 30, "base": 47 }
+    },
+    {
+      "id": "R-23",
+      "type": "road",
+      "place": "OLD",
+      "line": [[-468.4, -5.9], [-489.4, 215.3]],
+      "width": 10,
+      "properties": { "name": "Mill Street", "limit": 30, "base": 38 }
+    },
+    {
+      "id": "R-24",
+      "type": "road",
+      "place": "OLD",
+      "line": [[-489.4, 215.3], [-490.4, 427.1]],
+      "width": 10,
+      "properties": { "name": "Mill Street", "limit": 30, "base": 33 }
+    },
+    {
+      "id": "R-25",
+      "type": "road",
+      "place": "OLD",
+      "line": [[-253.9, -448.0], [-238.3, -200.6]],
+      "width": 10,
+      "properties": { "name": "Abbey Street", "limit": 30, "base": 30 }
+    },
+    {
+      "id": "R-26",
+      "type": "road",
+      "place": "OLD",
+      "line": [[-238.3, -200.6], [-251.6, -12.2]],
+      "width": 10,
+      "properties": { "name": "Abbey Street", "limit": 30, "base": 28 }
+    },
+    {
+      "id": "R-27",
+      "type": "road",
+      "place": "OLD",
+      "line": [[-251.6, -12.2], [-229.4, 234.7]],
+      "width": 10,
+      "properties": { "name": "Abbey Street", "limit": 30, "base": 31 }
+    },
+    {
+      "id": "R-28",
+      "type": "road",
+      "place": "OLD",
+      "line": [[-229.4, 234.7], [-231.6, 425.5]],
+      "width": 10,
+      "properties": { "name": "Abbey Street", "limit": 30, "base": 30 }
+    },
+    {
+      "id": "R-29",
+      "type": "road",
+      "place": "OLD",
+      "line": [[21.0, -450.0], [15.8, -224.3]],
+      "width": 16,
+      "properties": { "name": "Market Street", "limit": 50, "base": 69 }
+    },
+    {
+      "id": "R-30",
+      "type": "road",
+      "place": "OLD",
+      "line": [[15.8, -224.3], [-15.7, -16.8]],
+      "width": 16,
+      "properties": { "name": "Market Street", "limit": 50, "base": 69 }
+    },
+    {
+      "id": "R-31",
+      "type": "road",
+      "place": "OLD",
+      "line": [[-15.7, -16.8], [-8.4, 228.9]],
+      "width": 16,
+      "properties": { "name": "Market Street", "limit": 50, "base": 62 }
+    },
+    {
+      "id": "R-32",
+      "type": "road",
+      "place": "OLD",
+      "line": [[-8.4, 228.9], [-14.0, 433.6]],
+      "width": 16,
+      "properties": { "name": "Market Street", "limit": 50, "base": 77 }
+    },
+    {
+      "id": "R-33",
+      "type": "road",
+      "place": "OLD",
+      "line": [[241.1, -435.6], [237.1, -234.2]],
+      "width": 10,
+      "properties": { "name": "Clock Street", "limit": 30, "base": 52 }
+    },
+    {
+      "id": "R-34",
+      "type": "road",
+      "place": "OLD",
+      "line": [[237.1, -234.2], [215.6, -12.9]],
+      "width": 10,
+      "properties": { "name": "Clock Street", "limit": 30, "base": 44 }
+    },
+    {
+      "id": "R-35",
+      "type": "road",
+      "place": "OLD",
+      "line": [[215.6, -12.9], [242.9, 211.8]],
+      "width": 10,
+      "properties": { "name": "Clock Street", "limit": 30, "base": 31 }
+    },
+    {
+      "id": "R-36",
+      "type": "road",
+      "place": "OLD",
+      "line": [[242.9, 211.8], [226.8, 433.8]],
+      "width": 10,
+      "properties": { "name": "Clock Street", "limit": 30, "base": 34 }
+    },
+    {
+      "id": "R-37",
+      "type": "road",
+      "place": "OLD",
+      "line": [[467.9, -438.8], [483.0, -206.2]],
+      "width": 10,
+      "properties": { "name": "Quay Street", "limit": 30, "base": 35 }
+    },
+    {
+      "id": "R-38",
+      "type": "road",
+      "place": "OLD",
+      "line": [[483.0, -206.2], [458.7, 3.3]],
+      "width": 10,
+      "properties": { "name": "Quay Street", "limit": 30, "base": 26 }
+    },
+    {
+      "id": "R-39",
+      "type": "road",
+      "place": "OLD",
+      "line": [[458.7, 3.3], [471.1, 231.5]],
+      "width": 10,
+      "properties": { "name": "Quay Street", "limit": 30, "base": 30 }
+    },
+    {
+      "id": "R-40",
+      "type": "road",
+      "place": "OLD",
+      "line": [[471.1, 231.5], [480.1, 420.7]],
+      "width": 10,
+      "properties": { "name": "Quay Street", "limit": 30, "base": 39 }
+    },
+    {
+      "id": "R-41",
+      "type": "road",
+      "place": "HARBOUR",
+      "line": [[-421.6, -438.2], [-137.6, -425.5]],
+      "width": 10,
+      "properties": { "name": "Lock Street", "limit": 30, "base": 43 }
+    },
+    {
+      "id": "R-42",
+      "type": "road",
+      "place": "HARBOUR",
+      "line": [[-137.6, -425.5], [154.5, -415.0]],
+      "width": 10,
+      "properties": { "name": "Lock Street", "limit": 30, "base": 37 }
+    },
+    {
+      "id": "R-43",
+      "type": "road",
+      "place": "HARBOUR",
+      "line": [[154.5, -415.0], [444.0, -433.5]],
+      "width": 10,
+      "properties": { "name": "Lock Street", "limit": 30, "base": 45 }
+    },
+    {
+      "id": "R-44",
+      "type": "road",
+      "place": "HARBOUR",
+      "line": [[-437.3, -135.3], [-134.5, -147.7]],
+      "width": 16,
+      "properties": { "name": "Harbour Avenue", "limit": 50, "base": 72 }
+    },
+    {
+      "id": "R-45",
+      "type": "road",
+      "place": "HARBOUR",
+      "line": [[-134.5, -147.7], [144.3, -137.9]],
+      "width": 16,
+      "properties": { "name": "Harbour Avenue", "limit": 50, "base": 66 }
+    },
+    {
+      "id": "R-46",
+      "type": "road",
+      "place": "HARBOUR",
+      "line": [[144.3, -137.9], [431.8, -137.8]],
+      "width": 16,
+      "properties": { "name": "Harbour Avenue", "limit": 50, "base": 78 }
+    },
+    {
+      "id": "R-47",
+      "type": "road",
+      "place": "HARBOUR",
+      "line": [[-444.7, 142.2], [-139.5, 145.1]],
+      "width": 16,
+      "properties": { "name": "Canal Street", "limit": 50, "base": 63 }
+    },
+    {
+      "id": "R-48",
+      "type": "road",
+      "place": "HARBOUR",
+      "line": [[-139.5, 145.1], [132.7, 148.1]],
+      "width": 16,
+      "properties": { "name": "Canal Street", "limit": 50, "base": 76 }
+    },
+    {
+      "id": "R-49",
+      "type": "road",
+      "place": "HARBOUR",
+      "line": [[132.7, 148.1], [421.6, 141.4]],
+      "width": 16,
+      "properties": { "name": "Canal Street", "limit": 50, "base": 74 }
+    },
+    {
+      "id": "R-50",
+      "type": "road",
+      "place": "HARBOUR",
+      "line": [[-447.9, 432.2], [-142.8, 426.3]],
+      "width": 10,
+      "properties": { "name": "Shipyard Street", "limit": 30, "base": 38 }
+    },
+    {
+      "id": "R-51",
+      "type": "road",
+      "place": "HARBOUR",
+      "line": [[-142.8, 426.3], [149.1, 441.3]],
+      "width": 10,
+      "properties": { "name": "Shipyard Street", "limit": 30, "base": 38 }
+    },
+    {
+      "id": "R-52",
+      "type": "road",
+      "place": "HARBOUR",
+      "line": [[149.1, 441.3], [425.7, 416.8]],
+      "width": 10,
+      "properties": { "name": "Shipyard Street", "limit": 30, "base": 38 }
+    },
+    {
+      "id": "R-53",
+      "type": "road",
+      "place": "HARBOUR",
+      "line": [[-421.6, -438.2], [-437.3, -135.3]],
+      "width": 16,
+      "properties": { "name": "Dock Road", "limit": 50, "base": 65 }
+    },
+    {
+      "id": "R-54",
+      "type": "road",
+      "place": "HARBOUR",
+      "line": [[-437.3, -135.3], [-444.7, 142.2]],
+      "width": 16,
+      "properties": { "name": "Dock Road", "limit": 50, "base": 77 }
+    },
+    {
+      "id": "R-55",
+      "type": "road",
+      "place": "HARBOUR",
+      "line": [[-444.7, 142.2], [-447.9, 432.2]],
+      "width": 16,
+      "properties": { "name": "Dock Road", "limit": 50, "base": 74 }
+    },
+    {
+      "id": "R-56",
+      "type": "road",
+      "place": "HARBOUR",
+      "line": [[-137.6, -425.5], [-134.5, -147.7]],
+      "width": 10,
+      "properties": { "name": "Crane Avenue", "limit": 30, "base": 27 }
+    },
+    {
+      "id": "R-57",
+      "type": "road",
+      "place": "HARBOUR",
+      "line": [[-134.5, -147.7], [-139.5, 145.1]],
+      "width": 10,
+      "properties": { "name": "Crane Avenue", "limit": 30, "base": 32 }
+    },
+    {
+      "id": "R-58",
+      "type": "road",
+      "place": "HARBOUR",
+      "line": [[-139.5, 145.1], [-142.8, 426.3]],
+      "width": 10,
+      "properties": { "name": "Crane Avenue", "limit": 30, "base": 28 }
+    },
+    {
+      "id": "R-59",
+      "type": "road",
+      "place": "HARBOUR",
+      "line": [[154.5, -415.0], [144.3, -137.9]],
+      "width": 10,
+      "properties": { "name": "Signal Avenue", "limit": 30, "base": 32 }
+    },
+    {
+      "id": "R-60",
+      "type": "road",
+      "place": "HARBOUR",
+      "line": [[144.3, -137.9], [132.7, 148.1]],
+      "width": 10,
+      "properties": { "name": "Signal Avenue", "limit": 30, "base": 40 }
+    },
+    {
+      "id": "R-61",
+      "type": "road",
+      "place": "HARBOUR",
+      "line": [[132.7, 148.1], [149.1, 441.3]],
+      "width": 10,
+      "properties": { "name": "Signal Avenue", "limit": 30, "base": 31 }
+    },
+    {
+      "id": "R-62",
+      "type": "road",
+      "place": "HARBOUR",
+      "line": [[444.0, -433.5], [431.8, -137.8]],
+      "width": 10,
+      "properties": { "name": "Lighthouse Road", "limit": 30, "base": 29 }
+    },
+    {
+      "id": "R-63",
+      "type": "road",
+      "place": "HARBOUR",
+      "line": [[431.8, -137.8], [421.6, 141.4]],
+      "width": 10,
+      "properties": { "name": "Lighthouse Road", "limit": 30, "base": 36 }
+    },
+    {
+      "id": "R-64",
+      "type": "road",
+      "place": "HARBOUR",
+      "line": [[421.6, 141.4], [425.7, 416.8]],
+      "width": 10,
+      "properties": { "name": "Lighthouse Road", "limit": 30, "base": 45 }
+    },
+    {
+      "id": "R-65",
+      "type": "road",
+      "line": [[-277.0, -206.2], [322.7, -135.3]],
+      "width": 18,
+      "properties": { "name": "Tanners Bridge", "limit": 50, "base": 74, "detour": "R-66" },
+      "height": 1.4
+    },
+    {
+      "id": "R-66",
+      "type": "road",
+      "line": [[-288.9, 231.5], [315.3, 142.2]],
+      "width": 18,
+      "properties": { "name": "Iron Bridge", "limit": 50, "base": 74, "detour": "R-65" },
+      "height": 1.4
+    },
+    {
+      "id": "B-001",
+      "type": "building",
+      "place": "OLD",
+      "outline": [[-461.8, -430.6], [-382.3, -431.5], [-376.8, -347.4], [-456.4, -351.9]],
+      "height": 11,
+      "holes": [[[-445.7, -415.8], [-396.3, -416.3], [-392.8, -363.3], [-442.3, -366.2]]],
+      "properties": { "use": "homes", "area": 12000 }
+    },
+    {
+      "id": "B-002",
+      "type": "building",
+      "place": "OLD",
+      "outline": [[-455.7, -340.9], [-376.0, -335.6], [-369.4, -235.1], [-449.3, -246.9]],
+      "height": 20,
+      "holes": [[[-439.5, -324.8], [-390.1, -321.5], [-385.6, -252.6], [-435.1, -260.0]]],
+      "properties": { "use": "homes", "area": 28700 }
+    },
+    {
+      "id": "B-003",
+      "type": "building",
+      "place": "OLD",
+      "outline": [[-370.7, -431.6], [-268.0, -432.8], [-262.2, -340.9], [-365.1, -346.8]],
+      "height": 11,
+      "holes": [[[-354.7, -416.8], [-282.0, -417.7], [-278.2, -356.8], [-351.0, -361.0]]],
+      "properties": { "use": "homes", "area": 16900 }
+    },
+    {
+      "id": "B-004",
+      "type": "building",
+      "place": "OLD",
+      "outline": [[-364.3, -334.9], [-261.4, -328.0], [-254.4, -218.1], [-357.7, -233.4]],
+      "height": 20,
+      "holes": [[[-348.2, -318.8], [-275.5, -313.9], [-270.6, -235.7], [-343.5, -246.4]]],
+      "properties": { "use": "offices", "area": 40300 }
+    },
+    {
+      "id": "B-005",
+      "type": "building",
+      "place": "OLD",
+      "outline": [[-448.8, -216.5], [-365.5, -204.2], [-368.8, -124.7], [-450.7, -130.6]],
+      "height": 14,
+      "holes": [[[-434.2, -199.2], [-381.1, -191.3], [-383.1, -140.8], [-435.4, -144.5]]],
+      "properties": { "use": "shops", "area": 17000 }
+    },
+    {
+      "id": "B-006",
+      "type": "building",
+      "place": "OLD",
+      "outline": [[-450.9, -118.9], [-369.2, -113.9], [-372.9, -23.7], [-453.1, -21.4]],
+      "height": 14,
+      "holes": [[[-436.3, -102.9], [-384.8, -99.8], [-387.3, -38.3], [-437.7, -36.8]]],
+      "properties": { "use": "offices", "area": 18900 }
+    },
+    {
+      "id": "B-007",
+      "type": "building",
+      "place": "OLD",
+      "outline": [[-353.9, -202.5], [-254.2, -187.8], [-259.2, -116.9], [-357.3, -123.9]],
+      "height": 11,
+      "holes": [[[-339.6, -185.2], [-270.2, -175.0], [-273.2, -132.9], [-341.7, -137.8]]],
+      "properties": { "use": "homes", "area": 13800 }
+    },
+    {
+      "id": "B-008",
+      "type": "building",
+      "place": "OLD",
+      "outline": [[-357.7, -113.2], [-259.9, -107.3], [-265.6, -26.8], [-361.6, -24.0]],
+      "height": 17,
+      "holes": [[[-343.4, -97.3], [-276.0, -93.2], [-279.6, -41.4], [-345.9, -39.5]]],
+      "properties": { "use": "offices", "area": 25500 }
+    },
+    {
+      "id": "B-009",
+      "type": "building",
+      "place": "OLD",
+      "outline": [[-454.7, 8.7], [-366.1, 6.1], [-366.4, 97.1], [-462.9, 95.0]],
+      "height": 14,
+      "holes": [[[-441.0, 23.3], [-381.2, 21.6], [-381.4, 81.7], [-446.5, 80.3]]],
+      "properties": { "use": "homes", "area": 20300 }
+    },
+    {
+      "id": "B-010",
+      "type": "building",
+      "place": "OLD",
+      "outline": [[-464.0, 106.5], [-366.5, 109.3], [-366.8, 209.4], [-473.0, 201.5]],
+      "height": 14,
+      "holes": [[[-450.4, 121.9], [-381.5, 123.9], [-381.8, 193.2], [-456.6, 187.7]]],
+      "properties": { "use": "homes", "area": 24700 }
+    },
+    {
+      "id": "B-011",
+      "type": "building",
+      "place": "OLD",
+      "outline": [[-354.8, 5.8], [-265.3, 3.2], [-256.6, 99.5], [-354.1, 97.4]],
+      "height": 17,
+      "holes": [[[-339.6, 20.4], [-279.0, 18.6], [-273.1, 84.1], [-339.2, 82.7]]],
+      "properties": { "use": "homes", "area": 27200 }
+    },
+    {
+      "id": "B-012",
+      "type": "building",
+      "place": "OLD",
+      "outline": [[-354.0, 109.6], [-255.5, 112.4], [-245.9, 218.4], [-353.2, 210.4]],
+      "height": 20,
+      "holes": [[[-338.8, 125.1], [-269.2, 127.0], [-262.4, 202.2], [-338.3, 196.5]]],
+      "properties": { "use": "homes", "area": 39500 }
+    },
+    {
+      "id": "B-013",
+      "type": "building",
+      "place": "OLD",
+      "outline": [[-350.3, 240.7], [-244.6, 248.6], [-246.4, 410.6], [-351.7, 411.2]],
+      "height": 22,
+      "holes": [[[-335.5, 256.9], [-259.7, 262.5], [-261.3, 395.7], [-336.6, 396.1]]],
+      "properties": { "use": "homes", "area": 65300 }
+    },
+    {
+      "id": "B-014",
+      "type": "building",
+      "place": "OLD",
+      "outline": [[-237.9, -433.1], [-133.8, -433.9], [-131.0, -335.1], [-231.5, -330.4]],
+      "height": 11,
+      "holes": [[[-222.0, -418.2], [-148.4, -418.8], [-146.4, -349.4], [-217.4, -346.1]]],
+      "properties": { "use": "shops", "area": 19200 }
+    },
+    {
+      "id": "B-015",
+      "type": "building",
+      "place": "OLD",
+      "outline": [[-230.6, -317.4], [-130.6, -322.6], [-127.9, -226.0], [-224.3, -217.0]],
+      "height": 14,
+      "holes": [[[-214.7, -303.2], [-145.2, -306.8], [-143.3, -239.6], [-210.3, -233.3]]],
+      "properties": { "use": "homes", "area": 24100 }
+    },
+    {
+      "id": "B-016",
+      "type": "building",
+      "place": "OLD",
+      "outline": [[-119.2, -434.0], [5.6, -434.9], [3.5, -341.3], [-116.9, -335.7]],
+      "height": 14,
+      "holes": [[[-103.8, -419.1], [-9.7, -419.8], [-11.2, -355.7], [-102.3, -351.4]]],
+      "properties": { "use": "shops", "area": 29200 }
+    },
+    {
+      "id": "B-017",
+      "type": "building",
+      "place": "OLD",
+      "outline": [[-116.6, -323.3], [3.2, -329.5], [1.1, -238.0], [-114.4, -227.2]],
+      "height": 14,
+      "holes": [[[-101.3, -309.1], [-12.1, -313.7], [-13.6, -251.7], [-99.8, -243.7]]],
+      "properties": { "use": "homes", "area": 27400 }
+    },
+    {
+      "id": "B-018",
+      "type": "building",
+      "place": "OLD",
+      "outline": [[-224.2, -186.8], [-123.6, -196.2], [-131.6, -123.3], [-229.1, -117.3]],
+      "height": 20,
+      "holes": [[[-210.2, -173.1], [-140.5, -179.6], [-145.1, -137.5], [-213.0, -133.3]]],
+      "properties": { "use": "shops", "area": 26100 }
+    },
+    {
+      "id": "B-019",
+      "type": "building",
+      "place": "OLD",
+      "outline": [[-229.8, -107.7], [-132.7, -113.3], [-141.8, -29.3], [-235.5, -27.5]],
+      "height": 14,
+      "holes": [[[-215.8, -93.5], [-149.5, -97.3], [-155.3, -44.1], [-219.4, -42.8]]],
+      "properties": { "use": "homes", "area": 19400 }
+    },
+    {
+      "id": "B-020",
+      "type": "building",
+      "place": "OLD",
+      "outline": [[-110.3, -197.5], [-1.9, -207.6], [-13.6, -130.7], [-118.6, -124.2]],
+      "height": 20,
+      "holes": [[[-96.7, -183.7], [-19.6, -190.9], [-26.6, -144.9], [-101.7, -140.2]]],
+      "properties": { "use": "homes", "area": 29500 }
+    },
+    {
+      "id": "B-021",
+      "type": "building",
+      "place": "OLD",
+      "outline": [[-119.8, -114.1], [-15.2, -120.1], [-28.6, -31.6], [-129.4, -29.6]],
+      "height": 14,
+      "holes": [[[-106.3, -99.8], [-32.8, -104.1], [-41.6, -46.3], [-112.6, -44.9]]],
+      "properties": { "use": "offices", "area": 21900 }
+    },
+    {
+      "id": "B-022",
+      "type": "building",
+      "place": "OLD",
+      "outline": [[-214.6, 249.3], [-119.4, 246.8], [-120.9, 320.1], [-215.4, 320.0]],
+      "height": 20,
+      "holes": [[[-199.7, 263.9], [-134.7, 262.2], [-135.6, 305.1], [-200.2, 305.0]]],
+      "properties": { "use": "offices", "area": 25400 }
+    },
+    {
+      "id": "B-023",
+      "type": "building",
+      "place": "OLD",
+      "outline": [[-215.5, 329.7], [-121.1, 330.2], [-122.7, 414.5], [-216.4, 411.1]],
+      "height": 14,
+      "holes": [[[-200.7, 344.8], [-136.4, 345.1], [-137.4, 399.0], [-201.3, 396.6]]],
+      "properties": { "use": "homes", "area": 19300 }
+    },
+    {
+      "id": "B-024",
+      "type": "building",
+      "place": "OLD",
+      "outline": [[-108.0, 246.5], [-23.8, 244.3], [-25.9, 320.3], [-109.5, 320.2]],
+      "height": 11,
+      "holes": [[[-93.3, 261.1], [-39.3, 259.7], [-40.5, 305.3], [-94.2, 305.2]]],
+      "properties": { "use": "homes", "area": 11700 }
+    },
+    {
+      "id": "B-025",
+      "type": "building",
+      "place": "OLD",
+      "outline": [[-109.7, 330.3], [-26.2, 330.7], [-28.6, 418.0], [-111.5, 415.0]],
+      "height": 17,
+      "holes": [[[-95.0, 345.3], [-41.6, 345.6], [-43.2, 402.5], [-96.2, 400.5]]],
+      "properties": { "use": "homes", "area": 22200 }
+    },
+    {
+      "id": "B-026",
+      "type": "building",
+      "place": "OLD",
+      "outline": [[35.6, -434.0], [118.0, -428.6], [116.1, -339.4], [33.5, -340.4]],
+      "height": 14,
+      "holes": [[[50.3, -418.0], [102.7, -414.6], [101.4, -354.6], [48.8, -355.2]]],
+      "properties": { "use": "offices", "area": 18700 }
+    },
+    {
+      "id": "B-027",
+      "type": "building",
+      "place": "OLD",
+      "outline": [[33.2, -328.7], [115.8, -328.3], [114.0, -243.7], [31.2, -240.0]],
+      "height": 14,
+      "holes": [[[47.9, -313.7], [100.5, -313.4], [99.3, -258.1], [46.5, -255.7]]],
+      "properties": { "use": "homes", "area": 17800 }
+    },
+    {
+      "id": "B-028",
+      "type": "building",
+      "place": "OLD",
+      "outline": [[129.4, -427.9], [225.8, -421.6], [224.2, -338.1], [127.5, -339.2]],
+      "height": 11,
+      "holes": [[[144.1, -411.9], [210.5, -407.5], [209.5, -353.2], [142.9, -354.1]]],
+      "properties": { "use": "homes", "area": 15500 }
+    },
+    {
+      "id": "B-029",
+      "type": "building",
+      "place": "OLD",
+      "outline": [[127.3, -328.2], [224.0, -327.7], [222.4, -248.6], [125.5, -244.2]],
+      "height": 11,
+      "holes": [[[142.0, -313.1], [208.7, -312.8], [207.7, -262.9], [140.8, -259.9]]],
+      "properties": { "use": "homes", "area": 14700 }
+    },
+    {
+      "id": "B-030",
+      "type": "building",
+      "place": "OLD",
+      "outline": [[132.3, -214.5], [220.5, -218.4], [202.0, -28.1], [109.9, -29.7]],
+      "height": 18,
+      "holes": [[[145.7, -200.1], [203.9, -202.7], [188.4, -43.4], [126.8, -44.4]]],
+      "properties": { "use": "homes", "area": 52300 }
+    },
+    {
+      "id": "B-031",
+      "type": "building",
+      "place": "OLD",
+      "outline": [[-0.2, -1.5], [94.5, 0.1], [102.2, 108.8], [3.1, 111.7]],
+      "height": 20,
+      "holes": [[[15.2, 13.7], [80.5, 14.8], [86.1, 94.2], [17.7, 96.3]]],
+      "properties": { "use": "homes", "area": 40000 }
+    },
+    {
+      "id": "B-032",
+      "type": "building",
+      "place": "OLD",
+      "outline": [[3.5, 124.6], [103.1, 121.1], [109.1, 205.9], [6.1, 212.9]],
+      "height": 17,
+      "holes": [[[18.9, 139.1], [89.1, 136.6], [93.0, 191.9], [20.7, 196.9]]],
+      "properties": { "use": "homes", "area": 27200 }
+    },
+    {
+      "id": "B-033",
+      "type": "building",
+      "place": "OLD",
+      "outline": [[106.7, 0.3], [202.3, 1.9], [214.9, 105.4], [114.9, 108.4]],
+      "height": 11,
+      "holes": [[[122.9, 15.5], [189.0, 16.7], [198.0, 90.9], [128.8, 93.0]]],
+      "properties": { "use": "homes", "area": 19300 }
+    },
+    {
+      "id": "B-034",
+      "type": "building",
+      "place": "OLD",
+      "outline": [[115.8, 120.7], [216.3, 117.2], [226.1, 197.9], [122.3, 205.0]],
+      "height": 17,
+      "holes": [[[132.0, 135.1], [203.1, 132.7], [209.3, 184.0], [136.1, 189.0]]],
+      "properties": { "use": "homes", "area": 26300 }
+    },
+    {
+      "id": "B-035",
+      "type": "building",
+      "place": "OLD",
+      "outline": [[6.2, 242.9], [109.3, 235.9], [105.4, 314.8], [4.1, 318.7]],
+      "height": 14,
+      "holes": [[[20.8, 257.0], [93.4, 252.0], [91.1, 300.3], [19.6, 303.1]]],
+      "properties": { "use": "homes", "area": 19500 }
+    },
+    {
+      "id": "B-036",
+      "type": "building",
+      "place": "OLD",
+      "outline": [[3.9, 329.3], [104.8, 325.7], [100.2, 418.7], [1.4, 418.6]],
+      "height": 17,
+      "holes": [[[18.5, 343.8], [89.0, 341.3], [86.0, 403.7], [16.8, 403.6]]],
+      "properties": { "use": "offices", "area": 28200 }
+    },
+    {
+      "id": "B-037",
+      "type": "building",
+      "place": "OLD",
+      "outline": [[122.5, 235.0], [226.7, 227.9], [220.7, 310.3], [118.4, 314.3]],
+      "height": 17,
+      "holes": [[[136.8, 249.1], [210.5, 244.1], [206.7, 295.8], [134.2, 298.6]]],
+      "properties": { "use": "homes", "area": 25800 }
+    },
+    {
+      "id": "B-038",
+      "type": "building",
+      "place": "OLD",
+      "outline": [[117.8, 325.3], [219.9, 321.7], [212.8, 418.8], [112.9, 418.7]],
+      "height": 14,
+      "holes": [[[132.0, 339.8], [203.7, 337.3], [198.9, 403.8], [128.7, 403.7]]],
+      "properties": { "use": "homes", "area": 23800 }
+    },
+    {
+      "id": "B-039",
+      "type": "building",
+      "place": "OLD",
+      "outline": [[250.6, -217.6], [364.8, -204.6], [356.6, -128.0], [242.9, -138.7]],
+      "height": 20,
+      "holes": [[[264.0, -200.9], [348.3, -191.3], [343.2, -144.3], [259.3, -152.3]]],
+      "properties": { "use": "offices", "area": 33300 }
+    },
+    {
+      "id": "B-040",
+      "type": "building",
+      "place": "OLD",
+      "outline": [[241.8, -127.3], [355.4, -116.9], [345.0, -19.3], [232.0, -26.8]],
+      "height": 14,
+      "holes": [[[255.3, -111.0], [338.9, -103.3], [331.6, -35.2], [248.4, -40.8]]],
+      "properties": { "use": "shops", "area": 28000 }
+    },
+    {
+      "id": "B-041",
+      "type": "building",
+      "place": "OLD",
+      "outline": [[377.7, -203.1], [466.4, -193.0], [457.7, -118.4], [369.5, -126.8]],
+      "height": 20,
+      "holes": [[[391.0, -186.5], [449.7, -179.8], [444.5, -134.8], [386.0, -140.3]]],
+      "properties": { "use": "offices", "area": 25100 }
+    },
+    {
+      "id": "B-042",
+      "type": "building",
+      "place": "OLD",
+      "outline": [[368.3, -115.7], [456.5, -107.6], [445.4, -12.6], [357.8, -18.5]],
+      "height": 14,
+      "holes": [[[381.6, -99.4], [439.8, -94.1], [432.2, -28.5], [374.4, -32.4]]],
+      "properties": { "use": "homes", "area": 21100 }
+    },
+    {
+      "id": "B-043",
+      "type": "building",
+      "place": "OLD",
+      "outline": [[232.7, 3.3], [333.4, 10.0], [340.9, 93.5], [242.7, 86.1]],
+      "height": 11,
+      "holes": [[[249.8, 19.4], [319.6, 24.1], [324.4, 77.2], [256.1, 72.1]]],
+      "properties": { "use": "homes", "area": 15300 }
+    },
+    {
+      "id": "B-044",
+      "type": "building",
+      "place": "OLD",
+      "outline": [[244.2, 97.8], [341.9, 105.2], [350.9, 206.1], [256.3, 197.9]],
+      "height": 20,
+      "holes": [[[261.3, 114.1], [328.1, 119.2], [334.4, 189.6], [269.7, 184.0]]],
+      "properties": { "use": "homes", "area": 35600 }
+    },
+    {
+      "id": "B-045",
+      "type": "building",
+      "place": "OLD",
+      "outline": [[346.1, 10.8], [444.4, 17.4], [449.0, 101.5], [353.3, 94.4]],
+      "height": 17,
+      "holes": [[[362.6, 27.0], [430.2, 31.5], [433.1, 85.3], [367.1, 80.4]]],
+      "properties": { "use": "homes", "area": 25100 }
+    },
+    {
+      "id": "B-046",
+      "type": "building",
+      "place": "OLD",
+      "outline": [[354.3, 106.2], [449.7, 113.4], [455.2, 215.1], [362.9, 207.1]],
+      "height": 14,
+      "holes": [[[370.7, 122.5], [435.4, 127.4], [439.3, 198.6], [376.8, 193.2]]],
+      "properties": { "use": "homes", "area": 23400 }
+    },
+    {
+      "id": "B-047",
+      "type": "building",
+      "place": "OLD",
+      "outline": [[256.8, 228.1], [344.8, 235.7], [342.9, 314.6], [250.6, 312.6]],
+      "height": 14,
+      "holes": [[[270.6, 244.3], [329.5, 249.4], [328.2, 299.2], [266.7, 297.9]]],
+      "properties": { "use": "shops", "area": 18300 }
+    },
+    {
+      "id": "B-048",
+      "type": "building",
+      "place": "OLD",
+      "outline": [[249.8, 324.0], [342.6, 325.2], [340.5, 412.9], [243.0, 417.9]],
+      "height": 14,
+      "holes": [[[263.7, 339.2], [327.2, 340.0], [325.8, 398.6], [259.2, 402.1]]],
+      "properties": { "use": "homes", "area": 21400 }
+    },
+    {
+      "id": "B-049",
+      "type": "building",
+      "place": "OLD",
+      "outline": [[356.8, 236.7], [456.7, 245.3], [460.2, 317.1], [355.4, 314.8]],
+      "height": 20,
+      "holes": [[[371.5, 253.0], [442.4, 259.1], [444.4, 301.7], [370.7, 300.1]]],
+      "properties": { "use": "offices", "area": 28500 }
+    },
+    {
+      "id": "B-050",
+      "type": "building",
+      "place": "OLD",
+      "outline": [[355.3, 325.4], [460.6, 326.7], [464.4, 406.5], [353.7, 412.2]],
+      "height": 14,
+      "holes": [[[370.0, 340.6], [446.3, 341.5], [448.7, 392.3], [369.0, 396.4]]],
+      "properties": { "use": "homes", "area": 22300 }
+    },
+    {
+      "id": "B-051",
+      "type": "building",
+      "place": "HARBOUR",
+      "outline": [[-407.4, -422.5], [-275.0, -416.6], [-277.4, -299.0], [-413.8, -299.7]],
+      "height": 38,
+      "holes": [[[-393.2, -406.9], [-290.3, -402.3], [-292.1, -314.1], [-398.0, -314.6]]],
+      "properties": { "use": "shops", "area": 110300 }
+    },
+    {
+      "id": "B-052",
+      "type": "building",
+      "place": "HARBOUR",
+      "outline": [[-414.6, -283.4], [-277.7, -283.4], [-280.3, -156.7], [-421.5, -151.0]],
+      "height": 58,
+      "holes": [[[-400.4, -268.4], [-293.1, -268.4], [-295.1, -171.2], [-405.6, -166.6]]],
+      "properties": { "use": "offices", "area": 189700 }
+    },
+    {
+      "id": "B-053",
+      "type": "building",
+      "place": "HARBOUR",
+      "outline": [[-259.7, -415.9], [-152.4, -411.1], [-151.2, -298.5], [-261.7, -299.0]],
+      "height": 58,
+      "holes": [[[-245.0, -400.3], [-167.3, -396.8], [-166.4, -313.5], [-246.4, -313.9]]],
+      "properties": { "use": "offices", "area": 131800 }
+    },
+    {
+      "id": "B-054",
+      "type": "building",
+      "place": "HARBOUR",
+      "outline": [[-261.9, -283.5], [-151.0, -283.5], [-149.7, -162.1], [-264.0, -157.4]],
+      "height": 58,
+      "holes": [[[-247.2, -268.5], [-165.9, -268.5], [-164.8, -176.5], [-248.8, -173.0]]],
+      "properties": { "use": "homes", "area": 146900 }
+    },
+    {
+      "id": "B-055",
+      "type": "building",
+      "place": "HARBOUR",
+      "outline": [[-422.7, -120.9], [-282.2, -126.6], [-285.0, 1.8], [-426.0, 4.0]],
+      "height": 58,
+      "holes": [[[-408.1, -106.5], [-297.5, -111.0], [-299.7, -12.9], [-410.6, -11.2]]],
+      "properties": { "use": "homes", "area": 187800 }
+    },
+    {
+      "id": "B-056",
+      "type": "building",
+      "place": "HARBOUR",
+      "outline": [[-426.4, 18.9], [-285.3, 17.2], [-287.7, 128.7], [-429.3, 127.3]],
+      "height": 24,
+      "holes": [[[-411.8, 33.7], [-300.6, 32.3], [-302.4, 113.6], [-413.9, 112.5]]],
+      "properties": { "use": "offices", "area": 67500 }
+    },
+    {
+      "id": "B-057",
+      "type": "building",
+      "place": "HARBOUR",
+      "outline": [[-265.8, -127.3], [-149.8, -132.1], [-152.0, -0.2], [-268.5, 1.6]],
+      "height": 24,
+      "holes": [[[-251.1, -112.9], [-165.0, -116.4], [-166.8, -15.0], [-253.2, -13.7]]],
+      "properties": { "use": "shops", "area": 65800 }
+    },
+    {
+      "id": "B-058",
+      "type": "building",
+      "place": "HARBOUR",
+      "outline": [[-268.9, 17.0], [-152.3, 15.5], [-154.2, 130.0], [-271.2, 128.8]],
+      "height": 58,
+      "holes": [[[-254.2, 31.8], [-167.6, 30.7], [-169.0, 114.8], [-255.9, 114.0]]],
+      "properties": { "use": "homes", "area": 139300 }
+    },
+    {
+      "id": "B-059",
+      "type": "building",
+      "place": "HARBOUR",
+      "outline": [[-281.3, 158.8], [-154.7, 160.0], [-157.6, 411.6], [-284.2, 414.0]],
+      "height": 18,
+      "holes": [[[-266.4, 173.9], [-169.9, 174.8], [-172.5, 396.9], [-269.0, 398.7]]],
+      "properties": { "use": "shops", "area": 99400 }
+    },
+    {
+      "id": "B-060",
+      "type": "building",
+      "place": "HARBOUR",
+      "outline": [[-122.4, -409.9], [1.4, -405.5], [0.1, -289.7], [-121.1, -294.0]],
+      "height": 17,
+      "holes": [[[-107.3, -394.4], [-13.8, -391.0], [-14.8, -305.2], [-106.3, -308.5]]],
+      "properties": { "use": "homes", "area": 44000 }
+    },
+    {
+      "id": "B-061",
+      "type": "building",
+      "place": "HARBOUR",
+      "outline": [[-121.0, -279.2], [-0.1, -274.9], [-1.5, -158.0], [-119.7, -162.2]],
+      "height": 24,
+      "holes": [[[-105.8, -263.6], [-15.3, -260.4], [-16.3, -173.6], [-104.8, -176.7]]],
+      "properties": { "use": "offices", "area": 60600 }
+    },
+    {
+      "id": "B-062",
+      "type": "building",
+      "place": "HARBOUR",
+      "outline": [[17.1, -404.9], [139.0, -400.5], [134.7, -284.9], [15.4, -289.2]],
+      "height": 31,
+      "holes": [[[31.8, -389.4], [123.4, -386.1], [120.3, -300.4], [30.6, -303.6]]],
+      "properties": { "use": "homes", "area": 77900 }
+    },
+    {
+      "id": "B-063",
+      "type": "building",
+      "place": "HARBOUR",
+      "outline": [[15.2, -274.3], [134.2, -270.1], [129.9, -153.4], [13.5, -157.5]],
+      "height": 17,
+      "holes": [[[30.0, -258.8], [118.6, -255.6], [115.4, -168.9], [28.7, -172.0]]],
+      "properties": { "use": "shops", "area": 42600 }
+    },
+    {
+      "id": "B-064",
+      "type": "building",
+      "place": "HARBOUR",
+      "outline": [[-124.7, 160.3], [-8.6, 161.5], [-5.8, 290.3], [-126.2, 286.5]],
+      "height": 17,
+      "holes": [[[-109.9, 175.4], [-23.3, 176.4], [-21.2, 274.8], [-111.0, 271.9]]],
+      "properties": { "use": "shops", "area": 46700 }
+    },
+    {
+      "id": "B-065",
+      "type": "building",
+      "place": "HARBOUR",
+      "outline": [[-126.3, 301.6], [-5.5, 305.7], [-3.1, 418.5], [-127.6, 412.1]],
+      "height": 31,
+      "holes": [[[-111.5, 317.1], [-20.2, 320.2], [-18.5, 402.7], [-112.5, 397.8]]],
+      "properties": { "use": "offices", "area": 76400 }
+    },
+    {
+      "id": "B-066",
+      "type": "building",
+      "place": "HARBOUR",
+      "outline": [[6.0, 161.7], [118.5, 162.9], [125.9, 294.5], [9.3, 290.8]],
+      "height": 31,
+      "holes": [[[21.4, 176.9], [104.3, 177.8], [110.0, 279.0], [23.9, 276.3]]],
+      "properties": { "use": "shops", "area": 83200 }
+    },
+    {
+      "id": "B-067",
+      "type": "building",
+      "place": "HARBOUR",
+      "outline": [[9.7, 306.2], [126.7, 310.3], [133.2, 425.5], [12.5, 419.3]],
+      "height": 58,
+      "holes": [[[25.1, 321.8], [112.5, 324.8], [117.3, 409.6], [27.2, 405.0]]],
+      "properties": { "use": "shops", "area": 142700 }
+    },
+    {
+      "id": "B-068",
+      "type": "building",
+      "place": "HARBOUR",
+      "outline": [[309.0, -409.8], [428.3, -417.5], [417.4, -152.8], [298.9, -152.8]],
+      "height": 14,
+      "holes": [[[323.5, -395.7], [412.7, -401.4], [403.0, -167.8], [314.5, -167.8]]],
+      "properties": { "use": "shops", "area": 76800 }
+    },
+    {
+      "id": "B-069",
+      "type": "building",
+      "place": "HARBOUR",
+      "outline": [[158.7, -122.9], [291.4, -122.8], [286.3, 9.2], [153.3, 10.8]],
+      "height": 31,
+      "holes": [[[173.1, -107.9], [275.8, -107.9], [271.9, -5.6], [168.9, -4.4]]],
+      "properties": { "use": "offices", "area": 98500 }
+    },
+    {
+      "id": "B-070",
+      "type": "building",
+      "place": "HARBOUR",
+      "outline": [[152.7, 26.2], [285.7, 24.4], [281.7, 129.6], [148.3, 132.7]],
+      "height": 38,
+      "holes": [[[167.1, 41.0], [270.1, 39.6], [267.2, 115.0], [164.0, 117.4]]],
+      "properties": { "use": "offices", "area": 96100 }
+    },
+    {
+      "id": "B-071",
+      "type": "building",
+      "place": "HARBOUR",
+      "outline": [[306.8, -122.8], [416.2, -122.8], [411.5, 7.7], [301.8, 9.0]],
+      "height": 38,
+      "holes": [[[321.3, -107.8], [400.7, -107.8], [397.0, -7.1], [317.4, -6.2]]],
+      "properties": { "use": "homes", "area": 98000 }
+    },
+    {
+      "id": "B-072",
+      "type": "building",
+      "place": "HARBOUR",
+      "outline": [[301.2, 24.2], [410.9, 22.7], [407.1, 126.7], [297.2, 129.3]],
+      "height": 38,
+      "holes": [[[315.7, 39.0], [395.4, 37.9], [392.7, 112.1], [312.8, 113.9]]],
+      "properties": { "use": "shops", "area": 78300 }
+    },
+    {
+      "id": "B-073",
+      "type": "building",
+      "place": "HARBOUR",
+      "outline": [[148.5, 162.7], [264.2, 160.1], [269.0, 285.2], [155.7, 291.4]],
+      "height": 38,
+      "holes": [[[164.4, 177.4], [249.8, 175.4], [253.5, 271.0], [169.9, 275.6]]],
+      "properties": { "use": "homes", "area": 99300 }
+    },
+    {
+      "id": "B-074",
+      "type": "building",
+      "place": "HARBOUR",
+      "outline": [[156.6, 307.1], [269.6, 300.5], [274.0, 415.2], [163.2, 425.0]],
+      "height": 24,
+      "holes": [[[172.4, 321.2], [255.2, 316.4], [258.4, 401.5], [177.3, 408.7]]],
+      "properties": { "use": "offices", "area": 56600 }
+    },
+    {
+      "id": "B-075",
+      "type": "building",
+      "place": "HARBOUR",
+      "outline": [[279.7, 159.7], [406.8, 156.7], [408.6, 277.6], [284.2, 284.4]],
+      "height": 17,
+      "holes": [[[295.3, 174.3], [392.1, 172.1], [393.4, 263.4], [298.6, 268.6]]],
+      "properties": { "use": "offices", "area": 47900 }
+    },
+    {
+      "id": "B-076",
+      "type": "building",
+      "place": "HARBOUR",
+      "outline": [[284.7, 299.6], [408.8, 292.4], [410.5, 403.1], [288.8, 413.9]],
+      "height": 31,
+      "holes": [[[300.2, 313.7], [394.1, 308.3], [395.3, 389.4], [303.2, 397.5]]],
+      "properties": { "use": "offices", "area": 77300 }
+    },
+    {
+      "id": "P-1",
+      "type": "parking",
+      "place": "OLD",
+      "outline": [[-474.5, 231.5], [-368.7, 239.3], [-370.0, 411.4], [-475.3, 412.0]],
+      "properties": { "name": "Mill Car Park", "capacity": 260, "taken": 130 }
+    },
+    {
+      "id": "P-2",
+      "type": "parking",
+      "place": "OLD",
+      "outline": [[28.8, -209.9], [117.0, -213.8], [93.8, -30.0], [1.7, -31.5]],
+      "properties": { "name": "Market Car Park", "capacity": 420, "taken": 238 }
+    },
+    {
+      "id": "P-3",
+      "type": "parking",
+      "place": "HARBOUR",
+      "outline": [[-429.9, 157.3], [-303.3, 158.5], [-306.2, 414.5], [-432.7, 416.9]],
+      "properties": { "name": "Shipyard Car Park", "capacity": 380, "taken": 224 }
+    },
+    {
+      "id": "P-4",
+      "type": "parking",
+      "place": "HARBOUR",
+      "outline": [[169.0, -400.9], [288.3, -408.5], [278.3, -152.9], [159.9, -152.9]],
+      "properties": { "name": "Lock Car Park", "capacity": 540, "taken": 312 }
+    },
+    { "id": "AIR-1", "type": "air", "place": "OLD", "at": [-30, 40], "properties": { "name": "Town Hall" } },
+    { "id": "AIR-2", "type": "air", "place": "OLD", "at": [330, -150], "properties": { "name": "Castle Green" } },
+    { "id": "AIR-3", "type": "air", "place": "OLD", "at": [-350, 250], "properties": { "name": "Old Mill" } },
+    { "id": "AIR-4", "type": "air", "place": "HARBOUR", "at": [-170, 20], "properties": { "name": "Ferry Terminal" } },
+    { "id": "AIR-5", "type": "air", "place": "HARBOUR", "at": [250, -190], "properties": { "name": "Lock Gate" } },
+    { "id": "BUS-1A", "type": "bus", "route": "l1", "along": 0.0, "properties": { "line": "1", "delay": 1 } },
+    { "id": "BUS-1B", "type": "bus", "route": "l1", "along": 0.25, "properties": { "line": "1", "delay": 0 } },
+    { "id": "BUS-1C", "type": "bus", "route": "l1", "along": 0.5, "properties": { "line": "1", "delay": 2 } },
+    { "id": "BUS-1D", "type": "bus", "route": "l1", "along": 0.75, "properties": { "line": "1", "delay": 0 } },
+    { "id": "BUS-2A", "type": "bus", "route": "l2", "along": 0.0, "properties": { "line": "2", "delay": 0 } },
+    { "id": "BUS-2B", "type": "bus", "route": "l2", "along": 0.25, "properties": { "line": "2", "delay": 2 } },
+    { "id": "BUS-2C", "type": "bus", "route": "l2", "along": 0.5, "properties": { "line": "2", "delay": 2 } },
+    { "id": "BUS-2D", "type": "bus", "route": "l2", "along": 0.75, "properties": { "line": "2", "delay": 0 } },
+    { "id": "BUS-3A", "type": "bus", "place": "OLD", "route": "l3", "along": 0.0, "properties": { "line": "3", "delay": 0 } },
+    { "id": "BUS-3B", "type": "bus", "place": "OLD", "route": "l3", "along": 0.33, "properties": { "line": "3", "delay": 0 } },
+    { "id": "BUS-3C", "type": "bus", "place": "OLD", "route": "l3", "along": 0.67, "properties": { "line": "3", "delay": 2 } },
+    { "id": "BUS-4A", "type": "bus", "place": "HARBOUR", "route": "l4", "along": 0.0, "properties": { "line": "4", "delay": 2 } },
+    { "id": "BUS-4B", "type": "bus", "place": "HARBOUR", "route": "l4", "along": 0.33, "properties": { "line": "4", "delay": 1 } },
+    { "id": "BUS-4C", "type": "bus", "place": "HARBOUR", "route": "l4", "along": 0.67, "properties": { "line": "4", "delay": 2 } }
+  ],
+  "kpis": [
+    {
+      "key": "flowing",
+      "label": "Traffic flowing",
+      "short": "Traffic",
+      "icon": "route",
+      "value": "avg('road.flowing') / 100",
+      "percent": true,
+      "decimals": 0,
+      "sub": "{count('road', 'jammed')} jammed, {count('road', 'slow')} slow",
+      "better": "more",
+      "project": true
+    },
+    {
+      "key": "delay",
+      "label": "Buses behind time",
+      "short": "Bus delay",
+      "icon": "bus",
+      "value": "avg('bus.delay')",
+      "unit": "min",
+      "decimals": 1,
+      "sub": "{count('bus', 'late')} of {count('bus')} late",
+      "better": "less",
+      "project": true
+    },
+    {
+      "key": "spaces",
+      "label": "Parking spaces free",
+      "short": "Parking",
+      "icon": "car",
+      "value": "sum('parking.capacity') - sum('parking.taken')",
+      "sub": "{count('parking', 'full')} of {count('parking')} full",
+      "better": "more",
+      "project": true
+    },
+    { "key": "power", "label": "Power drawn", "icon": "power", "value": "sum('building.power') / 1000", "unit": "MW", "decimals": 1, "project": true },
+    { "key": "air", "label": "Nitrogen dioxide", "icon": "wind", "value": "highest('air.no2')", "unit": "µg/m³", "better": "less", "project": true }
+  ],
+  "rules": [
+    {
+      "id": "jam",
+      "type": "road",
+      "when": "open && flowing < 45",
+      "for": 5,
+      "until": "flowing > 55 || open == false",
+      "severity": "warning",
+      "text": "{name} is jammed: {flowing | 0}% of free-flow speed",
+      "affects": ["road[detour]"]
+    },
+    { "id": "closed", "type": "road", "when": "open == false", "severity": "info", "text": "{name} is closed", "affects": ["detour"] },
+    { "id": "full", "type": "parking", "when": "taken / capacity > 0.97", "until": "taken / capacity < 0.93", "severity": "info", "text": "{name} is full" },
+    { "id": "late", "type": "bus", "when": "delay > 6", "until": "delay < 4", "severity": "warning", "text": "{id} is {delay | 0} min late" },
+    {
+      "id": "air",
+      "type": "air",
+      "when": "no2 > 40",
+      "for": 10,
+      "until": "no2 < 36",
+      "severity": "warning",
+      "text": "The air at {name} is over the limit: {no2 | 0} µg/m³"
+    },
+    { "id": "flood", "type": "river", "when": "level > 2.5", "until": "level < 2.2", "severity": "critical", "text": "The river is {level | 1} m above normal" }
+  ],
+  "levers": [
+    { "key": "traffic", "label": "Traffic", "unit": "%", "min": 40, "max": 160, "step": 5, "now": 100 },
+    { "key": "rain", "label": "Rain", "unit": "mm/h", "min": 0, "max": 30, "step": 1, "now": 0 }
+  ],
+  "horizons": [60, 180, 480],
+  "messages": {
+    "zh": {
+      "City District": "城区",
+      "Old Town": "老城区",
+      "Quarter": "片区",
+      "Harbour Quarter": "港口片区",
+      "of free-flow speed": "畅通程度",
+      "{count('road', 'jammed')} roads jammed · {sum('parking.capacity') - sum('parking.taken') | 0} spaces free": "{count('road', 'jammed')} 条路拥堵 · 空车位 {sum('parking.capacity') - sum('parking.taken') | 0} 个",
+      "Road": "道路",
+      "Roads": "道路",
+      "Speed on the road": "路上车速",
+      "Name": "名称",
+      "Of its free-flow speed": "畅通程度",
+      "Traffic": "车流量",
+      "Speed limit": "限速",
+      "Open": "开放",
+      "Detour over": "绕行经由",
+      "Busiest load": "高峰流量",
+      "Sent elsewhere": "分流量",
+      "Free-flowing": "畅通",
+      "Slow": "缓行",
+      "Jammed": "拥堵",
+      "{name} is jammed": "{name}拥堵",
+      "Closed": "已封闭",
+      "{name} is closed": "{name}已封闭",
+      "{name} · {flowing | 0}%": "{name} · {flowing | 0}%",
+      "Close the road": "封闭道路",
+      "{name} has been closed": "{name}已封闭",
+      "Open the road": "恢复通行",
+      "{name} is open again": "{name}已恢复通行",
+      "Change the speed limit": "调整限速",
+      "{name}: the limit is now {input.speed | 0} km/h": "{name}：限速调整为 {input.speed | 0} km/h",
+      "Building": "建筑",
+      "Buildings": "建筑",
+      "Power drawn for its floor area": "单位面积用电",
+      "Use": "用途",
+      "Homes": "住宅",
+      "Offices": "办公",
+      "Shops": "商业",
+      "Power drawn": "用电功率",
+      "Floor area": "建筑面积",
+      "{power | 0} kW": "{power | 0} kW",
+      "Car park": "停车场",
+      "Car parks": "停车场",
+      "Spaces taken": "已占车位",
+      "Full": "停满",
+      "Spaces": "车位总数",
+      "Price": "价格",
+      "Spaces free": "有空位",
+      "Nearly full": "即将停满",
+      "{name} is full": "{name}已停满",
+      "{name} · {capacity - taken | 0} free": "{name} · 空 {capacity - taken | 0} 个",
+      "Change the price": "调整价格",
+      "Price an hour": "每小时价格",
+      "{name} now costs {input.price | 1} € an hour": "{name}现在每小时 {input.price | 1} 欧元",
+      "Bus": "公交车",
+      "Buses": "公交车",
+      "Line": "线路",
+      "Behind time": "晚点",
+      "On board": "车上乘客",
+      "On time": "准点",
+      "A little late": "略晚",
+      "Late": "晚点",
+      "{id} is {delay | 0} min late": "{id} 晚点 {delay | 0} 分钟",
+      "Line {line} · {riders | 0} on board": "{line} 路 · 车上 {riders | 0} 人",
+      "Air station": "空气监测站",
+      "Air stations": "空气监测站",
+      "Nitrogen dioxide": "二氧化氮",
+      "At the limit": "达到限值",
+      "Good air": "空气良好",
+      "Fair air": "空气一般",
+      "Poor air": "空气较差",
+      "The air at {name} is poor: {no2 | 0} µg/m³": "{name}空气较差：{no2 | 0} µg/m³",
+      "{name} · {no2 | 0} µg/m³": "{name} · {no2 | 0} µg/m³",
+      "River": "河流",
+      "Level above normal": "高于常水位",
+      "At the flood mark": "达到警戒水位",
+      "Normal": "正常",
+      "High": "偏高",
+      "Over the flood mark": "超过警戒水位",
+      "The river is over the flood mark": "河水超过警戒水位",
+      "{level | 2} m above normal": "高于常水位 {level | 2} m",
+      "Park": "公园",
+      "Parks": "公园",
+      "North Wall": "北城墙路",
+      "Tanners Lane": "皮匠巷",
+      "High Street": "主街",
+      "Bridge Street": "桥街",
+      "South Wall": "南城墙路",
+      "Mill Street": "磨坊街",
+      "Abbey Street": "修道院街",
+      "Market Street": "市场街",
+      "Clock Street": "钟楼街",
+      "Quay Street": "码头街",
+      "Lock Street": "船闸街",
+      "Harbour Avenue": "港湾大道",
+      "Canal Street": "运河街",
+      "Shipyard Street": "船厂街",
+      "Dock Road": "船坞路",
+      "Crane Avenue": "吊机大道",
+      "Signal Avenue": "信号大道",
+      "Lighthouse Road": "灯塔路",
+      "Tanners Bridge": "皮匠桥",
+      "Iron Bridge": "铁桥",
+      "Mill Car Park": "磨坊停车场",
+      "Market Car Park": "市场停车场",
+      "Shipyard Car Park": "船厂停车场",
+      "Lock Car Park": "船闸停车场",
+      "Town Hall": "市政厅",
+      "Castle Green": "城堡绿地",
+      "Old Mill": "老磨坊",
+      "Ferry Terminal": "轮渡码头",
+      "Lock Gate": "船闸",
+      "Traffic flowing": "道路畅通度",
+      "{count('road', 'jammed')} jammed, {count('road', 'slow')} slow": "拥堵 {count('road', 'jammed')} 条，缓行 {count('road', 'slow')} 条",
+      "Buses behind time": "公交平均晚点",
+      "Bus delay": "公交晚点",
+      "{count('bus', 'late')} of {count('bus')} late": "{count('bus')} 辆中 {count('bus', 'late')} 辆晚点",
+      "Parking spaces free": "空车位",
+      "Parking": "停车",
+      "{count('parking', 'full')} of {count('parking')} full": "{count('parking')} 个中 {count('parking', 'full')} 个停满",
+      "{name} is jammed: {flowing | 0}% of free-flow speed": "{name}拥堵：畅通程度 {flowing | 0}%",
+      "The air at {name} is over the limit: {no2 | 0} µg/m³": "{name}空气超过限值：{no2 | 0} µg/m³",
+      "The river is {level | 1} m above normal": "河水高于常水位 {level | 1} m",
+      "Rain": "降雨",
+      "1": "1",
+      "2": "2",
+      "3": "3",
+      "4": "4",
+      "River level": "河流水位"
+    }
+  }
+}

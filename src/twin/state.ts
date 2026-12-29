@@ -318,6 +318,14 @@ export class TwinState {
     return entity.size ?? this.typeOf(entity.type)!.size
   }
 
+  /** The shape on the ground a thing has of its own, from its middle; none for the box every other stands in. */
+  outlineOf({ id, type }: Pick<Entity, 'id' | 'type'>): Pick<EntityModel, 'outline' | 'holes'> | undefined {
+    this.outlines ??= new Map(this.model.entities.filter((e) => e.outline).map((e) => [e.id, e]))
+    const e = this.outlines.get(id)
+    return e?.type === type ? e : undefined
+  }
+  private outlines: Map<string, EntityModel> | null = null
+
   /** Adds what the model lists and is not here, but for those that are gone. */
   relist(gone: readonly string[] = []): Entity[] {
     const missing = this.model.entities.filter((e) => !this.entities.has(e.id) && !gone.includes(e.id)).map((e) => this.make(e))

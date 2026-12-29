@@ -3,7 +3,7 @@ import { renderToString } from 'react-dom/server'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { domain, setDomain, SITE, type Domain } from '../../domain'
 import { setLang } from '../../i18n'
-import { readModel, type TwinModel } from '../../twin/model'
+import { partsOf, readModel, type TwinModel } from '../../twin/model'
 import { pathOf } from '../../twin/simulate'
 import { MODELS } from './load'
 import { modelDomain } from './index'
@@ -103,9 +103,10 @@ describe.each(Object.keys(MODELS))('the model %s', (name) => {
   it('has a body for each type, and shows on it the state it is in', () => {
     for (const [key, type] of Object.entries(model.types)) {
       const { still, status, moving, glass } = bodyOf(type)
-      const parts = [still, status, glass, ...moving.map((m) => m.geometry)].filter((g) => g !== null)
+      const own = partsOf(type).filter((p) => p.shape === 'plan')
+      const parts = [still, status, glass, ...moving.map((m) => m.geometry), ...own].filter((g) => g !== null)
       expect(parts.length, key).toBeGreaterThan(0)
-      if (type.status) expect(status !== null || moving.some((m) => m.part.status || m.part.shade), key).toBe(true)
+      if (type.status) expect(status !== null || [...moving.map((m) => m.part), ...own].some((p) => p.status || p.shade), key).toBe(true)
     }
     expect(shown.portrait('type:nothing')).toBeNull()
   })

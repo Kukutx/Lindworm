@@ -40,7 +40,7 @@ export const SHADES = ['#dbe6ff', '#8fb0fa', '#4a7bf0', '#1d46b8']
 const STEPS = 48
 const ramps = new WeakMap<ShadeModel, THREE.Color[]>()
 /** The colour of a figure by a shade; the lamps' grey for none. */
-function shadeOf(shade: ShadeModel, value: Value): THREE.Color {
+export function shadeOf(shade: ShadeModel, value: Value): THREE.Color {
   if (typeof value !== 'number') return LAMPS.grey
   let ramp = ramps.get(shade)
   if (!ramp) {
@@ -202,8 +202,10 @@ export class Crowd {
   }
 
   /** How far its body is stretched, where it has a size of its own. */
-  private scaleOf({ size }: Entity) {
-    if (!size) return _s.set(1, 1, 1)
+  private scaleOf(entity: Entity) {
+    const { size } = entity
+    // What stands in an outline of its own keeps its measures: a sign in a field.
+    if (!size || this.twin.state.outlineOf(entity)) return _s.set(1, 1, 1)
     const own = this.twin.model.types[this.type].size
     return _s.set(size[0] / own[0], size[1] / own[1], size[2] / own[2])
   }

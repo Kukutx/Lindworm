@@ -6,9 +6,11 @@ import { SceneHtml } from './SceneHtml'
 
 function bracketGeometry(w: number, h: number, d: number) {
   const p: number[] = []
-  const lx = Math.min(0.9, w * 0.24)
-  const ly = Math.min(0.9, h * 0.24)
-  const lz = Math.min(0.9, d * 0.24)
+  // Longer round what is large, or they would be specks at the corners of a field.
+  const long = Math.max(0.9, Math.max(w, d) * 0.06)
+  const lx = Math.min(long, w * 0.24)
+  const ly = Math.min(long, h * 0.24)
+  const lz = Math.min(long, d * 0.24)
   for (const sx of [-1, 1]) {
     for (const sy of [-1, 1]) {
       for (const sz of [-1, 1]) {
@@ -17,6 +19,18 @@ function bracketGeometry(w: number, h: number, d: number) {
       }
     }
   }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3))
+  return g
+}
+
+/** Along an outline on the ground, at its foot and at its top. */
+function outlineGeometry(outline: Outline, h: number) {
+  const p: number[] = []
+  outline.forEach(([x, z], i) => {
+    const [nx, nz] = outline[(i + 1) % outline.length]
+    for (const y of [-h / 2, h / 2]) p.push(x, y, z, nx, y, nz)
+  })
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3))
   return g
@@ -64,6 +78,7 @@ const FILL_GROW = 0.12
 const EDGE_GROW = 0.08
 const at: Pose = { x: 0, y: 0, z: 0, heading: 0, w: 1, h: 1, d: 1 }
 
+export type Outline = readonly (readonly [number, number])[]
 export type Size = readonly [w: number, h: number, d: number]
 
 /**
@@ -72,11 +87,13 @@ export type Size = readonly [w: number, h: number, d: number]
  * it where the thing stands, every frame, and says false while it is not there.
  * With `through`, the part of it that something else hides shows through that
  * as a faint shape: for what can go out of sight, such as a forklift among racks.
+ * `outline` is drawn in place of the box, for what has a shape of its own on the ground.
  * `lift` raises the pill further, over something that stands above the thing.
  */
 export function Marker({
   place,
   size,
+  outline,
   text,
   selected,
   through = false,
@@ -84,6 +101,7 @@ export function Marker({
 }: {
   place: (out: Pose) => boolean
   size: Size
+  outline?: Outline
   text: readonly [string, string] | null
   selected: boolean
   through?: boolean
@@ -92,7 +110,7 @@ export function Marker({
   const box = useRef<THREE.Group>(null)
   const anchor = useRef<THREE.Group>(null)
   const [w, h, d] = size
-  const corners = useMemo(() => bracketGeometry(w, h, d), [w, h, d])
+  const corners = useMemo(() => (outline ? outlineGeometry(outline, h) : bracketGeometry(w, h, d)), [outline, w, h, d])
   const edges = useMemo(() => edgeGeometry(w, h, d), [w, h, d])
   const shell = useMemo(() => (through ? shellGeometry(w, h, d, FILL_GROW) : null), [through, w, h, d])
   const shellEdges = useMemo(() => {
