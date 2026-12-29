@@ -1,4 +1,11 @@
-import { COMMAND_ANSWERS, type Feed } from '../protocol/contract'
+import type { Feed } from './follow'
+
+/**
+ * HTTP statuses that answer a command with a body that says whether it was accepted: rejected, but the backend was
+ * reached. 413 (too large) and 415 (not JSON) come from the reference server's own limits. Any other status is a
+ * broken link.
+ */
+export const COMMAND_ANSWERS: readonly number[] = [400, 403, 404, 409, 413, 415]
 
 /** How long a snapshot or a command may take, answer included, before the link counts as broken. */
 export const REQUEST_TIMEOUT_MS = 10_000
@@ -20,7 +27,7 @@ async function within<T>(url: string, init: RequestInit, read: (res: Response) =
 }
 
 /**
- * The contract over plain HTTP: a JSON snapshot, a server-sent-event stream
+ * A backend over plain HTTP, whatever the state it speaks of: a JSON snapshot, a server-sent-event stream
  * and a POST for commands. Each time the stream opens the source takes a
  * fresh snapshot.
  *
@@ -28,7 +35,7 @@ async function within<T>(url: string, init: RequestInit, read: (res: Response) =
  * when the server answers with an error (a proxy's 502 while the backend
  * restarts, say). Then this opens it again, waiting longer each time.
  */
-export function httpFeed(base = '/api/v1'): Feed {
+export function httpFeed<S extends { seq: number }, M, C>(base: string): Feed<S, M, C> {
   return {
     snapshot() {
       return within(`${base}/snapshot`, { cache: 'no-store' }, (res) => {

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { RECONNECT_MS, REQUEST_TIMEOUT_MS, httpFeed } from './feeds'
+import { RECONNECT_MS, REQUEST_TIMEOUT_MS, httpFeed } from './httpFeed'
 
 /** Just enough of the browser's EventSource to play the server's part by hand. */
 class FakeStream {
@@ -82,7 +82,7 @@ describe('HTTP feed', () => {
   })
 
   it('leaves a dropped connection to the browser, which reconnects by itself', async () => {
-    const stop = httpFeed().subscribe(() => {})
+    const stop = httpFeed('/api/v1').subscribe(() => {})
     latest().open()
     latest().drop()
     await vi.advanceTimersByTimeAsync(RECONNECT_MS.max * 2)
@@ -93,7 +93,7 @@ describe('HTTP feed', () => {
   })
 
   it('stops trying once unsubscribed', async () => {
-    const stop = httpFeed().subscribe(() => {})
+    const stop = httpFeed('/api/v1').subscribe(() => {})
     latest().fail()
     stop()
     await vi.advanceTimersByTimeAsync(RECONNECT_MS.max * 2)
@@ -119,7 +119,7 @@ describe('HTTP feed', () => {
         new Promise<Response>((_, reject) => init.signal?.addEventListener('abort', () => reject(new DOMException('The operation was aborted.', 'AbortError')))),
     )
     vi.stubGlobal('fetch', hang)
-    const feed = httpFeed()
+    const feed = httpFeed('/api/v1')
     const snapshot = feed.snapshot().then(
       () => 'answered',
       () => 'gave up',
@@ -137,7 +137,7 @@ describe('HTTP feed', () => {
 
   it('passes on a rejection the backend answered, and treats any other status as a broken link', async () => {
     const answer = (status: number, body: unknown) => vi.stubGlobal('fetch', async () => new Response(JSON.stringify(body), { status }))
-    const feed = httpFeed()
+    const feed = httpFeed('/api/v1')
     answer(409, { ok: false, reason: 'invalid_state' })
     await expect(feed.send({ type: 'truck.departNow', truckId: 'TRK-1' })).resolves.toEqual({ ok: false, reason: 'invalid_state' })
     // The reference server's own limits are answers too, not a lost link.

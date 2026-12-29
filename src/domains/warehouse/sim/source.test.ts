@@ -235,7 +235,8 @@ async function manual() {
   const backend = createMockBackend()
   vi.resetModules()
   const { world } = await import('./world')
-  const { createLiveSource, MAX_BACKLOG, RESYNC_MS } = await import('./source')
+  const { createLiveSource } = await import('./source')
+  const { MAX_BACKLOG, RESYNC_MS } = await import('../../../twin/follow')
 
   const asked: { resolve: (s: Snapshot) => void; reject: (e: Error) => void }[] = []
   let deliver: (m: Sequenced) => void = () => {}

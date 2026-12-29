@@ -1,3 +1,4 @@
+import type { Feed as TwinFeed } from '../../../twin/follow'
 import type { CarrierId, EntityRef, ProductKey, SiteId } from '../types'
 
 /**
@@ -182,18 +183,5 @@ export type RejectReason = 'not_found' | 'invalid_state' | 'invalid' | 'forbidde
  */
 export type CommandResult = { ok: true } | { ok: false; reason: RejectReason }
 
-/**
- * HTTP statuses that answer a command with a `CommandResult` body: rejected,
- * but the backend was reached. 413 (too large) and 415 (not JSON) come from
- * the reference server's own limits. Any other status is a broken link.
- */
-export const COMMAND_ANSWERS: readonly number[] = [400, 403, 404, 409, 413, 415]
-
 /** A connection to a backend, whatever the transport. */
-export interface Feed {
-  snapshot(): Promise<Snapshot>
-  /** Starts delivering messages; returns a function that stops. `onLink` reports connection changes. */
-  subscribe(onMessage: (m: Sequenced) => void, onLink?: (up: boolean) => void): () => void
-  /** Rejects only when the backend could not be reached. */
-  send(command: Command): Promise<CommandResult>
-}
+export type Feed = TwinFeed<Snapshot, Message, Command>

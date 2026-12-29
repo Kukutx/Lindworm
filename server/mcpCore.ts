@@ -1,4 +1,5 @@
-import { COMMAND_ANSWERS, type Command, type CommandResult, type Snapshot } from '../src/domains/warehouse/protocol/contract.ts'
+import type { Command, CommandResult, Snapshot } from '../src/domains/warehouse/protocol/contract.ts'
+import { COMMAND_ANSWERS } from '../src/twin/httpFeed.ts'
 import { OPERATION_TOOLS, ToolInputError, checkInput, summariseSnapshot, toCommand, type ToolSpec } from '../src/domains/warehouse/protocol/tools.ts'
 
 /**

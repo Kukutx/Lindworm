@@ -18,7 +18,7 @@ export function mockApi(): Plugin {
     apply: 'serve',
     configureServer(server) {
       const api = createApi(async () => {
-        const mod = await server.ssrLoadModule('/src/backend/mockBackend.ts')
+        const mod = await server.ssrLoadModule('/src/domains/warehouse/backend/mockBackend.ts')
         return (mod as { createMockBackend(): Backend }).createMockBackend()
       })
       server.httpServer?.on('close', () => api.close())
