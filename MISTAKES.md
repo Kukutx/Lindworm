@@ -26,3 +26,7 @@
 - 2026-12-11 (round 9): to undo a mutation probe a lane ran `git checkout <file>`, which also threw away that file's
   uncommitted change (a timeout line just added; put back at once, nothing lost). Instead: commit the change before
   probing, then undo the probe with `git checkout <file>` or `git diff | git apply -R` against that commit.
+- 2026-12-29 (rename to Lindworm): a commit went out and its review comment was answered "fixed, with a test" while that
+  test still failed (ee3e2fb, put right in 35c1ed3). Test, commit, push and reply stood in one chain of commands whose
+  output was cut by a pipe, so the failure did not stop it. Instead: run the test as a call of its own, read its
+  result, and only then commit, push and answer.
