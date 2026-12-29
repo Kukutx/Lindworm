@@ -144,7 +144,7 @@ export function restore(state: Json, after: Json | null = null, k = 0) {
     glide(forklift, to, k)
     forklift.lift = between(was.lift, to.lift, k)
   })
-  world.events = frame.events.slice()
+  world.events = frame.events.map((e) => (e.params?.carrier === 'waretrack' ? { ...e, params: { ...e.params, carrier: 'lindworm' } } : e))
   for (const id of Object.keys(world.shipments)) delete world.shipments[id]
   for (const [id, s] of Object.entries(frame.shipments)) world.shipments[id] = { ...s }
   allVisits.write(Object.fromEntries(Object.entries(frame.visits).map(([dock, list]) => [dock, list.map((v) => ({ ...v, carrier: carrierNow(v.carrier) }))])))
