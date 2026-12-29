@@ -6,18 +6,25 @@ beforeAll(() => {
 
 async function fresh() {
   vi.resetModules()
-  const { world } = await import('../sim/world')
-  const { primeWorld, stepWorld } = await import('../sim/simulation')
-  const catalog = await import('../data/catalog')
+  await import('../testing/warehouse')
+  const { world } = await import('../domains/warehouse/sim/world')
+  const { primeWorld, stepWorld } = await import('../domains/warehouse/sim/simulation')
+  const catalog = await import('../domains/warehouse/data/catalog')
   const i18n = await import('../i18n')
-  const alerts = await import('../sim/alerts')
-  const wording = await import('../sim/wording')
+  const alerts = await import('../domains/warehouse/sim/alerts')
+  const wording = await import('../domains/warehouse/sim/wording')
   const tools = await import('../embed/tools')
   const { createHostApi } = await import('../embed/bridge')
-  const extensions = await import('./extensions')
+  const { applyConfigExtensions: applyWording, ...extensions } = await import('./extensions')
+  const { applyCatalog } = await import('../domains/warehouse/extend')
+  // As main.tsx does: the shell's part of the file, then the domain's.
+  const applyConfigExtensions = (settings: Parameters<typeof applyWording>[0] & Parameters<typeof applyCatalog>[0]) => {
+    applyWording(settings)
+    applyCatalog(settings)
+  }
   const { resolveConfig } = await import('./config')
   primeWorld()
-  return { world, stepWorld, catalog, i18n, alerts, wording, tools, api: createHostApi().api, resolveConfig, ...extensions }
+  return { world, stepWorld, catalog, i18n, alerts, wording, tools, api: createHostApi().api, resolveConfig, applyConfigExtensions, ...extensions }
 }
 
 describe('what a deployment can add through its config file', () => {
@@ -130,7 +137,7 @@ describe('what a deployment can add with a script', () => {
   it('an alert rule runs beside the built-in ones and words itself', async () => {
     const { world, alerts, wording, i18n, runExtensions } = await fresh()
     runExtensions([
-      (wt: import('./extensions').ExtensionApi) => {
+      (wt: import('./extensions').ExtensionApi & import('../domains/warehouse/extend').WarehouseExtensionApi) => {
         wt.addAlertRule(({ world: w, raise }) => {
           for (const t of w.trucks) if (t.phase === 'working') raise({ id: `on-bay:${t.id}`, severity: 'warning', text: `${t.id} is on a bay`, ref: { kind: 'truck', id: t.id }, siteId: t.siteId })
         })
@@ -167,7 +174,7 @@ describe('what a deployment can add with a script', () => {
 
   it('a tool is listed, checked and run like a built-in one', async () => {
     const { tools, api, world, extensionApi } = await fresh()
-    extensionApi.addTool(
+    extensionApi().addTool(
       {
         name: 'count_trucks',
         description: 'Counts the trucks at a site that are in a given status.',
@@ -184,13 +191,13 @@ describe('what a deployment can add with a script', () => {
     expect(await api.callTool('count_trucks', { site: 'WH-01', status: 'flying' })).toMatchObject({ ok: false, error: expect.stringContaining('must be one of') })
 
     // A handler that throws is an answer, not a crash; a built-in tool cannot be replaced.
-    extensionApi.addTool({ name: 'explode', description: 'Always fails, to show what a failing tool looks like.', input_schema: { type: 'object', properties: {}, additionalProperties: false }, effect: 'read' }, () => {
+    extensionApi().addTool({ name: 'explode', description: 'Always fails, to show what a failing tool looks like.', input_schema: { type: 'object', properties: {}, additionalProperties: false }, effect: 'read' }, () => {
       throw new Error('boom')
     })
     expect(await api.callTool('explode')).toMatchObject({ ok: false, error: expect.stringContaining('boom') })
-    const before = tools.TOOLS.length
-    extensionApi.addTool({ ...tools.TOOLS[0] }, () => 'hijacked')
-    expect(tools.TOOLS.length).toBe(before)
+    const before = tools.tools().length
+    extensionApi().addTool({ ...tools.tools()[0] }, () => 'hijacked')
+    expect(tools.tools().length).toBe(before)
     expect(await api.callTool('get_state')).toMatchObject({ ok: true, result: { sites: expect.any(Array) } })
   })
 
@@ -198,7 +205,7 @@ describe('what a deployment can add with a script', () => {
     const { api, extensionApi, resolveConfig } = await fresh()
     const { config } = await import('./config')
     let ran = 0
-    extensionApi.addTool({ name: 'reroute_truck', description: 'Sends a truck to another site. Changes what happens in the yard.', input_schema: { type: 'object', properties: {}, additionalProperties: false }, effect: 'operation' }, () => ++ran)
+    extensionApi().addTool({ name: 'reroute_truck', description: 'Sends a truck to another site. Changes what happens in the yard.', input_schema: { type: 'object', properties: {}, additionalProperties: false }, effect: 'operation' }, () => ++ran)
     expect(await api.callTool('reroute_truck')).toEqual({ ok: true, result: 1 })
 
     Object.assign(config, resolveConfig({ features: { actions: false } }, {}, ''))
@@ -215,7 +222,7 @@ describe('what a deployment can add with a script', () => {
       asked.push(url)
       if (url.endsWith('missing.js')) throw new Error('404')
       if (url.endsWith('empty.js')) return {}
-      return { default: (wt: import('./extensions').ExtensionApi) => wt.addCarrier('yto', { name: 'YTO', color: '#5b2d90' }) }
+      return { default: (wt: import('./extensions').ExtensionApi & import('../domains/warehouse/extend').WarehouseExtensionApi) => wt.addCarrier('yto', { name: 'YTO', color: '#5b2d90' }) }
     })
     expect(asked).toEqual(['./rules.js', './missing.js', './empty.js'])
     expect(loaded).toHaveLength(1)
@@ -275,7 +282,7 @@ describe('what a deployment can add with a script', () => {
         throw new Error('broken extension')
       },
       'not a function',
-      (wt: import('./extensions').ExtensionApi) => wt.addCarrier('dhl', { name: 'DHL', color: '#ffcc00' }),
+      (wt: import('./extensions').ExtensionApi & import('../domains/warehouse/extend').WarehouseExtensionApi) => wt.addCarrier('dhl', { name: 'DHL', color: '#ffcc00' }),
     ])
     expect(catalog.CARRIERS.dhl?.name).toBe('DHL')
     expect(error).toHaveBeenCalledTimes(1)

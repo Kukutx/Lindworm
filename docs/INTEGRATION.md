@@ -10,23 +10,29 @@ and they are independent of each other.
 - [Part C](#part-c-use-it-from-an-mcp-client) is for an assistant that has no view at all: an MCP server over
   the same backend contract.
 
-The types quoted here are in `src/protocol/contract.ts` (Part A), `src/app/config.ts`, `src/embed/api.ts`,
-`src/protocol/tools.ts` and `sdk/index.ts` (Part B), and `server/mcpCore.ts` (Part C). When this document and
+The types quoted here are in `src/domains/warehouse/protocol/contract.ts` (Part A), `src/app/config.ts`, `src/embed/api.ts`,
+`src/embed/toolSpec.ts` and `sdk/index.ts` (Part B), and `server/mcpWarehouse.ts` and `server/mcpTwin.ts` (Part C). When this document and
 the code disagree, the code is right. What a deployment can add of its own (carriers, products, languages,
 alert rules, tools) is in [EXTENDING.md](EXTENDING.md).
 
 ## Part A: backend contract
+
+This part is the warehouse's contract, version 1. A business described by a model file has a contract of its own,
+version 2, the same for every model, and a gateway that speaks it for you: see
+[MODELS.md](MODELS.md#connect-it-to-real-systems).
 
 ### The idea
 
 The backend owns *business state*: which truck is booked on which dock, how far its loading has got, whether
 a bay is closed, which forklift is assigned to which truck. It does not need to know where anything is in
 the yard. The client owns the choreography and animates vehicles along its own routes until the picture
-matches what was reported.
+matches what was reported. A backend that does know where its vehicles are, from telematics or an indoor
+positioning system, may say so, and they are then drawn where it says.
 
 Four rules follow from that.
 
-1. **Business state only.** No coordinates, headings or speeds in any message.
+1. **Business state first.** Positions are optional: a truck or forklift reported with a `position` is drawn there;
+   one without is animated.
 2. **Whole entities.** Every message carries the full current state of one truck, dock, forklift, charger or
    site, never a field-level diff. A repeated, late or coalesced message is harmless.
 3. **Commands are requests.** The client changes nothing locally. The answer says whether the request was
@@ -38,7 +44,7 @@ Times are minutes since local midnight at the site (09:40 is `580`) and may be f
 ### Endpoints
 
 All paths are under one base, `/api/v1` by default. A machine-readable description is in
-[openapi.yaml](openapi.yaml); `src/protocol/openapi.test.ts` checks it against the code.
+[openapi.yaml](openapi.yaml); `src/domains/warehouse/protocol/openapi.test.ts` checks it against the code.
 
 | Method and path | Purpose | Response |
 | --- | --- | --- |
@@ -141,7 +147,8 @@ Field notes:
 | `TruckState.dockId` | The bay this visit is booked on. One live visit per dock at a time |
 | `TruckState.flow` | `inbound` trucks are unloaded at the site, `outbound` trucks are loaded |
 | `TruckState.held` | Held at the gate by an operator |
-| `TruckState.etaMinutes` | Optional, while `enroute`: minutes until the gate. The client uses it to place a truck along its approach |
+| `TruckState.etaMinutes` | Optional, minutes until the gate while `enroute`, which places a truck along its approach; minutes until the work on it is done while `docked`, which the view then shows in place of its own estimate |
+| `TruckState.position`, `ForkliftState.position` | Optional: `{ x, z, heading? }`, in metres from the middle of the site's block, `x` to the right along the dock wall and `z` out of the doors into the yard. `heading` is in degrees, 0 pointing out of the doors and 90 to the right; without it, it is taken from the movement. The vehicle glides from one report to the next. As every message is the whole entity, one without a `position` says it is no longer known |
 | `ForkliftState.status` | `charging`, `working` or `resting` (sent by an operator to charge until full) |
 | `ForkliftState.truckId` | The truck it serves while `working`, otherwise `null`. The client treats this as the assignment |
 | `ForkliftState.siteId` | Optional: the site it works at. The view knows its own layout and does not need it; a one-site `get_yard_overview` uses it to list that site's idle forklifts, and without it leaves idle forklifts out |
@@ -152,24 +159,24 @@ Field notes:
 ### Identifiers
 
 Ids are stable strings chosen by the backend, with one constraint for now: site, dock, forklift and charger
-ids must match the layout the client is configured with (`src/data/sites.ts`, see
+ids must match the layout the client is configured with (the built-in sites or the deployment's own, see
 [what the contract does not cover](#what-the-contract-does-not-cover-yet)). A message about an id the client
 does not know is ignored.
 
 | Entity | Form used by the client's layout | Example |
 | --- | --- | --- |
-| Site | `WH-01` to `WH-05` | `WH-03` |
+| Site | `WH-01` to `WH-05`, or the id the deployment gave a [site of its own](#sites) | `WH-03` |
 | Dock | `<site>:<bay label>` | `WH-01:Bay 1`, `WH-04:Out 2` |
 | Charger | `<site>:C<n>` | `WH-02:C3` |
 | Forklift | `FL-<nn>`, numbered across sites in order | `FL-07` |
 | Truck, shipment | Free; the backend's own | `TRK-2148`, `SHP-78448` |
 
 `carrier` and `product` are open strings. The view draws the ones in its catalogue: the built-in carriers
-(`waretrack`, `nordline`, `cargoviva`, `bluepeak`) and products in `src/data/catalog.ts`, plus any that the
+(`waretrack`, `nordline`, `cargoviva`, `bluepeak`) and products in `src/domains/warehouse/data/catalog.ts`, plus any that the
 deployment has added through `catalog` in its config file, which needs no rebuild (see
 [EXTENDING.md](EXTENDING.md#carriers-and-products)). The view does not fail on anything still unknown: a
 truck with an unknown carrier is drawn in the first carrier's livery, an inventory line with an unknown
-product is left out of the list, and each is reported once on the browser console (`src/sim/remote.ts`).
+product is left out of the list, and each is reported once on the browser console (`src/domains/warehouse/sim/remote.ts`).
 
 ### Stream messages
 
@@ -267,7 +274,7 @@ over 16 KiB (counted in bytes; it stops reading and closes the connection), `415
 as `application/json`, and `500` with `{ "ok": false, "error": "..." }` if it fails internally. A real
 backend does not need these three.
 
-What each command does in the reference backend (`src/sim/commands.ts`), which is the behaviour a real
+What each command does in the reference backend (`src/domains/warehouse/sim/commands.ts`), which is the behaviour a real
 backend should match:
 
 | Command | Effect | `invalid_state` when |
@@ -339,7 +346,7 @@ as ids are everywhere in the contract; counts (`done`, `total`, `units`) are num
 the reader's language (`1,200` in English, `1.200` in German). An id sent as a number is written as one: a
 truck `2104` would read `2,104`.
 
-The wording for each code is in `eventText` in `src/sim/wording.ts`. Alerts are not sent by the backend at
+The wording for each code is in `eventText` in `src/domains/warehouse/sim/wording.ts`. Alerts are not sent by the backend at
 all: the client derives them from state (see [ARCHITECTURE.md](ARCHITECTURE.md#derived-state)).
 
 ### Pointing the app at a backend
@@ -414,7 +421,7 @@ interface Feed {
 }
 ```
 
-`httpFeed` in `src/sim/feeds.ts` is the implementation over `fetch` and `EventSource`. It gives a snapshot or a
+`httpFeed` in `src/twin/httpFeed.ts` is the implementation over `fetch` and `EventSource`. It gives a snapshot or a
 command ten seconds, answer included. The browser reconnects a stream that drops by itself, but gives up for
 good when the server answers it with an error (a proxy's `502` while the backend restarts, say); `httpFeed`
 then opens it again after 1 s, then 2 s, 4 s and so on, up to 30 s, starting from 1 s again once it is up.
@@ -476,26 +483,24 @@ export function wsFeed(socketUrl: string, base = '/api/v1'): Feed {
 }
 ```
 
-`src/sim/source.test.ts` shows a third feed: an in-process one that connects a client to the reference
+`src/domains/warehouse/sim/source.test.ts` shows a third feed: an in-process one that connects a client to the reference
 backend without any network, which is also a convenient way to test a backend adapter.
 
 ### What the contract does not cover yet
 
-- **Site geometry and layout.** Where the doors, bays, chargers, gates and staging slots are, and what each
-  building looks like, is client data in `src/data/sites.ts`. The contract only refers to them by id. Showing
-  a different network means editing that file. Site display names can be changed without a rebuild, through
-  the deployment config.
+- **Site geometry and layout.** Where the doors, bays and chargers are, and what each building looks like, is
+  the client's: the built-in sites or those the deployment lays out in its config file ([Sites](#sites)). The
+  contract refers to them by id.
 - **Pallets and containers.** Staged pallets in the yard and sea containers are seeded locally in
-  `src/sim/world.ts`. The backend reports pallet counts per truck and stock per site, not individual pallets.
+  `src/domains/warehouse/sim/world.ts`. The backend reports pallet counts per truck and stock per site, not individual pallets.
 - **Authentication.** The client sends no credentials and has no login, and the reference server accepts
   commands from anyone who can reach it. A backend with its own access rules can answer `403` with
   `forbidden`, which the view understands.
-- **History.** A snapshot carries the recent activity feed and nothing older. The dock timeline's record
-  starts when the view connects, and there is no replay of past states.
-- **Time scale.** Between `clock` messages the client advances its clock at one simulated minute per five
-  real seconds (`SECONDS_PER_SIM_MINUTE` in `src/sim/world.ts`), which is the rate the reference backend
-  runs at. The same constant converts `etaMinutes` into a position along the approach road. A backend that
-  runs in real time needs that constant changed.
+- **History.** A snapshot carries the recent activity feed and nothing older. The dock timeline's record and
+  what can be replayed start when the view connects. The gateway of a modelled twin does keep a history
+  ([MODELS.md](MODELS.md#connect-it-to-real-systems)).
+- **Time scale.** There is nothing to set. Between `clock` messages the client's clock runs at the pace those
+  messages keep: a real one until they show otherwise, five real seconds a minute for the reference backend.
 - **Carriers and products.** The contract carries their ids only. Names, liveries and pallet looks come from
   the view's catalogue, which a deployment extends in its config file; anything not in it is shown with the
   fallbacks described under [Identifiers](#identifiers).
@@ -564,11 +569,14 @@ Every field is optional:
 | `user` | `{ name, role? }` or `null` | Who the account chip in the top bar shows. `null` hides the chip. The default is a placeholder |
 | `language` | `en`, `zh`, or a code added under `languages` | Starting language. Used only if the reader has not already chosen one in this browser |
 | `theme` | `light`, `dark` | Starting theme, on the same condition |
+| `domain` | `warehouse`, `model`, or a built-in model's name | The business the view shows. The warehouse, without one |
+| `model` | name, address of a file, or the model itself | The model to show; see [MODELS.md](MODELS.md) |
 | `source` | `demo`, `live` | Run the demo, or follow a backend |
-| `apiBase` | string | Base URL of the backend contract. Overrides `VITE_API_BASE` |
+| `apiBase` | string | Base URL of the backend contract. Overrides `VITE_API_BASE`. Default `/api/v1` for the warehouse and `/api/v2/{model id}` for a model |
 | `ui` | `full`, `compact`, `none` | Default [preset](#presets) |
 | `features` | `{ name: boolean }` | Switches features off; see below |
-| `sites` | `{ "WH-01": { name?, address?, kind?, enabled? } }` | Display names of the sites, which are the customer's, and `"enabled": false` for a site the deployment does not have; see [Sites](#sites) |
+| `sites` | `{ "WH-01": { name?, address?, kind?, enabled?, building?, … } }` | The sites: names, which ones there are, and whole sites of the deployment's own; see [Sites](#sites) |
+| `region` | string | Where the sites are, as the card of them all names it |
 | `embedOrigins` | string array | Origins allowed to drive the view from a frame, added to those in `VITE_EMBED_ORIGINS` |
 | `quality` | `auto`, `high`, `medium`, `low` | Rendering tier. `auto`, the default, adapts to the device; a tier name pins it. `?quality=` overrides it for one page load. See [PERFORMANCE.md](PERFORMANCE.md) |
 | `catalog` | `{ carriers: { id: {...} }, products: { key: {...} } }` | Carriers and products of the deployment's own, beside the built-in ones |
@@ -582,24 +590,41 @@ are described in [EXTENDING.md](EXTENDING.md).
 
 #### Sites
 
-The build knows five sites, `WH-01` to `WH-05`. `sites` renames them and switches off the ones a deployment
-does not have:
+The build comes with five sites, `WH-01` to `WH-05`. `sites` renames them, switches off the ones a deployment does
+not have, and lays out sites of its own:
 
 ```json
-{ "sites": { "WH-02": { "name": "Suzhou DC" }, "WH-04": { "enabled": false } } }
+{
+  "region": "Lombardy",
+  "sites": {
+    "*": { "enabled": false },
+    "MI-1": { "name": "Milano Nord", "building": "dc", "bays": 6, "chargers": 4, "capacity": 5200, "stock": 3900 },
+    "BG-2": { "name": "Bergamo Freddo", "kind": "Cold store", "building": "cold", "bays": ["A", "B", "C"], "accent": "#17a79d" }
+  }
+}
 ```
 
-A site that is switched off is gone for every part of the view. Its block is drawn as ordinary city; the
-world is built without its docks, forklifts, trucks and pallets; the site selector, minimap, KPI cards,
-network overview, tour and search do not include it; `?site=` and `?inside=` for it are ignored; and
-`goToSite()` and `enterSite()` return `false` for it. The view opens on the first site that remains.
+- An entry with a `building` is a site of the deployment's own: `dc`, `cold`, `sawtooth` (a cross-dock, which can
+  have `sideBays`) or `highbay`. Its size, bays, chargers and place in the city are worked out from the few things the
+  entry says; doors, trucks' ways in and the hall inside follow. Under the id of a built-in site it takes that
+  site's place.
+- `"*"` speaks for every built-in site the file does not name; `"*": { "enabled": false }` leaves only the
+  deployment's own.
+- What each field may be is in `public/waretrack.config.schema.json`. What is out of range is brought into it, and what
+  cannot be used is reported on the console.
+- Up to fifteen sites fit in the city's blocks (three columns and five rows). `block` chooses one.
+- The ids of the bays and chargers follow the form under [Identifiers](#identifiers): `MI-1:Bay 1`, `BG-2:A`, `MI-1:C1`.
 
-The other sites and their entities keep their ids, so a backend's ids keep their meaning: forklift and
-pallet numbering skips the missing sites. Messages from a backend about a switched-off site are ignored.
-Switching every site off keeps them all.
+A site that is switched off is gone for every part of the view. Its block is drawn as ordinary city; the world is
+built without its docks, forklifts, trucks and pallets; the site selector, minimap, KPI cards, network overview, tour
+and search do not include it; `?site=` and `?inside=` for it are ignored; and `goToSite()` and `enterSite()` return
+`false` for it. The view opens on the first site that remains. Messages from a backend about it are ignored. Switching
+every site off keeps them all.
 
-Sites cannot be added, moved or given another layout from the config file; see
-[EXTENDING.md](EXTENDING.md#what-cannot-be-extended-without-changing-the-source-yet).
+The built-in sites and their entities keep their ids whichever are on, so a backend's ids keep their meaning:
+forklift and pallet numbering skips the missing sites.
+
+Under a model, `sites` names the model's places by their ids and can switch some off.
 
 #### Features
 
@@ -622,6 +647,8 @@ Every part of the interface and every capability that can be switched off has a 
 | `interior` | Stepping inside a building, by any route: the buttons, a double-click, the `I` shortcut, `?inside=`, `enterSite()` |
 | `tour` | The unattended tour: the button, the `T` shortcut, `?tour=1` and `setTour()` |
 | `capture` | The screenshot and full-screen buttons |
+| `replay` | Going back through what the view has watched, saving that as a file and opening one; in live mode of a model, also what its gateway has kept |
+| `whatIf` | Trying out changed assumptions on a projection from now |
 | `actions` | Operator commands. Off makes the view [read-only](#read-only-mode) |
 
 Some features live inside others: `search`, `notifications` and `account` are in the top bar, `timeline` is
@@ -685,7 +712,7 @@ With `actions` off, the view only shows:
 - the action buttons are left out of the detail cards;
 - every operator command answers `{ ok: false, reason: 'forbidden' }` and nothing is sent to the backend,
   whichever way it arrived: a button, `command()`, a tool call, or `postMessage`. They all go through `send`
-  in `src/sim/actions.ts`.
+  in `src/domains/warehouse/sim/actions.ts`.
 
 Set it in the deployment config (`"features": { "actions": false }`) to make a deployment read-only, or per
 frame with `?features=-actions` (the SDK's `disable: ['actions']`).
@@ -701,12 +728,13 @@ never an error.
 
 | Parameter | Values | Effect |
 | --- | --- | --- |
-| `site` | `WH-01` to `WH-05` | Open on a site |
+| `domain`, `model` | a name | Show a built-in domain or model, where the deployment names none: `?domain=factory`. Never an address |
+| `site` | a site's id | Open on a site |
 | `view` | `network` | Open on the network overview |
-| `select` | `kind:id`, with kind one of `site`, `truck`, `forklift`, `pallet`, `dock`, `charger`, `container` | Select an entity and go to its site, for example `?select=truck:TRK-2148` or `?select=dock:WH-01:Bay+1` |
-| `tab` | `docks`, `forklifts`, `trucks`, `timeline` | Tab of the operations panel |
+| `select` | `kind:id`, with kind one of `site`, `truck`, `forklift`, `pallet`, `dock`, `charger`, `container`, or a type of the model | Select an entity and go to its site, for example `?select=truck:TRK-2148` or `?select=dock:WH-01:Bay+1` |
+| `tab` | `docks`, `forklifts`, `trucks`, `timeline`, or a type of the model | Tab of the operations panel |
 | `lens` | `iso` or `isometric`; `persp` or `perspective` | Camera lens. Perspective is the default |
-| `inside` | `WH-01` to `WH-05` | Open inside a building |
+| `inside` | a site's id | Open inside a building (the warehouse only) |
 | `lang` | `en`, `zh`, or a language the deployment has added | Interface language |
 | `theme` | `light`, `dark` | Theme |
 | `tour` | present, `1` or `true` | Start the unattended tour |
@@ -798,7 +826,7 @@ and listens only to messages from that frame and that origin.
 | Member | What it does |
 | --- | --- |
 | `ready` | A promise that resolves once the view has answered for the first time. The client does not wait for the view's `ready` event; it asks for the state until something answers, so it does not matter when the host starts listening |
-| `getState()`, `select(ref)`, `goToSite(site)`, `showNetwork()`, `enterSite(site)`, `exitSite()`, `setLanguage(lang)`, `setTheme(theme)`, `setLens(lens)`, `setTour(on)`, `command(command)`, `tools()`, `callTool(name, input)` | The methods of [the host API](#the-host-api), each returning a promise. Each waits for `ready`, and rejects if the view does not answer within 8 seconds |
+| `getState()`, `select(ref)`, `goToSite(site)`, `showNetwork()`, `enterSite(site)`, `exitSite()`, `setLanguage(lang)`, `setTheme(theme)`, `setLens(lens)`, `setTour(on)`, `startReplay(minutesAgo)`, `stopReplay()`, `levers(site)`, `project(request)`, `command(command)`, `tools()`, `callTool(name, input)` | The methods of [the host API](#the-host-api), each returning a promise. Each waits for `ready`, and rejects if the view does not answer within 8 seconds |
 | `call(method, ...params)` | Calls a host API method by name |
 | `on(event, handler)` | Subscribes to `selection`, `site` or `alerts`; returns the function that unsubscribes |
 | `frame`, `origin` | The iframe, and the one origin the client talks to |
@@ -854,6 +882,10 @@ view it is `window.WareTrack`, installed when the app mounts. From a framing pag
 | `enterSite(id)` | `boolean` | Steps inside a site's building. `false` for an unknown id, and when the `interior` feature is off |
 | `exitSite()` | nothing | Steps back out to the yard |
 | `setTour(on)` | nothing | Starts or stops the unattended tour. Starting does nothing when the `tour` feature is off |
+| `startReplay(minutesAgo?)` | `boolean` | Shows the past the view has watched, from that many clock minutes before now. `false` while nothing is recorded. Commands are refused with `invalid_state` until `stopReplay()` |
+| `stopReplay()` | nothing | Shows the present again |
+| `levers(site?)` | `LeverInfo[]` | What a what-if can change, for a site or for them all, with range and present value |
+| `project({ site?, minutes, levers? })` | `Promise<Outcome>` | Runs the world forward from now, as it stands and with the changes, and gives each figure's readings for both. An estimate: `basis` says what it rests on |
 | `command(command)` | `Promise<CommandResult>` | Sends an operator command (the `Command` type from Part A) to whoever owns the world, exactly as the detail cards do. In a read-only view it resolves with `{ ok: false, reason: 'forbidden' }` |
 | `tools()` | `ToolSpec[]` | The API as tool definitions for a language model; see [Tools for an assistant](#tools-for-an-assistant). A read-only view leaves out the tools whose effect is `operation` |
 | `callTool(name, input)` | `Promise<ToolResult>` | Runs one of those tools |
@@ -895,6 +927,8 @@ off() // stop listening
 ```ts
 interface StateSummary {
   version: number
+  domain: string         // 'warehouse', or the id of the model shown
+  replaying: { clock; from; to } | null  // set while the view shows its past
   clock: string          // local time at the sites, "HH:MM"
   clockMinutes: number   // the same in minutes since midnight
   source: 'demo' | 'live'
@@ -914,6 +948,10 @@ interface StateSummary {
   startup: { finished: boolean; config: 'none' | 'loaded' | 'unreadable'; skipped: string[] }  // see below
 }
 ```
+
+A model's summary has the same frame (`version` to `view`, `alerts`, `startup`) with `model`, `sites` with the model's
+figures, `kpis`, and `entities: { id; type; site; status; doing; values }[]` in place of the warehouse's lists
+(`ModelState` in `src/embed/api.ts`).
 
 Notes on the values:
 
@@ -1013,7 +1051,8 @@ Event, from the view to the framing page:
 ```
 
 Callable methods are `getState`, `select`, `goToSite`, `showNetwork`, `setLanguage`, `setTheme`, `setLens`,
-`enterSite`, `exitSite`, `setTour`, `command`, `tools` and `callTool`.
+`enterSite`, `exitSite`, `setTour`, `startReplay`, `stopReplay`, `levers`, `project`, `command`, `tools` and
+`callTool`.
 
 ### Origin trust
 
@@ -1159,7 +1198,7 @@ interface ToolSpec {
 type ToolResult = { ok: true; result: unknown } | { ok: false; error: string }
 ```
 
-Both types are in `src/protocol/tools.ts` and are exported by the SDK.
+Both types are in `src/embed/toolSpec.ts` and are exported by the SDK.
 
 `effect` says what calling the tool does, so that a host can decide what needs a person's say-so:
 
@@ -1169,7 +1208,9 @@ Both types are in `src/protocol/tools.ts` and are exported by the SDK.
 | `view` | Changes what is on screen. Changes nothing in the business |
 | `operation` | Changes what happens in the yard. In live mode, that means in the backend |
 
-The tools (`VIEW_TOOLS` in `src/embed/tools.ts` and `OPERATION_TOOLS` in `src/protocol/tools.ts`):
+The tools of the view are in `src/embed/tools.ts`, and the operations are the domain's: the warehouse's four
+(`OPERATION_TOOLS` in `src/domains/warehouse/protocol/tools.ts`), or `operate` (`id`, `command`) for a model that has
+commands.
 
 | Tool | Arguments | Effect | What it does |
 | --- | --- | --- | --- |
@@ -1181,19 +1222,19 @@ The tools (`VIEW_TOOLS` in `src/embed/tools.ts` and `OPERATION_TOOLS` in `src/pr
 | `show_network` | none | view | Zooms out to all sites |
 | `enter_building` | `site` | view | Steps inside a site's building |
 | `exit_building` | none | view | Steps back out to the yard |
+| `show_past` | `minutes_ago` | view | Shows the past the view has watched |
+| `back_to_now` | none | view | Shows the present again |
+| `what_if` | `minutes`, a lever or more, optional `site` | read | Runs the world forward with changed assumptions and gives the figures beside those with everything as it is |
 | `set_dock_closed` | `dock_id`, `closed` | operation | Closes a bay to new trucks, or reopens it |
 | `set_truck_held` | `truck_id`, `held` | operation | Holds an inbound truck at the gate, or releases it |
 | `depart_truck_now` | `truck_id` | operation | Sends a part-worked truck away with what it has |
 | `set_forklift_resting` | `forklift_id`, `resting` | operation | Sends a forklift to charge until full (no new jobs meanwhile), or puts it back on call |
 
-`kind` is one of `site`, `truck`, `forklift`, `pallet`, `dock`, `charger`, `container`; `site` is one of
-`WH-01` to `WH-05`. `find` searches sites, trucks, docks, forklifts, pallets and containers; it is the same
-search as the search box (`src/sim/search.ts`).
+`kind` is one of the domain's kinds, for the warehouse `site`, `truck`, `forklift`, `pallet`, `dock`, `charger` and
+`container`; `site` is one of the deployment's sites. In the warehouse `find` searches sites, trucks, docks, forklifts, pallets and containers; it is the same
+search as the search box (`src/domains/warehouse/sim/search.ts`).
 
-The schemas list all five site ids whichever sites the deployment has. A `go_to_site` call for a site that
-is switched off answers `unknown site`, and `enter_building` answers `cannot step inside that site`.
-
-A deployment can add tools of its own beside these twelve, with a script; they are listed, checked and run
+A deployment can add tools of its own beside these, with a script; they are listed, checked and run
 in the same way. See [EXTENDING.md](EXTENDING.md#a-tool).
 
 How `callTool` behaves:
@@ -1210,7 +1251,7 @@ How `callTool` behaves:
   all the same answers `rejected: forbidden`.
 
 Model APIs take the definitions without the `effect` field. `toAnthropicTools` and `toOpenAITools` in
-`src/protocol/tools.ts` produce the two common shapes (`{ name, description, input_schema }`, and
+`src/embed/toolSpec.ts` produce the two common shapes (`{ name, description, input_schema }`, and
 `{ type: 'function', function: { name, description, parameters } }`). The SDK module exports both.
 
 #### A loop, as a sketch
@@ -1270,8 +1311,12 @@ talk to the browser view, so it works with no view open and it cannot move a cam
 the MCP server pointed at the same backend see the same yard, and a command sent through one shows up in the
 other.
 
+The same server offers any modelled twin: give it the address of its gateway, such as
+`http://localhost:8787/api/v2/factory`, and it describes its tools from what the gateway says there is.
+
 The protocol itself is in `server/mcpCore.ts`, which touches neither a process nor a network and is what the
-tests exercise. `server/mcp.ts` puts it on stdio: one JSON-RPC message per line in, one per line out.
+tests exercise; what can be asked is in `server/mcpWarehouse.ts` and `server/mcpTwin.ts`. `server/mcp.ts` puts it on
+stdio: one JSON-RPC message per line in, one per line out.
 Anything meant for a person goes to stderr.
 
 ### Running it
@@ -1315,7 +1360,7 @@ Options, as flags or environment variables:
 
 | Flag | Environment variable | Default | Effect |
 | --- | --- | --- | --- |
-| `--api <url>` | `WARETRACK_API` | `http://localhost:8787/api/v1` | Base URL of the backend contract |
+| `--api <url>` | `WARETRACK_API` | `http://localhost:8787/api/v1` | Base URL of the warehouse's backend, or of a modelled twin's gateway (`…/api/v2/{model}`) |
 | `--read-only` | `WARETRACK_READ_ONLY=1` | off | Offer the read tools only |
 
 `npm run mcp` builds the server and runs it, which is convenient for trying it by hand. Do not use it as the
@@ -1330,6 +1375,16 @@ printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | node dist-mcp/m
 
 ### Tools
 
+For a modelled twin:
+
+| Tool | Arguments | Effect | What it does |
+| --- | --- | --- | --- |
+| `get_overview` | none | read | The clock, the figures of the whole and of each place, how many things of each type there are and in what state, open alerts, latest events, and whether it is a demo (`GET /overview`) |
+| `list_things` | optional `type`, `place`, `status`, `id` | read | Things with their state and readings (`GET /things`); a reading nobody has reported is `null` |
+| `operate` | `id`, `command` | operation | Gives one of the model's commands to one thing. Offered only where the model has commands |
+
+For the warehouse:
+
 | Tool | Arguments | Effect | What it does |
 | --- | --- | --- | --- |
 | `get_yard_overview` | optional `site` | read | A summary of the backend's snapshot: the clock; each site's fill, stock, on-time figure, low-stock products, trucks docked (at a bay or reversing into one) and inbound (on the road or at the gate), bays in use (`docksInUse`, with a truck docked or reversing in, as the interface counts them) and closed; every truck, dock and forklift (with `site`, that site's only); the eight latest events |
@@ -1341,7 +1396,7 @@ printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | node dist-mcp/m
 | `set_forklift_resting` | `forklift_id`, `resting` | operation | Sends a forklift to charge until full (no new jobs meanwhile), or puts it back on call |
 
 The four operation tools are the same definitions the view offers (`OPERATION_TOOLS` in
-`src/protocol/tools.ts`). The read tools are different from the view's, because they summarise a backend
+`src/domains/warehouse/protocol/tools.ts`). The read tools are different from the view's, because they summarise a backend
 snapshot (`summariseSnapshot`) and not the view's state: truck statuses here are the contract's (`docked`,
 not `working`), and there are no alerts, which only the view derives.
 
@@ -1355,7 +1410,7 @@ moved stay behind, and it cannot be undone).
 
 ### Offering the read tools only
 
-With `--read-only` (or `WARETRACK_READ_ONLY=1`) the server lists the three read tools only, and a call to an
+With `--read-only` (or `WARETRACK_READ_ONLY=1`) the server lists the read tools only, and a call to an
 operation tool answers "Unknown tool". Like the view's read-only mode, this limits what this server offers.
 It is not access control on the backend.
 

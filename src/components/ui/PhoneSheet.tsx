@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
 import { has } from '../../app/config'
 import { PHONE_TOP_SHORT, SIDE_SHEET, SIDE_WIDTH_CSS, phoneSheetCss } from '../../app/layout'
+import { domain } from '../../domain'
 import { t } from '../../i18n'
-import { fmtInt } from '../../sim/view'
+import { fmtInt } from '../../i18n/format'
 import { useStore, type OpsTab } from '../../store/useStore'
 import { cx } from './cx'
 import { useCardFocus } from '../../hooks/useCardFocus'
@@ -10,12 +11,9 @@ import { markRunsOn } from '../../hooks/markRunsOn'
 import { useDetail } from '../../hooks/useDetail'
 import { useOps } from '../../hooks/useOps'
 import { useSideSheet } from '../../hooks/usePhone'
-import { OpsList } from './OpsPanel'
-import { tabCount } from './opsTabs'
 import { useReturnFocus } from './returnFocus'
 import { tabKeys } from './roving'
 import { followSelection, pulledClosed, rest, swipeEnd, swipeMove, swipeStart, tapTab, travelOf, type Swipe } from './sheet'
-import { TrackerSection } from './ShipmentTracker'
 
 type Section = 'site' | OpsTab
 
@@ -42,7 +40,8 @@ export function PhoneSheet() {
   const open = useStore((s) => s.sheet)
   const setSheet = useStore((s) => s.setSheet)
   const overview = useStore((s) => s.overview)
-  const { tab } = ops
+  const { tab, sites } = ops
+  const { List, TrackerSection } = domain()
   const setTab = useStore((s) => s.setTab)
   const showDetail = has('detail')
   const showOps = has('operations')
@@ -80,7 +79,7 @@ export function PhoneSheet() {
     setFade((f) => (f.left === left && f.right === right ? f : { left, right }))
   }, [])
   // Measured again when the tabs' words or counts change, not on every tick.
-  const words = [overview, ...(has('operations') ? ops.tabs.map((x) => `${x.label}${tabCount(ops, x.key)}`) : [])].join('|')
+  const words = [overview, ...(has('operations') ? ops.tabs.map((x) => `${x.label}${x.count}`) : [])].join('|')
   useLayoutEffect(measure, [measure, words, detail.selected])
   useEffect(() => {
     window.addEventListener('resize', measure)
@@ -115,11 +114,11 @@ export function PhoneSheet() {
     body.current?.scrollTo({ top: 0 })
   }, [open, selected, current])
 
-  if (!showDetail && !showOps && !has('tracker')) return null
+  if (!showDetail && !showOps && !(has('tracker') && TrackerSection)) return null
 
   const tabs: { key: Section; label: string; count: number | null }[] = [
     ...(showDetail ? [{ key: 'site' as const, label: overview ? t('Network') : t('Site'), count: null }] : []),
-    ...(showOps ? ops.tabs.map((x) => ({ key: x.key, label: x.label, count: tabCount(ops, x.key) })) : []),
+    ...(showOps ? ops.tabs.map((x) => ({ key: x.key, label: x.label, count: x.count })) : []),
   ]
   const strip = selected === null && tabs.length > 1
   const choose = (key: Section) => {
@@ -292,9 +291,9 @@ export function PhoneSheet() {
           role={strip ? 'tabpanel' : undefined}
           aria-labelledby={strip ? `sheet-tab-${current}` : undefined}
         >
-          {selected !== null || (onSite && showDetail) ? detail.body : showOps ? <OpsList tab={tab} ops={ops} /> : null}
+          {selected !== null || (onSite && showDetail) ? detail.body : showOps ? <List tab={tab} sites={sites} /> : null}
         </div>
-        {has('tracker') && <TrackerSection />}
+        {has('tracker') && TrackerSection && <TrackerSection />}
         <div className="h-[18px]" aria-hidden />
       </div>
     </section>

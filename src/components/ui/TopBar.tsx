@@ -1,16 +1,12 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { BatteryCharging, ChevronDown, ChevronRight, Container, Forklift, MapPin, Moon, Package, Search, Sun, Truck, Warehouse, X, type LucideIcon } from 'lucide-react'
+import { ChevronDown, ChevronRight, Moon, Search, Sun, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
-import { SITES, SITE_ORDER } from '../../data/sites'
 import { config, has } from '../../app/config'
+import { domain, isSite, type Hit } from '../../domain'
 import { usePhone, useSideSheet } from '../../hooks/usePhone'
 import { usePopover } from '../../hooks/usePopover'
 import { languages, t, type Lang } from '../../i18n'
-import { searchWorld, type Hit } from '../../sim/search'
-import { totalOf } from '../../sim/trend'
-import { fmtPct, siteLine, siteOf, siteStats, trucksLine } from '../../sim/view'
 import { useLang, useStore, useTick } from '../../store/useStore'
-import type { EntityKind, SiteId } from '../../types'
 import { Avatar, Logo } from './icons'
 import { MoreMenu } from './MoreMenu'
 import { Notifications } from './Notifications'
@@ -183,8 +179,8 @@ function ThemeToggle() {
 const CHIP_FADE = 0xf0
 
 /** A site's code on the site's colour, or the network's. */
-export function SiteChip({ id, big, className }: { id: SiteId | 'ALL'; big?: boolean; className?: string }) {
-  const color = id === 'ALL' ? '#303a55' : SITES[id].accent
+export function SiteChip({ id, big, className }: { id: string; big?: boolean; className?: string }) {
+  const color = id === 'ALL' ? '#303a55' : domain().place(id).accent
   return (
     <span
       // At least the width of "WH-01"; a longer id widens it rather than wrapping.
@@ -212,7 +208,7 @@ function SiteSelector({ phone = false }: { phone?: boolean }) {
   const overview = useStore((s) => s.overview)
   const goToSite = useStore((s) => s.goToSite)
   const goOverview = useStore((s) => s.goOverview)
-  const stats = siteStats(active)
+  const { places, place, card, networkLine } = domain()
 
   // After the menu took the focus (usePopover's effect runs first), the current choice takes it.
   useEffect(() => {
@@ -225,11 +221,9 @@ function SiteSelector({ phone = false }: { phone?: boolean }) {
       {/* On narrow phones (360 px is common) the site's name has the room; its code is in the list. */}
       <SiteChip id={overview ? 'ALL' : active} className={phone ? '@max-[380px]:hidden' : undefined} />
       <span className="min-w-0 flex-1 leading-tight">
-        <span className="block truncate text-[12.5px] font-semibold text-ink">{overview ? t('Network overview') : stats.site.name}</span>
+        <span className="block truncate text-[12.5px] font-semibold text-ink">{overview ? t('Network overview') : place(active).name}</span>
         <span className="tnum block truncate text-[10.5px] text-mute">
-          {overview
-            ? t('{n} sites · {d} docked', { n: SITE_ORDER.length, d: totalOf(SITE_ORDER)!.onSite }, SITE_ORDER.length)
-            : siteLine(stats.pct, stats.docked)}
+          {overview ? networkLine() : card(active).summary}
         </span>
       </span>
     </>
@@ -296,11 +290,11 @@ function SiteSelector({ phone = false }: { phone?: boolean }) {
               <SiteChip id="ALL" big />
               <span className="leading-tight">
                 <span className="block text-[12.5px] font-semibold text-ink">{t('Network overview')}</span>
-                <span className="block text-[10.5px] text-mute">{t('Zoom out to all {n} sites', { n: SITE_ORDER.length }, SITE_ORDER.length)}</span>
+                <span className="block text-[10.5px] text-mute">{t('Zoom out to all {n} sites', { n: places.length }, places.length)}</span>
               </span>
             </button>
-            {SITE_ORDER.map((id) => {
-              const s = siteStats(id)
+            {places.map((id) => {
+              const line = card(id)
               const on = !overview && id === active
               return (
                 <button
@@ -315,13 +309,13 @@ function SiteSelector({ phone = false }: { phone?: boolean }) {
                   <SiteChip id={id} big />
                   <span className="min-w-0 flex-1 leading-tight">
                     <span className="flex items-baseline justify-between">
-                      <span className="truncate text-[12.5px] font-semibold text-ink">{s.site.name}</span>
-                      <span className="tnum text-[11.5px] font-semibold text-ink">{fmtPct(s.pct)}</span>
+                      <span className="truncate text-[12.5px] font-semibold text-ink">{place(id).name}</span>
+                      <span className="tnum text-[11.5px] font-semibold text-ink">{line.figure}</span>
                     </span>
                     <span className="mt-[5px] flex items-center gap-2">
-                      <Bar value={s.pct / 100} className="w-[58px]" />
+                      {line.pct !== undefined && <Bar value={line.pct / 100} className="w-[58px]" />}
                       <span className="tnum ml-auto text-[10.5px] text-mute">
-                        {trucksLine(s.docked, s.onTheWay)}
+                        {line.detail}
                       </span>
                     </span>
                   </span>
@@ -338,29 +332,6 @@ function SiteSelector({ phone = false }: { phone?: boolean }) {
 /* ---------------------------------------------------------------- */
 /*  Global search                                                     */
 /* ---------------------------------------------------------------- */
-/** Each kind of result's mark, so the row can give its room to the name and the site. */
-const KIND_ICON: Record<EntityKind, LucideIcon> = { site: MapPin, truck: Truck, forklift: Forklift, pallet: Package, dock: Warehouse, charger: BatteryCharging, container: Container }
-
-/** What kind of thing a result is, in the interface language. */
-const kindLabel = (kind: EntityKind) => {
-  switch (kind) {
-    case 'site':
-      return t('Site')
-    case 'truck':
-      return t('Truck')
-    case 'forklift':
-      return t('Forklift')
-    case 'pallet':
-      return t('Pallet')
-    case 'dock':
-      return t('Dock')
-    case 'charger':
-      return t('Charger')
-    case 'container':
-      return t('Container')
-  }
-}
-
 /**
  * The search field and its results. On a `phone` it fills the bar while open,
  * the results span the bar, and it closes (`onClose`) once done with.
@@ -373,7 +344,7 @@ function GlobalSearch({ phone = false, onClose }: { phone?: boolean; onClose?: (
   const wrap = useRef<HTMLDivElement>(null)
   const select = useStore((s) => s.select)
   // Not memoised: the results are worded in the current language and the world keeps moving.
-  const hits = searchWorld(q)
+  const hits = domain().search(q)
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -439,8 +410,8 @@ function GlobalSearch({ phone = false, onClose }: { phone?: boolean; onClose?: (
             }
           }}
           // Short enough for the bar at every width; the full list is the field's name.
-          placeholder={t('Search sites, trucks…')}
-          aria-label={t('Search sites, trucks, forklifts, pallets and shipments')}
+          placeholder={domain().searchHint().short}
+          aria-label={domain().searchHint().long}
           // 16 px on a phone: a smaller field makes a phone's browser zoom in on it.
           className={cx('min-w-0 flex-1 bg-transparent text-ellipsis text-ink outline-none select-text placeholder:text-mute', phone ? 'text-[16px]' : 'text-[12.5px]')}
           spellCheck={false}
@@ -475,9 +446,9 @@ export function SearchResults({ q, hits, cursor, onChoose, onCursor }: { q: stri
     )
   }
   return hits.map((h, i) => {
-    const Icon = KIND_ICON[h.ref.kind]
+    const { icon: Icon, label } = domain().kinds[h.ref.kind]
     // The site at the right of every row, a truck's too; a site's own row is the site.
-    const site = h.ref.kind === 'site' ? undefined : siteOf(h.ref)
+    const site = isSite(h.ref) ? undefined : domain().siteOf(h.ref)
     const text = site ? withoutSite(h.text, site) : h.text
     return (
     <li key={`${h.ref.kind}:${h.ref.id}`}>
@@ -493,9 +464,9 @@ export function SearchResults({ q, hits, cursor, onChoose, onCursor }: { q: stri
         }}
         onPointerEnter={() => onCursor(i)}
       >
-        <span className="grid w-[16px] shrink-0 place-items-center text-brand-ink" title={kindLabel(h.ref.kind)}>
+        <span className="grid w-[16px] shrink-0 place-items-center text-brand-ink" title={label()}>
           <Icon size={15} strokeWidth={2} aria-hidden />
-          <span className="sr-only">{kindLabel(h.ref.kind)}</span>
+          <span className="sr-only">{label()}</span>
         </span>
         <span className="shrink-0 text-[12px] font-semibold text-ink phone:text-[13px]">{h.code}</span>
         <span className="min-w-0 flex-1 truncate text-[11.5px] text-mute phone:text-[12px]">{text}</span>

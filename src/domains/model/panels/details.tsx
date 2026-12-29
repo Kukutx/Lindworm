@@ -1,0 +1,236 @@
+import { sendCommand } from '../../../app/command'
+import { useTouchScreen } from '../../../app/layout'
+import { Action, Actions, Header, Link, Meter, StatusLine } from '../../../components/ui/card'
+import { EYEBROW, HEAD, SUB, TITLE, TUCKED_OFF } from '../../../components/ui/cardHead'
+import { textOn } from '../../../components/ui/contrast'
+import { Bar, Chip, Row } from '../../../components/ui/primitives'
+import { Spark } from '../../../components/ui/Spark'
+import type { Alert, Status, Tone } from '../../../domain'
+import { t } from '../../../i18n'
+import { fmtInt, fmtNum, fmtPct } from '../../../i18n/format'
+import { useStore } from '../../../store/useStore'
+import { num } from '../../../twin/expression'
+import { minutesUntil } from '../../../twin/forecast'
+import { kpiKey } from '../../../twin/memory'
+import type { PropertyModel, TypeModel } from '../../../twin/model'
+import type { Entity } from '../../../twin/state'
+import type { Twin } from '../twin'
+import { doing, figure, kpiOf, kpiText, placeName, say, statusOf, valueText } from '../words'
+import { accentOf, lineOf, listed, measureOf, placeStatus, share, tabsOf, thingsIn } from './reading'
+
+/** Minutes a chart on a card looks back, and minutes a trend is drawn from. */
+const LOOK_BACK = 240
+const TREND_OVER = 120
+
+/** How long until something, in words. */
+const inWords = (minutes: number) => (minutes < 90 ? t('in {n} min', { n: Math.max(1, Math.round(minutes)) }) : t('in {n} h', { n: fmtNum(minutes / 60, 1) }))
+
+/* ---------------------------------------------------------------- */
+/*  One thing                                                         */
+/* ---------------------------------------------------------------- */
+/** What the readings say of where a figure is heading; nothing where they say nothing. */
+function Forecasts({ twin, entity, name, p }: { twin: Twin; entity: Entity; name: string; p: PropertyModel }) {
+  const readings = twin.series.of(`${entity.id}.${name}`, twin.state.clock, TREND_OVER)
+  const said = (p.forecast ?? []).flatMap(({ reach, label }) => {
+    const minutes = minutesUntil(readings, num(twin.state.value(reach, entity)))
+    return minutes === null ? [] : [{ label: say(twin, label), when: inWords(minutes) }]
+  })
+  if (!said.length) return null
+  return (
+    <div className="tnum mt-[3px] text-[10.5px] leading-[1.4] text-ink-2 phone:text-[11.5px]">
+      {said.map(({ label, when }) => (
+        <div key={label}>{t('{what} {when} at the current rate', { what: label, when })}</div>
+      ))}
+    </div>
+  )
+}
+
+function Property({ twin, entity, type, name, p }: { twin: Twin; entity: Entity; type: TypeModel; name: string; p: PropertyModel }) {
+  const value = entity.properties[name]
+  const label = say(twin, p.label)
+  const text = valueText(twin, p, value)
+  if (p.kind === 'ref') {
+    const to = twin.state.entities.get(String(value))
+    return <Row label={label}>{to ? <Link to={{ kind: to.type, id: to.id }}>{to.id}</Link> : text}</Row>
+  }
+  if (typeof value === 'number' && (p.chart || p.forecast)) {
+    return (
+      <Spark label={label} value={text} low={p.min} high={p.max} readings={twin.series.of(`${entity.id}.${name}`, twin.state.clock, LOOK_BACK)} write={(n) => figure(n, p.decimals ?? 1, p.unit && say(twin, p.unit))}>
+        <Forecasts twin={twin} entity={entity} name={name} p={p} />
+      </Spark>
+    )
+  }
+  if (typeof value === 'number' && p.max !== undefined) {
+    return (
+      <Row label={label}>
+        <span className="flex items-center gap-[8px]">
+          <Bar value={share(type, name, value)} className="w-[54px]" />
+          {text}
+        </span>
+      </Row>
+    )
+  }
+  return <Row label={label}>{text}</Row>
+}
+
+export function EntityCard({ twin, entity }: { twin: Twin; entity: Entity }) {
+  const type = twin.model.types[entity.type]
+  const shown = Object.entries(type.properties ?? {}).filter(([, p]) => !p.hidden)
+  const silent = twin.silentFor(entity)
+  const commands = Object.entries(type.commands ?? {}).filter(([key]) => twin.state.allows(entity, key))
+  const label = say(twin, type.label)
+  return (
+    <>
+      <Header thumb={`type:${entity.type}`} eyebrow={entity.place === null ? label : `${label} · ${placeName(twin, entity.place)}`} title={entity.id} sub={silent === null ? doing(twin, entity) : t('No report for {n} min', { n: Math.round(silent) })} follow={type.speed !== undefined} />
+      <StatusLine status={statusOf(twin, entity)}>{entity.place === null ? '' : placeName(twin, entity.place)}</StatusLine>
+      {shown.map(([name, p]) => (
+        <Property key={name} twin={twin} entity={entity} type={type} name={name} p={p} />
+      ))}
+      {twin.live && <Row label={t('Last report')}>{ago(twin.sinceReport(entity))}</Row>}
+      {commands.length > 0 && (
+        <Actions>
+          {commands.map(([key, command], i) => (
+            <Action key={key} primary={i === 0 && commands.length === 1} onClick={() => sendCommand({ type: 'command', entity: entity.id, command: key })}>
+              {say(twin, command.label)}
+            </Action>
+          ))}
+        </Actions>
+      )}
+    </>
+  )
+}
+
+const ago = (ms: number | null) => {
+  if (ms === null) return '—'
+  const s = Math.max(0, Math.round(ms / 1000))
+  return s < 90 ? t('{n} s ago', { n: s }) : s < 5400 ? t('{n} min ago', { n: Math.round(s / 60) }) : t('{n} h ago', { n: Math.round(s / 3600) })
+}
+
+/* ---------------------------------------------------------------- */
+/*  A place, and all of them                                          */
+/* ---------------------------------------------------------------- */
+function Kpis({ twin, place }: { twin: Twin; place: string | null }) {
+  return (
+    <>
+      {(twin.model.kpis ?? []).filter((kpi) => place === null || twin.placesWith(kpi).includes(place)).map((kpi) => {
+        const { text } = kpiOf(twin, kpi, place === null ? null : [place])
+        return <Spark key={kpi.key} label={say(twin, kpi.label)} value={text} readings={twin.series.of(kpiKey(kpi.key, place), twin.state.clock, LOOK_BACK)} write={(n) => kpiText(twin, kpi, n)} />
+      })}
+    </>
+  )
+}
+
+const ORDER: readonly Tone[] = ['red', 'amber', 'blue', 'green', 'grey']
+
+/** Each kind of thing there: how many, and how many in each state. A row opens its list. */
+function Kinds({ twin, places }: { twin: Twin; places: readonly string[] }) {
+  const setTab = useStore((s) => s.setTab)
+  const rows = tabsOf(twin, places).filter((tab) => tab.count)
+  if (!rows.length) return null
+  return (
+    <>
+      <div className="mt-[11px] pb-[3px] text-[11.5px] font-bold text-ink group-data-[short]/card:mt-[8px]">{t('What is here')}</div>
+      {rows.map((tab) => {
+        const states = new Map<string, { status: Status; n: number }>()
+        for (const e of thingsIn(twin, tab.key, places)) {
+          const status = statusOf(twin, e)
+          const known = states.get(status.label)
+          if (known) known.n++
+          else states.set(status.label, { status, n: 1 })
+        }
+        const list = [...states.values()].sort((a, b) => ORDER.indexOf(a.status.tone) - ORDER.indexOf(b.status.tone))
+        return (
+          <button key={tab.key} onClick={() => setTab(tab.key)} className="flex min-h-[30px] w-full items-center gap-[8px] border-b border-line py-[4px] text-left last:border-b-0 hover:bg-hover phone:min-h-[44px] touch:min-h-[44px]">
+            <span className="tnum min-w-0 flex-1 truncate text-[11.5px] text-ink-2 phone:text-[12.5px]">
+              {tab.label} <b className="font-semibold text-ink">{fmtInt(tab.count!)}</b>
+            </span>
+            <span className="flex flex-wrap justify-end gap-[4px]">
+              {twin.model.types[tab.key].status &&
+                list.map(({ status, n }) => (
+                  <Chip key={status.label} tone={status.tone} className="!h-[19px] !px-[6px] text-[10.5px]">
+                    {status.label} {fmtInt(n)}
+                  </Chip>
+                ))}
+            </span>
+          </button>
+        )
+      })}
+    </>
+  )
+}
+
+/** The line under a place's name: what stands there. */
+const contents = (twin: Twin, places: readonly string[]) =>
+  tabsOf(twin, places)
+    .filter((tab) => tab.count && listed(twin.model.types[tab.key]))
+    .slice(0, 3)
+    .map((tab) => `${tab.label} ${fmtInt(tab.count!)}`)
+    .join(' · ')
+
+export function PlaceCard({ twin, id, alerts }: { twin: Twin; id: string; alerts: readonly Alert[] }) {
+  const place = twin.model.places.find((p) => p.id === id)!
+  const measure = place.measure && measureOf(twin, id)
+  return (
+    <>
+      <Header thumb={`site:${id}`} eyebrow={[place.kind && say(twin, place.kind), id].filter(Boolean).join(' · ')} title={say(twin, place.name)} sub={place.address ?? contents(twin, [id])} closable={false} />
+      <StatusLine status={placeStatus(twin, alerts, id)}>{lineOf(twin, id, contents(twin, [id]))}</StatusLine>
+      {measure !== undefined && (
+        <Meter value={measure / 100} tone="blue">
+          {fmtPct(measure)} {say(twin, place.measure!.label)}
+        </Meter>
+      )}
+      <Kpis twin={twin} place={id} />
+      <Kinds twin={twin} places={[id]} />
+    </>
+  )
+}
+
+export function AllPlaces({ twin, alerts }: { twin: Twin; alerts: readonly Alert[] }) {
+  const goToSite = useStore((s) => s.goToSite)
+  const setHover = useStore((s) => s.setHover)
+  const touch = useTouchScreen()
+  const { places } = twin.model
+  const ids = places.map((p) => p.id)
+  return (
+    <>
+      <div data-card-head className={HEAD}>
+        <span className={`grid h-[42px] w-[42px] shrink-0 place-items-center rounded-[11px] bg-[#303a55] text-[11px] font-bold tracking-[0.04em] text-white ${TUCKED_OFF}`}>ALL</span>
+        <div className="min-w-0 flex-1 pt-[1px] leading-none">
+          <div className={EYEBROW}>{t('Network · {n} sites', { n: places.length }, places.length)}</div>
+          <div className={TITLE}>{say(twin, twin.model.title)}</div>
+          <div className={SUB}>{t(touch ? 'Tap a site to open it' : 'Click a site to open it')}</div>
+        </div>
+      </div>
+      <StatusLine status={placeStatus(twin, alerts, null)}>{contents(twin, ids)}</StatusLine>
+      <Kpis twin={twin} place={null} />
+      <div className="mt-[11px] pb-[3px] text-[11.5px] font-bold text-ink">{t('Sites')}</div>
+      {places.map((p) => {
+        const measure = p.measure && measureOf(twin, p.id)
+        const accent = accentOf(twin, p.id)
+        return (
+          <button
+            key={p.id}
+            className="flex h-[38px] w-full items-center gap-[9px] rounded-[9px] border-b border-line px-[4px] text-left last:border-b-0 hover:bg-hover phone:h-[50px] touch:h-[44px]"
+            onClick={() => goToSite(p.id)}
+            onPointerEnter={() => setHover({ kind: 'site', id: p.id })}
+            onPointerLeave={() => setHover(null)}
+          >
+            <span className="grid h-[22px] min-w-[36px] shrink-0 place-items-center rounded-[7px] px-[5px] text-[9.5px] font-bold whitespace-nowrap phone:h-[24px] phone:text-[10.5px]" style={{ background: accent, color: textOn(accent) }}>
+              {p.id}
+            </span>
+            <span className="min-w-0 flex-1 leading-none">
+              <span className="block truncate text-[11.5px] font-semibold text-ink phone:text-[12.5px]">{say(twin, p.name)}</span>
+              <span className="tnum mt-[3px] block truncate text-[10px] text-mute phone:mt-[4px] phone:text-[11px]">{lineOf(twin, p.id, contents(twin, [p.id]))}</span>
+            </span>
+            {measure !== undefined && (
+              <>
+                <Bar value={measure / 100} className="w-[54px]" />
+                <span className="tnum min-w-[30px] shrink-0 text-right text-[11px] font-semibold whitespace-nowrap text-ink">{fmtPct(measure)}</span>
+              </>
+            )}
+          </button>
+        )
+      })}
+    </>
+  )
+}

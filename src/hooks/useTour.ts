@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { SITE_ORDER } from '../data/sites'
+import { domain } from '../domain'
 import { reducedMotion } from '../app/motion'
 import { rotateBy } from '../scene/camera'
 import { useStore } from '../store/useStore'
@@ -21,7 +21,7 @@ export function useTour() {
     if (!tour) return
     const store = () => useStore.getState()
     // Stops: the overview first, then every site.
-    const stops = [null, ...SITE_ORDER]
+    const stops = [null, ...domain().places]
     let stop = store().overview ? 0 : Math.max(0, stops.indexOf(store().activeSite))
     const visit = () => {
       const id = stops[stop % stops.length]

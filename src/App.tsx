@@ -1,7 +1,7 @@
 import { MotionConfig } from 'framer-motion'
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { config, has } from './app/config'
-import { TOP_BAR, inPhoneLayout, noRoom, resizeFollower, takesText } from './app/layout'
+import { TOP_BAR, inPhoneLayout, keepsKey, noRoom, resizeFollower, takesText } from './app/layout'
 import { formatView, linkedPick, parseView } from './app/urlState'
 import { CameraControls } from './components/ui/CameraControls'
 import { DetailPanel } from './components/ui/DetailPanel'
@@ -11,26 +11,26 @@ import { MiniMap } from './components/ui/MiniMap'
 import { OpsPanel } from './components/ui/OpsPanel'
 import { PerfStats } from './components/ui/PerfStats'
 import { PhoneSheet } from './components/ui/PhoneSheet'
+import { ReplayBar } from './components/ui/ReplayBar'
 import { SceneGuard } from './components/ui/SceneGuard'
-import { ShipmentTracker } from './components/ui/ShipmentTracker'
 import { ShortcutsHelp } from './components/ui/ShortcutsHelp'
 import { Toasts } from './components/ui/Toasts'
 import { TopBar } from './components/ui/TopBar'
-import { SITE_ORDER } from './data/sites'
 import { installBridge } from './embed/bridge'
+import { domain } from './domain'
 import { useMarkLayout, usePhone, useReframeOnLayout, useSideSheet } from './hooks/usePhone'
 import { useTour } from './hooks/useTour'
 import { useUiScale } from './hooks/useUiScale'
 import { panBy, rotateBy, zoomBy } from './scene/camera'
-import { WarehouseScene } from './scene/WarehouseScene'
-import { worldSource } from './sim/source'
+import { Scene } from './scene/Scene'
+import { stopReplay, toggleReplay } from './store/replay'
 import { openView, stripMeasured, useStore, viewWaits } from './store/useStore'
 
-/** Keyboard: 1–5 sites, 0 network, arrows pan, +/− zoom, Q/E turn, H home, F follow, M map, P lens, I inside, T tour, Space pause, Esc clear, ? this list. */
+/** Keyboard: 1–9 sites, 0 network, arrows pan, +/− zoom, Q/E turn, H home, F follow, M map, P lens, I inside, T tour, R replay, W what-if, Space pause, Esc clear, ? this list. */
 function useShortcuts() {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (takesText(e.target as Element | null)) return
+      if (keepsKey(e.target as Element | null, e.key)) return
       if (e.metaKey || e.ctrlKey || e.altKey) return
       const s = useStore.getState()
       const pan = 90
@@ -39,13 +39,16 @@ function useShortcuts() {
           useStore.setState({ help: !s.help })
           break
         case 'Escape':
-          // First clears the selection; with nothing selected, steps back out of a building.
-          if (s.selection || !s.inside) s.select(null)
-          else s.exitSite()
+          // First what covers the card, then the selection; with nothing selected, back out of a building, then of the past.
+          if (s.whatIf) s.setWhatIf(false)
+          else if (s.selection) s.select(null)
+          else if (s.inside) s.exitSite()
+          else if (s.replay) stopReplay()
+          else s.select(null)
           break
         case ' ':
-          // A backend's clock is not ours to stop.
-          if (worldSource().live) return
+          // A backend's clock is not ours to stop; a replay's is.
+          if (domain().runtime.live() && !s.replay) return
           s.setSpeed(s.speed === 0 ? 1 : 0)
           break
         case 'm':
@@ -65,6 +68,14 @@ function useShortcuts() {
         case 'T':
           if (has('tour')) s.setTour(!s.tour)
           break
+        case 'r':
+        case 'R':
+          toggleReplay()
+          break
+        case 'w':
+        case 'W':
+          s.setWhatIf(!s.whatIf)
+          break
         case '0':
           s.goOverview()
           break
@@ -73,8 +84,12 @@ function useShortcuts() {
         case '3':
         case '4':
         case '5':
+        case '6':
+        case '7':
+        case '8':
+        case '9':
           // The nth site of this deployment, if it has that many.
-          if (SITE_ORDER[Number(e.key) - 1]) s.goToSite(SITE_ORDER[Number(e.key) - 1])
+          if (domain().places[Number(e.key) - 1]) s.goToSite(domain().places[Number(e.key) - 1])
           break
         case '+':
         case '=':
@@ -98,7 +113,7 @@ function useShortcuts() {
           break
         case 'f':
         case 'F':
-          if (s.selection?.kind === 'truck' || s.selection?.kind === 'forklift') s.toggleFollow()
+          if (s.selection && domain().kinds[s.selection.kind]?.follows) s.toggleFollow()
           break
         case 'ArrowLeft':
           panBy(pan, 0)
@@ -150,6 +165,7 @@ export default function App() {
   const phone = usePhone()
   const side = useSideSheet()
   const [ready, setReady] = useState(false)
+  const replaying = useStore((s) => s.replay !== null)
   useShortcuts()
   useTour()
   // The bridge first: opening on a linked selection goes through it.
@@ -197,7 +213,7 @@ export default function App() {
     watch.observe(strip)
     measure()
     return () => watch.disconnect()
-  }, [phone, side])
+  }, [phone, side, replaying])
 
   // World-space pills live inside the canvas layer; hand them the same scale, in the same frame.
   useLayoutEffect(() => {
@@ -229,6 +245,7 @@ export default function App() {
   // Without the top bar the remaining panels move up into its place.
   const lift = has('topbar') ? 0 : TOP_BAR
   const anything = config.ui !== 'none'
+  const { Tracker } = domain()
 
   return (
     // Panels slide and fade in unless the system asks for less motion.
@@ -238,7 +255,7 @@ export default function App() {
       {/* Its own layer: the scene's labels and pills stay under the panels and menus, whatever their z-index. */}
       <div className="isolate absolute inset-0 transition-opacity duration-700" style={{ opacity: ready ? 1 : 0 }}>
         <SceneGuard>
-          <WarehouseScene />
+          <Scene />
         </SceneGuard>
       </div>
       {/* Drawn across the scene while it changes between the yard and a building. */}
@@ -253,12 +270,12 @@ export default function App() {
           style={phone ? { top: -lift, width: '100%', height: `calc(100% + ${lift}px)` } : { top: -lift, width: `${100 / scale}vw`, height: `calc(${100 / scale}vh + ${lift}px)`, zoom: scale }}
         >
           {has('topbar') && <TopBar />}
-          {has('kpi') && <KpiCards />}
+          {has('kpi') && !(phone && replaying) && <KpiCards />}
           {has('controls') && <CameraControls />}
           {!phone && has('detail') && <DetailPanel />}
-          {!phone && has('minimap') && !inside && <MiniMap />}
+          {!phone && has('minimap') && domain().map && !inside && <MiniMap />}
           {inside && <InsideBanner />}
-          {!phone && has('tracker') && <ShipmentTracker />}
+          {replaying ? <ReplayBar /> : !phone && has('tracker') && Tracker && <Tracker />}
           {!phone && has('operations') && <OpsPanel />}
           {/* The detail card, the operations panel and the tracker, in one sheet. */}
           {phone && <PhoneSheet />}

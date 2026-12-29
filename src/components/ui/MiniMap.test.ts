@@ -6,23 +6,30 @@ const fs = (globalThis as unknown as { process: { getBuiltinModule(id: 'node:fs'
 const source = fs.readFileSync(new URL('./MiniMap.tsx', import.meta.url), 'utf8')
 
 describe("the network map's trucks", () => {
-  it('are dotted, frame by frame, in the colour the lists give their carrier as it is then', () => {
-    // Within the drawing of a frame, each truck's dot; the drawing done again when the theme changes.
+  it('are dotted, frame by frame, in the colour the lists give their carrier as it is then', async () => {
+    // Within the drawing of a frame, each mark's place and colour, asked for anew.
     const from = source.indexOf('    const draw = () => {')
-    const to = source.indexOf('}, [open, fits, dark])')
+    const to = source.indexOf('}, [open, fits, dark, map])')
     expect(from).toBeGreaterThan(0)
     expect(to).toBeGreaterThan(from)
     const draw = source.slice(from, to)
-    const dot = draw.indexOf('world.trucks.forEach((t, i) => {')
-    expect(dot).toBeGreaterThan(0)
-    expect(draw.slice(dot)).toContain("dot.setAttribute('fill', carrierFill(t.carrier, dark))")
+    expect(draw).toContain('const at = map.mark(i, dark)')
+    expect(draw).toContain("dot.setAttribute('fill', at.fill)")
     expect(source).toContain("const dark = useStore((s) => s.theme) === 'dark'")
+    const { map, carrierFill } = await import('../../domains/warehouse/panels/map')
+    const { world } = await import('../../domains/warehouse/sim/world')
+    expect(map.marks()).toBe(world.trucks.length)
+    world.trucks.forEach((t, i) => {
+      for (const dark of [false, true]) expect(map.mark(i, dark)).toEqual(t.phase === 'scheduled' ? null : { x: t.x, z: t.z, fill: carrierFill(t.carrier, dark) })
+    })
   })
 
   it("take a carrier's colour as it is now: one a deployment adds or changes later too, lightened on the dark theme", async () => {
     vi.resetModules()
-    const { CARRIERS, registerCarrier } = await import('../../data/catalog')
-    const { DARK_SURFACES, carrierFill, contrast, dotStyle } = await import('./contrast')
+    await import('../../testing/warehouse')
+    const { CARRIERS, registerCarrier } = await import('../../domains/warehouse/data/catalog')
+    const { DARK_SURFACES, contrast, dotStyle } = await import('./contrast')
+    const { carrierFill } = await import('../../domains/warehouse/panels/map')
     for (const carrier of Object.values(CARRIERS)) {
       expect(carrierFill(carrier.id, false), carrier.name).toBe(carrier.color)
       expect(carrierFill(carrier.id, true), carrier.name).toBe((dotStyle(carrier.color) as Record<string, string>)['--dot-dark'])

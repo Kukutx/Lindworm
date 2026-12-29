@@ -1,0 +1,87 @@
+import { describe, expect, it } from 'vitest'
+import { Recorder, apply, diff, type Json } from './recorder'
+
+const same = (a: Json, b: Json) => {
+  const patch = diff(a, b)
+  expect(patch === null ? a : apply(a, patch)).toEqual(b)
+  return patch
+}
+
+describe('what changed between two states', () => {
+  it('is only what changed, and makes the one from the other', () => {
+    const a = { clock: 1, trucks: [{ id: 'A', x: 1 }, { id: 'B', x: 2 }], note: 'x' }
+    const b = { clock: 2, trucks: [{ id: 'A', x: 1 }, { id: 'B', x: 3 }], more: null }
+    const before = structuredClone(a)
+    expect(same(a, b)).toEqual({ k: { clock: { v: 2 }, trucks: { k: { 1: { k: { x: { v: 3 } } } } }, more: { v: null } }, x: ['note'] })
+    expect(a).toEqual(before)
+    expect(diff(a, structuredClone(a))).toBeNull()
+    same([1, 2], [1, 2, 3])
+    same({ a: [1] }, { a: { 0: 1 } })
+    same({ a: null }, { a: {} })
+    same(null, { a: 1 })
+  })
+})
+
+describe('a recording', () => {
+  const world = (n: number): Json => ({ n, things: Array.from({ length: 5 }, (_, i) => ({ id: i, x: i === n % 5 ? n : 0 })), list: Array.from({ length: n % 4 }, (_, i) => i) })
+  const made = (frames: number, options = {}) => {
+    const r = new Recorder({ every: 1, keep: 1000, keyEvery: 10, ...options })
+    for (let n = 0; n < frames; n++) r.take(n, world(n))
+    return r
+  }
+
+  it('gives back every state it took, in any order asked', () => {
+    const r = made(57)
+    expect(r.span).toEqual({ from: 0, to: 56 })
+    for (let n = 0; n < 57; n++) expect(r.at(n)!.state, `on from ${n}`).toEqual(world(n))
+    for (const n of [56, 3, 30, 29, 28, 0, 41]) expect(r.at(n)!.state, `jumping to ${n}`).toEqual(world(n))
+  })
+
+  it('says between which two states a moment lies, and how far', () => {
+    const r = made(20)
+    expect(r.at(7.25)).toEqual({ state: world(7), next: world(8), k: 0.25 })
+    // Across a key frame.
+    expect(r.at(9.5)).toEqual({ state: world(9), next: world(10), k: 0.5 })
+    // Outside what is kept, the nearest there is.
+    expect(r.at(-5)).toEqual({ state: world(0), next: null, k: 0 })
+    expect(r.at(99)).toEqual({ state: world(19), next: null, k: 0 })
+    expect(new Recorder().at(3)).toBeNull()
+  })
+
+  it('lets go of what is too old, and still gives back what it keeps', () => {
+    const r = made(100, { keep: 25 })
+    const { from, to } = r.span!
+    expect(to).toBe(99)
+    // At least what was asked for, at most one key frame's stretch more.
+    expect(to - from).toBeGreaterThanOrEqual(25)
+    expect(to - from).toBeLessThan(25 + 10)
+    for (let n = from; n <= to; n++) expect(r.at(n)!.state).toEqual(world(n))
+  })
+
+  it('goes on past midnight, and passes over a clock that is put back a little', () => {
+    const r = new Recorder({ every: 1 })
+    r.take(1438, 'a')
+    r.take(1439, 'b')
+    expect(r.due(1439.5)).toBe(false)
+    expect(r.due(0.2)).toBe(true)
+    r.take(0.2, 'c')
+    r.take(1.5, 'd')
+    expect(r.span).toEqual({ from: 1438, to: 1441.5 })
+    r.take(1, 'late')
+    expect(r.at(1441.5)!.state).toBe('d')
+    expect(r.length).toBe(4)
+  })
+
+  it('goes to a file and back; another domain’s, or a damaged one, is refused in words', () => {
+    const file = JSON.parse(JSON.stringify(made(33).save('plant')))
+    const back = Recorder.open(file, 'plant')
+    for (const n of [0, 12, 32]) expect(back.at(n)!.state).toEqual(world(n))
+    expect(() => Recorder.open(file, 'other')).toThrow('a recording of "plant"')
+    expect(() => Recorder.open({ hello: 1 }, 'plant')).toThrow('not a recording')
+    expect(() => Recorder.open(null, 'plant')).toThrow('not a recording')
+    expect(() => Recorder.open({ ...file, version: 9 }, 'plant')).toThrow('version 9')
+    expect(() => Recorder.open({ ...file, frames: file.frames.slice(1) }, 'plant')).toThrow('without a beginning')
+    expect(() => Recorder.open({ ...file, frames: [...file.frames, file.frames[0]] }, 'plant')).toThrow('damaged')
+    expect(() => Recorder.open({ ...file, frames: [] }, 'plant')).toThrow('empty')
+  })
+})

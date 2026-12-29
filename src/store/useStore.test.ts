@@ -11,6 +11,7 @@ describe('recovering the scene', () => {
     // The hall is framed for the window it is shown in.
     vi.stubGlobal('window', { innerWidth: 1440, innerHeight: 900 })
     vi.resetModules()
+    await import('../testing/warehouse')
     const { useStore } = await import('./useStore')
     useStore.getState().enterSite('WH-05')
     await vi.advanceTimersByTimeAsync(300)
@@ -25,6 +26,7 @@ describe('recovering the scene', () => {
     // A site's view is framed for the window too.
     vi.stubGlobal('window', { innerWidth: 1440, innerHeight: 900 })
     vi.resetModules()
+    await import('../testing/warehouse')
     const { useStore } = await import('./useStore')
     useStore.getState().goToSite('WH-03')
     useStore.setState({ graphics: 'failed' })
@@ -43,11 +45,12 @@ describe('the view and the phone sheet', () => {
     vi.useFakeTimers()
     vi.stubGlobal('window', { innerWidth: width, innerHeight: height })
     vi.resetModules()
+    await import('../testing/warehouse')
     const { useStore } = await import('./useStore')
     const { INDOOR, NO_HOLD, cam, deskHold, holdAt, sheetHold } = await import('../scene/camera')
     const { inPhoneLayout } = await import('../app/layout')
-    const { world } = await import('../sim/world')
-    const { indoorSpots } = await import('../scene/interior/spots')
+    const { world } = await import('../domains/warehouse/sim/world')
+    const { indoorSpots } = await import('../scene/spots')
     // As the page opens (App.tsx): on the first site's home view, which allows for the desktop's panels.
     cam.hold = inPhoneLayout() ? NO_HOLD : deskHold()
     const at = () => ({ x: cam.gx, z: cam.gz })
@@ -181,7 +184,7 @@ describe('the view and the phone sheet', () => {
   it('frames the whole network for the room the sheet leaves, open or collapsed', async () => {
     const { useStore, cam, at, near } = await setUp(390, 844)
     const { overviewFrame } = await import('../scene/camera')
-    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const { SITES, SITE_ORDER } = await import('../domains/warehouse/data/sites')
     const sites = SITE_ORDER.map((id) => SITES[id])
     useStore.getState().setSheet(true)
     useStore.getState().goOverview()
@@ -199,7 +202,7 @@ describe('the view and the phone sheet', () => {
   it('keeps the site of a pick in the top bar while it is shown above the sheet', async () => {
     const { useStore, cam, world } = await setUp(390, 844)
     const { siteInView } = await import('../scene/camera')
-    const { SITE_ORDER } = await import('../data/sites')
+    const { SITE_ORDER } = await import('../domains/warehouse/data/sites')
     for (const site of SITE_ORDER) {
       useStore.getState().goToSite(site)
       const refs = [
@@ -231,9 +234,9 @@ describe('the view and the phone sheet', () => {
     const { useStore, cam, sheet, at, near } = await setUp(390, 844)
     useStore.getState().setSheet(true)
     useStore.getState().goToSite('WH-02')
-    const { siteFrame } = await import('../scene/camera')
-    const { SITES } = await import('../data/sites')
-    const { world } = await import('../sim/world')
+    const { siteFrame } = await import('../domains/warehouse/scene/framing')
+    const { SITES } = await import('../domains/warehouse/data/sites')
+    const { world } = await import('../domains/warehouse/sim/world')
     const home = siteFrame(
       SITES['WH-02'],
       world.docks.filter((d) => d.siteId === 'WH-02'),
@@ -363,8 +366,8 @@ describe('the view and the phone sheet', () => {
   it('on a desktop, frames a hall clear of its banner as drawn: at once as it is drawn with the hall, easing as it changes, not once the view is moved', async () => {
     const { useStore, cam, world, deskHold, holdAt } = await setUp(1280, 800)
     const { bannerMeasured } = await import('./useStore')
-    const { hallFrame } = await import('../scene/camera')
-    const { HALLS } = await import('../scene/interior/plan')
+    const { hallFrame } = await import('../domains/warehouse/scene/framing')
+    const { HALLS } = await import('../domains/warehouse/scene/interior/plan')
     const sideDoors = world.docks.some((d) => d.siteId === 'WH-05' && d.heading !== 0)
     // The goal for the hall framed clear of a banner that wide, with the hold the desktop adds.
     const framed = (w: number) => {
@@ -401,9 +404,9 @@ describe('the view and the phone sheet', () => {
   it("on a desktop, frames a hall for its own site's banner only, and leaves a view a pick or a followed truck holds as it is when the banner changes", async () => {
     const { useStore, cam, world, indoorSpots, deskHold, holdAt } = await setUp(1280, 800)
     const { bannerMeasured, framePlaced } = await import('./useStore')
-    const { hallFrame } = await import('../scene/camera')
-    const { HALLS } = await import('../scene/interior/plan')
-    const { shownInHall } = await import('../scene/interior/picked')
+    const { hallFrame } = await import('../domains/warehouse/scene/framing')
+    const { HALLS } = await import('../domains/warehouse/scene/interior/plan')
+    const { shownInHall } = await import('../domains/warehouse/scene/interior/picked')
     const framed = (banner?: { w: number; h: number }) => {
       const f = hallFrame(HALLS.cold, { sideDoors: world.docks.some((d) => d.siteId === 'WH-03' && d.heading !== 0), banner })
       const [dx, dz] = holdAt(deskHold(), f.zoom, f.az)
@@ -465,8 +468,8 @@ describe('the view and the phone sheet', () => {
   it('on a desktop, frames a hall clear of the camera controls and the right-hand card as drawn: at once as they are drawn with it, easing as they change', async () => {
     const { useStore, cam, world, deskHold, holdAt } = await setUp(1440, 900)
     const { deskMeasured } = await import('./useStore')
-    const { hallFrame } = await import('../scene/camera')
-    const { HALLS } = await import('../scene/interior/plan')
+    const { hallFrame } = await import('../domains/warehouse/scene/framing')
+    const { HALLS } = await import('../domains/warehouse/scene/interior/plan')
     const sideDoors = world.docks.some((d) => d.siteId === 'WH-01' && d.heading !== 0)
     type Size = { w: number; h: number }
     const framed = (tools?: Size, card?: Size) => {
@@ -505,8 +508,8 @@ describe('the view and the phone sheet', () => {
     // On its side, where the banner stands beside the hall, left of the side sheet.
     const { useStore, cam, world, holdAt } = await setUp(844, 390)
     const { bannerMeasured } = await import('./useStore')
-    const { hallFrame } = await import('../scene/camera')
-    const { HALLS } = await import('../scene/interior/plan')
+    const { hallFrame } = await import('../domains/warehouse/scene/framing')
+    const { HALLS } = await import('../domains/warehouse/scene/interior/plan')
     const sideDoors = world.docks.some((d) => d.siteId === 'WH-04' && d.heading !== 0)
     const framed = (banner?: { w: number; h: number }) => {
       const f = hallFrame(HALLS.sawtooth, { sideDoors, banner })
@@ -532,8 +535,8 @@ describe('the view and the phone sheet', () => {
   it("on a phone, frames a hall again for where the KPI strip's foot is measured, unless it has been moved", async () => {
     const { useStore, cam, world, holdAt } = await setUp(844, 390)
     const { bannerMeasured, stripMeasured } = await import('./useStore')
-    const { hallFrame } = await import('../scene/camera')
-    const { HALLS } = await import('../scene/interior/plan')
+    const { hallFrame } = await import('../domains/warehouse/scene/framing')
+    const { HALLS } = await import('../domains/warehouse/scene/interior/plan')
     const { measureStrip } = await import('../app/layout')
     const sideDoors = world.docks.some((d) => d.siteId === 'WH-04' && d.heading !== 0)
     const banner = { w: 304, h: 52 }
@@ -588,6 +591,7 @@ describe('notices', () => {
   it('a passing one goes by itself; one that must not be missed stays until dismissed, however many follow', async () => {
     vi.useFakeTimers()
     vi.resetModules()
+    await import('../testing/warehouse')
     const { useStore } = await import('./useStore')
     const { toast } = useStore.getState()
     toast('The settings file could not be read', 'red', true)
@@ -612,12 +616,14 @@ describe('framing what is picked, or in view, for the room the panels leave', ()
     vi.useFakeTimers()
     vi.stubGlobal('window', { innerWidth: width, innerHeight: height })
     vi.resetModules()
+    await import('../testing/warehouse')
     const { useStore } = await import('./useStore')
     const camera = await import('../scene/camera')
+    const framing = await import('../domains/warehouse/scene/framing')
     const { inPhoneLayout } = await import('../app/layout')
-    const { world } = await import('../sim/world')
-    const { indoorSpots } = await import('../scene/interior/spots')
-    const { poseOf } = await import('../sim/view')
+    const { world } = await import('../domains/warehouse/sim/world')
+    const { indoorSpots } = await import('../scene/spots')
+    const { poseOf } = await import('../domains/warehouse/sim/view')
     const { cam, holdAt, deskHold, NO_HOLD } = camera
     cam.hold = inPhoneLayout() ? NO_HOLD : deskHold()
     const at = () => ({ x: cam.gx, z: cam.gz })
@@ -642,7 +648,7 @@ describe('framing what is picked, or in view, for the room the panels leave', ()
     }
     const pose = { x: 0, y: 0, z: 0, heading: 0, w: 1, h: 1, d: 1 }
     const placeOf = (ref: { kind: 'forklift' | 'truck' | 'pallet' | 'dock' | 'container'; id: string }) => (poseOf(ref, pose), { ...pose })
-    return { useStore, ...camera, world, indoorSpots, at, near, middle, onScreen, placeOf }
+    return { useStore, ...camera, ...framing, world, indoorSpots, at, near, middle, onScreen, placeOf }
   }
 
   it('a turned phone frames the pick again above the sheet, or beside it on its side, its pill clear of the top panels', async () => {
@@ -785,8 +791,8 @@ describe('framing what is picked, or in view, for the room the panels leave', ()
 
   it('a turned phone frames a hall it has not moved in whole again for the room it has now, and keeps one it has', async () => {
     const { useStore, cam, world, holdAt, hallFrame } = await setUp(390, 844)
-    const { HALLS } = await import('../scene/interior/plan')
-    const { SITES } = await import('../data/sites')
+    const { HALLS } = await import('../domains/warehouse/scene/interior/plan')
+    const { SITES } = await import('../domains/warehouse/data/sites')
     const sideDoors = world.docks.some((d) => d.siteId === 'WH-02' && d.heading !== 0)
     const held = () => {
       const [dx, dz] = holdAt(cam.hold)
@@ -814,9 +820,10 @@ describe('framing what is picked, or in view, for the room the panels leave', ()
 
   it('a turned phone frames a hall or a site\'s home nobody moved whole again for its new room, the sheet open or not', async () => {
     const { useStore, cam, world, holdAt, hallFrame } = await setUp(390, 844)
-    const { restHold, siteFrame } = await import('../scene/camera')
-    const { HALLS } = await import('../scene/interior/plan')
-    const { SITES } = await import('../data/sites')
+    const { restHold } = await import('../scene/camera')
+    const { siteFrame } = await import('../domains/warehouse/scene/framing')
+    const { HALLS } = await import('../domains/warehouse/scene/interior/plan')
+    const { SITES } = await import('../domains/warehouse/data/sites')
     const held = () => {
       const [dx, dz] = holdAt(cam.hold)
       return [cam.gx - dx, cam.gz - dz, cam.gzoom]
@@ -868,8 +875,9 @@ describe('framing what is picked, or in view, for the room the panels leave', ()
 
   it("a phone turned inside a hall steps back out onto the site's home framed for the room it has now, from its home or from the network", async () => {
     const { useStore, cam, world, holdAt } = await setUp(390, 844)
-    const { restHold, siteFrame } = await import('../scene/camera')
-    const { SITES } = await import('../data/sites')
+    const { restHold } = await import('../scene/camera')
+    const { siteFrame } = await import('../domains/warehouse/scene/framing')
+    const { SITES } = await import('../domains/warehouse/data/sites')
     const held = () => {
       const [dx, dz] = holdAt(cam.hold)
       return [cam.gx - dx, cam.gz - dz, cam.gzoom]
@@ -910,7 +918,7 @@ describe('framing what is picked, or in view, for the room the panels leave', ()
 
   it("a resized desktop window frames a site's home nobody moved whole again for the room beside the card, as Reset view does", async () => {
     const { useStore, cam, world, siteFrame } = await setUp(1440, 900)
-    const { SITES } = await import('../data/sites')
+    const { SITES } = await import('../domains/warehouse/data/sites')
     useStore.getState().goToSite('WH-03')
     for (const [w, h] of [
       [1100, 800],
@@ -925,8 +933,9 @@ describe('framing what is picked, or in view, for the room the panels leave', ()
 
   it('a change of lens frames a home nobody moved again for it, on its side as the lens draws it, and leaves a moved one', async () => {
     const { useStore, cam, world, holdAt } = await setUp(844, 390)
-    const { restHold, siteFrame } = await import('../scene/camera')
-    const { SITES } = await import('../data/sites')
+    const { restHold } = await import('../scene/camera')
+    const { siteFrame } = await import('../domains/warehouse/scene/framing')
+    const { SITES } = await import('../domains/warehouse/data/sites')
     const held = () => {
       const [dx, dz] = holdAt(cam.hold)
       return [cam.gx - dx, cam.gz - dz, cam.gzoom]
@@ -960,10 +969,11 @@ describe('framing what is picked, or in view, for the room the panels leave', ()
 
   it("frames a site's home nobody moved again under the KPI strip where its labels wrap, and keeps a moved one", async () => {
     const { useStore, cam, world, holdAt } = await setUp(390, 844)
-    const { restHold, siteFrame } = await import('../scene/camera')
+    const { restHold } = await import('../scene/camera')
+    const { siteFrame } = await import('../domains/warehouse/scene/framing')
     const { measureStrip } = await import('../app/layout')
     const { stripMeasured } = await import('./useStore')
-    const { SITES } = await import('../data/sites')
+    const { SITES } = await import('../domains/warehouse/data/sites')
     const held = () => {
       const [dx, dz] = holdAt(cam.hold)
       return [cam.gx - dx, cam.gz - dz, cam.gzoom]
@@ -1020,7 +1030,7 @@ describe('framing what is picked, or in view, for the room the panels leave', ()
     near(at(), { x: INDOOR.x + 10 + dx, z: INDOOR.z - 4 + dz })
     indoorSpots.clear()
 
-    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const { SITES, SITE_ORDER } = await import('../domains/warehouse/data/sites')
     useStore.getState().goOverview()
     vi.stubGlobal('window', { innerWidth: 1280, innerHeight: 600 })
     useStore.getState().reframe()
@@ -1174,7 +1184,7 @@ describe('framing what is picked, or in view, for the room the panels leave', ()
 
   it('stepping from one hall straight into another, the way out is the second site', async () => {
     const { useStore, siteFrame, world, at, near } = await setUp(1440, 900)
-    const { SITES } = await import('../data/sites')
+    const { SITES } = await import('../domains/warehouse/data/sites')
     // As the host page's API or a tool can: from WH-01's yard into its hall, then into WH-04's.
     useStore.getState().enterSite('WH-01', true)
     useStore.getState().enterSite('WH-04', true)
@@ -1190,7 +1200,7 @@ describe('framing what is picked, or in view, for the room the panels leave', ()
 
   it('leaves the view as it is while the window has no size, and frames it again once it has', async () => {
     const { useStore, cam, world, overviewFrame, at, near } = await setUp(420, 800)
-    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const { SITES, SITE_ORDER } = await import('../domains/warehouse/data/sites')
     // A phone-sized embed, a pick shown above the open sheet; then its frame collapsed to nothing.
     useStore.getState().select({ kind: 'forklift', id: world.forklifts[0].id })
     useStore.getState().setSheet(true)
@@ -1222,8 +1232,8 @@ describe('framing what is picked, or in view, for the room the panels leave', ()
 
   it('an embed opened with no size shows what its link asks for once it has one: a site, its hall and the way out', async () => {
     const { useStore, cam, siteFrame, hallFrame, holdAt, deskHold, world, at, near } = await setUp(0, 0)
-    const { SITES } = await import('../data/sites')
-    const { HALLS } = await import('../scene/interior/plan')
+    const { SITES } = await import('../domains/warehouse/data/sites')
+    const { HALLS } = await import('../domains/warehouse/scene/interior/plan')
     const { viewWaits } = await import('./useStore')
     const home = (id: 'WH-02' | 'WH-03') =>
       siteFrame(
@@ -1308,7 +1318,7 @@ describe('framing what is picked, or in view, for the room the panels leave', ()
     near(at(), { x: p.x + dx, z: p.z + dz })
     near({ x: cam.x, z: cam.z }, at())
     // A truck on the move, picked while hidden: followed, and the view goes straight to it.
-    const { isMoving } = await import('../sim/view')
+    const { isMoving } = await import('../domains/warehouse/sim/view')
     const truck = world.trucks.find((t) => isMoving({ kind: 'truck', id: t.id }))
     expect(truck).toBeTruthy()
     if (truck) {
@@ -1327,7 +1337,7 @@ describe('framing what is picked, or in view, for the room the panels leave', ()
 
   it('takes a window squeezed to a line or a dot for one with no room', async () => {
     const { useStore, cam, siteFrame, at, near } = await setUp(1280, 720)
-    const { SITES } = await import('../data/sites')
+    const { SITES } = await import('../domains/warehouse/data/sites')
     for (const [w, h] of [
       [1, 1],
       [2, 2],
@@ -1348,7 +1358,7 @@ describe('framing what is picked, or in view, for the room the panels leave', ()
 
   it('keeps the network clear of the desktop map, framing it again as the map opens or closes', async () => {
     const { useStore, cam, overviewFrame, at, near } = await setUp(1000, 900)
-    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const { SITES, SITE_ORDER } = await import('../domains/warehouse/data/sites')
     const sites = SITE_ORDER.map((id) => SITES[id])
     useStore.setState({ mapOpen: false })
     useStore.getState().goOverview()
@@ -1365,8 +1375,8 @@ describe('framing what is picked, or in view, for the room the panels leave', ()
 
   it('home inside a hall is the hall as it was stepped into, keeping the pick', async () => {
     const { useStore, cam, world, HOME_AZIMUTH, hallFrame, holdAt, deskHold, at, near } = await setUp(1440, 900)
-    const { HALLS } = await import('../scene/interior/plan')
-    const { SITES } = await import('../data/sites')
+    const { HALLS } = await import('../domains/warehouse/scene/interior/plan')
+    const { SITES } = await import('../domains/warehouse/data/sites')
     useStore.getState().enterSite('WH-02', true)
     const forklift = world.forklifts.find((f) => f.siteId === 'WH-02')!
     useStore.getState().select({ kind: 'forklift', id: forklift.id })
@@ -1386,8 +1396,8 @@ describe('framing what is picked, or in view, for the room the panels leave', ()
 
   it('a link into a hall enters it at once, and its way out is that site, wherever the yard was', async () => {
     const { useStore, cam, siteFrame, at, near } = await setUp(1440, 900)
-    const { SITES } = await import('../data/sites')
-    const { world } = await import('../sim/world')
+    const { SITES } = await import('../domains/warehouse/data/sites')
+    const { world } = await import('../domains/warehouse/sim/world')
     useStore.getState().enterSite('WH-02', true)
     // No curtain and no wait: the first frame is the hall's.
     expect(useStore.getState()).toMatchObject({ inside: 'WH-02', veil: false })
@@ -1411,8 +1421,8 @@ describe('framing what is picked, or in view, for the room the panels leave', ()
 
   it('lets the view be held over the apron before side doors too, so a truck there is framed as anywhere', async () => {
     const { useStore, cam, INDOOR, holdAt, deskHold, holdInHall, at, near } = await setUp(760, 900)
-    const { HALLS, APRON } = await import('../scene/interior/plan')
-    const { SITES } = await import('../data/sites')
+    const { HALLS, APRON } = await import('../domains/warehouse/scene/interior/plan')
+    const { SITES } = await import('../domains/warehouse/data/sites')
     const spec = HALLS[SITES['WH-04'].style]
     useStore.getState().enterSite('WH-04', true)
     expect(cam.bounds!.x1).toBeCloseTo(INDOOR.x + spec.width / 2 + APRON)
@@ -1456,7 +1466,7 @@ describe('framing what is picked, or in view, for the room the panels leave', ()
 
   it("on a desktop without the right-hand card, centres a site's hand-set home view where the card's room had it", async () => {
     const { useStore, siteFrame, holdAt, deskHold, world, at, near } = await setUp(1440, 900)
-    const { SITES } = await import('../data/sites')
+    const { SITES } = await import('../domains/warehouse/data/sites')
     const { config } = await import('../app/config')
     const docks = world.docks.filter((d) => d.siteId === 'WH-03')
     // As set by hand beside the card: what stands in the middle of the room left of it.
@@ -1524,7 +1534,7 @@ describe('framing what is picked, or in view, for the room the panels leave', ()
 
   it('a resized window frames a turned network view again at the heading it has; asked for again, at the home heading', async () => {
     const { useStore, cam, overviewFrame, rotateBy, HOME_AZIMUTH, at, near } = await setUp(1440, 900)
-    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const { SITES, SITE_ORDER } = await import('../domains/warehouse/data/sites')
     const sites = SITE_ORDER.map((id) => SITES[id])
     useStore.getState().goOverview()
     // As the tour turns it while it shows the network.
@@ -1543,7 +1553,7 @@ describe('framing what is picked, or in view, for the room the panels leave', ()
   it('a language switched while hidden leaves the network to the show, at the heading it has', async () => {
     const { useStore, cam, overviewFrame, rotateBy, at, near } = await setUp(1280, 720)
     const { viewWaits } = await import('./useStore')
-    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const { SITES, SITE_ORDER } = await import('../domains/warehouse/data/sites')
     const sites = SITE_ORDER.map((id) => SITES[id])
     useStore.getState().goOverview()
     rotateBy(0.3)
@@ -1560,7 +1570,7 @@ describe('framing what is picked, or in view, for the room the panels leave', ()
 
   it("on a phone, frames the network again for where the KPI strip's foot is measured", async () => {
     const { useStore, cam, overviewFrame, at, near } = await setUp(312, 675)
-    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const { SITES, SITE_ORDER } = await import('../domains/warehouse/data/sites')
     const { measureStrip } = await import('../app/layout')
     const { stripMeasured } = await import('./useStore')
     const sites = SITE_ORDER.map((id) => SITES[id])
@@ -1607,9 +1617,10 @@ describe('the network measured with the fonts it is drawn in', () => {
     let sizes = own
     vi.resetModules()
     vi.doMock('../scene/plates', async (original) => ({ ...(await original<typeof import('../scene/plates')>()), plateSizes: () => sizes }))
+    await import('../testing/warehouse')
     const { useStore, viewWaits } = await import('./useStore')
     const { cam, overviewFrame, deskHold } = await import('../scene/camera')
-    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const { SITES, SITE_ORDER } = await import('../domains/warehouse/data/sites')
     const sites = SITE_ORDER.map((id) => SITES[id])
     cam.hold = deskHold()
     const near = (f: { x: number; z: number; zoom: number }) => {
@@ -1667,9 +1678,10 @@ describe('the network measured with the fonts it is drawn in', () => {
   const desk = async (plateSizes: () => typeof own) => {
     vi.resetModules()
     vi.doMock('../scene/plates', async (original) => ({ ...(await original<typeof import('../scene/plates')>()), plateSizes }))
+    await import('../testing/warehouse')
     const { useStore } = await import('./useStore')
     const { cam, overviewFrame, deskHold } = await import('../scene/camera')
-    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const { SITES, SITE_ORDER } = await import('../domains/warehouse/data/sites')
     const sites = SITE_ORDER.map((id) => SITES[id])
     cam.hold = deskHold()
     const near = (f: { x: number; z: number; zoom: number }) => {

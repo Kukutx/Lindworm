@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import type { Pose } from '../sim/view'
+import type { Pose } from '../domain'
 import { SceneHtml } from './SceneHtml'
 
 function bracketGeometry(w: number, h: number, d: number) {

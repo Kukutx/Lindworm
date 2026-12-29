@@ -1,0 +1,459 @@
+{
+  "$schema": "../../../../public/waretrack.model.schema.json",
+  "id": "microgrid",
+  "title": "Campus Energy",
+  "about": "the energy supply of a campus: a solar field, wind turbines, battery storage and a grid connection, and the buildings and vehicle chargers they feed",
+  "clock": { "start": 600, "rate": 1 },
+  "horizons": [120, 360, 1440],
+  "places": [
+    {
+      "id": "HUB",
+      "name": "Energy Hub",
+      "kind": "Storage",
+      "accent": "#2f5cea",
+      "origin": [0, 0],
+      "size": [54, 34],
+      "measure": { "value": "avg('battery.charge')", "label": "charged" },
+      "line": "{sum('battery.power') >= 0 ? 'Charging' : 'Discharging'} · {abs(sum('battery.power')) | 0} kW",
+      "zones": [{ "label": "STORAGE", "at": [-9, 0], "size": [28, 24], "color": "#c9d5f7" }, { "label": "GRID", "at": [17, 0], "size": [16, 24], "color": "#f6e3bf" }],
+      "structures": [{ "size": [0.12, 1.8, 0.12], "at": [-26, 0.1, -16], "color": "#aab2c6", "repeat": { "count": [14, 1, 2], "step": [4, 0, 32] } }, { "size": [52, 0.08, 0.08], "at": [0, 1.6, -16], "color": "#aab2c6", "repeat": { "count": [1, 1, 2], "step": [0, 0, 32] } }]
+    },
+    {
+      "id": "SOLAR",
+      "name": "Solar Field",
+      "kind": "Generation",
+      "accent": "#f5b73a",
+      "origin": [-74, 14],
+      "size": [72, 60],
+      "measure": { "value": "100 * sum('array.power') / sum('array.peak')", "label": "of peak" },
+      "line": "{sum('array.power') | 0} kW"
+    },
+    {
+      "id": "WIND",
+      "name": "Wind Turbines",
+      "kind": "Generation",
+      "accent": "#17a79d",
+      "origin": [-30, -60],
+      "size": [110, 38],
+      "measure": { "value": "100 * sum('turbine.power') / sum('turbine.peak')", "label": "of peak" },
+      "line": "{sum('turbine.power') | 0} kW · {avg('mast.wind') | 1} m/s"
+    },
+    {
+      "id": "CAMPUS",
+      "name": "Campus",
+      "kind": "Consumption",
+      "accent": "#5fc58c",
+      "origin": [72, -14],
+      "size": [66, 60],
+      "line": "{sum('building.power') | 0} kW · {count('building')} buildings"
+    },
+    {
+      "id": "EV",
+      "name": "Charging Park",
+      "kind": "Consumption",
+      "accent": "#8a6df0",
+      "origin": [36, 52],
+      "size": [66, 30],
+      "measure": { "value": "100 * count('charger', 'charging') / count('charger')", "label": "in use" },
+      "line": "{sum('charger.power') | 0} kW"
+    }
+  ],
+  "types": {
+    "mast": {
+      "label": "Weather mast",
+      "plural": "Weather",
+      "icon": "sun",
+      "size": [1.6, 9, 1.6],
+      "parts": [
+        { "shape": "cylinder", "size": [0.9, 0.2], "color": "#cfd5e4" },
+        { "shape": "cylinder", "size": [0.16, 8.4, 0.24], "at": [0, 0.2, 0], "color": "#aab2c6" },
+        { "size": [1.5, 0.07, 0.07], "at": [0, 8.7, 0], "color": "#1f2535", "spin": { "rpm": "wind * 9" } },
+        { "size": [0.5, 0.4, 0.3], "at": [0, 5, 0.2], "status": true, "round": 0.05 }
+      ],
+      "properties": {
+        "wind": { "label": "Wind", "unit": "m/s", "decimals": 1, "min": 0, "max": 25, "initial": 7.5, "chart": true },
+        "cloud": { "label": "Cloud cover", "unit": "%", "decimals": 0, "min": 0, "max": 100, "initial": 25, "chart": true },
+        "sun": { "label": "Sunshine", "unit": "W/m²", "decimals": 0, "min": 0, "max": 1000, "initial": 600, "chart": true }
+      },
+      "line": "{wind | 1} m/s · {sun | 0} W/m²",
+      "list": { "columns": ["wind", "cloud"] },
+      "simulate": {
+        "wind": "clamp(wind + (rand() - 0.5) * 0.9 * sqrt(dt) + (7.5 - wind) * 0.01 * dt, 0, 25)",
+        "cloud": "clamp(cloud + (rand() - 0.5) * 9 * sqrt(dt) + (30 - cloud) * 0.02 * dt, 0, 100)",
+        "sun": "1000 * max(0, sin((clock / 60 - 6) * 15)) * (1 - cloud * 0.0075) * lever('sunshine') / 100"
+      }
+    },
+    "array": {
+      "label": "Solar array",
+      "plural": "Arrays",
+      "icon": "sun",
+      "size": [13.5, 3.2, 4.6],
+      "zoom": 20,
+      "parts": [
+        { "size": [0.18, 1.5, 0.18], "at": [-5, 0, 0], "color": "#aab2c6", "repeat": { "count": [3, 1, 1], "step": [5, 0, 0] } },
+        { "size": [13.2, 0.12, 4.2], "at": [0, 1.5, 0], "color": "#1b2f86", "lean": { "axis": "x", "degrees": "24" } },
+        { "size": [13.3, 0.13, 0.08], "at": [0, 1.51, 0], "color": "#5d88f6", "lean": { "axis": "x", "degrees": "24" } },
+        { "size": [0.5, 0.7, 0.3], "at": [6.2, 0.3, 0], "status": true }
+      ],
+      "properties": {
+        "on": { "label": "Connected", "kind": "flag", "initial": true },
+        "power": { "label": "Power", "unit": "kW", "decimals": 1, "min": 0, "max": 45, "initial": 24, "chart": true },
+        "peak": { "label": "Peak power", "unit": "kW", "initial": 45 },
+        "dirt": { "label": "Lost to dirt", "unit": "%", "decimals": 1, "initial": 4 },
+        "energy": { "label": "Energy today", "unit": "kWh", "decimals": 0, "initial": 40 }
+      },
+      "status": {
+        "value": "on == false ? 'off' : dirt > 12 ? 'dirty' : power < 0.3 ? 'dark' : 'producing'",
+        "states": { "off": { "label": "Disconnected", "tone": "red", "say": "{id} is disconnected" }, "dirty": { "label": "Dirty", "tone": "amber" }, "dark": { "label": "No sun", "tone": "grey" }, "producing": { "label": "Producing", "tone": "green" } }
+      },
+      "line": "{power | 1} kW of {peak} kW",
+      "list": { "columns": ["dirt", "power"] },
+      "simulate": {
+        "power": "on ? peak * total('mast.sun') / 1000 * (1 - dirt / 100) : 0",
+        "dirt": "min(30, dirt + 0.0004 * dt)",
+        "energy": "clock < dt ? 0 : energy + power * dt / 60"
+      },
+      "commands": {
+        "disconnect": { "label": "Disconnect", "when": "on", "set": { "on": "false" } },
+        "connect": { "label": "Connect", "when": "on == false", "set": { "on": "true" }, "say": "{id} is connected again" },
+        "clean": { "label": "Mark as cleaned", "when": "dirt > 1", "set": { "dirt": "0" }, "say": "{id} cleaned" }
+      }
+    },
+    "turbine": {
+      "label": "Wind turbine",
+      "plural": "Turbines",
+      "icon": "fan",
+      "size": [14, 25, 14],
+      "zoom": 12,
+      "parts": [
+        { "shape": "cylinder", "size": [3, 0.4], "color": "#cfd5e4" },
+        { "shape": "cylinder", "size": [0.8, 17.6, 1.5], "at": [0, 0.4, 0], "color": "#f5f6fa" },
+        { "size": [1.3, 1.3, 3.2], "at": [0, 17.6, 0.2], "color": "#f5f6fa", "round": 0.3 },
+        { "size": [0.62, 14.4, 0.16], "at": [0, 18.25, 2.05], "color": "#e3e7f1", "spin": { "axis": "z", "rpm": "power > 0 ? 6 + wind * 0.8 : 0" }, "round": 0.07 },
+        { "size": [14.4, 0.62, 0.16], "at": [0, 18.25, 2.05], "color": "#e3e7f1", "spin": { "axis": "z", "rpm": "power > 0 ? 6 + wind * 0.8 : 0" }, "round": 0.07 },
+        { "shape": "sphere", "size": [1.2], "at": [0, 17.65, 2], "color": "#17a79d" },
+        { "size": [0.5, 0.4, 0.5], "at": [0, 18.9, -0.9], "status": true }
+      ],
+      "properties": {
+        "on": { "label": "Released", "kind": "flag", "initial": true },
+        "wind": { "label": "Wind", "unit": "m/s", "decimals": 1, "initial": 7.5 },
+        "power": { "label": "Power", "unit": "kW", "decimals": 0, "min": 0, "max": 250, "initial": 60, "chart": true },
+        "peak": { "label": "Peak power", "unit": "kW", "initial": 250 },
+        "gearbox": { "label": "Gearbox temperature", "unit": "°C", "decimals": 0, "min": 20, "max": 100, "initial": 52, "chart": true, "forecast": [{ "reach": "90", "label": "Too hot to run" }] }
+      },
+      "status": {
+        "value": "on == false ? 'stopped' : wind < 3 ? 'calm' : wind > 22 ? 'storm' : 'producing'",
+        "states": { "stopped": { "label": "Stopped", "tone": "red", "say": "{id} has been stopped" }, "calm": { "label": "Too calm", "tone": "grey" }, "storm": { "label": "Too windy", "tone": "amber", "say": "{id} has cut out: {wind | 1} m/s" }, "producing": { "label": "Producing", "tone": "green" } }
+      },
+      "line": "{power | 0} kW at {wind | 1} m/s",
+      "list": { "columns": ["wind", "power"] },
+      "silent": 10,
+      "simulate": {
+        "wind": "approach(wind, total('mast.wind') * (0.96 + 0.08 * rand()), 0.5 * dt)",
+        "power": "on && wind >= 3 && wind <= 22 ? peak * clamp(pow(wind / 12, 3), 0, 1) : 0",
+        "gearbox": "approach(gearbox, 24 + 58 * power / peak, 0.5 * dt)"
+      },
+      "commands": {
+        "stop": { "label": "Stop", "when": "on", "set": { "on": "false" } },
+        "release": { "label": "Release", "when": "on == false", "set": { "on": "true" }, "say": "{id} is released" }
+      }
+    },
+    "building": {
+      "label": "Building",
+      "plural": "Buildings",
+      "icon": "building",
+      "size": [15, 11, 12],
+      "zoom": 14,
+      "parts": [
+        { "size": [15, 9, 12], "color": "#f1f3f9", "round": 0.15 },
+        { "size": [14.4, 1.3, 0.1], "at": [0, 1.4, 6], "color": "#7f9df2", "repeat": { "count": [1, 3, 1], "step": [0, 2.6, 0] } },
+        { "size": [0.1, 1.3, 11.4], "at": [7.5, 1.4, 0], "color": "#7f9df2", "repeat": { "count": [1, 3, 1], "step": [0, 2.6, 0] } },
+        { "size": [15.3, 0.4, 12.3], "at": [0, 9, 0], "color": "#dde2ee" },
+        { "size": [3, 1.2, 2.4], "at": [-3.5, 9.4, -2], "color": "#aab2c6", "round": 0.08 },
+        { "size": [15.1, 0.35, 12.1], "at": [0, 8.4, 0], "status": true }
+      ],
+      "properties": {
+        "power": { "label": "Power drawn", "unit": "kW", "decimals": 0, "min": 0, "max": 260, "initial": 90, "chart": true },
+        "base": { "label": "At night", "unit": "kW", "initial": 30 },
+        "busy": { "label": "More by day", "unit": "kW", "initial": 90 },
+        "saving": { "label": "Saving mode", "kind": "flag", "initial": false },
+        "temperature": { "label": "Indoors", "unit": "°C", "decimals": 1, "initial": 21.5 }
+      },
+      "status": { "value": "saving ? 'saving' : power > 0.92 * (base + busy) * 1.1 ? 'high' : 'normal'", "states": { "saving": { "label": "Saving", "tone": "blue" }, "high": { "label": "High load", "tone": "amber" }, "normal": { "label": "Normal", "tone": "green" } } },
+      "line": "{power | 0} kW · {temperature | 1} °C",
+      "list": { "columns": ["temperature", "power"] },
+      "simulate": {
+        "power": "approach(power, (base + busy * ramp(clock, 390, 560) * (1 - ramp(clock, 1020, 1290))) * (saving ? 0.72 : 1) * lever('demand') / 100 * (0.94 + 0.12 * rand()), 6 * dt)",
+        "temperature": "approach(temperature, saving ? 19 : 21.5, 0.02 * dt)"
+      },
+      "commands": {
+        "save": { "label": "Saving mode on", "when": "!saving", "set": { "saving": "true" }, "say": "{id}: saving mode on" },
+        "normal": { "label": "Saving mode off", "when": "saving", "set": { "saving": "false" }, "say": "{id}: saving mode off" }
+      }
+    },
+    "charger": {
+      "label": "Charge point",
+      "plural": "Charge points",
+      "icon": "charger",
+      "size": [2.6, 2.4, 5.6],
+      "parts": [
+        { "size": [2.7, 0.04, 5.2], "at": [0, 0.13, 0.4], "color": "#e3dcf7" },
+        { "size": [0.6, 1.9, 0.4], "at": [0, 0.12, -2.5], "color": "#f5f6fa", "round": 0.08 },
+        { "size": [0.42, 0.42, 0.06], "at": [0, 1.35, -2.29], "status": true },
+        { "size": [1.8, 0.62, 4.2], "at": [0, 0.34, 0.5], "color": "#5d88f6", "round": 0.22, "when": "present" },
+        { "size": [1.56, 0.56, 2.2], "at": [0, 0.92, 0.35], "color": "#28324f", "round": 0.2, "when": "present" },
+        { "size": [1.84, 0.4, 0.62], "at": [0, 0.14, -0.85], "color": "#1f2535", "round": 0.18, "repeat": { "count": [1, 1, 2], "step": [0, 0, 2.7] }, "when": "present" }
+      ],
+      "properties": {
+        "present": { "label": "Vehicle there", "kind": "flag", "initial": false },
+        "charge": { "label": "Its battery", "unit": "%", "decimals": 0, "min": 0, "max": 100, "initial": 0 },
+        "power": { "label": "Power", "unit": "kW", "decimals": 0, "initial": 0 },
+        "sessions": { "label": "Vehicles today", "decimals": 0, "initial": 2 }
+      },
+      "status": { "value": "present == false ? 'free' : charge >= 99 ? 'full' : 'charging'", "states": { "free": { "label": "Free", "tone": "green" }, "charging": { "label": "Charging", "tone": "blue" }, "full": { "label": "Finished", "tone": "amber" } } },
+      "line": "{present ? 'Vehicle connected' : 'Free'} · {power | 0} kW",
+      "list": { "columns": ["sessions", "charge"] },
+      "simulate": {
+        "present": "present ? !(charge >= 99 && chance(0.06)) : chance(0.012 * lever('vehicles') / 100 * (0.15 + ramp(clock, 420, 540) * (1 - ramp(clock, 1080, 1260))))",
+        "sessions": "sessions + (present && charge == 0 ? 1 : 0)",
+        "charge": "!present ? 0 : charge == 0 ? 15 + 40 * rand() : min(100, charge + power * dt / 60 / 60 * 100)",
+        "power": "present && charge < 99 ? (charge > 80 ? 11 : 22) : 0"
+      }
+    },
+    "battery": {
+      "label": "Battery container",
+      "plural": "Batteries",
+      "icon": "battery",
+      "size": [9, 3.4, 2.8],
+      "parts": [
+        { "size": [9, 2.9, 2.6], "at": [0, 0.25, 0], "color": "#f5f6fa", "round": 0.08 },
+        { "size": [1.6, 2.3, 0.06], "at": [-3.4, 0.5, 1.3], "color": "#dde2ee", "repeat": { "count": [3, 1, 1], "step": [1.9, 0, 0] } },
+        { "size": [0.7, 2.2, 0.08], "at": [3.4, 0.55, 1.3], "color": "#1f2535" },
+        { "size": [0.5, 2, 0.1], "at": [3.4, 0.65, 1.32], "level": "charge / 100", "status": true },
+        { "size": [9.04, 0.3, 2.64], "at": [0, 0.35, 0], "color": "#2f5cea" }
+      ],
+      "properties": {
+        "charge": { "label": "Charge", "unit": "%", "decimals": 0, "min": 0, "max": 100, "initial": 58, "chart": true, "forecast": [{ "reach": "10", "label": "Down to its reserve" }, { "reach": "98", "label": "Full" }] },
+        "power": { "label": "Power in", "unit": "kW", "decimals": 0, "initial": 0, "chart": true },
+        "most": { "label": "Most power", "unit": "kW", "initial": 150 },
+        "capacity": { "label": "Capacity", "unit": "kWh", "initial": 900 },
+        "held": { "label": "Held in reserve", "kind": "flag", "initial": false },
+        "temperature": { "label": "Cell temperature", "unit": "°C", "decimals": 0, "initial": 24 }
+      },
+      "status": {
+        "value": "held ? 'held' : charge < 12 ? 'empty' : power > 2 ? 'charging' : power < -2 ? 'supplying' : 'idle'",
+        "states": { "held": { "label": "In reserve", "tone": "grey" }, "empty": { "label": "At reserve", "tone": "amber", "say": "{id} is down to its reserve" }, "charging": { "label": "Charging", "tone": "blue" }, "supplying": { "label": "Supplying", "tone": "green" }, "idle": { "label": "Idle", "tone": "grey" } }
+      },
+      "line": "{charge | 0}% · {power | 0} kW",
+      "list": { "columns": ["power", "charge"] },
+      "silent": 5,
+      "simulate": {
+        "power": "held ? 0 : clamp((total('array.power') + total('turbine.power') - total('building.power') - total('charger.power')) / max(1, count('battery') - count('battery', 'held')), charge <= 10 ? 0 : -most, charge >= 98 ? 0 : most)",
+        "charge": "clamp(charge + power * dt / 60 / capacity * 100 * (power > 0 ? 0.95 : 1), 0, 100)",
+        "temperature": "approach(temperature, 22 + abs(power) * 0.09, 0.2 * dt)"
+      },
+      "commands": {
+        "hold": { "label": "Hold in reserve", "when": "!held", "set": { "held": "true" }, "say": "{id} is held in reserve" },
+        "release": { "label": "Release", "when": "held", "set": { "held": "false" }, "say": "{id} is released" }
+      }
+    },
+    "grid": {
+      "label": "Grid connection",
+      "plural": "Grid",
+      "icon": "plug",
+      "size": [7, 5, 5],
+      "parts": [
+        { "size": [7, 0.3, 5], "color": "#cfd5e4" },
+        { "size": [3, 2.6, 2.4], "at": [-1.6, 0.3, 0], "color": "#8fa2c9", "round": 0.1 },
+        { "size": [0.12, 1.9, 2], "at": [-3.2, 0.6, 0], "color": "#aab2c6", "repeat": { "count": [2, 1, 1], "step": [3.2, 0, 0] } },
+        { "shape": "cone", "size": [0.5, 1.5], "at": [-2.5, 2.9, 0], "color": "#9a6b4a", "repeat": { "count": [3, 1, 1], "step": [0.9, 0, 0] } },
+        { "size": [1.7, 2.8, 2.2], "at": [2.1, 0.3, 0], "color": "#f5f6fa", "round": 0.08 },
+        { "size": [0.8, 0.4, 0.08], "at": [2.1, 2.3, 1.1], "status": true }
+      ],
+      "properties": {
+        "power": { "label": "Power bought", "unit": "kW", "decimals": 0, "initial": 0, "chart": true },
+        "limit": { "label": "Agreed maximum", "unit": "kW", "initial": 400 },
+        "bought": { "label": "Bought today", "unit": "kWh", "decimals": 0, "initial": 640 },
+        "sold": { "label": "Sold today", "unit": "kWh", "decimals": 0, "initial": 35 }
+      },
+      "status": {
+        "value": "power > limit * 0.9 ? 'high' : power > 1 ? 'buying' : power < -1 ? 'selling' : 'balanced'",
+        "states": { "high": { "label": "Near its limit", "tone": "amber" }, "buying": { "label": "Buying", "tone": "blue" }, "selling": { "label": "Selling", "tone": "green" }, "balanced": { "label": "Balanced", "tone": "grey" } }
+      },
+      "line": "{power >= 0 ? 'Buying' : 'Selling'} {abs(power) | 0} kW",
+      "list": { "columns": ["power", "bought"] },
+      "silent": 5,
+      "simulate": {
+        "power": "total('building.power') + total('charger.power') + total('battery.power') - total('array.power') - total('turbine.power')",
+        "bought": "clock < dt ? 0 : bought + max(0, power) * dt / 60",
+        "sold": "clock < dt ? 0 : sold + max(0, -power) * dt / 60"
+      }
+    }
+  },
+  "flows": [
+    { "points": [[-38, 6], [-27, 6]], "value": "total('array.power')", "max": 900, "color": "#f6cf86", "width": 0.8 },
+    { "points": [[-12, -41], [-12, -17]], "value": "total('turbine.power')", "max": 500, "color": "#9ddccf", "width": 0.8 },
+    { "points": [[27, -6], [39, -6]], "value": "total('building.power')", "max": 600, "color": "#a9b9ee", "width": 0.8 },
+    { "points": [[14, 17], [14, 37]], "value": "total('charger.power')", "max": 250, "color": "#c9bbf5", "width": 0.8 },
+    { "points": [[4.5, 0], [12.5, 0]], "value": "-total('grid.power')", "max": 400, "color": "#a9b9ee", "width": 0.8 },
+    { "points": [[25, -14], [25, -40], [62, -40], [62, -70]], "value": "-total('grid.power')", "max": 400, "color": "#b9c1d6", "width": 0.8 }
+  ],
+  "entities": [
+    { "id": "MET-1", "type": "mast", "place": "WIND", "at": [48, 8] },
+    { "id": "PV-{n}", "type": "array", "place": "SOLAR", "at": [-27, -23], "repeat": { "count": 20, "columns": 4, "step": [17.5, 10.8] } },
+    { "id": "WT-{n}", "type": "turbine", "place": "WIND", "at": [-38, 0], "repeat": { "count": 3, "step": [32, 0], "pad": 1 } },
+    { "id": "Library", "type": "building", "place": "CAMPUS", "at": [-19, -17], "properties": { "base": 22, "busy": 70, "power": 85 } },
+    { "id": "Laboratories", "type": "building", "place": "CAMPUS", "at": [2, -17], "properties": { "base": 70, "busy": 110, "power": 165 } },
+    { "id": "Lecture Halls", "type": "building", "place": "CAMPUS", "at": [23, -17], "properties": { "base": 15, "busy": 95, "power": 100 } },
+    { "id": "Offices", "type": "building", "place": "CAMPUS", "at": [-19, 10], "properties": { "base": 18, "busy": 75, "power": 88 } },
+    { "id": "Residences", "type": "building", "place": "CAMPUS", "at": [2, 10], "properties": { "base": 55, "busy": 30, "power": 78 } },
+    { "id": "Data Centre", "type": "building", "place": "CAMPUS", "at": [23, 10], "properties": { "base": 110, "busy": 8, "power": 116 } },
+    { "id": "CP-{n}", "type": "charger", "place": "EV", "at": [-28, -8], "repeat": { "count": 20, "columns": 10, "step": [6.2, 15] } },
+    { "id": "BAT-{n}", "type": "battery", "place": "HUB", "at": [-16, -7], "repeat": { "count": 4, "columns": 2, "step": [13, 13], "pad": 1 } },
+    { "id": "GRID", "type": "grid", "place": "HUB", "at": [17, -3] }
+  ],
+  "kpis": [
+    { "key": "renewable", "label": "Own renewable share", "short": "Renewable", "icon": "leaf", "value": "total('building.power') + total('charger.power') > 0 ? clamp((total('array.power') + total('turbine.power')) / (total('building.power') + total('charger.power')), 0, 1) : 0", "percent": true, "sub": "{total('array.power') + total('turbine.power') | 0} kW", "better": "more", "project": true },
+    { "key": "demand", "label": "Demand", "icon": "power", "value": "sum('building.power') + sum('charger.power')", "unit": "kW", "sub": "{total('charger.power') | 0} kW for vehicles", "better": "less", "project": true },
+    { "key": "bought", "label": "From the grid", "short": "Grid", "icon": "plug", "value": "sum('grid.power')", "unit": "kW", "sub": "{total('grid.bought') | 0} kWh today", "better": "less", "project": true },
+    { "key": "charge", "label": "Battery charge", "icon": "battery", "value": "avg('battery.charge') / 100", "percent": true, "better": "more", "project": true },
+    { "key": "generation", "label": "Own generation", "icon": "sun", "value": "sum('array.power') + sum('turbine.power')", "unit": "kW", "better": "more", "project": true }
+  ],
+  "rules": [
+    { "id": "offline", "type": "array", "when": "on == false", "severity": "warning", "text": "{id} is disconnected" },
+    { "id": "dirty", "type": "array", "when": "dirt > 12", "severity": "info", "text": "{id} loses {dirt | 0}% to dirt" },
+    { "id": "stopped", "type": "turbine", "when": "on == false", "severity": "critical", "text": "{id} is stopped" },
+    { "id": "hot", "type": "turbine", "when": "gearbox > 85", "until": "gearbox < 75", "severity": "critical", "text": "{id}: gearbox at {gearbox | 0} °C" },
+    { "id": "reserve", "type": "battery", "when": "charge < 12", "until": "charge > 20", "severity": "warning", "text": "{id} is down to its reserve: {charge | 0}%" },
+    { "id": "limit", "type": "grid", "when": "power > limit * 0.95", "until": "power < limit * 0.85", "for": 5, "severity": "critical", "text": "{id}: {power | 0} kW drawn of {limit} kW agreed" }
+  ],
+  "levers": [
+    { "key": "sunshine", "label": "Sunshine", "unit": "%", "min": 0, "max": 150, "step": 5, "now": 100 },
+    { "key": "demand", "label": "Building demand", "unit": "%", "min": 50, "max": 150, "step": 5, "now": 100 },
+    { "key": "vehicles", "label": "Vehicle arrivals", "unit": "%", "min": 0, "max": 400, "step": 25, "now": 100 }
+  ],
+  "messages": {
+    "zh": {
+      "Campus Energy": "园区能源",
+      "Energy Hub": "能源站",
+      "Solar Field": "光伏场",
+      "Wind Turbines": "风机",
+      "Campus": "园区",
+      "Charging Park": "充电场",
+      "Storage": "储能",
+      "Generation": "发电",
+      "Consumption": "用电",
+      "charged": "电量",
+      "of peak": "出力",
+      "in use": "使用中",
+      "STORAGE": "储能",
+      "GRID": "电网",
+      "{sum('battery.power') >= 0 ? 'Charging' : 'Discharging'} · {abs(sum('battery.power')) | 0} kW": "{sum('battery.power') >= 0 ? '充电' : '放电'} · {abs(sum('battery.power')) | 0} kW",
+      "{sum('building.power') | 0} kW · {count('building')} buildings": "{sum('building.power') | 0} kW · {count('building')} 栋建筑",
+      "Weather mast": "气象塔",
+      "Weather": "气象",
+      "Wind": "风速",
+      "Cloud cover": "云量",
+      "Sunshine": "日照",
+      "Solar array": "光伏阵列",
+      "Arrays": "光伏阵列",
+      "Connected": "已接入",
+      "Power": "功率",
+      "Peak power": "峰值功率",
+      "Lost to dirt": "积灰损失",
+      "Energy today": "今日发电",
+      "Disconnected": "已断开",
+      "{id} is disconnected": "{id} 已断开",
+      "Dirty": "积灰",
+      "No sun": "无日照",
+      "Producing": "发电中",
+      "{power | 1} kW of {peak} kW": "{power | 1} kW，峰值 {peak} kW",
+      "Disconnect": "断开",
+      "Connect": "接入",
+      "Mark as cleaned": "标记为已清洗",
+      "{id} is connected again": "{id} 已重新接入",
+      "{id} cleaned": "{id} 已清洗",
+      "Wind turbine": "风力发电机",
+      "Turbines": "风机",
+      "Released": "允许运行",
+      "Gearbox temperature": "齿轮箱温度",
+      "Too hot to run": "过热停机",
+      "Stopped": "已停机",
+      "{id} has been stopped": "{id} 已停机",
+      "Too calm": "风速过低",
+      "Too windy": "风速过高",
+      "{id} has cut out: {wind | 1} m/s": "{id} 因风速 {wind | 1} m/s 切出",
+      "{power | 0} kW at {wind | 1} m/s": "{power | 0} kW，风速 {wind | 1} m/s",
+      "Stop": "停机",
+      "Release": "解除",
+      "{id} is released": "{id} 已解除",
+      "Building": "建筑",
+      "Buildings": "建筑",
+      "Power drawn": "用电功率",
+      "At night": "夜间基础负荷",
+      "More by day": "日间增加",
+      "Saving mode": "节能模式",
+      "Indoors": "室内温度",
+      "Saving": "节能",
+      "High load": "负荷偏高",
+      "Normal": "正常",
+      "Saving mode on": "开启节能模式",
+      "Saving mode off": "关闭节能模式",
+      "{id}: saving mode on": "{id} 已开启节能模式",
+      "{id}: saving mode off": "{id} 已关闭节能模式",
+      "Library": "图书馆",
+      "Charge point": "充电桩",
+      "Charge points": "充电桩",
+      "Vehicle there": "有车",
+      "Its battery": "车辆电量",
+      "Vehicles today": "今日车次",
+      "Free": "空闲",
+      "Charging": "充电中",
+      "Finished": "已充满",
+      "{present ? 'Vehicle connected' : 'Free'} · {power | 0} kW": "{present ? '车辆已连接' : '空闲'} · {power | 0} kW",
+      "Battery container": "储能电池柜",
+      "Batteries": "储能电池",
+      "Charge": "电量",
+      "Down to its reserve": "降至保留电量",
+      "Full": "充满",
+      "Power in": "充电功率",
+      "Most power": "最大功率",
+      "Capacity": "容量",
+      "Held in reserve": "保留备用",
+      "Cell temperature": "电芯温度",
+      "In reserve": "备用",
+      "At reserve": "电量见底",
+      "{id} is down to its reserve": "{id} 已降至保留电量",
+      "Supplying": "供电中",
+      "Idle": "空闲",
+      "Hold in reserve": "留作备用",
+      "{id} is held in reserve": "{id} 已留作备用",
+      "Grid connection": "电网接入点",
+      "Grid": "电网",
+      "Power bought": "购电功率",
+      "Agreed maximum": "合同最大需量",
+      "Bought today": "今日购电",
+      "Sold today": "今日售电",
+      "Near its limit": "接近上限",
+      "Buying": "购电",
+      "Selling": "售电",
+      "Balanced": "平衡",
+      "{power >= 0 ? 'Buying' : 'Selling'} {abs(power) | 0} kW": "{power >= 0 ? '购电' : '售电'} {abs(power) | 0} kW",
+      "Own renewable share": "自有可再生占比",
+      "Renewable": "可再生",
+      "Demand": "用电需求",
+      "{total('charger.power') | 0} kW for vehicles": "车辆 {total('charger.power') | 0} kW",
+      "Own generation": "自有发电",
+      "From the grid": "电网购电",
+      "{total('grid.bought') | 0} kWh today": "今日 {total('grid.bought') | 0} kWh",
+      "Battery charge": "储能电量",
+      "{id} loses {dirt | 0}% to dirt": "{id} 积灰损失 {dirt | 0}%",
+      "{id} is stopped": "{id} 已停机",
+      "{id}: gearbox at {gearbox | 0} °C": "{id} 齿轮箱温度 {gearbox | 0} °C",
+      "{id} is down to its reserve: {charge | 0}%": "{id} 已降至保留电量 {charge | 0}%",
+      "{id}: {power | 0} kW drawn of {limit} kW agreed": "{id} 购电 {power | 0} kW，合同上限 {limit} kW",
+      "Building demand": "建筑用电",
+      "Vehicle arrivals": "到场车辆"
+    }
+  }
+}

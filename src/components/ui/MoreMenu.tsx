@@ -1,9 +1,11 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { Ellipsis, Moon, Play, Square, Sun } from 'lucide-react'
+import { Ellipsis, FlaskConical, History, Moon, Play, Square, Sun } from 'lucide-react'
 import { config, has } from '../../app/config'
+import { domain } from '../../domain'
 import { markRunsOn } from '../../hooks/markRunsOn'
 import { usePopover } from '../../hooks/usePopover'
 import { languages, t } from '../../i18n'
+import { toggleReplay } from '../../store/replay'
 import { useLang, useStore } from '../../store/useStore'
 import { cx } from './cx'
 import { Avatar } from './icons'
@@ -68,7 +70,14 @@ export function MenuItems({ onDone, desk = false }: { onDone: () => void; desk?:
   const lang = useStore((s) => s.lang)
   const setLang = useStore((s) => s.setLang)
   const tour = useStore((s) => s.tour)
+  const replaying = useStore((s) => s.replay !== null)
   const user = has('account') ? config.user : null
+  // What the phone's camera controls leave out.
+  const items = [
+    ...(has('replay') ? [{ key: 'replay', label: replaying ? t('Back to now') : t('Replay the past'), icon: <History size={14} strokeWidth={2.3} />, act: toggleReplay }] : []),
+    ...(has('whatIf') && has('detail') && domain().projector && !replaying ? [{ key: 'whatif', label: t('What if'), icon: <FlaskConical size={14} strokeWidth={2.2} />, act: () => useStore.getState().setWhatIf(true) }] : []),
+    ...(has('tour') ? [{ key: 'tour', label: tour ? t('Stop the tour') : t('Tour every site'), icon: tour ? <Square size={11} strokeWidth={2.6} fill="currentColor" /> : <Play size={13} strokeWidth={2.4} />, act: () => useStore.getState().setTour(!tour) }] : []),
+  ]
   return (
     <>
       {user && (
@@ -105,20 +114,21 @@ export function MenuItems({ onDone, desk = false }: { onDone: () => void; desk?:
           <Segmented label={t('Language')} value={lang} onChange={setLang} options={languages().map((l) => ({ value: l.code, label: l.label, lang: l.locale }))} />
         </MenuLine>
       </div>
-      {has('tour') && (
+      {items.length > 0 && (
         <div className="border-t border-line p-[4px]">
-          <button
-            className="flex h-[44px] w-full items-center gap-[10px] rounded-[10px] px-[8px] text-left text-[12.5px] font-semibold text-ink hover:bg-tile active:bg-tile"
-            onClick={() => {
-              useStore.getState().setTour(!tour)
-              onDone()
-            }}
-          >
-            <span className="grid h-[28px] w-[28px] place-items-center rounded-[8px] bg-brand-50 text-brand-ink">
-              {tour ? <Square size={11} strokeWidth={2.6} fill="currentColor" /> : <Play size={13} strokeWidth={2.4} />}
-            </span>
-            {tour ? t('Stop the tour') : t('Tour every site')}
-          </button>
+          {items.map((item) => (
+            <button
+              key={item.key}
+              className="flex h-[44px] w-full items-center gap-[10px] rounded-[10px] px-[8px] text-left text-[12.5px] font-semibold text-ink hover:bg-tile active:bg-tile"
+              onClick={() => {
+                onDone()
+                item.act()
+              }}
+            >
+              <span className="grid h-[28px] w-[28px] place-items-center rounded-[8px] bg-brand-50 text-brand-ink">{item.icon}</span>
+              {item.label}
+            </button>
+          ))}
         </div>
       )}
     </>

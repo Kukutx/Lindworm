@@ -1,16 +1,14 @@
 import type { Plugin } from 'vite'
-import { createApi, type Backend } from './api.ts'
+import { createApi, type Api, type Backend } from './api.ts'
 
 /**
- * Reference backend for development: serves the contract in
- * `src/protocol/contract.ts` from the Vite dev server, so the view can be run
- * against a real network API before a real backend exists (see `api.ts` for
- * the routes).
+ * Reference backends for development, served by the Vite dev server, so the view can be run against a real network API
+ * before a real backend exists (see `api.ts` for the routes): the warehouse's at `/api/v1`, and one for each model of
+ * the build at `/api/v2/{model}`.
  *
- * The operations behind it are the demo simulation (`src/backend/mockBackend.ts`),
- * started on the first request and shared by every connected browser — open
- * two tabs with `?source=live` and they show the same yard. The same API runs
- * without Vite as `npm run api` (`standalone.ts`).
+ * What happens behind them is the demo's own simulation, started on the first request and shared by every connected
+ * browser: open two tabs with `?source=live` and they show the same yard. The same APIs run without Vite as
+ * `npm run api` (`standalone.ts`).
  */
 export function mockApi(): Plugin {
   return {
@@ -18,10 +16,35 @@ export function mockApi(): Plugin {
     apply: 'serve',
     configureServer(server) {
       const api = createApi(async () => {
-        const mod = await server.ssrLoadModule('/src/backend/mockBackend.ts')
+        const mod = await server.ssrLoadModule('/src/domains/warehouse/backend/mockBackend.ts')
         return (mod as { createMockBackend(): Backend }).createMockBackend()
       })
-      server.httpServer?.on('close', () => api.close())
+      const twins = new Map<string, Api>()
+      /** The API of a model of the build, made when first asked for; none for a name that is not one. */
+      const twinOf = (name: string) => {
+        if (!['factory', 'microgrid'].includes(name)) return undefined
+        if (!twins.has(name))
+          twins.set(
+            name,
+            createApi(async () => {
+              const [{ readTwin }, { createGateway }] = await Promise.all([server.ssrLoadModule('/server/twins.ts'), server.ssrLoadModule('/server/twin.ts')])
+              return createGateway(await readTwin(name))
+            }),
+          )
+        return twins.get(name)
+      }
+      server.httpServer?.on('close', () => {
+        api.close()
+        for (const twin of twins.values()) twin.close()
+      })
+      server.middlewares.use('/api/v2', (req, res, next) => {
+        const [, name, ...rest] = (req.url ?? '').split('?')[0].split('/')
+        const twin = twinOf(name)
+        if (!twin) return next()
+        twin.handle(req, res, `/${rest.join('/')}`).then((handled) => {
+          if (!handled) next()
+        })
+      })
       server.middlewares.use('/api/v1', (req, res, next) => {
         api.handle(req, res, (req.url ?? '').split('?')[0]).then((handled) => {
           if (!handled) next()

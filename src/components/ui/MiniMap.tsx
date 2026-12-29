@@ -1,20 +1,17 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { Map as MapIcon, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { domain, type MiniMapSpec } from '../../domain'
 import { t } from '../../i18n'
-import { BLOCK_HX, BLOCK_HZ, COLS, LAYOUTS, ROWS, SITES, SITE_BLOCKS, SITE_ORDER, blockCentre } from '../../data/sites'
 import { cam, flyTo } from '../../scene/camera'
-import { world } from '../../sim/world'
 import { useLang, useStore } from '../../store/useStore'
-import { carrierFill } from './contrast'
 
-// World window shown on the map (metres): x, z, width, depth.
-const VIEW = { x: -152, z: -62, w: 304, d: 292 }
 const W = 196
-const H = Math.round((W * VIEW.d) / VIEW.w)
-// Where the map stands, above the tracker, and its card's height open: its head, the map, the padding.
+/** The most the map is drawn high, whatever the shape of the world it shows. */
+const TALLEST = 188
+// Where the map stands, above the tracker, and what its open card adds to the map: its head and the padding.
 const FOOT = 157
-const CARD = H + 22 + 14
+const FRAME = 22 + 14
 
 /**
  * Whether the open map fits between the KPI cards (or the top bar) and its place
@@ -22,39 +19,48 @@ const CARD = H + 22 + 14
  * Null until measured, which is before the first paint: the map is then drawn
  * where it fits without an entrance, and never drawn where it does not only to animate away.
  */
-function useFits(anchor: RefObject<HTMLDivElement | null>) {
+function useFits(anchor: RefObject<HTMLDivElement | null>, high: number) {
   const [fits, setFits] = useState<boolean | null>(null)
   useLayoutEffect(() => {
     const root = anchor.current?.parentElement
     if (!root) return
     const kpi = root.querySelector<HTMLElement>('[data-kpi]')
-    const measure = () => setFits(root.clientHeight - FOOT - CARD >= (kpi ? kpi.offsetTop + kpi.offsetHeight : 64) + 8)
+    const measure = () => setFits(root.clientHeight - FOOT - FRAME - high >= (kpi ? kpi.offsetTop + kpi.offsetHeight : 64) + 8)
     measure()
     const watch = new ResizeObserver(measure)
     watch.observe(root)
     if (kpi) watch.observe(kpi)
     return () => watch.disconnect()
-  }, [anchor])
+  }, [anchor, high])
   return fits
 }
 
 /**
- * Strategy-game minimap: the five sites, every truck on the move, and the
+ * Strategy-game minimap: every site, whatever is on the move, and the
  * frame the camera is looking at. Click or drag on it to fly there.
  */
 export function MiniMap() {
+  const { map } = domain()
+  return map ? <Map map={map} /> : null
+}
+
+function Map({ map }: { map: MiniMapSpec }) {
+  const { view, Ground } = map
+  /** Metres to a mark's own unit: drawn as large on the screen whatever the world's size. */
+  const unit = view.w / 304
+  const high = Math.min(TALLEST, Math.round((W * view.d) / view.w))
   useLang()
   const open = useStore((s) => s.mapOpen)
   const toggle = useStore((s) => s.toggleMap)
   const active = useStore((s) => s.activeSite)
   const overview = useStore((s) => s.overview)
-  // A carrier's dot in the colour the lists give it: on the dark theme lightened to show (carrierFill).
+  // A mark in the colour the lists give it: on the dark theme lightened to show (fillOn).
   const dark = useStore((s) => s.theme) === 'dark'
   const svg = useRef<SVGSVGElement>(null)
   const frame = useRef<SVGPolygonElement>(null)
   const dots = useRef<(SVGCircleElement | null)[]>([])
   const anchor = useRef<HTMLDivElement>(null)
-  const fits = useFits(anchor)
+  const fits = useFits(anchor, high)
 
   // The camera frame and truck dots move every animation frame, outside React.
   useEffect(() => {
@@ -65,27 +71,26 @@ export function MiniMap() {
       const c = cam.corners
       const pts = [0, 1, 2, 3].map((k) => `${c[k * 2].toFixed(1)},${c[k * 2 + 1].toFixed(1)}`)
       frame.current?.setAttribute('points', pts.join(' '))
-      world.trucks.forEach((t, i) => {
-        const dot = dots.current[i]
+      dots.current.forEach((dot, i) => {
         if (!dot) return
-        const here = t.phase !== 'scheduled'
-        dot.setAttribute('visibility', here ? 'visible' : 'hidden')
-        if (!here) return
-        dot.setAttribute('cx', t.x.toFixed(1))
-        dot.setAttribute('cy', t.z.toFixed(1))
-        dot.setAttribute('fill', carrierFill(t.carrier, dark))
+        const at = map.mark(i, dark)
+        dot.setAttribute('visibility', at ? 'visible' : 'hidden')
+        if (!at) return
+        dot.setAttribute('cx', at.x.toFixed(1))
+        dot.setAttribute('cy', at.z.toFixed(1))
+        dot.setAttribute('fill', at.fill)
       })
     }
     draw()
     return () => cancelAnimationFrame(id)
-  }, [open, fits, dark])
+  }, [open, fits, dark, map])
 
   const jump = (e: React.PointerEvent) => {
     const el = svg.current
     if (!el) return
     const r = el.getBoundingClientRect()
-    const x = VIEW.x + ((e.clientX - r.left) / r.width) * VIEW.w
-    const z = VIEW.z + ((e.clientY - r.top) / r.height) * VIEW.d
+    const x = view.x + ((e.clientX - r.left) / r.width) * view.w
+    const z = view.z + ((e.clientY - r.top) / r.height) * view.d
     if (cam.follow) useStore.getState().toggleFollow()
     flyTo(x, z)
   }
@@ -112,8 +117,8 @@ export function MiniMap() {
             <svg
               ref={svg}
               width={W}
-              height={H}
-              viewBox={`${VIEW.x} ${VIEW.z} ${VIEW.w} ${VIEW.d}`}
+              height={high}
+              viewBox={`${view.x} ${view.z} ${view.w} ${view.d}`}
               className="block cursor-crosshair rounded-[10px] bg-map"
               onPointerDown={(e) => {
                 e.currentTarget.setPointerCapture(e.pointerId)
@@ -123,57 +128,32 @@ export function MiniMap() {
                 if (e.buttons & 1) jump(e)
               }}
             >
-              {COLS.flatMap((col) =>
-                ROWS.map((row) => {
-                  const [cx, cz] = blockCentre(col, row)
-                  const site = SITE_BLOCKS.has(`${cx},${cz}`)
-                  return <rect key={`${col},${row}`} x={cx - BLOCK_HX} y={cz - BLOCK_HZ} width={BLOCK_HX * 2} height={BLOCK_HZ * 2} rx={5} fill={site ? 'var(--color-card)' : 'var(--color-seg)'} />
-                }),
-              )}
-              {SITE_ORDER.map((id) => {
-                const s = SITES[id]
-                const L = LAYOUTS[id]
-                const on = !overview && id === active
-                return (
-                  <g key={id}>
-                    {on && <rect x={s.origin[0] - BLOCK_HX} y={s.origin[1] - BLOCK_HZ} width={BLOCK_HX * 2} height={BLOCK_HZ * 2} rx={5} fill="none" stroke={s.accent} strokeWidth={3} />}
-                    <rect x={s.origin[0] + L.x0} y={s.origin[1] + L.zf - L.depth} width={L.x1 - L.x0} height={L.depth} rx={2} fill={s.accent} />
-                  </g>
-                )
-              })}
-              {world.trucks.map((t, i) => (
+              <Ground active={overview ? null : active} />
+              {Array.from({ length: map.marks() }, (_, i) => (
                 <circle
-                  key={t.slot}
+                  key={i}
                   ref={(el) => {
                     dots.current[i] = el
                   }}
-                  r={4.2}
-                  // White in both themes: a dark carrier's dot stays clear of a dark tile.
+                  r={4.2 * unit}
+                  // White in both themes: a dark dot stays clear of a dark tile.
                   stroke="#fff"
-                  strokeWidth={1.4}
+                  strokeWidth={1.4 * unit}
                   visibility="hidden"
                 />
               ))}
-              {/* Each site's name in its block's back corner, behind the building, where no truck stands;
-                  over the dots all the same, with a halo of the tile's colour. */}
-              {SITE_ORDER.map((id) => (
-                <text
-                  key={id}
-                  x={SITES[id].origin[0] - BLOCK_HX + 5}
-                  y={SITES[id].origin[1] - BLOCK_HZ + 15}
-                  fontSize={13}
-                  fontWeight={700}
-                  fill="var(--color-ink-2)"
-                  stroke="var(--color-card)"
-                  strokeWidth={3}
-                  strokeLinejoin="round"
-                  paintOrder="stroke"
-                  pointerEvents="none"
-                >
-                  {id}
-                </text>
-              ))}
-              <polygon ref={frame} fill="rgb(47 92 234 / 0.12)" stroke="#2f5cea" strokeWidth={2.2} strokeLinejoin="round" />
+              {/* Each site's name in its back corner, behind the building; over the dots all the same, with a halo
+                  of the tile's colour. */}
+              {domain().places.map((id) => {
+                const { origin, bounds } = domain().place(id)
+                const [x, y] = map.nameAt?.(id) ?? [origin[0] + bounds.c[0] - bounds.s[0] / 2, origin[1] + bounds.c[2] - bounds.s[2] / 2 - 3 * unit]
+                return (
+                  <text key={id} x={x} y={y} fontSize={13 * unit} fontWeight={700} fill="var(--color-ink-2)" stroke="var(--color-card)" strokeWidth={3 * unit} strokeLinejoin="round" paintOrder="stroke" pointerEvents="none">
+                    {id}
+                  </text>
+                )
+              })}
+              <polygon ref={frame} fill="rgb(47 92 234 / 0.12)" stroke="#2f5cea" strokeWidth={2.2 * unit} strokeLinejoin="round" />
             </svg>
           </motion.div>
         ) : (

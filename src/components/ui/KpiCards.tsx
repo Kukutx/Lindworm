@@ -1,27 +1,25 @@
 import { motion } from 'framer-motion'
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { SITE_ORDER } from '../../data/sites'
+import { domain } from '../../domain'
 import { t } from '../../i18n'
-import { changeOf, totalOf } from '../../sim/trend'
-import { fmtChange, fmtInt, fmtPct, fmtTime, siteStats } from '../../sim/view'
+import { fmtTime } from '../../i18n/format'
 import { besideSideCss, sideStripRight } from '../../app/layout'
 import { useMakeWay, useSideSheet } from '../../hooks/usePhone'
 import { useStore, useTick } from '../../store/useStore'
 import { cx } from './cx'
-import { ClockGlyph, CubeGlyph, TruckGlyph } from './icons'
 
 /**
  * A change the view has seen itself, with when it was measured from. Nothing
- * at all when there is no change. `judged` colours it good (up) or bad (down);
- * stock and trucks go up and down in a normal day, so theirs is left neutral.
+ * at all when there is no change. `better` says which way is good and
+ * colours it so; stock and trucks go up and down in a normal day, so theirs is left neutral.
  */
-export function Change({ by, text, since, judged = false }: { by: number; text: string; since: number; judged?: boolean }) {
+export function Change({ by, text, since, better }: { by: number; text: string; since: number; better?: 'more' | 'less' }) {
   if (!by) return null
   const up = by > 0
   const Arrow = up ? ArrowUp : ArrowDown
   const label = t('Change since {time}', { time: fmtTime(since) })
-  const tone = !judged ? 'neutral' : up ? 'good' : 'bad'
+  const tone = !better ? 'neutral' : up === (better === 'more') ? 'good' : 'bad'
   return (
     <span className="flex items-center gap-[4px]" title={label}>
       <span
@@ -87,11 +85,7 @@ export function KpiCards() {
   useTick()
   const active = useStore((s) => s.activeSite)
   const overview = useStore((s) => s.overview)
-  const ids = overview ? SITE_ORDER : [active]
-  const scope = overview ? t('{n} sites', { n: SITE_ORDER.length }, SITE_ORDER.length) : active
-  const now = totalOf(ids)!
-  const change = changeOf(ids)
-  const onTheWay = ids.reduce((a, id) => a + siteStats(id).onTheWay, 0)
+  const { places, kpis } = domain()
   const makeWay = useMakeWay('strip')
   // Beside a side sheet: over the map left of it, and of the camera controls standing beside it; no wider than over
   // a wide bottom sheet.
@@ -109,36 +103,9 @@ export function KpiCards() {
       )}
       style={side ? { right: besideSideCss(sideStripRight()), marginInline: 0, maxWidth: 624 } : undefined}
     >
-      <Kpi
-        index={0}
-        icon={<CubeGlyph />}
-        label={t('Stock on hand')}
-        short={side ? t('Stock') : undefined}
-        compact={side}
-        value={fmtInt(now.stock)}
-        change={change && <Change by={change.stock} text={fmtChange(change.stock)} since={change.since} />}
-        sub={t('pallets · {scope}', { scope }, now.stock)}
-      />
-      <Kpi
-        index={1}
-        icon={<TruckGlyph />}
-        label={t('Docked trucks')}
-        short={side ? t('Docked') : undefined}
-        compact={side}
-        value={fmtInt(now.onSite)}
-        change={change && <Change by={change.onSite} text={fmtChange(change.onSite)} since={change.since} />}
-        sub={t('{n} inbound · {scope}', { n: onTheWay, scope })}
-      />
-      <Kpi
-        index={2}
-        icon={<ClockGlyph />}
-        label={t('On-time delivery')}
-        short={t('On time')}
-        compact={side}
-        value={fmtPct(now.onTime, 1)}
-        change={change && <Change by={change.onTime} text={fmtChange(change.onTime, 1, true)} since={change.since} judged />}
-        sub={t('last 30 days · {scope}', { scope })}
-      />
+      {kpis(overview ? places : [active]).map(({ key, change, short, shortBeside, ...figure }, index) => (
+        <Kpi key={key} index={index} compact={side} short={shortBeside && !side ? undefined : short} change={change && <Change {...change} />} {...figure} />
+      ))}
     </div>
   )
 }

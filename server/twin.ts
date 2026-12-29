@@ -1,0 +1,474 @@
+import { carryOut, advance, canRun, paramsOf, prime } from '../src/twin/simulate'
+import { Memory } from '../src/twin/memory'
+import { mapMessage, type Mapping } from '../src/twin/mapping'
+import { fill } from '../src/twin/expression'
+import type { KpiModel, TwinModel } from '../src/twin/model'
+import { isEvent, isGone, reportProblem, TWIN_API_VERSION, type EntityPatch, type Report, type TwinEventReport, type TwinMessage, type TwinSnapshot } from '../src/twin/protocol'
+import { Recorder, type RecordingFile } from '../src/twin/recorder'
+import { TwinState, type Entity, type TwinEvent } from '../src/twin/state'
+import type { Backend } from './api'
+
+/**
+ * A gateway between the systems that know how things are and the views that show them: it takes in reports, keeps the
+ * state they add up to, passes on what changes, and remembers. One model has one gateway, under `/api/v2/{model}`.
+ *
+ * Reports come in three ways: a system posts them to `/telemetry`, as patches or in its own JSON with a mapping; the
+ * gateway asks an API for them every so often (`connectors`); or, with nothing connected, the model's own formulas
+ * make them up (`simulate`), which is a demo and says so in `/health`.
+ */
+export interface TwinSettings {
+  /** Asked for reports every so often. */
+  connectors?: Connector[]
+  /** For systems that post in their own words: `POST /telemetry?mapping=name`. */
+  mappings?: Record<string, Mapping>
+  /** Let the model's formulas run it. On where nothing is connected and the model can. */
+  simulate?: boolean
+  /** Where commands go to be carried out: the command is posted there, and its status is the answer. */
+  commands?: { url: string; headers?: Record<string, string> }
+  history?: {
+    /** Minutes between two moments kept, and how many minutes back they reach. */
+    every?: number
+    keep?: number
+  }
+}
+
+export interface Connector {
+  name?: string
+  url: string
+  /** Seconds between two questions. */
+  every?: number
+  /** `$NAME` in a value is read from the environment, so that a key is never in the file. */
+  headers?: Record<string, string>
+  mapping: Mapping
+}
+
+/** What was taken in, to be read again after a restart. */
+export interface Journal {
+  write(entry: JournalEntry): void
+  /** From the oldest that is still of use. */
+  read(): Iterable<JournalEntry>
+  /** Resolves once all that was written is where a restart finds it. */
+  settled?(): Promise<void>
+}
+export interface JournalEntry {
+  /** When, in ms since 1970. */
+  t: number
+  reports: Report[]
+}
+
+export interface GatewayOptions extends TwinSettings {
+  model: TwinModel
+  journal?: Journal
+  env?: Record<string, string | undefined>
+  now?: () => number
+  log?: (line: string) => void
+}
+
+const HISTORY = { every: 0.5, keep: 24 * 60 }
+/** Most moments kept in memory, whatever they cover. */
+const MOST_FRAMES = 20_000
+/**
+ * How long an API may take to answer, in ms. A redirect is never followed: the key would go along to wherever it leads,
+ * and a command would come back as a page that says nothing of whether it was carried out.
+ */
+const PATIENCE_MS = 15_000
+const DAY = 1440
+/** Most of what is wrong with a report that is said back. */
+const MOST_SAID = 20
+
+/** Digits past which a reading is noise, and every step of a simulation would be news. */
+const tidy = (n: number) => Math.round(n * 1e4) / 1e4 || 0
+
+/** A header with the environment's values in it; throws where one it needs is not there. */
+export function fillHeaders(headers: Record<string, string> = {}, env: Record<string, string | undefined> = {}): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(headers).map(([name, value]) => [
+      name,
+      value.replace(/\$([A-Z][A-Z0-9_]*)/g, (_, key: string) => {
+        const found = env[key]
+        if (found === undefined) throw new Error(`the header "${name}" needs ${key}, which the environment does not have`)
+        return found
+      }),
+    ]),
+  )
+}
+
+/** The whole in a page: for a program or an assistant that has no view, and no formulas of the model to work out. */
+export interface TwinOverview {
+  model: { id: string; title: string; about?: string }
+  /** HH:MM, where the gateway is. */
+  clock: string
+  /** The model's own formulas run it: a demo, and nothing real. */
+  simulated: boolean
+  /** The model's figures: of everything, and of each place they say something of. Null while nothing is known of one. */
+  kpis: Figure[]
+  places: { id: string; name: string; kind?: string; kpis: Figure[] }[]
+  types: Record<string, { label: string; count: number; reported: number; states?: Record<string, number>; properties: Record<string, string>; commands?: Record<string, string> }>
+  alerts: { rule: string; severity: string; thing: string; place: string | null; text: string; minutes: number }[]
+  events: { at: string; text: string; thing?: string }[]
+}
+export interface Figure {
+  key: string
+  label: string
+  value: number | null
+  unit?: string
+}
+/** One thing with what is known of it; `status` and a reading are null until something has reported them. */
+export interface Thing {
+  id: string
+  type: string
+  place: string | null
+  status: string | null
+  /** When it was last heard of, as an ISO time. */
+  reported: string | null
+  values: Record<string, unknown>
+  position: { x: number; z: number }
+}
+
+export interface Gateway extends Backend {
+  snapshot(): TwinSnapshot
+  poll(): (TwinMessage & { seq: number })[]
+  ingest(body: unknown, mapping?: string | null): { taken: number; refused: string[] }
+  history(): RecordingFile
+  overview(): TwinOverview
+  things(asked: { type?: string; place?: string; status?: string }): Thing[]
+  health(): Record<string, unknown>
+  /** Asks every connector once, now. */
+  ask(): Promise<void>
+  /** Asks no more, and resolves once what was taken in is written down. */
+  close(): Promise<void>
+}
+
+export function createGateway({ model, connectors = [], mappings = {}, simulate, commands, history, journal, env = {}, now = Date.now, log = console.warn }: GatewayOptions): Gateway {
+  const simulated = simulate ?? (!connectors.length && !Object.keys(mappings).length && !commands && canRun(model))
+  if (simulated && !canRun(model)) throw new Error(`the model "${model.id}" has no formulas to run it by`)
+  const headers = connectors.map((c) => fillHeaders(c.headers, env))
+  const commandHeaders = commands && fillHeaders(commands.headers, env)
+  const state = new TwinState(model, !simulated)
+  const recorder = new Recorder({ every: history?.every ?? HISTORY.every, keep: history?.keep ?? HISTORY.keep, most: MOST_FRAMES })
+  const memory = new Memory(model, history?.keep ?? HISTORY.keep)
+  const rate = model.clock?.rate ?? 1
+
+  /** Midnight, here, of the day the record begins: the clock counts minutes from it, so that yesterday is before today. */
+  let midnight = startOfDay(now())
+  const clockAt = (t: number) => {
+    const at = new Date(t)
+    // By the days between and the time of day, not by the minutes gone by: a day has an hour more or less twice a year.
+    return Math.round((startOfDay(t) - midnight) / 86_400_000) * DAY + at.getHours() * 60 + at.getMinutes() + at.getSeconds() / 60 + at.getMilliseconds() / 60_000
+  }
+
+  let seq = 0
+  let lastEvent = 0
+  let lastMinute = -1
+  /** What the views have been told of each thing. */
+  const sent = new Map<string, { properties: Record<string, unknown>; pose: string; place: string | null; at: number }>()
+  /** Reported since the views were last told, changed or not: a sensor that says the same again is still there. */
+  const heard = new Set<string>()
+  let gone: string[] = []
+  state.onGone = ({ id }) => {
+    gone.push(id)
+    sent.delete(id)
+    heard.delete(id)
+  }
+
+  const record = () => {
+    memory.observe(state)
+    if (recorder.due(state.clock)) recorder.take(state.clock, memory.capture(state))
+  }
+
+  /* -------------------------------------------------------------- */
+  /*  What comes in                                                   */
+  /* -------------------------------------------------------------- */
+  /** Takes reports that have been checked. Returns what is wrong with those the model has no room for. */
+  function take(reports: readonly Report[], t: number): string[] {
+    const refused: string[] = []
+    for (const report of reports) {
+      if (isEvent(report)) {
+        const { event } = report
+        const about = event.entity === undefined ? undefined : state.entities.get(event.entity)
+        state.log({ text: event.text, tone: event.tone ?? 'blue', type: about?.type ?? null, entity: about?.id ?? null }, event.at === undefined ? state.clock : dayOf(state.clock) + event.at)
+      } else if (isGone(report)) {
+        if (state.entities.has(report.id)) state.remove(report.id)
+        else refused.push(`${report.id}: there is no such thing`)
+      } else {
+        const known = state.entities.get(report.id)
+        const before = known && state.statusOf(known)
+        if (!state.report(report, t)) {
+          refused.push(report.type === undefined ? `${report.id}: the model does not list it, and the report does not say its type` : `${report.id}: the model has no type "${report.type}"`)
+          continue
+        }
+        heard.add(report.id)
+        const entity = state.entities.get(report.id)!
+        const after = state.statusOf(entity)
+        const become = after === null ? undefined : state.typeOf(entity.type)!.status!.states[after]
+        // The first report of a thing says how it is, not that it has changed.
+        if (known && before !== null && after !== before && become?.say) state.log({ text: become.say, tone: become.tone === 'grey' ? 'blue' : become.tone, type: entity.type, entity: entity.id, params: paramsOf(state, entity, become.say) })
+      }
+    }
+    return refused
+  }
+
+  function accept(reports: readonly unknown[]): { taken: number; refused: string[] } {
+    const refused: string[] = []
+    const sound: Report[] = []
+    for (const [i, report] of reports.entries()) {
+      const problem = reportProblem(report)
+      if (problem) refused.push(`report ${i + 1}: ${problem}`)
+      else sound.push(report as Report)
+    }
+    const t = now()
+    if (sound.length) {
+      tick()
+      const not = take(sound, t)
+      refused.push(...not)
+      journal?.write({ t, reports: sound })
+      record()
+      return { taken: sound.length - not.length, refused: refused.slice(0, MOST_SAID) }
+    }
+    return { taken: 0, refused: refused.slice(0, MOST_SAID) }
+  }
+
+  /** The clock on the wall, where the gateway is, unless the model's own runs. */
+  function tick() {
+    if (!simulated) state.clock = clockAt(now())
+  }
+
+  /* -------------------------------------------------------------- */
+  /*  Asking                                                          */
+  /* -------------------------------------------------------------- */
+  const asked = connectors.map((c) => ({ name: c.name ?? new URL(c.url).host, ok: null as boolean | null, at: null as number | null, busy: false }))
+  async function askOne(i: number) {
+    const { url, mapping } = connectors[i]
+    const link = asked[i]
+    // An API slower than its turn comes round is not asked twice at once.
+    if (link.busy) return
+    link.busy = true
+    try {
+      const res = await fetch(url, { headers: { Accept: 'application/json', ...headers[i] }, redirect: 'manual', signal: AbortSignal.timeout(PATIENCE_MS) })
+      if (!res.ok) throw new Error(`it answered ${res.status}`)
+      const { taken, refused } = accept(mapMessage(await res.json(), mapping))
+      if (link.ok === null && !taken) log(`[waretrack] ${link.name}: nothing in its answer fits the model${refused.length ? ` (${refused[0]})` : '; see "items" and "id" in its mapping'}`)
+      if (link.ok === false) log(`[waretrack] ${link.name}: answering again`)
+      link.ok = true
+      link.at = now()
+    } catch (error) {
+      // Said once, not at every question: an API that is down for the night is one line.
+      if (link.ok !== false) log(`[waretrack] ${link.name}: ${(error as Error).message}`)
+      link.ok = false
+    } finally {
+      link.busy = false
+    }
+  }
+  const timers = connectors.map((c, i) => {
+    void askOne(i)
+    const timer = setInterval(() => void askOne(i), Math.max(1, c.every ?? 10) * 1000)
+    timer.unref()
+    return timer
+  })
+
+  /* -------------------------------------------------------------- */
+  /*  What goes out                                                   */
+  /* -------------------------------------------------------------- */
+  const propertiesOf = (e: Entity) => Object.fromEntries(Object.entries(e.properties).map(([key, v]) => [key, typeof v === 'number' ? tidy(v) : v]))
+  const poseOf = (e: Entity) => ({ x: tidy(e.x), z: tidy(e.z), y: tidy(e.y), heading: tidy(e.heading) })
+  const told = (e: Entity) => simulated || e.at !== null
+  const whole = (e: Entity): EntityPatch => ({ id: e.id, type: e.type, place: e.place, properties: propertiesOf(e), pose: poseOf(e), ...(e.at === null ? {} : { at: e.at }) })
+  const eventOf = ({ at, text, tone, entity, params }: TwinEvent): TwinEventReport => ({ at: at % DAY, text, tone, ...(entity === null ? {} : { entity }), ...(params ? { params } : {}) })
+
+  /** What has changed of one thing since the views were told, or null. */
+  function news(e: Entity, t: number): EntityPatch | null {
+    const properties = propertiesOf(e)
+    const pose = poseOf(e)
+    const key = JSON.stringify(pose)
+    const before = sent.get(e.id)
+    if (!before) {
+      sent.set(e.id, { properties, pose: key, place: e.place, at: t })
+      return whole(e)
+    }
+    const changed = Object.entries(properties).filter(([name, v]) => before.properties[name] !== v)
+    // A simulated thing that stays as it is would seem to have gone silent.
+    const { silent } = model.types[e.type]
+    const due = simulated && silent !== undefined && t - before.at > (silent * 60_000) / 3
+    if (!changed.length && before.pose === key && before.place === e.place && !heard.has(e.id) && !due) return null
+    const patch: EntityPatch = { id: e.id }
+    if (changed.length) patch.properties = Object.fromEntries(changed) as EntityPatch['properties']
+    if (before.pose !== key) patch.pose = pose
+    if (before.place !== e.place) patch.place = e.place
+    if (e.at !== null) patch.at = e.at
+    sent.set(e.id, { properties, pose: key, place: e.place, at: t })
+    return patch
+  }
+
+  /* -------------------------------------------------------------- */
+  /*  What it says to whoever asks in plain words                     */
+  /* -------------------------------------------------------------- */
+  const hhmm = (clock: number) => {
+    const minutes = Math.floor(clock % DAY)
+    return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
+  }
+  const words = (template: string, e: Entity) => fill(template, state.scope(e), (v, decimals) => (v === null ? '?' : typeof v === 'number' ? String(Number(v.toFixed(decimals ?? 1))) : String(v)))
+  const figure = ({ key, label, value, unit, percent }: KpiModel, within: string[] | null): Figure => {
+    const now = state.answers(value, within) ? state.value(value, null, within) : null
+    const shown = percent ? '%' : unit
+    return { key, label, value: now === null ? null : tidy(Number(now) * (percent ? 100 : 1)), ...(shown ? { unit: shown } : {}) }
+  }
+
+  function overview(): TwinOverview {
+    const kpis = model.kpis ?? []
+    return {
+      model: { id: model.id, title: model.title, ...(model.about ? { about: model.about } : {}) },
+      clock: hhmm(state.clock),
+      simulated,
+      kpis: kpis.map((k) => figure(k, null)),
+      places: model.places.map((p) => ({ id: p.id, name: p.name, ...(p.kind ? { kind: p.kind } : {}), kpis: kpis.filter((k) => memory.placesWith(k, state).includes(p.id)).map((k) => figure(k, [p.id])) })),
+      types: Object.fromEntries(
+        Object.entries(model.types).map(([name, type]) => {
+          const all = state.ofType(name)
+          const states: Record<string, number> = {}
+          for (const e of all) {
+            const now = state.statusOf(e)
+            if (now !== null) states[now] = (states[now] ?? 0) + 1
+          }
+          const shown = Object.entries(type.properties ?? {}).filter(([, p]) => !p.hidden)
+          return [
+            name,
+            {
+              label: type.label,
+              count: all.length,
+              reported: all.filter(told).length,
+              ...(type.status ? { states } : {}),
+              properties: Object.fromEntries(shown.map(([key, p]) => [key, p.unit ? `${p.label} (${p.unit})` : p.label])),
+              ...(type.commands ? { commands: Object.fromEntries(Object.entries(type.commands).map(([key, c]) => [key, c.label])) } : {}),
+            },
+          ]
+        }),
+      ),
+      // A thing may have gone since its cause was found.
+      alerts: memory.findings
+        .filter(({ entity }) => state.entities.has(entity.id))
+        .map(({ rule, entity, since }) => ({ rule: rule.id, severity: rule.severity, thing: entity.id, place: entity.place, text: words(rule.text, entity), minutes: Math.max(0, Math.round(state.clock - since)) })),
+      events: state.events.slice(0, 20).map((e) => {
+        const about = e.entity === null ? undefined : state.entities.get(e.entity)
+        return { at: hhmm(e.at), text: e.params ? e.text.replace(/\{([^{}]+)\}/g, (whole, inner: string) => e.params![inner] ?? whole) : about ? words(e.text, about) : e.text, ...(e.entity === null ? {} : { thing: e.entity }) }
+      }),
+    }
+  }
+
+  const things: Gateway['things'] = ({ type, place, status }) =>
+    [...state.entities.values()]
+      .filter((e) => (type === undefined || e.type === type) && (place === undefined || e.place === place) && (status === undefined || state.statusOf(e) === status))
+      .map((e) => ({ id: e.id, type: e.type, place: e.place, status: state.statusOf(e), reported: e.at === null ? null : new Date(e.at).toISOString(), values: propertiesOf(e), position: { x: tidy(e.x), z: tidy(e.z) } }))
+
+  prime(state)
+  // The state a restart finds itself in, and what is remembered of the time before it.
+  if (journal && !simulated) {
+    let first = true
+    for (const { t, reports } of journal.read()) {
+      if (first) midnight = startOfDay(t)
+      first = false
+      state.clock = clockAt(t)
+      take(reports, t)
+      record()
+    }
+  }
+  tick()
+  // What is already so is not news: the first poll tells what happened after.
+  for (const e of state.entities.values()) if (told(e)) news(e, now())
+  heard.clear()
+  gone = []
+  lastEvent = state.events[0]?.id ?? 0
+
+  return {
+    step(dt) {
+      if (simulated) advance(state, dt * rate)
+      else tick()
+      record()
+    },
+
+    snapshot: () => ({
+      version: TWIN_API_VERSION,
+      seq,
+      clock: state.clock % DAY,
+      // What nobody has reported yet is as the model says, which the view has too.
+      entities: [...state.entities.values()].filter(told).map(whole),
+      ...(model.entities.every((e) => state.entities.has(e.id)) ? {} : { gone: model.entities.filter((e) => !state.entities.has(e.id)).map((e) => e.id) }),
+      // Those still to go out are left for the stream, or they would be there twice.
+      events: state.events.filter((e) => e.id <= lastEvent).map(eventOf),
+    }),
+
+    poll() {
+      const t = now()
+      const out: TwinMessage[] = []
+      const minute = Math.floor(state.clock)
+      if (minute !== lastMinute) {
+        lastMinute = minute
+        out.push({ type: 'clock', clock: state.clock % DAY })
+      }
+      for (const id of gone) out.push({ type: 'gone', id })
+      gone = []
+      for (const e of state.entities.values()) {
+        const patch = told(e) ? news(e, t) : null
+        if (patch) out.push({ type: 'entity', entity: patch })
+      }
+      heard.clear()
+      const fresh = state.events.filter((e) => e.id > lastEvent).reverse()
+      for (const e of fresh) out.push({ type: 'event', event: eventOf(e) })
+      if (fresh.length) lastEvent = fresh[fresh.length - 1].id
+      return out.map((m) => ({ ...m, seq: ++seq }))
+    },
+
+    async command(command) {
+      if (simulated) return carryOut(state, command)
+      // Tried on a copy first, so that what the model rules out never reaches the machines.
+      const tried = carryOut(state.supposed(), command)
+      if (!tried.ok) return tried
+      // Only what carries commands out can say that one was.
+      if (!commands) return { ok: false, reason: 'forbidden' }
+      const { entity, command: name } = command as { entity: string; command: string }
+      try {
+        const res = await fetch(commands.url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...commandHeaders },
+          redirect: 'manual',
+          body: JSON.stringify({ model: model.id, entity, command: name, type: state.entities.get(entity)!.type }),
+          signal: AbortSignal.timeout(PATIENCE_MS),
+        })
+        if (res.ok) return { ok: true }
+        if (res.status < 400 || res.status >= 500) throw new Error(`it answered ${res.status}`)
+        return { ok: false, reason: ({ 400: 'invalid', 401: 'forbidden', 403: 'forbidden', 404: 'not_found' } as Record<number, string>)[res.status] ?? 'invalid_state' }
+      } catch (error) {
+        log(`[waretrack] a command could not be passed on: ${(error as Error).message}`)
+        return { ok: false, reason: 'unavailable' }
+      }
+    },
+
+    ingest(body, name = null) {
+      if (simulated) return { taken: 0, refused: ['this gateway runs a demo; start it with "simulate": false to connect it'] }
+      if (name === null) return accept(Array.isArray(body) ? body : [body])
+      if (!Object.hasOwn(mappings, name)) return { taken: 0, refused: [`there is no mapping "${name}"`] }
+      const reports = mapMessage(body, mappings[name])
+      return reports.length ? accept(reports) : { taken: 0, refused: [`the mapping "${name}" finds nothing in this`] }
+    },
+
+    history: () => recorder.save(model.id, memory.past.read()),
+    overview,
+    things,
+
+    health: () => ({
+      model: model.id,
+      simulated,
+      entities: state.entities.size,
+      reported: [...state.entities.values()].filter((e) => e.at !== null).length,
+      ...(asked.length ? { connectors: asked.map(({ name, ok, at }) => ({ name, ok, at })) } : {}),
+    }),
+
+    ask: async () => void (await Promise.all(connectors.map((_, i) => askOne(i)))),
+    close: async () => {
+      timers.forEach(clearInterval)
+      await journal?.settled?.()
+    },
+  }
+}
+
+const startOfDay = (t: number) => new Date(t).setHours(0, 0, 0, 0)
+const dayOf = (clock: number) => Math.floor(clock / DAY) * DAY

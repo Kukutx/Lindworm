@@ -1,0 +1,319 @@
+import { createServer, type IncomingMessage, type Server } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { appendFileSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { readModel, type TwinModel } from '../src/twin/model'
+import { Recorder } from '../src/twin/recorder'
+import { createApi, ingestAllowed } from './api.ts'
+import { createHandler, parseCors, serverOptions } from './http.ts'
+import { fileJournal } from './journal'
+import { createGateway, fillHeaders, type GatewayOptions, type JournalEntry } from './twin'
+import { readTwin, settingsProblems } from './twins'
+
+const FILE = {
+  id: 'plant',
+  title: 'Plant',
+  places: [{ id: 'A', name: 'Hall', origin: [0, 0], size: [20, 20] }],
+  types: {
+    tank: {
+      label: 'Tank',
+      size: [2, 2, 2],
+      properties: { level: { label: 'Level', unit: '%', initial: 50, chart: true }, open: { label: 'Open', kind: 'flag', initial: true } },
+      status: { value: "level > 90 ? 'full' : 'fine'", states: { full: { label: 'Full', tone: 'red', say: '{id} is full: {level | 0}' }, fine: { label: 'Fine', tone: 'green' } } },
+      simulate: { level: 'min(100, level + 10 * dt)' },
+      silent: 3,
+      commands: { shut: { label: 'Shut', when: 'open', set: { open: 'false' } } },
+    },
+  },
+  entities: [
+    { id: 'T1', type: 'tank', place: 'A', at: [0, 0] },
+    { id: 'T2', type: 'tank', place: 'A', at: [5, 0] },
+  ],
+  kpis: [{ key: 'level', label: 'Level', value: "avg('tank.level')" }],
+}
+const model = readModel(FILE).model as TwinModel
+const NOON = new Date(2026, 3, 19, 12, 0, 0).getTime()
+
+/** A gateway at a clock the test moves. */
+function made(options: Partial<GatewayOptions> = {}, start = NOON) {
+  const clock = { t: start }
+  const said: string[] = []
+  const gateway = createGateway({ model, simulate: false, now: () => clock.t, log: (line) => said.push(line), ...options })
+  open.push(() => gateway.close())
+  return { gateway, clock, said, pass: (minutes: number) => ((clock.t += minutes * 60_000), gateway.step(0.1)) }
+}
+const open: (() => void)[] = []
+afterEach(() => {
+  for (const close of open.splice(0).reverse()) close()
+})
+const temp = () => {
+  const dir = mkdtempSync(join(tmpdir(), 'waretrack-twin-'))
+  open.push(() => rmSync(dir, { recursive: true, force: true }))
+  return dir
+}
+
+describe('a gateway', () => {
+  it('passes on what changes, and only that', () => {
+    const { gateway, pass } = made()
+    expect(gateway.snapshot()).toMatchObject({ version: 'v2', clock: 720, entities: [], events: [] })
+    gateway.poll()
+    expect(gateway.ingest({ id: 'T1', properties: { level: 60 } })).toEqual({ taken: 1, refused: [] })
+    expect(gateway.poll()).toMatchObject([{ type: 'entity', entity: { id: 'T1', properties: { level: 60 }, at: NOON } }])
+    expect(gateway.poll()).toEqual([])
+    pass(1)
+    // The same figure again: nothing changed, but the sensor is still there.
+    gateway.ingest([{ id: 'T1', properties: { level: 60 } }])
+    const again = gateway.poll()
+    expect(again.map((m) => m.type)).toEqual(['clock', 'entity'])
+    expect(again[1]).toEqual({ type: 'entity', entity: { id: 'T1', at: NOON + 60_000 }, seq: again[1].seq })
+    // A view that comes now gets what has been reported, and not what only the model says.
+    expect(gateway.snapshot().entities.map((e) => e.id)).toEqual(['T1'])
+    expect(gateway.snapshot().seq).toBe(again[1].seq)
+  })
+
+  it('says once in the feed what a status says of itself, and does not send it to a view twice', () => {
+    const { gateway } = made()
+    // The first report says how it is; what it was before nobody knows.
+    gateway.ingest({ id: 'T1', properties: { level: 20 } })
+    gateway.ingest({ id: 'T1', properties: { level: 95 } })
+    expect(gateway.snapshot().events).toEqual([])
+    gateway.ingest({ id: 'T1', properties: { level: 96 } })
+    const events = gateway.poll().filter((m) => m.type === 'event')
+    expect(events).toMatchObject([{ event: { text: '{id} is full: {level | 0}', params: { id: 'T1', 'level | 0': '95' }, tone: 'red', entity: 'T1' } }])
+    expect(gateway.snapshot().events).toHaveLength(1)
+    gateway.ingest({ type: 'event', event: { text: 'Inspection at 3', entity: 'T2' } })
+    expect(gateway.poll().filter((m) => m.type === 'event')).toMatchObject([{ event: { text: 'Inspection at 3', entity: 'T2' } }])
+  })
+
+  it('takes what is sound in a report and says what is not', () => {
+    const { gateway } = made()
+    const { taken, refused } = gateway.ingest([{ id: 'T1', properties: { level: 'high' } }, { id: 'T2', properties: { level: Infinity } }, { id: 'X' }, { id: 'Y', type: 'pump' }, 'T1', { id: 'T3', type: 'tank', place: 'A', pose: { x: 1, z: 2 } }, { type: 'gone', id: 'nobody' }])
+    expect(taken).toBe(2)
+    expect(refused).toHaveLength(5)
+    expect(refused.join('\n')).toMatch(/report 2: "properties.level" is a number/)
+    gateway.poll()
+    gateway.ingest({ type: 'gone', id: 'T3' })
+    expect(gateway.poll()).toMatchObject([{ type: 'gone', id: 'T3' }])
+    // One only a report spoke of is just not there; that one the model lists is gone has to be said.
+    expect(gateway.snapshot()).not.toHaveProperty('gone')
+    gateway.ingest({ type: 'gone', id: 'T1' })
+    expect(gateway.snapshot().gone).toEqual(['T1'])
+  })
+
+  it('reads a system’s own words by a mapping', () => {
+    const { gateway } = made({ mappings: { scada: { items: 'tags', id: '$key', prefix: 'T', properties: { level: { path: 'pct', scale: 100 } } } } })
+    expect(gateway.ingest({ tags: { 1: { pct: 0.42 }, 2: { pct: 0.5 } } }, 'scada')).toEqual({ taken: 2, refused: [] })
+    expect(gateway.snapshot().entities.map((e) => e.properties!.level)).toEqual([42, 50])
+    expect(gateway.ingest({ other: 1 }, 'scada').refused).toEqual(['the mapping "scada" finds nothing in this'])
+    expect(gateway.ingest({}, 'constructor').refused).toEqual(['there is no mapping "constructor"'])
+  })
+
+  it('keeps the past as a recording, with the readings behind the charts', () => {
+    const { gateway, pass } = made()
+    for (let i = 0; i < 20; i++) {
+      gateway.ingest({ id: 'T1', properties: { level: 50 + i } })
+      pass(1)
+    }
+    const file = JSON.parse(JSON.stringify(gateway.history()))
+    const recorder = Recorder.open(file, 'plant')
+    // A moment is taken every half a minute: what is reported at 12:10 is in the one after.
+    const was = recorder.at(731)!.state as { state: { entities: Record<string, { properties: { level: number } }> } }
+    expect(was.state.entities.T1.properties.level).toBe(60)
+    expect(file.past['T1.level'].length).toBeGreaterThan(3)
+    expect(file.past['kpi:level@*'].length).toBeGreaterThan(3)
+  })
+
+  it('finds its state and its past again after a restart, over midnight too', () => {
+    const dir = temp()
+    const late = new Date(2026, 3, 19, 23, 50).getTime()
+    const clock = { t: late }
+    const journal = () => fileJournal(dir, 'plant', 1, { now: () => clock.t })
+    const kept: JournalEntry[] = []
+    const first = made({ journal: { write: (entry) => kept.push(entry), read: () => [] } }, late)
+    for (let i = 0; i < 20; i++) {
+      first.gateway.ingest({ id: 'T1', properties: { level: i } })
+      first.pass(1)
+    }
+    // Written as the file journal writes them; the last one cut off with the power.
+    for (const entry of kept) appendFileSync(join(dir, `plant-2026-04-${entry.t >= new Date(2026, 3, 20).getTime() ? 20 : 19}.jsonl`), `${JSON.stringify(entry)}\n`)
+    appendFileSync(join(dir, 'plant-2026-04-20.jsonl'), '{"t":17')
+    expect(readdirSync(dir)).toHaveLength(2)
+    clock.t = late + 25 * 60_000
+    const second = made({ journal: journal() }, clock.t)
+    expect(second.gateway.snapshot().entities).toMatchObject([{ id: 'T1', properties: { level: 19 }, at: late + 19 * 60_000 }])
+    expect(second.gateway.snapshot().clock).toBe(15)
+    const recorder = Recorder.open(second.gateway.history(), 'plant')
+    expect(recorder.span!.from).toBe(1430)
+    expect(recorder.span!.to).toBeGreaterThanOrEqual(1449)
+  })
+
+  it('is done closing once the last report is on the disk, and starts after a line that was cut off', async () => {
+    const dir = temp()
+    writeFileSync(join(dir, 'plant-2026-04-19.jsonl'), '{"t":17')
+    const journal = () => fileJournal(dir, 'plant', 1, { now: () => NOON })
+    const { gateway } = made({ journal: journal() })
+    for (let i = 0; i < 300; i++) gateway.ingest({ id: 'T1', properties: { level: i / 10 } })
+    await gateway.close()
+    expect([...journal().read()]).toHaveLength(300)
+  })
+
+  it('writes what it takes in to a file a day', async () => {
+    const dir = temp()
+    const { gateway } = made({ journal: fileJournal(dir, 'plant', 1, { now: () => NOON }) })
+    gateway.ingest({ id: 'T1', properties: { level: 7 } })
+    await vi.waitFor(() => expect([...fileJournal(dir, 'plant', 1, { now: () => NOON }).read()]).toEqual([{ t: NOON, reports: [{ id: 'T1', properties: { level: 7 } }] }]))
+    expect(readdirSync(dir)).toEqual(['plant-2026-04-19.jsonl'])
+  })
+
+  it('runs a demo by the model’s formulas where nothing is connected, and says that it is one', async () => {
+    const { gateway, clock } = made({ simulate: undefined })
+    expect(gateway.health()).toMatchObject({ simulated: true })
+    expect(gateway.snapshot().entities).toHaveLength(2)
+    gateway.poll()
+    gateway.step(1)
+    expect(gateway.poll().filter((m) => m.type === 'entity')).toHaveLength(2)
+    expect(await gateway.command({ type: 'command', entity: 'T1', command: 'shut' })).toEqual({ ok: true })
+    expect(await gateway.command({ type: 'command', entity: 'T1', command: 'shut' })).toEqual({ ok: false, reason: 'invalid_state' })
+    expect(gateway.ingest({ id: 'T1', properties: { level: 1 } }).taken).toBe(0)
+    for (let i = 0; i < 60; i++) gateway.step(1)
+    gateway.poll()
+    expect(gateway.poll().filter((m) => m.type === 'entity')).toEqual([])
+    // Full and staying so: told now and then all the same, or a view would take them for silent.
+    clock.t += 61_000
+    expect(gateway.poll().filter((m) => m.type === 'entity')).toHaveLength(2)
+  })
+})
+
+/** A server of somebody else's. */
+async function other(answer: (req: IncomingMessage, body: string) => [number, unknown]) {
+  const server = createServer((req, res) => {
+    let body = ''
+    req.on('data', (chunk) => (body += chunk)).on('end', () => {
+      const [status, value] = answer(req, body)
+      res.writeHead(status, { 'Content-Type': 'application/json', ...(status === 302 ? { Location: String(value) } : {}) }).end(JSON.stringify(value))
+    })
+  })
+  return listen(server)
+}
+async function listen(server: Server) {
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  open.push(() => {
+    server.closeAllConnections()
+    server.close()
+  })
+  return `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+}
+
+describe('a gateway to other systems', () => {
+  it('asks an API with its key, and says when it stops answering and when it answers again', async () => {
+    let up = true
+    const keys: unknown[] = []
+    const url = await other((req) => (keys.push(req.headers['x-key']), up ? [200, { machines: [{ no: 1, fill: '33' }] }] : [500, {}]))
+    const { gateway, said } = made({ env: { PLANT_KEY: 'k1' }, connectors: [{ name: 'MES', url, every: 3600, headers: { 'X-Key': '$PLANT_KEY' }, mapping: { items: 'machines', id: 'no', prefix: 'T', properties: { level: { path: 'fill', scale: 1 } } } }] })
+    await vi.waitFor(() => expect(gateway.health()).toMatchObject({ reported: 1, simulated: false, connectors: [{ name: 'MES', ok: true }] }))
+    expect(gateway.snapshot().entities[0].properties!.level).toBe(33)
+    expect(keys[0]).toBe('k1')
+    up = false
+    await gateway.ask()
+    await gateway.ask()
+    expect(said).toEqual(['[waretrack] MES: it answered 500'])
+    up = true
+    await gateway.ask()
+    expect(said.at(-1)).toContain('answering again')
+    expect(() => fillHeaders({ A: '$NOT_THERE' }, {})).toThrow(/NOT_THERE/)
+  })
+
+  it('follows no redirect: not with a key, and not to a page that answers a command with 200', async () => {
+    const led: unknown[] = []
+    const elsewhere = await other((req) => (led.push(req.headers['x-key']), [200, []]))
+    const url = await other(() => [302, elsewhere])
+    const { gateway, said } = made({ env: { PLANT_KEY: 'k1' }, commands: { url, headers: { 'X-Key': '$PLANT_KEY' } }, connectors: [{ name: 'MES', url, every: 3600, headers: { 'X-Key': '$PLANT_KEY' }, mapping: { id: 'no' } }] })
+    await vi.waitFor(() => expect(said).toEqual(['[waretrack] MES: it answered 302']))
+    expect(await gateway.command({ type: 'command', entity: 'T1', command: 'shut' })).toEqual({ ok: false, reason: 'unavailable' })
+    expect(led).toEqual([])
+  })
+
+  it('passes a command on to what can carry it out, and claims nothing without one', async () => {
+    const got: string[] = []
+    let answer = 200
+    const url = await other((_, body) => (got.push(body), [answer, {}]))
+    const shut = { type: 'command', entity: 'T1', command: 'shut' }
+    expect(await made().gateway.command(shut)).toEqual({ ok: false, reason: 'forbidden' })
+    const { gateway } = made({ commands: { url } })
+    expect(await gateway.command(shut)).toEqual({ ok: true })
+    expect(JSON.parse(got[0])).toEqual({ model: 'plant', entity: 'T1', type: 'tank', command: 'shut' })
+    // It is open until a report says that it is shut.
+    expect(gateway.snapshot().entities).toEqual([])
+    answer = 409
+    expect(await gateway.command(shut)).toEqual({ ok: false, reason: 'invalid_state' })
+    // One that breaks down has not said no.
+    answer = 500
+    expect(await gateway.command(shut)).toEqual({ ok: false, reason: 'unavailable' })
+    // What the model rules out goes nowhere.
+    gateway.ingest({ id: 'T1', properties: { open: false } })
+    expect(await gateway.command(shut)).toEqual({ ok: false, reason: 'invalid_state' })
+    expect(await gateway.command({ type: 'command', entity: 'T9', command: 'shut' })).toEqual({ ok: false, reason: 'not_found' })
+    expect(got).toHaveLength(3)
+    const nowhere = made({ commands: { url: 'http://127.0.0.1:1/' } })
+    expect(await nowhere.gateway.command(shut)).toEqual({ ok: false, reason: 'unavailable' })
+  })
+})
+
+describe('over HTTP', () => {
+  async function served(ingestToken?: string) {
+    const { gateway } = made({ mappings: { flat: { id: 'tag', properties: { level: 'v' } } } })
+    const api = createApi(() => gateway, { ingestToken })
+    open.push(() => api.close())
+    const base = await listen(createServer(createHandler({ api: null, twins: new Map([['plant', api]]), staticDir: null, cors: parseCors(undefined) })))
+    const post = (path: string, body: unknown, headers: Record<string, string> = {}) => fetch(`${base}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) })
+    return { base, post }
+  }
+
+  it('serves each model at its own address', async () => {
+    const { base, post } = await served()
+    expect(await (await post('/api/v2/plant/telemetry', [{ id: 'T1', properties: { level: 12 } }])).json()).toEqual({ ok: true, taken: 1 })
+    expect(await (await post('/api/v2/plant/telemetry?mapping=flat', { tag: 'T2', v: 13 })).json()).toEqual({ ok: true, taken: 1 })
+    const snapshot = await (await fetch(`${base}/api/v2/plant/snapshot`)).json()
+    expect(snapshot.entities.map((e: { properties: { level: number } }) => e.properties.level)).toEqual([12, 13])
+    expect(await (await fetch(`${base}/api/v2/plant/history`)).json()).toMatchObject({ waretrack: 'recording', domain: 'plant' })
+    const bad = await post('/api/v2/plant/telemetry', { id: 'nobody' })
+    expect([bad.status, (await bad.json()).refused.length]).toEqual([400, 1])
+    for (const path of ['/api/v2/other/snapshot', '/api/v2', '/api/v2/plant', '/api/v1/snapshot', '/api/v2/plant/x']) expect((await fetch(`${base}${path}`)).status, path).toBe(404)
+  })
+
+  it('takes telemetry from whoever has the token, and never from a page elsewhere', async () => {
+    const { post } = await served('s3cret')
+    const report = { id: 'T1', properties: { level: 1 } }
+    expect((await post('/api/v2/plant/telemetry', report)).status).toBe(401)
+    expect((await post('/api/v2/plant/telemetry', report, { Authorization: 'Bearer nope' })).status).toBe(401)
+    expect((await post('/api/v2/plant/telemetry', report, { Authorization: 'Bearer s3cret' })).status).toBe(200)
+    expect((await post('/api/v2/plant/telemetry', report, { Authorization: 'Bearer s3cret', Origin: 'https://elsewhere.example' })).status).toBe(403)
+    const from = (remoteAddress: string) => ingestAllowed({ headers: {}, socket: { remoteAddress } } as never, undefined)
+    expect(['127.0.0.1', '::1', '::ffff:127.0.0.1', '10.0.0.8', '::ffff:10.0.0.8'].map(from)).toEqual([true, true, true, false, false])
+  })
+})
+
+describe('what to serve', () => {
+  it('is read from the command line, or from the environment', () => {
+    expect(serverOptions(['node', 'x', '--twin', 'factory', '--twin', 'a.json'], {}).twins).toEqual(['factory', 'a.json'])
+    expect(serverOptions(['node', 'x'], { WARETRACK_TWINS: 'factory, b.json', WARETRACK_DATA: '/data', WARETRACK_INGEST_TOKEN: 't' })).toMatchObject({ twins: ['factory', 'b.json'], dataDir: '/data', ingestToken: 't' })
+    expect(serverOptions(['node', 'x'], {})).toMatchObject({ twins: [], dataDir: null, ingestToken: undefined })
+  })
+
+  it('is a model of the build, a model file, or settings beside one', async () => {
+    expect((await readTwin('microgrid')).model.id).toBe('microgrid')
+    const dir = temp()
+    writeFileSync(join(dir, 'plant.json'), JSON.stringify(FILE))
+    writeFileSync(join(dir, 'gateway.json'), JSON.stringify({ model: 'plant.json', mappings: { a: { id: 'x' } } }))
+    expect((await readTwin(join(dir, 'plant.json'))).settings).toEqual({})
+    expect(await readTwin(join(dir, 'gateway.json'))).toMatchObject({ model: { id: 'plant' }, settings: { mappings: { a: { id: 'x' } } } })
+    writeFileSync(join(dir, 'wrong.json'), JSON.stringify({ ...FILE, title: '' }))
+    writeFileSync(join(dir, 'torn.json'), '{')
+    await expect(readTwin(join(dir, 'wrong.json'))).rejects.toThrow(/title/)
+    await expect(readTwin(join(dir, 'torn.json'))).rejects.toThrow(/not JSON/)
+    await expect(readTwin('nothing')).rejects.toThrow(/no file/)
+    expect(settingsProblems({ connectors: [{ url: 'ftp://x', every: 0, mapping: { items: 'a', props: {} } }], conectors: [], commands: {}, simulate: 'yes' })).toHaveLength(6)
+  })
+})

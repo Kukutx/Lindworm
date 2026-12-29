@@ -22,9 +22,10 @@ describe('graphics capability', () => {
   it('leaves the panels without object pictures, rather than failing, where the renderer cannot start', async () => {
     const getContext = vi.fn(() => null)
     const canvas = { style: {}, getContext, addEventListener() {}, removeEventListener() {}, setAttribute() {} }
-    vi.stubGlobal('document', { createElementNS: () => canvas, createElement: () => canvas })
+    vi.stubGlobal('document', { documentElement: {}, createElementNS: () => canvas, createElement: () => canvas })
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     vi.resetModules()
+    await import('../testing/warehouse')
     const { thumbnail } = await import('./thumbnails')
     expect(thumbnail('dock')).toBeNull()
     expect(thumbnail('charger')).toBeNull()

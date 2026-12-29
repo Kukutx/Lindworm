@@ -11,7 +11,7 @@ describe('settings', () => {
     const c = resolveConfig({}, {}, '')
     expect(c.ui).toBe('full')
     expect(c.live).toBe(false)
-    expect(c.apiBase).toBe('/api/v1')
+    expect(c.apiBase).toBe('')
     expect(c.brand.name).toBe('WareTrack')
     expect(c.user).toMatchObject({ name: 'Alex Chen' })
     expect(FEATURES.every((f) => c.features[f])).toBe(true)
@@ -25,7 +25,7 @@ describe('settings', () => {
     expect(c.ui).toBe('compact')
     expect(c.brand.name).toBe('WareTrack')
     expect(c.user).toEqual({ name: 'Alex Chen', role: 'Operations Manager' })
-    expect(c.apiBase).toBe('/api/v1')
+    expect(c.apiBase).toBe('')
     expect(c.sites).toEqual({})
     expect(resolveConfig({ user: null }, {}, '').user).toBeNull()
     expect(resolveConfig({ user: { name: ' Dana ' } }, {}, '').user).toEqual({ name: 'Dana' })
@@ -101,7 +101,7 @@ describe('settings', () => {
 
   it('are described by a schema that names every feature and every field', () => {
     expect(Object.keys(schema.properties.features.properties).sort()).toEqual([...FEATURES].sort())
-    const fields: (keyof WareTrackConfig)[] = ['brand', 'user', 'language', 'theme', 'source', 'apiBase', 'ui', 'features', 'sites', 'embedOrigins', 'quality', 'catalog', 'languages', 'messages', 'alerts', 'extensions']
+    const fields: (keyof WareTrackConfig)[] = ['brand', 'user', 'language', 'theme', 'domain', 'model', 'region', 'source', 'apiBase', 'ui', 'features', 'sites', 'embedOrigins', 'quality', 'catalog', 'languages', 'messages', 'alerts', 'extensions']
     expect(Object.keys(schema.properties).filter((key) => key !== '$schema').sort()).toEqual([...fields].sort())
   })
 
@@ -173,6 +173,7 @@ describe('the config file', () => {
 
   it('when unusable, leaves the defaults and says so for the view and a host to show', async () => {
     vi.resetModules()
+    await import('../testing/warehouse')
     vi.stubGlobal('location', { search: '' })
     vi.stubGlobal('fetch', answer(200, '{"source": "live",}', 'application/json'))
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -185,6 +186,8 @@ describe('the config file', () => {
     errors.mockRestore()
 
     vi.resetModules()
+
+    await import('../testing/warehouse')
     vi.stubGlobal('fetch', answer(200, '{"source": "live"}', 'application/json'))
     const fresh = await import('./config')
     expect((await fresh.loadConfig()).live).toBe(true)

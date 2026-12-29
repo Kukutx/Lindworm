@@ -5,16 +5,20 @@ info:
   version: 0.1.3
   summary: The contract between the WareTrack 3D view and a logistics backend.
   description: |
-    The HTTP face of the contract in `src/protocol/contract.ts` (`API_VERSION = 'v1'`), as served by the
+    The HTTP face of the contract in `src/domains/warehouse/protocol/contract.ts` (`API_VERSION = 'v1'`), as served by the
     reference backend in `server/api.ts`.
 
     The backend owns business state: which truck is at which dock, how many pallets are done, whether a bay
-    is closed, what a forklift is assigned to. It sends no coordinates; the client animates vehicles so that
-    the picture matches the reported state.
+    is closed, what a forklift is assigned to. Where it knows where a truck or forklift is it can say so
+    (`position`), and the client draws it there; otherwise the client animates vehicles so that the picture
+    matches the reported state.
 
     Every stream message is a whole entity, never a field-level diff, so messages are idempotent and may be
     replayed or coalesced. Times are minutes since local midnight at the site (09:40 is 580) and may be
     fractional.
+
+    This is contract version 1, the warehouse's own. Twins described by a model file have contract version 2,
+    under `/api/v2/{model}`, which `docs/MODELS.md` describes.
 
     The reference backend is a simulation with no authentication and no real data. See `SECURITY.md`.
   license:
@@ -353,7 +357,9 @@ components:
           description: Pallet positions in the trailer.
         etaMinutes:
           type: number
-          description: Minutes until arrival at the gate, while `enroute`.
+          description: Minutes until arrival at the gate, while `enroute`; until the work on it is done, while `docked`.
+        position:
+          $ref: '#/components/schemas/Position'
         shipment:
           $ref: '#/components/schemas/ShipmentState'
 
@@ -392,6 +398,24 @@ components:
         siteId:
           type: string
           description: Optional. The site it works at; lets a summary of one site list that site's idle forklifts too.
+        position:
+          $ref: '#/components/schemas/Position'
+
+    Position:
+      type: object
+      description: |
+        Where a vehicle is, in metres in its site's own frame: the origin in the middle of the site's block, `x` to
+        the right along the dock wall, `z` out of the doors into the yard. Optional: a message without one says that
+        the position is not known, and the client goes back to its routes.
+      required: [x, z]
+      properties:
+        x:
+          type: number
+        z:
+          type: number
+        heading:
+          type: number
+          description: Where its front points, in degrees; 0 out of the doors (+z), 90 to the right (+x). Taken from its movement if left out.
 
     ChargerState:
       type: object

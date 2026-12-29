@@ -6,11 +6,11 @@ import banner from '../components/ui/InsideBanner.tsx?raw'
 import kpis from '../components/ui/KpiCards.tsx?raw'
 import minimap from '../components/ui/MiniMap.tsx?raw'
 import ops from '../components/ui/OpsPanel.tsx?raw'
-import tracker from '../components/ui/ShipmentTracker.tsx?raw'
+import tracker from '../domains/warehouse/panels/ShipmentTracker.tsx?raw'
 import topBar from '../components/ui/TopBar.tsx?raw'
 import { resolveConfig, type Feature } from './config'
 import { PHONE_TOOLS as TOOLBAR_PHONE, TOOL, TOUCH_BUTTON } from '../components/ui/toolbar'
-import { CONTROLS_BELOW, DESK_SIZES, KPI_COLUMN_BELOW, OPS_ON_TRACKER_BELOW, PHONE_PEEK, PHONE_SHEET, PHONE_CONTROLS_CARD, PHONE_TOP, PHONE_TOP_SHORT, SIDE_QUERY, SIDE_REST, SIDE_WIDTH_CSS, STRIP_BELOW, STRIP_QUERY, TOP_BAR, TRACKER_UNDER_BELOW, desktopRoom, inPhoneLayout, inSideSheet, isPhoneLayout, isSideSheet, measureStrip, mediaQuery, phoneControls, phoneLift, phoneQuery, phoneSheetCss, phoneTop, phoneTopFoot, noRoom, resizeFollower, sideLift, sideRoomRight, sideWidth, takesText, uiScale } from './layout'
+import { CONTROLS_BELOW, DESK_SIZES, KPI_COLUMN_BELOW, OPS_ON_TRACKER_BELOW, PHONE_PEEK, PHONE_SHEET, PHONE_CONTROLS_CARD, PHONE_TOP, PHONE_TOP_SHORT, SIDE_QUERY, SIDE_REST, SIDE_WIDTH_CSS, STRIP_BELOW, STRIP_QUERY, TOP_BAR, TRACKER_UNDER_BELOW, desktopRoom, inPhoneLayout, inSideSheet, isPhoneLayout, keepsKey, isSideSheet, measureStrip, mediaQuery, phoneControls, phoneLift, phoneQuery, phoneSheetCss, phoneTop, phoneTopFoot, noRoom, resizeFollower, sideLift, sideRoomRight, sideWidth, takesText, uiScale } from './layout'
 
 /** What a preset draws. */
 const drawn = (search: string) => {
@@ -260,7 +260,8 @@ describe('the two layouts', () => {
     // padding under its 22 px head (210 by 224 px), or a 36 px button; drawn only where the open map fits.
     expect(minimap).toContain('absolute bottom-[157px] left-[31px]')
     expect(minimap).toContain('const W = 196')
-    expect(minimap).toContain('const CARD = H + 22 + 14')
+    expect(minimap).toContain('const TALLEST = 188')
+    expect(minimap).toContain('const FRAME = 22 + 14')
     expect(minimap).toContain('className="card origin-bottom-left p-[7px]"')
     expect(minimap).toContain(' h-[36px] w-[36px] ')
     expect(banner).toContain('bottom-[157px]')
@@ -416,6 +417,11 @@ describe('the two layouts', () => {
     const el = (tagName: string, isContentEditable = false) => ({ tagName, isContentEditable }) as unknown as Element
     expect([el('INPUT'), el('TEXTAREA'), el('DIV', true)].map(takesText)).toEqual([true, true, true])
     expect([el('BUTTON'), el('DIV'), null].map(takesText)).toEqual([false, false, false])
+    // A slider is no text field: it keeps the keys that move it, and Esc and the shortcuts still work from it.
+    const slider = { tagName: 'INPUT', type: 'range', isContentEditable: false } as unknown as Element
+    expect(takesText(slider)).toBe(false)
+    expect(['ArrowLeft', 'Home', 'PageUp', 'Escape', 'h', 'w'].map((key) => keepsKey(slider, key))).toEqual([true, true, true, false, false, false])
+    expect(keepsKey(el('INPUT'), 'Escape')).toBe(true)
   })
 
   it('lower a pick on a short strip so that its name pill clears the top bar, but never onto the sheet', () => {

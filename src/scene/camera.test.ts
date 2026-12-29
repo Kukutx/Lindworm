@@ -125,9 +125,9 @@ describe('which site is in view', () => {
 
   it("on a phone with the sheet open over a site's home view, is that site", async () => {
     vi.stubGlobal('window', { innerWidth: 390, innerHeight: 844 })
-    const { SITES, SITE_ORDER } = await import('../data/sites')
-    const { siteFrame } = await import('./camera')
-    const { world } = await import('../sim/world')
+    const { SITES, SITE_ORDER } = await import('../domains/warehouse/data/sites')
+    const { siteFrame } = await import('../domains/warehouse/scene/framing')
+    const { world } = await import('../domains/warehouse/sim/world')
     for (const id of SITE_ORDER) {
       const home = siteFrame(
         SITES[id],
@@ -147,8 +147,8 @@ describe('which site is in view', () => {
   })
 
   it("on a desktop, over a site's home view, is that site, measured left of the card", async () => {
-    const { SITES, SITE_ORDER } = await import('../data/sites')
-    const { siteFrame } = await import('./camera')
+    const { SITES, SITE_ORDER } = await import('../domains/warehouse/data/sites')
+    const { siteFrame } = await import('../domains/warehouse/scene/framing')
     for (const [w, h] of [
       [1440, 900],
       [760, 900],
@@ -164,7 +164,7 @@ describe('which site is in view', () => {
 
   it('is measured as the camera stands mid-turn, not where it is turning to', async () => {
     vi.stubGlobal('window', { innerWidth: 390, innerHeight: 844 })
-    const { SITES } = await import('../data/sites')
+    const { SITES } = await import('../domains/warehouse/data/sites')
     const [ox, oz] = SITES['WH-02'].origin
     cam.zoom = cam.gzoom = 12
     // A key turned the goal a quarter; the camera has not followed yet.
@@ -197,12 +197,12 @@ describe('home and network views on a phone', () => {
   }
 
   it('keeps every building, the trucks at its bays and the forklifts on their chargers between the top panels and the sheet', async () => {
-    const { SITES, SITE_ORDER } = await import('../data/sites')
-    const { world } = await import('../sim/world')
-    const { primeWorld } = await import('../sim/simulation')
+    const { SITES, SITE_ORDER } = await import('../domains/warehouse/data/sites')
+    const { world } = await import('../domains/warehouse/sim/world')
+    const { primeWorld } = await import('../domains/warehouse/sim/simulation')
     primeWorld()
-    const { siteFrame } = await import('./camera')
-    const { chargerGeo, forkliftBodyGeo, forkliftForksGeo } = await import('./models')
+    const { siteFrame } = await import('../domains/warehouse/scene/framing')
+    const { chargerGeo, forkliftBodyGeo, forkliftForksGeo } = await import('../domains/warehouse/scene/models')
     const bounds = (g: { computeBoundingBox(): void; boundingBox: import('three').Box3 | null }) => (g.computeBoundingBox(), g.boundingBox!)
     const lift = bounds(forkliftBodyGeo()).clone().union(bounds(forkliftForksGeo()))
     const post = bounds(chargerGeo())
@@ -239,11 +239,12 @@ describe('home and network views on a phone', () => {
   })
 
   it('on a phone on its side, keeps every building whole and the trucks at its bays left of the sheet and under the KPI strip, as the lens draws them, filling the room', async () => {
-    const { SITES, SITE_ORDER, TRUCK } = await import('../data/sites')
-    const { world } = await import('../sim/world')
-    const { primeWorld } = await import('../sim/simulation')
+    const { SITES, SITE_ORDER, TRUCK } = await import('../domains/warehouse/data/sites')
+    const { world } = await import('../domains/warehouse/sim/world')
+    const { primeWorld } = await import('../domains/warehouse/sim/simulation')
     primeWorld()
-    const { siteFrame, phoneBox } = await import('./camera')
+    const { phoneBox } = await import('./camera')
+    const { siteFrame } = await import('../domains/warehouse/scene/framing')
     const { SIDE_QUERY, phoneQuery } = await import('../app/layout')
     for (const [w, h] of [
       [667, 375],
@@ -302,7 +303,7 @@ describe('home and network views on a phone', () => {
   })
 
   it('leaves room for the site names in the network view', async () => {
-    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const { SITES, SITE_ORDER } = await import('../domains/warehouse/data/sites')
     const { overviewFrame } = await import('./camera')
     const [w, h] = [390, 844]
     vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
@@ -323,7 +324,7 @@ describe('home and network views on a phone', () => {
   })
 
   it('stays a network view however few sites there are, within the zoom the rig allows', async () => {
-    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const { SITES, SITE_ORDER } = await import('../domains/warehouse/data/sites')
     const { OVERVIEW_LEAVE, ZOOM_MIN, overviewFrame } = await import('./camera')
     for (const [w, h] of [[390, 844], [599, 900], [560, 320]]) {
       vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
@@ -336,8 +337,9 @@ describe('home and network views on a phone', () => {
   })
 
   it('keeps the desktop views as they were set', async () => {
-    const { SITES, SITE_ORDER } = await import('../data/sites')
-    const { HOME_AZIMUTH, OVERVIEW, overviewFrame, siteFrame } = await import('./camera')
+    const { SITES, SITE_ORDER } = await import('../domains/warehouse/data/sites')
+    const { HOME_AZIMUTH, overviewFrame } = await import('./camera')
+    const { OVERVIEW, siteFrame } = await import('../domains/warehouse/scene/framing')
     vi.stubGlobal('window', { innerWidth: 1440, innerHeight: 900 })
     const s = SITES['WH-01']
     expect(siteFrame(s, [])).toEqual({ x: s.origin[0] + s.focus[0], z: s.origin[1] + s.focus[1], zoom: s.zoom, az: HOME_AZIMUTH + (s.turn ?? 0) })
@@ -603,8 +605,8 @@ describe('the view on stepping into a hall', () => {
 
   /** A site's hall, and whether it has doors on its side (a cross-dock's). */
   const hallOf = async (site: keyof typeof STYLES) => {
-    const { HALLS } = await import('./interior/plan')
-    const { world } = await import('../sim/world')
+    const { HALLS } = await import('../domains/warehouse/scene/interior/plan')
+    const { world } = await import('../domains/warehouse/sim/world')
     return { spec: HALLS[STYLES[site]], sideDoors: world.docks.some((d) => d.siteId === site && d.heading !== 0) }
   }
 
@@ -614,7 +616,7 @@ describe('the view on stepping into a hall', () => {
    */
   const shown = async (f: { x: number; z: number; zoom: number; az: number }, site: keyof typeof STYLES, w: number, h: number, perspective = true, hold: Hold = deskHold(w, h)) => {
     const THREE = await import('three')
-    const { WALL, rackBlock, rackHeight } = await import('./interior/plan')
+    const { WALL, rackBlock, rackHeight } = await import('../domains/warehouse/scene/interior/plan')
     const { FOV, INDOOR } = await import('./camera')
     const { spec, sideDoors } = await hallOf(site)
     const [hx, hz] = holdAt(hold, f.zoom, f.az)
@@ -690,8 +692,9 @@ describe('the view on stepping into a hall', () => {
 
   it('keeps the floor, its walls and its racking 8 px clear of every panel drawn over the room, as a real camera shows them through either lens, and frames a point in the hall', async () => {
     const { inPhoneLayout } = await import('../app/layout')
-    const { hallBounds } = await import('./interior/plan')
-    const { hallFrame, INDOOR } = await import('./camera')
+    const { hallBounds } = await import('../domains/warehouse/scene/interior/plan')
+    const { INDOOR } = await import('./camera')
+    const { hallFrame } = await import('../domains/warehouse/scene/framing')
     let checked = 0
     for (const [perspective, touch] of [[true, false], [true, true], [false, false], [false, true]] as const)
       for (const query of FEATURES)
@@ -749,7 +752,8 @@ describe('the view on stepping into a hall', () => {
   })
 
   it('keeps the design where it is that clear already, and is no larger than it anywhere', async () => {
-    const { HOME_AZIMUTH, hallFrame, INDOOR } = await import('./camera')
+    const { HOME_AZIMUTH, INDOOR } = await import('./camera')
+    const { hallFrame } = await import('../domains/warehouse/scene/framing')
     let [kept, keptLarger] = [0, 0]
     for (const query of FEATURES)
       for (const [w, h] of [[1440, 900], [1920, 1080], [2560, 1440]] as const) {
@@ -777,8 +781,9 @@ describe('the view on stepping into a hall', () => {
   })
 
   it('shows the floor in no larger a share of the room beside the card on a narrower desktop than designed at 1440 x 900', async () => {
-    const { HALLS } = await import('./interior/plan')
-    const { HOME_AZIMUTH, hallFrame, INDOOR } = await import('./camera')
+    const { HALLS } = await import('../domains/warehouse/scene/interior/plan')
+    const { HOME_AZIMUTH, INDOOR } = await import('./camera')
+    const { hallFrame } = await import('../domains/warehouse/scene/framing')
     /** How far the floor reaches right of where the view is held, in px, and the room there is to the card: as framed, or as designed. */
     const reach = async (w: number, h: number, style: keyof typeof HALLS, designed = false) => {
       await desk(w, h)
@@ -881,8 +886,9 @@ describe('the view on stepping into a hall', () => {
 
   it("keeps a phone's hall, the sheet collapsed, within the screen and 8 px clear of its panels at its floor or larger, else at the floor with the least of it under them, as a real camera shows it through either lens", async () => {
     const { inPhoneLayout } = await import('../app/layout')
-    const { hallBounds } = await import('./interior/plan')
-    const { hallFrame, phoneHallFloor, sideHold, INDOOR } = await import('./camera')
+    const { hallBounds } = await import('../domains/warehouse/scene/interior/plan')
+    const { phoneHallFloor, sideHold, INDOOR } = await import('./camera')
+    const { hallFrame } = await import('../domains/warehouse/scene/framing')
     let [checked, covered] = [0, 0]
     // The owner's phone, common and the smallest ones, upright and on their side, and short ones on their side (a 360 x
     // 640 phone with the address bar showing: 640 x 280); the banner measured, and before.
@@ -960,7 +966,8 @@ describe('the view on stepping into a hall', () => {
 
   it("frames a hall beside a phone's side sheet in the middle of the room it leaves, and larger than over a bottom sheet", async () => {
     const { SIDE_QUERY, inPhoneLayout, inSideSheet, phoneTop, sideRoomRight } = await import('../app/layout')
-    const { hallFrame, phoneBox, sideHold } = await import('./camera')
+    const { phoneBox, sideHold } = await import('./camera')
+    const { hallFrame } = await import('../domains/warehouse/scene/framing')
     /** A touch screen this size in the phone layout, its sheet at the side or, as before, at the foot. */
     const at = (w: number, h: number, side: boolean) => {
       vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
@@ -1081,8 +1088,9 @@ describe('the network view beside the panels', () => {
   }
 
   it('on a desktop keeps every site card clear of the panels, as wide as it is drawn, and the view as set where they fit', async () => {
-    const { SITES, SITE_ORDER } = await import('../data/sites')
-    const { OVERVIEW, overviewFrame } = await import('./camera')
+    const { SITES, SITE_ORDER } = await import('../domains/warehouse/data/sites')
+    const { overviewFrame } = await import('./camera')
+    const { OVERVIEW } = await import('../domains/warehouse/scene/framing')
     const sites = SITE_ORDER.map((id) => SITES[id])
     for (const [w, h, names, mapOpen = false] of [
       [1000, 900, 'own'],
@@ -1129,7 +1137,7 @@ describe('the network view beside the panels', () => {
   })
 
   it("on a touch screen's desktop, keeps every site card clear of its larger controls and operations panel", async () => {
-    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const { SITES, SITE_ORDER } = await import('../domains/warehouse/data/sites')
     const { overviewFrame } = await import('./camera')
     const { DESK_SIZES, phoneQuery } = await import('../app/layout')
     const sites = SITE_ORDER.map((id) => SITES[id])
@@ -1167,7 +1175,7 @@ describe('the network view beside the panels', () => {
   })
 
   it('without the card, frames the site cards in the room it would take, clear of the camera controls at the edge', async () => {
-    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const { SITES, SITE_ORDER } = await import('../domains/warehouse/data/sites')
     const { overviewFrame } = await import('./camera')
     const { config, resolveConfig } = await import('../app/config')
     const sites = SITE_ORDER.map((id) => SITES[id])
@@ -1238,7 +1246,7 @@ describe('the network view beside the panels', () => {
    * camera controls, in px.
    */
   const pillsAt = async (f: { x: number; z: number; zoom: number; az: number }, w: number, h: number, open: boolean, plates = PILLS.own) => {
-    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const { SITES, SITE_ORDER } = await import('../domains/warehouse/data/sites')
     const { PHONE_SHEET, phoneControls, phoneTopFoot } = await import('../app/layout')
     const boxes = SITE_ORDER.map((id, i) => {
       const s = SITES[id]
@@ -1258,7 +1266,7 @@ describe('the network view beside the panels', () => {
   }
 
   it('on a phone, open or collapsed, keeps every name pill as drawn, lifted clear of the others, under the KPI strip, above the sheet and off the camera controls', async () => {
-    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const { SITES, SITE_ORDER } = await import('../domains/warehouse/data/sites')
     const { overviewFrame } = await import('./camera')
     // [width, height, open, px a pill may run under a panel]: five 30 px pills stacked (they all overlap across
     // on a narrow screen) need 174 px; above the open sheet at 360 x 640 there are 164, and the 10 px left over
@@ -1289,7 +1297,7 @@ describe('the network view beside the panels', () => {
   })
 
   it("on a phone on its side, open or collapsed, keeps every name pill left of the side sheet, under the KPI strip and off the camera controls, and each site's buildings above the screen's foot", async () => {
-    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const { SITES, SITE_ORDER } = await import('../domains/warehouse/data/sites')
     const { overviewFrame } = await import('./camera')
     const { SIDE_QUERY, phoneQuery, sideWidth } = await import('../app/layout')
     // [width, height, px a name may run under the strip, px of the buildings' front that may run off the foot]: the
@@ -1330,7 +1338,7 @@ describe('the network view beside the panels', () => {
   })
 
   it('on a phone on its side, frames the network the same with the sheet open or collapsed, so opening it moves nothing', async () => {
-    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const { SITES, SITE_ORDER } = await import('../domains/warehouse/data/sites')
     const { overviewFrame } = await import('./camera')
     const { SIDE_QUERY, phoneQuery } = await import('../app/layout')
     for (const [w, h] of [
@@ -1347,7 +1355,7 @@ describe('the network view beside the panels', () => {
   })
 
   it('on a phone without the KPI strip, or without the top bar too, frames the network in the room they leave', async () => {
-    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const { SITES, SITE_ORDER } = await import('../domains/warehouse/data/sites')
     const { overviewFrame } = await import('./camera')
     const { config, resolveConfig } = await import('../app/config')
     const was = { ...config.features }
@@ -1380,7 +1388,7 @@ describe('the network view beside the panels', () => {
   })
 
   it('on a phone, keeps pills capped at three fifths of the screen whole, and lets longer ones run off rather than shrink the network away', async () => {
-    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const { SITES, SITE_ORDER } = await import('../domains/warehouse/data/sites')
     const { overviewFrame, ZOOM_MIN } = await import('./camera')
     const sites = SITE_ORDER.map((id) => SITES[id])
     for (const [w, h] of [
@@ -1405,7 +1413,7 @@ describe('the network view beside the panels', () => {
   })
 
   it('on a phone, does not take names as wide as the screen so far out that the network is too small to read', async () => {
-    const { SITES, SITE_ORDER } = await import('../data/sites')
+    const { SITES, SITE_ORDER } = await import('../domains/warehouse/data/sites')
     const { overviewFrame, ZOOM_MIN } = await import('./camera')
     vi.stubGlobal('window', { innerWidth: 390, innerHeight: 844 })
     const sites = SITE_ORDER.map((id) => SITES[id])

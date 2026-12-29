@@ -1,8 +1,7 @@
-import { registerCarrier, registerProduct, type CarrierInput, type ProductInput } from '../data/catalog'
+import { domain } from '../domain'
+import type { ToolSpec } from '../embed/toolSpec'
 import { addTool, type ToolHandler } from '../embed/tools'
 import { isLang, registerLanguage } from '../i18n'
-import type { ToolSpec } from '../protocol/tools'
-import { ALERT_RULES, addAlertRule, type AlertRule } from '../sim/alerts'
 import type { AppConfig } from './config'
 import { startupState } from './startup'
 
@@ -28,41 +27,27 @@ import { startupState } from './startup'
  * deployment's own code and are trusted as much as the app itself.
  */
 export interface ExtensionApi {
-  /** A carrier the catalogue does not have: its trucks get a livery in its colour, with its name. */
-  addCarrier(id: string, carrier: CarrierInput): void
-  /** A product the catalogue does not have: a name, a category and which of the pallet looks to draw it with. */
-  addProduct(key: string, product: ProductInput): void
+  /** The domain being shown: `warehouse`, or a model's id. */
+  domain: string
   /** A language, or more wording for one that exists. */
   addLanguage(code: string, options: { label?: string; locale?: string; messages?: Record<string, string> }): void
-  /** A rule that is run with the built-in ones every time alerts are worked out. */
-  addAlertRule(rule: AlertRule): void
   /** A tool an assistant can call, listed with the built-in ones by `tools()`. */
   addTool(spec: ToolSpec, run: ToolHandler): void
-  /** The thresholds of the built-in alert rules, to read or to change. */
-  alertRules: typeof ALERT_RULES
 }
 
-export type Extension = (api: ExtensionApi) => void
+/**
+ * What an extension is given: the shell's own calls, and those of the domain being shown (`Domain.extensionApi`; the
+ * warehouse's are in `domains/warehouse/extend.ts`).
+ */
+export type Extension<Api extends object = object> = (api: ExtensionApi & Api) => void
 
-export const extensionApi: ExtensionApi = {
-  addCarrier: registerCarrier,
-  addProduct: registerProduct,
-  addLanguage: registerLanguage,
-  addAlertRule,
-  addTool,
-  alertRules: ALERT_RULES,
-}
+export const extensionApi = (): ExtensionApi => ({ ...domain().extensionApi, domain: domain().id, addLanguage: registerLanguage, addTool })
 
-/** Applies what the config file says about the catalogue, languages and alert thresholds. */
-export function applyConfigExtensions(config: Pick<AppConfig, 'catalog' | 'languages' | 'messages' | 'alerts'>) {
-  for (const [id, carrier] of Object.entries(config.catalog.carriers ?? {})) if (carrier?.name && carrier.color) registerCarrier(id, carrier)
-  for (const [key, product] of Object.entries(config.catalog.products ?? {})) if (product?.name) registerProduct(key, product)
+/** Applies what the config file says about languages and wording. */
+export function applyConfigExtensions(config: Pick<AppConfig, 'languages' | 'messages'>) {
   for (const [code, language] of Object.entries(config.languages)) if (language) registerLanguage(code, language)
   // Rewording is for a language that exists; a new one is added under `languages`, with a label.
   for (const [code, messages] of Object.entries(config.messages)) if (messages && isLang(code)) registerLanguage(code, { messages })
-  for (const [name, value] of Object.entries(config.alerts)) {
-    if (Object.hasOwn(ALERT_RULES, name) && typeof value === 'number' && Number.isFinite(value) && value >= 0) ALERT_RULES[name as keyof typeof ALERT_RULES] = value
-  }
 }
 
 /**
@@ -106,7 +91,7 @@ export function runExtensions(list: unknown = (globalThis as { WARETRACK_EXTENSI
   for (const extension of list) {
     if (typeof extension !== 'function') continue
     try {
-      ;(extension as Extension)(extensionApi)
+      ;(extension as (api: ExtensionApi) => void)(extensionApi())
     } catch (error) {
       console.error('[waretrack] an extension failed to load and was skipped', error)
     }

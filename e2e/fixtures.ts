@@ -15,6 +15,11 @@ export const ALLOWED_MESSAGES: { text: RegExp; engines?: readonly Engine[]; once
     why: 'react-three-fiber 9.8 still creates a THREE.Clock, which three 0.186 deprecates; nothing to change until it moves to THREE.Timer',
   },
   {
+    text: /^\[\.WebGL-0x[0-9a-f]+\]GL Driver Message \(OpenGL, Performance, [^)]*\): GPU stall due to ReadPixels/,
+    engines: ['chromium'],
+    why: "a driver's note on speed, shown by some drivers and by the software renderer of a machine without a GPU: the panels' thumbnails are drawn once and read back on purpose (src/scene/thumbnails.ts)",
+  },
+  {
     text: /^WebGL context was lost\.$/,
     engines: ['firefox'],
     // A second one is the scene's own context lost.
@@ -140,9 +145,10 @@ export async function press(target: Locator, info: TestInfo) {
 
 /**
  * Whether the 3D canvas has drawn a scene: a screenshot of the canvas alone (the panels and labels hidden),
- * sampled on a grid. A canvas that failed to draw is one flat colour.
+ * sampled on a grid. A canvas that failed to draw is one flat colour. `most`: the share of one colour it may have, for
+ * a scene that stands on open ground.
  */
-export async function expectSceneDrawn(page: Page) {
+export async function expectSceneDrawn(page: Page, most = 0.85) {
   const canvas = page.locator('canvas').first()
   await expect(canvas).toBeVisible()
   // The scene's layer fades in once the first frame is drawn.
@@ -169,7 +175,7 @@ export async function expectSceneDrawn(page: Page) {
     }
   const top = Math.max(...counts.values()) / (cols * rows)
   expect(counts.size, 'distinct colours sampled on the canvas').toBeGreaterThanOrEqual(12)
-  expect(top, 'share of the most common colour on the canvas').toBeLessThan(0.85)
+  expect(top, 'share of the most common colour on the canvas').toBeLessThan(most)
 }
 
 /** Decodes an 8-bit, non-interlaced RGB or RGBA PNG (what Playwright's screenshots are) to RGBA. */

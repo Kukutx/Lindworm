@@ -53,6 +53,21 @@
       ],
       "description": "Starting theme. A reader who has already chosen one keeps theirs."
     },
+    "domain": {
+      "type": "string",
+      "description": "The business the view shows: \"warehouse\" (the default), or \"model\" for one described by a model file (see model)."
+    },
+    "model": {
+      "description": "With domain \"model\": the name of a model this build comes with (\"factory\", \"microgrid\"), the address of a model file, or the model itself (waretrack.model.schema.json).",
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "object"
+        }
+      ]
+    },
     "source": {
       "enum": [
         "demo",
@@ -117,6 +132,14 @@
         "tour": {
           "type": "boolean"
         },
+        "replay": {
+          "type": "boolean",
+          "description": "Going back in time through what the view has watched, and opening saved recordings."
+        },
+        "whatIf": {
+          "type": "boolean",
+          "description": "Trying out changed assumptions on a projection from now."
+        },
         "capture": {
           "type": "boolean",
           "description": "Screenshot and full screen."
@@ -129,29 +152,143 @@
     },
     "sites": {
       "type": "object",
-      "description": "Display names for the sites, and enabled: false for a site this deployment does not have.",
-      "additionalProperties": false,
-      "patternProperties": {
-        "^WH-0[1-5]$": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "name": {
-              "type": "string"
+      "description": "The sites. For the warehouse: names for the ones this build comes with (WH-01 to WH-05), enabled: false for one this deployment does not have, and whole sites of its own (an entry with a building). \"*\" speaks for every built-in site the file does not name. For a model: names for its places, by their ids.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "false removes the site: its block becomes ordinary city and nothing lists it."
+          },
+          "building": {
+            "enum": [
+              "dc",
+              "cold",
+              "sawtooth",
+              "highbay"
+            ],
+            "description": "Lays the site out here, drawn as this kind of building."
+          },
+          "block": {
+            "type": "array",
+            "items": {
+              "type": "integer"
             },
-            "address": {
-              "type": "string"
-            },
-            "kind": {
-              "type": "string"
-            },
-            "enabled": {
-              "type": "boolean",
-              "description": "false removes the site: its block becomes ordinary city and nothing lists it."
+            "minItems": 2,
+            "maxItems": 2,
+            "description": "Its block in the city: [column, row], columns -1 to 1, rows -1 to 3. The next free one, if left out."
+          },
+          "width": {
+            "type": "number",
+            "minimum": 20,
+            "maximum": 46,
+            "description": "Metres, on the map."
+          },
+          "depth": {
+            "type": "number",
+            "minimum": 14,
+            "maximum": 32,
+            "description": "Metres, on the map."
+          },
+          "bays": {
+            "description": "Bays on the front wall: how many, or their names.",
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 7
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 7
+              }
+            ]
+          },
+          "sideBays": {
+            "description": "Bays on the right-hand wall, for a sawtooth building: a cross-dock's outbound side.",
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 4
+              }
+            ]
+          },
+          "chargers": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 6,
+            "description": "Forklift chargers, each with a forklift."
+          },
+          "accent": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "description": "The colour of its chip and its plate."
+          },
+          "capacity": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Pallet spaces."
+          },
+          "stock": {
+            "type": "number",
+            "minimum": 0
+          },
+          "onTime": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "inventory": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "product",
+                "units"
+              ],
+              "properties": {
+                "product": {
+                  "type": "string",
+                  "description": "A product of the catalogue."
+                },
+                "units": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "low": {
+                  "type": "boolean"
+                }
+              }
             }
           }
         }
       }
+    },
+    "region": {
+      "type": "string",
+      "description": "Where the sites are, as the card of them all names it."
     },
     "quality": {
       "enum": [

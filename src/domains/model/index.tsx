@@ -1,0 +1,282 @@
+import { config } from '../../app/config'
+import { MapPin } from 'lucide-react'
+import type { Alert, Domain, Hit, Kpi, PlaceCard as Card, Portrait, Ref } from '../../domain'
+import { SITE } from '../../domain'
+import type { ToolSpec } from '../../embed/toolSpec'
+import { checkInput } from '../../embed/toolSpec'
+import { t } from '../../i18n'
+import { fmtChange, fmtInt, fmtPct } from '../../i18n/format'
+import { HOME_AZIMUTH } from '../../scene/camera'
+import { mats } from '../../scene/materials'
+import { httpFeed, readHistory } from '../../twin/httpFeed'
+import { kpiKey } from '../../twin/memory'
+import type { TwinModel } from '../../twin/model'
+import type { Entity } from '../../twin/state'
+import { Group, Mesh, type BufferGeometry } from 'three'
+import { networkOf, placeOf } from './frame'
+import { AllPlaces, EntityCard, PlaceCard } from './panels/details'
+import { iconOf } from './panels/icons'
+import { ModelList } from './panels/lists'
+import { mapOf } from './panels/map'
+import { accentOf, lineOf, measureOf, tabsOf } from './panels/reading'
+import { projectorOf } from './projector'
+import { originOf, glassMat } from './scene/crowd'
+import { buildPlace } from './scene/ground'
+import { ModelScene } from './scene/ModelScene'
+import { AT_REST, bodyOf, stand } from './scene/shapes'
+import { Twin } from './twin'
+import { doing, eventText, kpiOf, line, lineKnown, placeName, say, statusOf, valueText } from './words'
+
+/** Over how many minutes a KPI's change is measured. */
+const CHANGE_OVER = 60
+/** Most things `getState()` lists: past it an assistant is to ask for them by name. */
+const TOLD = 500
+const RAD = Math.PI / 180
+
+/**
+ * A domain made from a model file: its scene, its cards, its lists and its alerts are all drawn from what the file
+ * says, so one more business is one more file. `docs/MODELS.md` describes the file.
+ */
+export function modelDomain(model: TwinModel): Domain {
+  const twin = new Twin(model)
+  const { state } = twin
+  const places = model.places.map((p) => p.id)
+  const placeModel = (id: string) => model.places.find((p) => p.id === id)!
+  const { network } = networkOf(model)
+  const base = config.apiBase || `/api/v2/${model.id}`
+  const known = new Map(model.places.map((p) => [p.id, placeOf(p, p.name)]))
+  const find = (ref: Ref): Entity | undefined => {
+    const entity = state.entities.get(ref.id)
+    return entity?.type === ref.kind ? entity : undefined
+  }
+
+  function alerts(): Alert[] {
+    const out: Alert[] = []
+    if (twin.link === 'offline') out.push({ id: 'link', code: 'link.offline', severity: 'critical', ref: null, siteId: null, since: state.clock, text: t('Connection to the backend is down — the view may be out of date') })
+    for (const { id, rule, entity, since } of twin.findings) {
+      // It may have left since it was found.
+      if (!state.entities.has(entity.id)) continue
+      out.push({ id, code: rule.id, severity: rule.severity, ref: { kind: entity.type, id: entity.id }, siteId: entity.place, since, text: line(twin, rule.text, entity) })
+    }
+    if (twin.live) {
+      for (const [type, { silent }] of Object.entries(model.types)) {
+        if (!silent) continue
+        for (const e of state.ofType(type)) {
+          const minutes = twin.silentFor(e)
+          if (minutes !== null) out.push({ id: `silent:${e.id}`, code: 'silent', severity: 'warning', ref: { kind: type, id: e.id }, siteId: e.place, since: state.clock - minutes, text: t('{id} has not reported for {n} min', { id: e.id, n: Math.round(minutes) }) })
+        }
+      }
+    }
+    return out
+  }
+
+  /** What a place's plate says. */
+  function card(id: string): Card {
+    const place = placeModel(id)
+    const pct = measureOf(twin, id)
+    const urgent = twin.findings.filter((f) => f.entity.place === id && f.rule.severity !== 'info').length
+    const words = lineOf(twin, id, tabsOf(twin, [id]).filter((tab) => tab.count).slice(0, 2).map((tab) => `${tab.label} ${fmtInt(tab.count!)}`).join(' · '))
+    const measure = pct === undefined ? null : `${fmtPct(pct)} ${say(twin, place.measure!.label)}`
+    return {
+      pct,
+      lines: [measure, words].filter((l): l is string => !!l),
+      extra: urgent ? t('{n} alerts', { n: urgent }, urgent) : null,
+      extraRoom: t('{n} alerts', { n: 2 }, 2),
+      summary: [measure, words].filter(Boolean).join(' · '),
+      detail: words,
+      figure: pct === undefined ? undefined : fmtPct(pct),
+    }
+  }
+
+  function kpis(ids: readonly string[]): Kpi[] {
+    // The strip has room for three; the card of a place shows them all.
+    return (model.kpis ?? []).slice(0, 3).map((kpi) => {
+      // Of the place shown where it says something of it; else of the whole, and named so.
+      const place = ids.length === 1 && twin.placesWith(kpi).includes(ids[0]) ? ids[0] : null
+      const scope = place === null ? null : [place]
+      const where = place === null ? t('{n} sites', { n: places.length }, places.length) : placeName(twin, place)
+      const now = kpiOf(twin, kpi, scope)
+      const Icon = iconOf(kpi.icon)
+      const before = twin.series.of(kpiKey(kpi.key, place), state.clock, CHANGE_OVER)[0]
+      const decimals = kpi.decimals ?? 0
+      const scale = kpi.percent ? 100 : 1
+      const by = now.value === null || !before || state.clock - before.at < 5 ? 0 : Math.round((now.value - before.value) * scale * 10 ** decimals) / 10 ** decimals
+      return {
+        key: kpi.key,
+        icon: <Icon size={20} strokeWidth={2.1} className="text-brand" />,
+        label: say(twin, kpi.label),
+        short: kpi.short && say(twin, kpi.short),
+        shortBeside: true,
+        value: now.text,
+        change: by ? { by, text: fmtChange(by, decimals, kpi.percent), since: before.at, better: kpi.better } : undefined,
+        sub: [kpi.sub && lineKnown(twin, kpi.sub, scope), where].filter(Boolean).join(' · '),
+      }
+    })
+  }
+
+  function search(query: string, limit = 7, kind?: string): Hit[] {
+    const needle = query.trim().toLowerCase()
+    if (!needle) return []
+    const hits: Hit[] = []
+    const add = (ref: Ref, code: string, text: string) => {
+      if ((!kind || ref.kind === kind) && `${code} ${text}`.toLowerCase().includes(needle)) hits.push({ ref, code, text })
+      return hits.length >= limit
+    }
+    for (const p of model.places) if (add({ kind: SITE, id: p.id }, p.id, say(twin, p.name))) return hits
+    for (const e of state.entities.values()) {
+      const type = model.types[e.type]
+      const texts = Object.entries(type.properties ?? {}).flatMap(([key, p]) => (!p.hidden && typeof e.properties[key] === 'string' ? [valueText(twin, p, e.properties[key])] : []))
+      if (add({ kind: e.type, id: e.id }, e.id, [say(twin, type.label), e.place !== null && placeName(twin, e.place), ...texts].filter(Boolean).join(' · '))) return hits
+    }
+    return hits
+  }
+
+  /** The one tool every model has for what its commands do. */
+  const commands = Object.entries(model.types).flatMap(([type, { commands: own = {} }]) => Object.entries(own).map(([command, { label }]) => ({ type, command, label })))
+  const OPERATE: ToolSpec = {
+    name: 'operate',
+    description: `Give a command to one thing. Commands by type: ${commands.map(({ type, command, label }) => `${type}: ${command} (${label})`).join('; ')}. A command that does not fit the thing’s state is refused.`,
+    input_schema: { type: 'object', properties: { id: { type: 'string', description: 'The id of the thing, as get_state and find give it.' }, command: { type: 'string', enum: [...new Set(commands.map((c) => c.command))] } }, required: ['id', 'command'], additionalProperties: false },
+    effect: 'operation',
+  }
+  const tools = commands.length ? [OPERATE] : []
+
+  function portrait(key: string): Portrait | null {
+    const cut = key.indexOf(':')
+    const [kind, arg] = [key.slice(0, cut), key.slice(cut + 1)]
+    const type = kind === 'type' ? state.typeOf(arg) : undefined
+    if (type) {
+      const body = bodyOf(type)
+      const object = new Group()
+      const add = (geometry: BufferGeometry | null, clear = false) => {
+        if (!geometry) return null
+        const mesh = new Mesh(geometry, clear ? glassMat() : mats().vc)
+        object.add(mesh)
+        return mesh
+      }
+      add(body.still)
+      add(body.status)
+      for (const { part, geometry } of body.moving) {
+        const mesh = add(geometry, part.glass)!
+        mesh.matrixAutoUpdate = false
+        stand(part, part.level === undefined ? AT_REST : { ...AT_REST, level: 0.7 }, mesh.matrix)
+      }
+      add(body.glass, true)
+      return { object, azimuth: 0.7, elevation: 0.45 }
+    }
+    if (kind === 'site' && places.includes(arg)) {
+      const object = buildPlace({ ...placeModel(arg), zones: [] })
+      object.position.set(0, 0, 0)
+      return { object, azimuth: HOME_AZIMUTH + (known.get(arg)!.turn ?? 0), elevation: 0.5, pad: 1.02 }
+    }
+    return null
+  }
+
+  return {
+    id: model.id,
+    title: () => say(twin, model.title),
+
+    runtime: {
+      live: () => twin.live,
+      link: () => twin.link,
+      clock: () => state.clock,
+      start: () => twin.start(config.live ? httpFeed(base) : null),
+      step: (dt) => twin.step(dt),
+      observe: () => twin.observe(),
+      resync: () => twin.resync(),
+      hold: (on) => twin.hold(on),
+      command: (command) => twin.command(command),
+      history: () => (twin.live ? readHistory(base) : Promise.resolve(null)),
+    },
+    recording: { capture: () => twin.memory.capture(state), restore: (frame, next, k) => twin.memory.restore(state, frame, next, k), fits: (frame) => twin.memory.fits(frame), past: twin.memory.past },
+    projector: projectorOf(twin),
+
+    places,
+    // Named anew each time: the reader may have changed the language.
+    place: (id) => Object.assign(known.get(id)!, { name: say(twin, placeModel(id).name) }),
+    card,
+    networkLine: () => {
+      const urgent = twin.findings.filter((f) => f.rule.severity !== 'info').length
+      const sites = t('{n} sites', { n: places.length }, places.length)
+      return urgent ? `${sites} · ${t('{n} alerts', { n: urgent }, urgent)}` : sites
+    },
+    network,
+
+    kinds: {
+      [SITE]: { icon: MapPin, label: () => t('Site'), focusZoom: 0 },
+      ...Object.fromEntries(
+        Object.entries(model.types).map(([key, type]) => [
+          key,
+          { icon: iconOf(type.icon), label: () => say(twin, type.label), focusZoom: type.zoom ?? Math.min(38, Math.max(10, 190 / Math.max(...type.size))), follows: type.speed !== undefined },
+        ]),
+      ),
+    },
+    exists: (ref) => (ref.kind === SITE ? places.includes(ref.id) : !!find(ref)),
+    poseOf(ref, out) {
+      if (ref.kind === SITE) {
+        const place = known.get(ref.id)
+        if (!place) return false
+        const [w, h, d] = place.bounds.s
+        Object.assign(out, { x: place.origin[0], y: 0, z: place.origin[1], heading: 0, w, h, d })
+        return true
+      }
+      const entity = find(ref)
+      if (!entity) return false
+      const [ox, oz] = originOf(twin, entity.place)
+      const [w, h, d] = model.types[entity.type].size
+      Object.assign(out, { x: ox + entity.x, y: entity.y, z: oz + entity.z, heading: entity.heading * RAD, w, h, d })
+      return true
+    },
+    siteOf: (ref) => (ref.kind === SITE ? (places.includes(ref.id) ? ref.id : undefined) : (find(ref)?.place ?? undefined)),
+    labelOf(ref) {
+      if (ref.kind === SITE) return places.includes(ref.id) ? [ref.id, placeName(twin, ref.id)] : null
+      const entity = find(ref)
+      return entity ? [entity.id, statusOf(twin, entity).label] : null
+    },
+    isMoving: (ref) => !!find(ref)?.moving,
+    search,
+    searchHint: () => ({ short: t('Search'), long: t('Search by id, kind, site or any text') }),
+    onGone: (listener) => (state.onGone = (entity) => listener({ kind: entity.type, id: entity.id })),
+
+    kpis,
+    tabs: (ids) => tabsOf(twin, ids),
+    List: ({ tab, sites }) => <ModelList twin={twin} tab={tab} sites={sites} />,
+    detail(ref) {
+      const entity = find(ref)
+      return entity ? <EntityCard twin={twin} entity={entity} /> : null
+    },
+    PlaceDetail: ({ id }) => (id === null ? <AllPlaces twin={twin} alerts={alerts()} /> : <PlaceCard twin={twin} id={id} alerts={alerts()} />),
+    alerts,
+    events: () => state.events.map((e) => ({ id: e.id, at: e.at, tone: e.tone, ref: e.entity !== null && e.type !== null ? { kind: e.type, id: e.entity } : null, text: eventText(twin, e) })),
+    map: mapOf(twin),
+
+    Scene: () => <ModelScene twin={twin} />,
+    portrait,
+    palette: () => places.map((id) => accentOf(twin, id)),
+
+    summary(found) {
+      const things = [...state.entities.values()]
+      return {
+        model: { id: model.id, title: model.title, ...(model.about ? { about: model.about } : {}) },
+        sites: model.places.map((p) => ({ id: p.id, name: placeName(twin, p.id), kind: p.kind, alerts: found.filter((a) => a.siteId === p.id && a.severity !== 'info').length, ...Object.fromEntries((model.kpis ?? []).filter((k) => twin.placesWith(k).includes(p.id)).map((k) => [k.key, tidy(kpiOf(twin, k, [p.id]).value)])) })),
+        kpis: (model.kpis ?? []).map((k) => ({ key: k.key, label: say(twin, k.label), text: kpiOf(twin, k, null).text })),
+        entities: things.slice(0, TOLD).map((e) => ({ id: e.id, type: e.type, site: e.place, status: state.statusOf(e), doing: doing(twin, e), values: Object.fromEntries(Object.entries(e.properties).map(([key, value]) => [key, typeof value === 'number' ? tidy(value) : value])) })),
+        ...(things.length > TOLD ? { more: things.length - TOLD } : {}),
+      }
+    },
+    tools,
+    toCommand(tool, input) {
+      if (tool !== OPERATE.name || !tools.length) return null
+      const { id, command } = checkInput(OPERATE, input)
+      return { type: 'command', entity: id, command }
+    },
+    describe: () => ({
+      state: `Read the current state of ${model.about ?? model.title}: the clock, each site with its figures, every thing with its status and readings, the open alerts, and what the 3D view is showing. Call this before answering questions about it or acting on it.`,
+      find: 'Find things by any text that identifies them: an id, a kind, a site name, a text they carry. Returns references that `select` accepts.',
+      interior: '',
+    }),
+  }
+}
+
+const tidy = (n: number | null) => (n === null ? null : Math.round(n * 1000) / 1000 || 0)
+

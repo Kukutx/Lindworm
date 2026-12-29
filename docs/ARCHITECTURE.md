@@ -4,6 +4,33 @@ This document describes how WareTrack fits together: where state lives, who may 
 produced, and how the interface and the 3D scene stay in step. File paths are relative to the repository
 root. For the wire format and the host API see [INTEGRATION.md](INTEGRATION.md).
 
+## Three layers
+
+The program is general and the business is one part of it. Three layers keep the two apart:
+
+| Layer | Folder | What it knows | May import |
+| --- | --- | --- | --- |
+| Twin core | `src/twin/` | What any twin needs and no page does: models, formulas, state, the protocol, mapping foreign JSON, following a backend, recordings, rules, forecasts, what-if runs. Plain TypeScript that also runs in Node and in a worker | Itself only |
+| Shell | `src/scene/`, `src/components/`, `src/store/`, `src/app/`, `src/embed/`, `src/hooks/`, `src/i18n/` | The canvas and the camera, panels, search, links, the host API, replay and what-if controls | The core, and a domain through `src/domain/` |
+| Domains | `src/domains/warehouse/`, `src/domains/model/` | A business: its things, scene, cards, lists, alerts, commands and words | The core and the shell; never another domain |
+
+`src/domain/types.ts` is the seam: the `Domain` interface lists everything the shell asks of a business, from the
+places the camera has a home view of to the figures in the KPI strip and the tools an assistant is offered. The
+shell calls `domain()` and draws the answer. `src/domain/domain.test.ts` reads every import in `src/` and fails when a
+layer reaches where it may not. `src/main.tsx` is the one file that loads a domain, by the table in
+`src/domains/index.ts`, each in a chunk of its own.
+
+Two domains ship:
+
+- **`warehouse`** is written in code. Its yard, halls, trucks and docks are its own scene and its own simulation, and
+  most of this document's detail about vehicles, bays and halls is about it.
+- **`model`** draws whatever a model file describes (`docs/MODELS.md`): the factory and the microgrid that come with
+  the build (`src/domains/model/models/`), or a deployment's own file. It has no code about any business.
+
+A new business is a model file. One that needs a scene or a behaviour no file can describe is a folder in
+`src/domains/` that implements `Domain`, and one line in `src/domains/index.ts`. See
+[EXTENDING.md](EXTENDING.md).
+
 ## Module boundaries
 
 WareTrack is meant to be one part of a larger product, so it has three kinds of boundary and keeps them
@@ -17,58 +44,61 @@ apart: where data comes in, how it is controlled, and how it is configured.
                        +---------------------+
     data in            |        view         |            control
                        |                     |
-   backend ----------->|  world              |<---------- host API (src/embed/bridge.ts)
-   contract, through   |  scene and panels   |            getState, select, command, on ...
-   a Feed              |                     |            tools(), callTool()
-   (src/protocol/      +---------------------+                     ^
-    contract.ts)                                                   | postMessage
-       ^                                                           |
-       |                                                  SDK (sdk/index.ts): iframe, promises,
-       | the same contract, over HTTP                     events, <ware-track>
-       |                                                           ^
-   MCP server (server/mcp.ts) <--- stdio, JSON-RPC ---+            |
-   no view involved                                   |       host page
-                                                      |            |
-                                               assistant, MCP client, tool calls
+   a warehouse's  ---->|  the domain's state |<---------- host API (src/embed/bridge.ts)
+   backend, /api/v1    |  scene and panels   |            getState, select, command, on ...
+                       |                     |            tools(), callTool()
+   a twin gateway ---->|                     |                     ^
+   /api/v2/{model}     +---------------------+                     | postMessage
+     ^       ^                                                     |
+     |       |                                            SDK (sdk/index.ts): iframe, promises,
+     |       | the same HTTP                              events, <ware-track>
+     |       |                                                     ^
+     |    MCP server (server/mcp.ts) <--- stdio, JSON-RPC ---+     |
+     |    no view involved                                   |  host page
+     |                                                       |     |
+   devices, gateways, existing APIs                    assistant, MCP client, tool calls
 ```
 
-- **Data in.** The only way operational state enters the view is the backend contract, through a `Feed`
-  (or the built-in demo, which stands in for one). Nothing else writes `world`. See the next section.
+- **Data in.** The only way operational state enters the view is a backend's contract, through a feed (or the
+  built-in demo, which stands in for one). There are two contracts. Version 1 is the warehouse's own
+  (`src/domains/warehouse/protocol/contract.ts`). Version 2 is the same for every model (`src/twin/protocol.ts`).
+  Both are a snapshot, a numbered stream and commands, and one function follows either (`src/twin/follow.ts`).
 - **Control.** A host drives the view through the host API: in the same page as `window.WareTrack`, from a
   framing page over `postMessage`, usually through the SDK. The API can look (`getState`), point the view
-  (`select`, `goToSite`, `enterSite`) and send operator commands (`command`), which leave through the same
-  `WorldSource` as a button press. It cannot write state directly.
+  (`select`, `goToSite`, `enterSite`), go back in time and try a what-if, and send operator commands (`command`),
+  which leave the same way as a button press. It cannot write state directly.
 - **Tools.** The same capabilities are described once more as tools for a language model: named calls with a
-  JSON Schema and an `effect` of `read`, `view` or `operation`. The four operation tools are defined beside
-  the contract (`src/protocol/tools.ts`) because they are the contract's commands; the view adds the tools
+  JSON Schema and an `effect` of `read`, `view` or `operation` (`src/embed/toolSpec.ts`). The domain brings its
+  operations (`Domain.tools`): the warehouse's four are defined beside its contract
+  (`src/domains/warehouse/protocol/tools.ts`), a model's come from the commands in its file. The view adds the tools
   that read its state and move its camera (`src/embed/tools.ts`).
 - **Configuration.** What a deployment shows and allows is data, resolved once at start-up by
   `resolveConfig`, a pure function of the deployment config, the build environment and the URL. Components
   ask `has(feature)`.
-- **Extension.** What a deployment adds of its own goes through one file, `src/app/extensions.ts`. Data
-  (carriers, products, languages, wording, alert thresholds) comes from the config file; behaviour (alert
-  rules, tools) from functions on `window.WARETRACK_EXTENSIONS`. Both are applied once in `boot()`, before
-  the world starts. Each lands in a registry that the rest of the code already reads: `CARRIERS` and
-  `PRODUCTS` in `src/data/catalog.ts`, the language registry in `src/i18n/index.ts`, `ALERT_RULES` and the
-  custom rules in `src/sim/alerts.ts`, `TOOLS` in `src/embed/tools.ts`. See [EXTENDING.md](EXTENDING.md).
-- **Sites.** The build knows five sites (`ALL_SITES` in `src/data/sites.ts`). A deployment can switch some
-  off; everything that lists, counts or draws sites goes through `SITE_ORDER`, which `enableSites` narrows,
-  and `boot()` then rebuilds the world for the sites that remain (`resetWorld`). Docks, forklifts and
-  pallets keep the ids they would have with every site on. Layouts and building styles are still code.
-- **The MCP server stands beside the view, not behind it.** `server/mcp.ts` offers the operation tools, and
-  read tools of its own, to an assistant with no view. It reaches the backend over the same contract and
-  never talks to a browser. `server/mcpCore.ts` holds the protocol with no process or network in it.
+- **Extension.** What a deployment adds in code goes through `src/app/extensions.ts`: functions on
+  `window.WARETRACK_EXTENSIONS` or modules named in the config file. They are given the shell's calls (`domain`,
+  `addLanguage`, `addTool`) and those the domain offers (`Domain.extensionApi`; the warehouse's carriers, products
+  and alert rules are in `src/domains/warehouse/extend.ts`). All of it is applied once in `setUp()` in
+  `src/main.tsx`, before the world starts. See [EXTENDING.md](EXTENDING.md).
+- **Places.** A model's places are in its file. The warehouse comes with five sites (`src/domains/warehouse/data/sites.ts`);
+  a deployment can rename them, switch some off, or replace them with its own, saying how many bays and chargers a
+  site has and how large it is, and `src/domains/warehouse/data/layout.ts` works out where each door, bay and charger
+  stands. Everything that lists, counts or draws sites goes through `SITE_ORDER`.
+- **The MCP server stands beside the view, not behind it.** `server/mcp.ts` talks to a backend over the same HTTP
+  and never to a browser.
 
-There is one `world` per page, so one view per page. A host that wants two views uses two iframes.
+There is one domain and one world per page, so one view per page. A host that wants two views uses two iframes.
 
-## The one rule: everything reads `world`, one thing writes it
+## The one rule: everything reads the state, one thing writes it
 
-All operational state lives in a single plain mutable object, `world`, in `src/sim/world.ts`: sites, docks,
-chargers, trucks, forklifts, pallets, containers, shipments, the activity feed, the clock, and two fields
-that say who is in charge (`authority`) and how the connection is doing (`link`).
+A domain keeps its operational state in one plain mutable object. The 3D scene and every panel only **read** it, and
+one thing **writes** it: the demo or a backend's reports, never a component. That is what lets the same scene show a
+simulation, a backend or the past without knowing which.
 
-- The 3D scene and every panel only **read** `world`.
-- A `WorldSource` (`src/sim/source.ts`) is the only thing that **writes** it.
+A model's state is a `TwinState` (`src/twin/state.ts`) and is described under [A model twin](#a-model-twin). The
+warehouse's is `world`, in `src/domains/warehouse/sim/world.ts`: sites, docks, chargers, trucks, forklifts, pallets,
+containers, shipments, the activity feed, the clock, and two fields that say who is in charge (`authority`) and how
+the connection is doing (`link`). A `WorldSource` (`src/domains/warehouse/sim/source.ts`) is what writes it:
 
 ```ts
 interface WorldSource {
@@ -79,11 +109,12 @@ interface WorldSource {
   command(c: Command): Promise<CommandResult>
   stop?(): void
   resync?(): void                 // take the backend's whole state again, after the view has been away
+  hold?(on: boolean): void        // leave what the backend reports alone while the past is shown
 }
 ```
 
-The source is chosen once in `boot()` in `src/main.tsx`, after the configuration has been loaded and before
-React mounts, and never changes while the page is open.
+The source is chosen once, as the domain is set up: after the configuration has been loaded and before React mounts.
+It never changes while the page is open.
 Because of this split, nothing in the scene or the panels knows or cares whether the yard is simulated or
 real.
 
@@ -100,13 +131,13 @@ real.
                  |                                            | stepWorld only animates
                  v                                            v
    +-----------------------------------------------------------------------------+
-   | world  (src/sim/world.ts)        authority: 'local' | 'remote'              |
+   | world  (src/domains/warehouse/sim/world.ts)        authority: 'local' | 'remote'              |
    +-------+----------------------+----------------------+-----------------------+
            |                      |                      |
            | every frame          | on the tick (~5 Hz)  | on demand
            v                      v                      v
      3D scene              panels (React)          embed bridge
-     src/scene/*           src/components/*        getState(), events
+                                                   getState(), events
                                   ^
                                   |  derived, never stored in world:
                                   |  alerts.ts, history.ts, trend.ts, view.ts, wording.ts
@@ -123,7 +154,7 @@ real.
 | | `local` (demo) | `remote` (live) |
 | --- | --- | --- |
 | Source | `demoSource` | `createLiveSource(feed)` |
-| Who decides when a truck turns up, leaves the gate, or counts a pallet as done | `stepWorld` in `src/sim/simulation.ts` | The backend; `src/sim/remote.ts` records what it reports |
+| Who decides when a truck turns up, leaves the gate, or counts a pallet as done | `stepWorld` in `src/domains/warehouse/sim/simulation.ts` | The backend; `src/domains/warehouse/sim/remote.ts` records what it reports |
 | Who moves vehicles on screen | `stepWorld` | `stepWorld` (the same code) |
 | Clock | Derived from elapsed time; can be paused or run at 2× and 4× | Set by `clock` messages, ticking locally in between |
 | Commands | `applyCommand` mutates `world` immediately | Sent through the feed; nothing changes locally until the stream says so |
@@ -131,9 +162,8 @@ real.
 
 `stepWorld` does two jobs. *Choreography* (driving trucks along their routes, shuttling forklifts, raising
 forks) always runs. *Decisions* run only while `authority` is `local`. Under `remote` the backend reports
-business state only, with no coordinates, so an update never moves a vehicle directly: `remote.ts` stores
-the reported status on the truck (`truck.status`, `truck.done`), and the choreography plays until the picture
-agrees. Details of that catching-up:
+business state, and a report never makes a vehicle jump: `remote.ts` stores the reported status on the truck
+(`truck.status`, `truck.done`), and the choreography plays until the picture agrees. Details of that catching-up:
 
 - A truck that is behind its reported status moves at 2.3 times its normal speed (`HURRY`).
 - A forklift never visibly handles a pallet the backend has not confirmed. `truck.moved` (pallets handled on
@@ -141,23 +171,27 @@ agrees. Details of that catching-up:
 - A snapshot is the exception. `applySnapshot` puts everything where it belongs immediately: docked trucks on
   their bays, inbound trucks as far along the approach as their `etaMinutes` says, working forklifts at the
   door.
+- A truck or forklift whose reports carry a `position` (metres from its site's origin) is drawn there instead and glides
+  from one report to the next. A report without one says that it is not known, and the choreography takes over.
+- The backend's clock sets the pace of the choreography (`takeClock()`): against a real clock a truck takes real
+  minutes, against the reference backend's fast one it takes seconds.
 - Each bay has one reusable truck slot. A new visit reported for a bay whose previous truck is still driving
   away waits in a `pending` map until the slot is free.
 
-The live source (`createLiveSource` in `src/sim/source.ts`) handles synchronisation. Every time the feed
+`follow` in `src/twin/follow.ts` handles synchronisation, for the warehouse and for model twins. Every time the feed
 reports that the link is up it takes a fresh snapshot; messages that arrive before the snapshot has been
 applied are buffered and replayed; any message with `seq` at or below the last one applied is dropped. Each
 snapshot request is numbered and only the latest one's answer is applied, so a late answer never overwrites a
 newer state or calls a dropped link live; each starts with an empty buffer, which holds at most 5,000
 messages. A snapshot that fails while the link stays up is asked for again with a growing wait. A failed
 command send becomes `{ ok: false, reason: 'network' }` rather than an exception. `httpFeed`
-(`src/sim/feeds.ts`) gives requests ten seconds and reopens a stream the browser has given up on.
+(`src/twin/httpFeed.ts`) gives requests ten seconds and reopens a stream the browser has given up on.
 
-The reference backend is the same simulation running on the server. `src/backend/mockBackend.ts` runs
+The reference backend is the same simulation running on the server. `src/domains/warehouse/backend/mockBackend.ts` runs
 `stepWorld` with local authority and publishes only what a real system would know, as contract messages.
 `server/api.ts` puts HTTP around it, and is mounted both by the Vite dev plugin (`server/mockApi.ts`) and by
 the standalone server (`server/standalone.ts`, which listens; what it does with a request is `createHandler`
-in `server/http.ts`). `api.ts` also caps a command body at 16 KiB and refuses commands that a page on another
+in `server/http.ts`). The same server runs gateways for model twins ([The gateway](#the-gateway)). `api.ts` also caps a command body at 16 KiB and refuses commands that a page on another
 origin makes a browser send (`writeAllowed`). The standalone server can also serve the built app; the
 mapping from a request path to a file is `resolveStatic` in `server/static.ts`, which serves a real file
 inside the folder as itself, falls back to `index.html` so deep links work, and never returns a path outside
@@ -166,16 +200,17 @@ referrer policy on pages, and `frame-ancestors` when the server was told who may
 
 ## The frame loop
 
-`SimDriver` in `src/scene/WarehouseScene.tsx` is a component inside the React Three Fiber canvas. Its
+`SimDriver` in `src/scene/Scene.tsx` is a component inside the React Three Fiber canvas. Its
 `useFrame` callback does this every frame:
 
 1. Records frame time, draw calls and triangles for the `?stats` readout (`src/scene/capture.ts`).
-2. Advances the world through the active source.
+2. Calls `runWorld(dt)` in `src/store/replay.ts`, which moves the world on through `domain().runtime`.
    - Live: the picture must cover real elapsed time even when frames are slow or the tab was asleep, so it
      takes as many fixed steps of at most 0.1 s as needed, bounded at 3 s per frame.
    - Demo: it calls `step(dt)` once per unit of speed, so 2× and 4× run whole extra steps and 0 pauses.
-     `stepWorld` clamps each step to 0.1 s.
-3. Calls `recordHistory()` so the dock timeline sees every arrival and departure.
+   - Replay: the world is not stepped but put in the recorded state of the moment shown.
+3. `runWorld` then lets the domain remember what it watches (`runtime.observe()`: the dock timeline, the readings
+   behind charts) and, twice a second, takes the state for the recording.
 4. Every 0.2 s it calls `bump()` on the store, which increments `tick`.
 
 Three more things sit beside `SimDriver` in the same file:
@@ -192,12 +227,12 @@ Three more things sit beside `SimDriver` in the same file:
 
 What a frame costs and what has been measured is in [PERFORMANCE.md](PERFORMANCE.md).
 
-Scene components read `world` directly in their own `useFrame` callbacks and write to three.js objects by
-ref (`src/scene/Truck.tsx`, `Forklift.tsx`, `StatusLights.tsx`). Positions never pass through React state, so
+Scene components read the state directly in their own `useFrame` callbacks and write to three.js objects by
+ref (`src/domains/warehouse/scene/Truck.tsx`, `Forklift.tsx`, `StatusLights.tsx`). Positions never pass through React state, so
 a moving truck causes no React re-render. Panels do the opposite: they re-render on the tick, about five
-times a second, and read `world` during render.
+times a second, and read the state during render.
 
-In development `SimDriver` also exposes `window.__wt` (`world`, `cam`, `store`, `step(seconds)`, `frame()`,
+In development `SimDriver` also exposes `window.__wt` (`domain`, `cam`, `store`, `step(seconds)`, `frame()`,
 `bench(frames)`, `gl`, `scene`, `info`). `__wt.step(20)` fast-forwards the active source 20 seconds and
 `__wt.bench()` renders frames back to back, waiting for the GPU after each. Opening the dev URL with `?bg` keeps the
 frame loop running while the tab is in the background (a dev-only script injected by `vite.config.ts`).
@@ -208,18 +243,20 @@ There are no model files. Everything is built in code when it is first needed.
 
 - **The kit.** `Kit` in `src/scene/kit.ts` collects coloured boxes, cylinders and spheres and merges them
   into one `BufferGeometry` with a per-vertex colour attribute. A whole truck or forklift is therefore one
-  mesh and one draw call. Models are defined in `src/scene/models.ts` and memoised; buildings in
-  `src/scene/buildings.ts`.
+  mesh and one draw call. Models are defined in `src/domains/warehouse/scene/models.ts` and memoised; buildings in
+  `src/domains/warehouse/scene/buildings.ts`.
 - **One shared material.** Every merged model is drawn with the same vertex-coloured material (`mats().vc`
   in `src/scene/materials.ts`). The remaining materials are a small fixed set for cladding, glazing, ground
   and road, some with small repeating canvas textures.
 - **Instancing.** Things that repeat are `InstancedMesh`es: ground markings, trees, fence posts and panels,
-  parked trailers and background containers (`src/scene/staticWorld.ts`), status lights over doors and
+  parked trailers and background containers (`src/domains/warehouse/scene/staticWorld.ts`), status lights over doors and
   chargers, the chevrons of a selected truck's route, and the loads on the racks indoors.
-- **Static world.** Ground, roads, the surrounding city and site yards are built once by `buildStaticWorld()`
-  and mounted as a single object (`src/scene/Environment.tsx`).
+- **Crowds.** A model's things are instanced by type (`src/domains/model/scene/crowd.ts`): one draw call for each piece
+  of a type's body, however many of it there are, and only what changed is written each frame.
+- **Static world.** The warehouse's ground, roads, the surrounding city and site yards are built once by `buildStaticWorld()`
+  and mounted as a single object (`src/domains/warehouse/scene/Environment.tsx`).
 - **Merged buildings.** A site building is assembled from a hundred or so parts. `mergeStatic` in
-  `src/scene/buildings.ts` bakes every part that shares a material, shadow flags and vertex attributes into
+  `src/domains/warehouse/scene/buildings.ts` bakes every part that shares a material, shadow flags and vertex attributes into
   one geometry when the building is built, leaving only the roller doors, which move, as meshes of their
   own. Each mesh that casts a shadow is drawn twice, so this roughly halved the draw calls of the network
   overview (1149 to 598).
@@ -235,8 +272,8 @@ There are no model files. Everything is built in code when it is first needed.
   building steps inside it; on anything else it zooms in.
 - **Bundles.** The production build has two entries, `index.html` and `embed-demo.html`, and is split by
   `build.rolldownOptions.output.codeSplitting` in `vite.config.ts`: a `three` chunk, a `vendor` chunk for
-  the other libraries, and the app itself, so the libraries load in parallel and stay cached across
-  releases. The SDK, the reference server and the MCP server are separate builds (`build:sdk`, `build:api`,
+  the other libraries, the app itself, and a chunk for each domain, so the libraries load in parallel and stay cached
+  across releases and a view loads only the business it shows. The SDK, the reference server and the MCP server are separate builds (`build:sdk`, `build:api`,
   `build:mcp`).
 
 ### Camera
@@ -306,8 +343,8 @@ outside React: UI code nudges the goal values (`flyTo`, `zoomBy`, `rotateBy`, `p
   which building is entered, the tour flag, toasts and the tick. Operational state is not copied into it.
 - **Heartbeat.** A component that shows live data calls `useTick()`, which subscribes it to `tick`. A
   component that has wording but no live data calls `useLang()` instead.
-- **Reading helpers.** `src/sim/view.ts` holds the numbers and positions (minutes left, site roll-ups, where
-  an entity is in world space). `src/sim/wording.ts` holds everything the interface says about the live
+- **Reading helpers.** In the warehouse, `src/domains/warehouse/sim/view.ts` holds the numbers and positions (minutes left, site roll-ups, where
+  an entity is in world space). `src/domains/warehouse/sim/wording.ts` holds everything the interface says about the live
   world. Panels call these rather than computing their own.
 - **Theme tokens.** Every interface colour is a CSS custom property defined in the `@theme` block of
   `src/index.css`, which Tailwind v4 turns into utilities (`bg-card`, `text-ink`, `border-line`). The dark
@@ -418,7 +455,7 @@ the test for "a language this page has".
 
 Three decisions keep translation tractable:
 
-- All wording about the live world is in one file, `src/sim/wording.ts`. Counts use one vocabulary there:
+- All wording about the live world is in one file, `src/domains/warehouse/sim/wording.ts`. Counts use one vocabulary there:
   a truck at a bay or reversing into one is docked, one on the road or at the gate inbound, a bay is in use
   while a truck is docked at it, and every fraction says what it counts ("2/6 pallets loaded").
 - The activity feed and the alerts are stored as a code plus parameters and worded at render time
@@ -439,11 +476,11 @@ traffic fit on one screen: a truck there is 8.8 m long and the smallest building
 warehouse is far larger than the vehicles in it, and the interior shows that: halls from 50 × 36 m to
 86 × 50 m, 3.5 m aisles, and racking three to eight beam levels high depending on the building style.
 
-- **Plan.** `src/scene/interior/plan.ts` lays a hall out from a site's docks and chargers: a door and a
+- **Plan.** `src/domains/warehouse/scene/interior/plan.ts` lays a hall out from a site's docks and chargers: a door and a
   staging lane per dock, double rows of racking with an aisle on either side, a cross aisle between racking
   and staging, and chargers along one wall. It contains no three.js, is deterministic, and is checked by
   `plan.test.ts`. Every door and charger indoors carries the id the rest of the system knows it by.
-- **Scene.** `src/scene/interior/InteriorScene.tsx` draws the plan at `INDOOR` (`x: 0, z: -6000`), its own
+- **Scene.** `src/domains/warehouse/scene/interior/InteriorScene.tsx` draws the plan at `INDOOR` (`x: 0, z: -6000`), its own
   patch of ground far from the yard, so the two never share a frame. The yard stays mounted but hidden, so it
   is exactly as it was left.
 - **What is live.** Rack fill follows the site's `stock / capacity`, each product gets a share of the racking
@@ -452,7 +489,7 @@ warehouse is far larger than the vehicles in it, and the interior shows that: ha
   worked, and the truck itself once it is reversing in or docked. Clicking a door or a truck selects the same
   dock or truck as in the yard.
 - **Picks indoors.** The hall records where each dock, truck, forklift and charger stands in `indoorSpots`
-  (`src/scene/interior/spots.ts`), the trucks and forklifts every frame. A pick gets the yard's corner
+  (`src/scene/spots.ts`), the trucks and forklifts every frame. A pick gets the yard's corner
   brackets and name pill (`src/scene/Marker.tsx`), sized by `picked.ts`, and "Centre on this" goes to its
   spot. A forklift, which
   works among the racks, also shows through them as a faint box: a shell drawn only where something stands
@@ -483,7 +520,7 @@ warehouse is far larger than the vehicles in it, and the interior shows that: ha
   a truck. Follow keeps a truck or forklift in view at its spot; H and Reset view go back to the hall as it
   was stepped into, keeping the pick. A yard pallet or container picked from inside steps out and flies to
   it, and so does a truck of the site the hall does not draw, on the road or at the gate (`shownInHall()` in
-  `src/scene/interior/picked.ts`, which the door units draw by too). Starting a tour from indoors walks back out
+  `src/domains/warehouse/scene/interior/picked.ts`, which the door units draw by too). Starting a tour from indoors walks back out
   to the yard first.
 
 ## Derived state
@@ -491,7 +528,7 @@ warehouse is far larger than the vehicles in it, and the interior shows that: ha
 Two things are worked out from `world` instead of being reported by anyone, so the same code serves the demo
 and a backend.
 
-**Alerts** (`src/sim/alerts.ts`). `computeAlerts()` scans the world and returns what needs attention, most
+**Alerts** (`src/domains/warehouse/sim/alerts.ts`). `computeAlerts()` scans the world and returns what needs attention, most
 severe first, with a lost connection ahead of everything else. An alert has a stable id for as long as its
 cause lasts and disappears when the cause does. The only memory is when each cause was first seen, which is
 what lets an alert escalate with age. Thresholds are in `ALERT_RULES`.
@@ -508,7 +545,7 @@ what lets an alert escalate with age. Thresholds are in `ALERT_RULES`.
 
 Alerts feed the bell in the top bar, the `alerts` array in `getState()` and the bridge's `alerts` event. The
 badge counts warnings and criticals only. A site's status on its card comes from its own alerts and the link
-(`siteStatus()` in `src/sim/wording.ts`): Operational, Needs attention (a warning), Action needed (a
+(`siteStatus()` in `src/domains/warehouse/sim/wording.ts`): Operational, Needs attention (a warning), Action needed (a
 critical), or Status unknown while the backend is out of reach. Low stock is left out of it: it is a reorder
 task, shown on the inventory row and in the bell, and every site usually has some.
 
@@ -516,38 +553,105 @@ A deployment can change the thresholds from its config file and add rules of its
 A custom rule is called with the world and a `raise` function after the built-in rules; what it raises has
 the code `custom`, an id prefixed with `custom:`, and its own text. A rule that throws is logged and skipped.
 
-**Bay history** (`src/sim/history.ts`). `recordHistory()` runs every frame and keeps one entry per truck
+**Bay history** (`src/domains/warehouse/sim/history.ts`). `recordHistory()` runs every frame and keeps one entry per truck
 visit per dock: it opens a visit when a truck is on the bay, updates its pallet count, and closes it when the
 truck leaves. It keeps up to 24 visits per dock and drops those that ended more than 180 minutes ago.
 `bookingsOf()` adds trucks that are on their way, with an estimate of when they will hold the bay
-(2.4 minutes per pallet). The Timeline tab (`src/components/ui/DockTimeline.tsx`) draws 70 minutes back and
+(2.4 minutes per pallet). The Timeline tab (`src/domains/warehouse/panels/DockTimeline.tsx`) draws 70 minutes back and
 30 ahead. In the demo `seedHistory()` back-fills a plausible morning with its own random generator, so the
 simulation's sequence is not disturbed. In live mode the record starts when the view connects.
 
-**KPI changes** (`src/sim/trend.ts`). `recordTrend()` runs every frame and keeps one reading of each site's
+**KPI changes** (`src/domains/warehouse/sim/trend.ts`). `recordTrend()` runs every frame and keeps one reading of each site's
 stock, docked trucks and on-time rate per clock minute, for the last 60 minutes, and only while the numbers
 are real (the demo, or a backend in step; not while connecting). The change beside a KPI is the number now
 minus the earliest reading, with the time of that reading in its tooltip. The contract carries no trends.
+
+## The past: recordings and replay
+
+`Recorder` (`src/twin/recorder.ts`) keeps states as plain JSON: every so often the whole of one, in between only what
+changed. It knows nothing of what a state means. A domain says how its state is captured and put back
+(`Domain.recording`: `capture`, `restore`, `fits`), and that is all it takes to be replayed.
+
+While the world runs, `runWorld` takes its state twice a second for up to half an hour at normal speed. A replay
+(`src/store/replay.ts`) puts the world in a recorded state, part of the way to the next one, so vehicles move smoothly
+between two frames; the world itself waits, `runtime.hold(true)` leaves a backend's messages alone, and commands are
+refused (`src/app/command.ts`) since the past cannot be operated. Leaving it restores the state the world had, or takes
+the backend's as it is by then. A stretch in which nothing was seen is skipped, not interpolated.
+
+A recording can be saved to a file and opened again in a view of the same setup. Where the backend keeps a record of its
+own (`GET /history` of a gateway), the replay bar can show that instead, which reaches back to before the page was opened.
+
+## What-if
+
+`src/twin/scenario.ts` runs a world forward twice, as it stands and with some assumptions changed. Where chance has a
+part, several pairs are run, each pair on the same random sequence, and averaged, so that the difference shown comes
+from the change. A domain offers `Domain.projector`: the levers, the horizons, the run, and a sentence on what the
+figures rest on, which the card shows.
+
+- The warehouse runs its own simulation from a frame of the world in a worker (`src/domains/warehouse/sim/project.ts`,
+  `projection.worker.ts`), so the page's world is never touched.
+- A model runs the formulas in its file on a copy of its state, in a worker too (`src/domains/model/project.ts`). A
+  model without `simulate` formulas has no what-if.
+- `src/app/worker.ts` asks a worker one question at a time: a new one stops the one under way, so dragging a lever
+  never queues up work.
+
+In live mode both start from the state the backend reported. The rules they then follow are the simulation's or the
+model's, so a projection is as good as those rules are; nothing calibrates them against a real site.
+
+## A model twin
+
+`src/twin/model.ts` reads a model file and says everything that is wrong with it, each problem with where it is.
+[MODELS.md](MODELS.md) describes the file and `public/waretrack.model.schema.json` is its schema.
+
+| File in `src/twin/` | What it does |
+| --- | --- |
+| `expression.ts` | Parses and runs the formulas. They are parsed into a tree once and never handed to `eval`, so a model file is data and cannot run code |
+| `state.ts` | The things and what is known of each: a property nobody has reported is null, not a default, once a backend is in charge |
+| `simulate.ts` | The demo and the runs of a what-if: each type's `simulate` formulas, minute by minute, and movement along routes |
+| `rules.ts` | What the model's rules find, for as long as it lasts |
+| `memory.ts`, `forecast.ts` | Readings kept behind charts and changes; the line through them and when it meets a limit, only where the readings bear it out |
+| `protocol.ts`, `follow.ts`, `httpFeed.ts` | Contract version 2, following a backend, and both over HTTP with server-sent events |
+| `mapping.ts` | Reads another system's JSON into reports |
+| `recorder.ts`, `scenario.ts` | Recordings and what-if runs, for every domain |
+
+`src/domains/model/index.tsx` makes a `Domain` of a model: `twin.ts` keeps its state, live or as a demo, `scene/` draws the
+types from the shapes in the file, and `panels/` draws cards, lists and the map from its properties. Every text of a
+model can carry other languages beside English.
+
+## The gateway
+
+`server/twin.ts` is what stands between systems that know how things are and the views that show them. For one model it:
+
+- takes in reports that are posted to `/telemetry`, as patches or in the sender's own JSON with a mapping;
+- asks existing HTTP APIs every so often (`connectors`) and maps their answers;
+- keeps the state these add up to, sends what changes to the views, and keeps a record for `/history`;
+- writes what it took in to files (`server/journal.ts`) when it has a data folder, and reads them again at start;
+- hands commands to the system that carries them out (`commands.url`), whose answer is the answer;
+- answers a program without a view: `/overview` and `/things` give figures already worked out.
+
+With nothing connected, the model's own formulas run it, and `/health` and `/overview` say `simulated: true`.
+`server/twins.ts` reads the settings file, and `docs/MODELS.md` describes it. The gateway knows no user: what guards it is
+in [SECURITY.md](../SECURITY.md).
 
 ## Embedding
 
 The host API is declared in `src/embed/api.ts`, a file of types only, so that the SDK and its type
 declarations can be built from it without pulling the application in. `src/embed/bridge.ts` implements it:
 it installs `window.WareTrack` when the app mounts and, when the view is framed, answers
-the same calls over `postMessage`. It is a thin layer over the store and the active source: `getState()`
-summarises `world`, the navigation methods call store actions, and `command()` calls `send()` in
-`src/sim/actions.ts`, the same path the detail cards use, so a read-only view refuses commands from every
+the same calls over `postMessage`. It is a thin layer over the store and the domain: `getState()` carries the
+domain's `summary()`, the navigation methods call store actions, and `command()` goes through
+`src/app/command.ts`, as the buttons on the cards do, so a read-only view refuses commands from every
 direction.
 
 - **Tools.** `tools()` returns `TOOLS` from `src/embed/tools.ts` and `callTool()` runs one against the host
   API itself, so a tool can do nothing the API cannot. Input is checked against the tool's schema
   (`checkInput`), an operation tool is turned into its command (`toCommand`), and a bad call is answered,
-  never thrown. `find` uses `searchWorld` in `src/sim/search.ts`, the same search as the search box. A
+  never thrown. `find` uses `Domain.search`, the same search as the search box. A
   read-only view leaves operation tools out of `tools()`. `addTool` lets a deployment register a tool with
   a handler, which is listed and checked like the built-in ones.
 - **SDK.** `sdk/index.ts` is the host's side of the `postMessage` protocol: `embed()` makes the iframe,
   `WareTrackClient` turns messages into promises and events, and `<ware-track>` wraps both as a custom
-  element. Apart from types it imports only the two pure tool converters from `src/protocol/tools.ts`, and
+  element. Apart from types it imports only the two pure tool converters from `src/embed/toolSpec.ts`, and
   `vite.sdk.config.ts` builds it as a dependency-free ES module into `dist/sdk/waretrack-embed.js`, so a
   deployment of the view also serves the script that embeds it. `tsconfig.sdk.json` then emits its type
   declarations into `dist/sdk/types/`, with `dist/sdk/waretrack-embed.d.ts` as the entry. `COVERS_HOST_API`
@@ -560,14 +664,17 @@ See [INTEGRATION.md](INTEGRATION.md#part-b-embedding).
 
 ## The MCP server
 
-`server/mcpCore.ts` implements the Model Context Protocol's tool methods (`initialize`, `ping`,
-`tools/list`, `tools/call`) as a function from one JSON-RPC message to one answer. It is handed a `Backend`
-with two methods, `snapshot()` and `command()`, so it can be tested without a process or a network.
-`httpBackend` in the same file is that interface over the contract's HTTP endpoints. `server/mcp.ts` reads
-lines from stdin, writes answers to stdout and keeps everything else on stderr.
+`server/mcpCore.ts` implements the Model Context Protocol's tool methods (`initialize`, `ping`, `tools/list`,
+`tools/call`) as a function from one JSON-RPC message to one answer. It is handed a kit, the tools and what runs them,
+so it knows no business and can be tested without a process or a network. There are two kits:
 
-Its read tools summarise a backend snapshot with `summariseSnapshot` in `src/protocol/tools.ts`; its
-operation tools are the same `OPERATION_TOOLS` the view offers. `npm run build:mcp` bundles it into
+- `server/mcpWarehouse.ts`: read tools that summarise a snapshot of contract version 1 (`summariseSnapshot` in
+  `src/domains/warehouse/protocol/tools.ts`), and the same `OPERATION_TOOLS` the view offers.
+- `server/mcpTwin.ts`: `get_overview`, `list_things` and `operate` for whichever model a gateway serves, over its
+  `/overview`, `/things` and `/commands`.
+
+`server/mcp.ts` picks the kit by the address in `--api` (one that ends in `/v2/{model}` is a gateway's), reads lines
+from stdin, writes answers to stdout and keeps everything else on stderr. `npm run build:mcp` bundles it into
 `dist-mcp/mcp.js`, which imports nothing but Node built-ins. See
 [INTEGRATION.md](INTEGRATION.md#part-c-use-it-from-an-mcp-client).
 
@@ -576,25 +683,37 @@ operation tools are the same `OPERATION_TOOLS` the view offers. `npm run build:m
 Tests are Vitest suites in a Node environment (`vitest.config.ts`, which includes `src/**/*.test.ts`,
 `server/**/*.test.ts`, `sdk/**/*.test.ts` and `e2e/**/*.test.ts`); the logic under test has no DOM in it, and the few tests that
 need a `window` stub one. The simulation modules are singletons, so tests that need a clean world reset the
-module registry and import them afresh. There are 56 test files with 522 tests:
+module registry and import them afresh. What the files cover:
 
 | File | Covers |
 | --- | --- |
-| `src/sim/commands.test.ts` | Each operator command: accepted, idempotent, `not_found`, `invalid` (a missing or wrong-typed id included), `invalid_state`, and its effect over time |
-| `src/sim/simulation.test.ts` | Invariants of the demo over two simulated hours; no truck is booked on a closed bay |
-| `src/sim/source.test.ts` | A backend and a client in one process: snapshot on connect, following arrivals and departures, buffering and de-duplication, resync after a dropped link, command results; the reference backend's gap-free sequence numbers and whole-entity messages. Recovery: a failed snapshot asked for again, a late one ignored, the backlog cleared and bounded |
-| `src/sim/feeds.test.ts` | The HTTP feed: reconnecting with backoff after the stream closes, the wait reset once it is up, a constructor that throws, request timeouts |
-| `src/sim/trend.test.ts` | KPI changes: none before a real reading, signed differences since the first reading, the network added up, a one-hour window, a clock that goes back |
-| `src/sim/derived.test.ts` | Alert rules, escalation and clearing; bay history, seeding and booking estimates |
-| `src/scene/interior/plan.test.ts` | Every dock is a door, everything stands inside the hall, doors do not overlap, aisles are clear, the layout is deterministic, a hall with no known stock, the apron as deep as a reversing truck; the racking's block where its rows stand |
+| `src/domain/domain.test.ts` | The layers: every import in `src/` read from the source, none from the shell to a domain, from one domain to another, or out of the twin core |
+| `src/twin/expression.test.ts` | Formulas: precedence, null and missing values, the functions, what is refused, no way to the page's own objects |
+| `src/twin/twin.test.ts` | Models and their problems, state and roll-ups, mappings, following, rules, forecasts, simulation, paired what-if runs |
+| `src/twin/recorder.test.ts` | Recordings: differences, key frames, moments between two, midnight, files |
+| `src/store/replay.test.ts` | Going back and returning, what is held meanwhile, gaps, files of another setup |
+| `src/app/worker.test.ts` | A question to a worker: answered, given up for the next, failing with a reason |
+| `src/domains/model/*.test.ts` | The built-in models run for hours without a problem and say everything in both languages; the domain made of a model, live and as a demo; the schema against the reader |
+| `src/domains/warehouse/data/layout.test.ts` | Sites from the config file: every bay reachable, nothing overlapping, refusals |
+| `src/domains/warehouse/sim/position.test.ts` | Vehicles drawn where they are reported, back to their routes without; the backend's clock setting the pace |
+| `src/domains/warehouse/sim/project.test.ts` | The yard's what-if: the baseline is what the demo does, each lever has its effect, the page's world untouched |
+| `server/twin.test.ts` | The gateway: telemetry, mappings, polling, refusals, commands passed on, the record, a restart, the token |
+| `server/models.test.ts` | The examples in `docs/MODELS.md` are read and run |
+| `src/domains/warehouse/sim/commands.test.ts` | Each operator command: accepted, idempotent, `not_found`, `invalid` (a missing or wrong-typed id included), `invalid_state`, and its effect over time |
+| `src/domains/warehouse/sim/simulation.test.ts` | Invariants of the demo over two simulated hours; no truck is booked on a closed bay |
+| `src/domains/warehouse/sim/source.test.ts` | A backend and a client in one process: snapshot on connect, following arrivals and departures, buffering and de-duplication, resync after a dropped link, command results; the reference backend's gap-free sequence numbers and whole-entity messages. Recovery: a failed snapshot asked for again, a late one ignored, the backlog cleared and bounded |
+| `src/twin/httpFeed.test.ts` | The HTTP feed: reconnecting with backoff after the stream closes, the wait reset once it is up, a constructor that throws, request timeouts |
+| `src/domains/warehouse/sim/trend.test.ts` | KPI changes: none before a real reading, signed differences since the first reading, the network added up, a one-hour window, a clock that goes back |
+| `src/domains/warehouse/sim/derived.test.ts` | Alert rules, escalation and clearing; bay history, seeding and booking estimates |
+| `src/domains/warehouse/scene/interior/plan.test.ts` | Every dock is a door, everything stands inside the hall, doors do not overlap, aisles are clear, the layout is deterministic, a hall with no known stock, the apron as deep as a reversing truck; the racking's block where its rows stand |
 | `src/app/urlState.test.ts` | Parsing, formatting and round-tripping the view in the URL; a linked pick inside a hall made once the hall is entered, retried a bounded number of times |
 | `src/app/config.test.ts` | Configuration: defaults, the precedence of the four layers, presets, that a URL can switch features off but not on and cannot name a trusted origin, customer names (own keys only), and that the schema and the example file in `public/` agree with the code |
 | `src/embed/bridge.test.ts` | The host API: the `getState()` summary survives JSON, `select` and navigation refuse what does not exist, unknown settings are ignored, commands report their result, event subscription, the origin-trust rule |
 | `src/embed/tools.test.ts` | Tools: well-formed definitions with unique names, conversion to the Anthropic and OpenAI shapes, reading, finding and pointing, a bad call answered instead of thrown, operation tools mapped one to one onto commands, and no command sent from a read-only view |
 | `sdk/index.test.ts` | The SDK: the URL a view opens on, the handshake, calls and their answers, a refused call, events and unsubscribing, messages from other windows or origins ignored, the timeout, `destroy` |
-| `src/sim/remote.test.ts` | What a backend reports that the build does not know: an unknown carrier is drawn in the fallback livery, an unknown product is left out, an entity with no place is ignored, an id such as `__proto__` stays an ordinary key |
-| `src/protocol/openapi.test.ts` | `docs/openapi.yaml` against the code: it parses, has the contract's routes and the command status codes, lists the same ids and states, resolves every reference, and requires nothing of a snapshot that the reference backend does not send |
-| `server/mcp.test.ts` | The MCP server: handshake and protocol version, requests and notifications, the tool list and its hints (only `depart_truck_now` destructive), read-only mode, the read tools (one site's forklifts only), rejected commands and bad arguments as readable tool errors, an unreachable backend, and the HTTP backend against the contract's status codes |
+| `src/domains/warehouse/sim/remote.test.ts` | What a backend reports that the build does not know: an unknown carrier is drawn in the fallback livery, an unknown product is left out, an entity with no place is ignored, an id such as `__proto__` stays an ordinary key |
+| `src/domains/warehouse/protocol/openapi.test.ts` | `docs/openapi.yaml` against the code: it parses, has the contract's routes and the command status codes, lists the same ids and states, resolves every reference, and requires nothing of a snapshot that the reference backend does not send |
+| `server/mcp.test.ts` | The MCP server: handshake and protocol version, requests and notifications, the tool list and its hints (only `depart_truck_now` destructive), read-only mode, the read tools (one site's forklifts only), rejected commands and bad arguments as readable tool errors, an unreachable backend, the HTTP backend against the contract's status codes, and a gateway's model through its own three tools |
 | `server/static.test.ts` | Static-file resolution: real files, the app-shell fallback, and that no path escapes the served folder. Response headers: `nosniff`, the referrer policy, and `frame-ancestors`, including a bad list failing closed |
 | `src/scene/quality.test.ts` | The rendering tiers and the governor: the pixel-ratio cap per tier, the latest visibility change; it leaves a smooth view alone, steps down within seconds when frames are slow, ignores pauses and its own hitches, climbs back one tier at a time, respects its ceiling, and backs off after a step up that does not hold |
 | `src/scene/capability.test.ts` | Detecting WebGL2 without throwing |
@@ -607,9 +726,9 @@ module registry and import them afresh. There are 56 test files with 522 tests:
 | `src/components/ui/modal.test.ts` | The shortcuts card's keyboard: Tab kept inside, Esc and `?` close, nothing reaches the view behind |
 | `src/components/ui/pills.test.ts` | Pills over the scene: at most three fifths of the screen, a site's code whole and its long name cut; in a hall's stock pill the product name giving way and its units and state whole |
 | `src/components/ui/contrast.test.ts` | Text contrast of both themes' tokens and the dock timeline's bars, read from the stylesheet; carrier dots on the dark theme lightened only as far as 3:1 on every surface they sit on; a site's code in white or dark on its own colour, along the whole of a fading chip |
-| `src/components/warehouse/action.test.ts` | Operator buttons: mounted again after StrictMode, a refusal or a failure reported and the button released |
+| `src/components/ui/action.test.ts` | Operator buttons: mounted again after StrictMode, a refusal or a failure reported and the button released |
 | `src/app/extensions.test.ts` | What a deployment adds: carriers and products with defaults and checks, an added carrier driving in the demo, languages and rewording, alert thresholds, a custom alert rule, a rule that throws, a custom tool, and one broken extension not stopping the others |
-| `src/sim/sites.test.ts` | A deployment with some of the sites: the world is built for those only, ids keep their meaning, alerts and search stay within them, an unknown selection keeps every site, and the opening scene is rebuilt identically |
+| `src/domains/warehouse/sim/sites.test.ts` | A deployment with some of the sites: the world is built for those only, ids keep their meaning, alerts and search stay within them, an unknown selection keeps every site, and the opening scene is rebuilt identically |
 | `src/i18n/i18n.test.ts` | Translation coverage, unused entries, placeholders, spacing between Chinese and Latin text, fallback, the example configuration's keys in use; numbers, percentages and times in the language's locale, English figures for a locale the browser does not know, a dash for a figure that is not a number; a count's form for its number in English, Chinese and a language with more forms, an English singular for every count and its number passed at every call (comments ignored), a reworded count without its old singular, one listed unchanged with it, a deployment's own forms kept when it rewords the plain one, and entries that are not text ignored |
 | `src/app/firstPaint.test.ts` | The first paint: one inline script sets the theme before the stylesheet paints, as the app picks it; the phone bar's colour; the loading bar |
 | `src/app/layout.test.ts` | The two layouts: desktop scaling up only as far as the window leaves room, the phone layout for narrow windows and touch screens, counting only the panels drawn, the lift into the strip above the sheet, the KPI strip giving way where its measured foot meets the controls, and measured with the phone's styles; what stands at the top of a phone (the KPI strip, the top bar or nothing) and the room the camera controls have without the top bar; a touch screen's larger desktop controls and where the phone's camera controls stand; no re-framing for a keyboard that resizes the page over a field being typed in, a settle as it goes down; the pointer hooks following their media queries |
@@ -617,24 +736,24 @@ module registry and import them afresh. There are 56 test files with 522 tests:
 | `src/components/ui/sheet.test.ts` | The phone sheet: opening on a selection and going back after, drags and pulls that open or collapse it, following the finger past the slop, tabs |
 | `src/hooks/layoutChange.test.ts` | A change of layout (the sheet moving to the side or back, the phone layout coming or going) frames the view again at once, and nothing else does |
 | `src/hooks/measureOrder.test.ts` | Panels measured with the styles of the layout they are drawn in: the layout marked before any layout effect runs |
-| `src/components/ui/timeline.test.ts` | The dock timeline: trucks and whole bay ids, the key, a half-hour mark left out where the "now" label would cover it, opening a truck that has left |
+| `src/domains/warehouse/panels/timeline.test.ts` | The dock timeline: trucks and whole bay ids, the key, a half-hour mark left out where the "now" label would cover it, opening a truck that has left |
 | `src/components/ui/toolbar.test.ts` | Camera controls on a short window: tools folded into a menu once they do not fit, zoom always kept, never fewer tools in more room |
 | `src/components/ui/roving.test.ts` | Arrow keys, Home and End among items in a column or a row, kept from the camera; a tab strip shows the tab moved to and keeps Up and Down; Esc in search clears, then leaves |
 | `src/components/ui/chrome.test.ts` | The interface chrome: focus rings inside scrolling lists, site plates out of the Tab order, key hints and names in More tools and the shortcut list, the More menus' speed label and clock, the sheet's width and handle, the solid top bar on the low tier, the shadow at a list's foot, search rows, the focus given back on closing a card, 44 px touch targets, camera controls in a column, a row or out of the way, hatched booked bars; the keyboard shortcuts offered while a mouse or trackpad is there; the language switch's names; the carrier dots' colour; the wide phone layout's row; the camera controls beside the card or at the edge; the banner, card and controls measured as drawn; room for the ring where a list or card scrolls a control into view, the sheet handle's ring inside it, and the operations list's load on one line; a phone card's rows left in place as the keyboard reaches its pinned head, whose buttons' ring shows whole over its cover |
 | `src/components/ui/DetailPanel.test.ts` | The desktop card on a short window: tightened only where it would not show whole, decided on its height without the tightening, fitted to the room it has with the operations panel at its tallest whatever the panel's tab, fitted again as its box or rows change size, spacing taken out and never added, and, where the room is low and the head is pinned, a head that takes one line once the rows are scrolled and is whole again near the top, the rows kept in place and the card's own head measured when it is shown |
 | `src/components/ui/MiniMap.test.ts` | The network map's truck dots, frame by frame, in the colour the lists give their carrier as it is then, on either theme |
-| `src/components/ui/DockTimeline.test.ts` | A visit that is over opens its details from its bar, a live or booked one its truck; the details come right after their bar for the keyboard, and every bar keeps its place in the page as they open and close, so a focused bar keeps the focus; they say who, when and how far, offer the truck while it is about, and close when their visit is no longer drawn; no effect hands a scroll call's answer to React; a visit the chart's edge cuts runs off it at least 16 px wide, 4 px short of the bar beside it |
-| `src/components/ui/ShipmentTracker.test.ts` | The tracker's step says what it counts ("Loading 2/6 pallets") |
-| `src/components/warehouse/details.test.ts` | The cards' wording: what each count counts, one truck or pallet today in the singular, a forklift at its charger, the charge buttons' hints, the Follow icon, wrapping sublines, the pinned head |
-| `src/sim/wording.test.ts` | The counting vocabulary: docked, inbound, in use, pallets moved, speeds, weights and distances, the low-stock line for plural names, a count of one in the singular |
-| `src/sim/view.test.ts` | Site roll-ups: a forklift on its way back to charge is not working |
+| `src/domains/warehouse/panels/DockTimeline.test.ts` | A visit that is over opens its details from its bar, a live or booked one its truck; the details come right after their bar for the keyboard, and every bar keeps its place in the page as they open and close, so a focused bar keeps the focus; they say who, when and how far, offer the truck while it is about, and close when their visit is no longer drawn; no effect hands a scroll call's answer to React; a visit the chart's edge cuts runs off it at least 16 px wide, 4 px short of the bar beside it |
+| `src/domains/warehouse/panels/ShipmentTracker.test.ts` | The tracker's step says what it counts ("Loading 2/6 pallets") |
+| `src/domains/warehouse/panels/details.test.ts` | The cards' wording: what each count counts, one truck or pallet today in the singular, a forklift at its charger, the charge buttons' hints, the Follow icon, wrapping sublines, the pinned head |
+| `src/domains/warehouse/sim/wording.test.ts` | The counting vocabulary: docked, inbound, in use, pallets moved, speeds, weights and distances, the low-stock line for plural names, a count of one in the singular |
+| `src/domains/warehouse/sim/view.test.ts` | Site roll-ups: a forklift on its way back to charge is not working |
 | `src/hooks/markRunsOn.test.ts` | A card marked while rows run on below its pinned actions, not while less than a row (`SHADE_ROOM`) shows under its head, and let go when it goes |
 | `src/hooks/useUiScale.test.ts` | The interface scale: smaller for a finger's controls on a wide, short window, and measured again when the pointer changes between a finger and a mouse or the window is resized |
 | `src/scene/camera.test.ts` | Centring where the panels leave room, the view held inside a hall (the room left of the panel on a desktop, above the sheet on a phone), which site is in view, the phone's home and network views; turning and zooming about the framed point (wheel, buttons and pinch, no further out than a hall allows), whether a pick stands in the room the panels leave through either lens, the entry view in the same share of the room, the network view fitted clear of the panels with cards and pills as wide as the page draws them (the KPI column, long names, the open map, a touch screen's panels; on a phone pills lifted clear of one another, under the KPI strip, above the sheet and off the controls, and up into the room the strip leaves where it or the top bar is not drawn), the least move that clears them, turning at once about the framed point, the side doors' apron, no shift without a right-hand card, a goal that is not a number not taken; a right-drag and a two-finger twist turning it about the framed point; a hall's view on stepping in, through a real camera and either lens, at many desktop and phone sizes: the floor, its walls and racking 8 px clear of every panel drawn over it (the banner, the card and the camera tools as measured), within the hall's bounds (each edge pinned), the design kept where it is clear already and never larger |
-| `src/scene/Pallet.test.ts` | A staged pallet picked from the location pin over it as from the pallet itself, through the scene's own pointer events, and named above its pin, not over it |
+| `src/domains/warehouse/scene/Pallet.test.ts` | A staged pallet picked from the location pin over it as from the pallet itself, through the scene's own pointer events, and named above its pin, not over it |
 | `src/scene/SceneHtml.test.ts` | `SceneHtml` draws nothing until the canvas has connected its events, then the `Html`; HTML in the scene drawn only through it |
 | `src/scene/declutter.test.ts` | Labels that would cover each other lifted clear, the lowest kept on its anchor |
-| `src/scene/interior/picked.test.ts` | A pick marked inside the hall: placed only once the hall knows where, framed round a forklift and its load, turned with the wall, shown through the racks only for forklifts |
+| `src/domains/warehouse/scene/interior/picked.test.ts` | A pick marked inside the hall: placed only once the hall knows where, framed round a forklift and its load, turned with the wall, shown through the racks only for forklifts |
 | `e2e/check-build.test.ts` | The browser check's build: no `.env` file and no `VITE_*` variable of the machine it runs on reaches it |
 
 A few tests draw components to markup in Node (`react-dom/server`). What only a browser shows is checked by

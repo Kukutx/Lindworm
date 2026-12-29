@@ -1,0 +1,539 @@
+{
+  "$schema": "../../../../public/waretrack.model.schema.json",
+  "id": "factory",
+  "title": "Plant Operations",
+  "about": "a small discrete-manufacturing plant: machine tools, assembly cells, vehicles between them and the utilities that supply both",
+  "clock": { "start": 540, "rate": 0.5 },
+  "horizons": [60, 240, 480],
+  "places": [
+    {
+      "id": "MACH",
+      "name": "Machining Hall",
+      "kind": "Production",
+      "accent": "#2f5cea",
+      "origin": [-33, 0],
+      "size": [58, 46],
+      "measure": { "value": "100 * count('machine', 'running') / count('machine')", "label": "running" },
+      "line": "{sum('machine.rate') * 60 | 0} parts/h · {sum('machine.power') | 0} kW",
+      "zones": [
+        { "label": "MILLING", "at": [-14, -9], "size": [26, 22], "color": "#c9d5f7" },
+        { "label": "TURNING", "at": [14, -9], "size": [26, 22], "color": "#cfe9df" },
+        { "label": "BUFFER", "at": [18, 14], "size": [16, 12], "color": "#f6e3bf" }
+      ],
+      "structures": [
+        { "size": [58, 5.5, 0.5], "at": [0, 0, -22.7], "color": "#dde2ee" },
+        { "size": [0.5, 5.5, 46], "at": [-28.7, 0, 0], "color": "#dde2ee" },
+        { "size": [58.4, 0.5, 0.9], "at": [0, 5.5, -22.7], "color": "#2f5cea" },
+        { "size": [0.9, 0.5, 46.4], "at": [-28.7, 5.5, 0], "color": "#2f5cea" },
+        { "size": [3.4, 1.6, 0.14], "at": [-24, 2.6, -22.4], "color": "#7f9df2", "repeat": { "count": [11, 1, 1], "step": [4.8, 0, 0] } }
+      ]
+    },
+    {
+      "id": "ASSY",
+      "name": "Assembly Hall",
+      "kind": "Production",
+      "accent": "#17a79d",
+      "origin": [33, 0],
+      "size": [58, 46],
+      "measure": { "value": "100 * count('cell', 'running') / count('cell')", "label": "running" },
+      "line": "{sum('cell.rate') * 60 | 0} units/h · {sum('store.stock') | 0} in store",
+      "zones": [
+        { "label": "ASSEMBLY", "at": [-7, -9], "size": [40, 22], "color": "#cfe9df" },
+        { "label": "FINISHED GOODS", "at": [21, -4], "size": [13, 32], "color": "#e3dcf7" }
+      ],
+      "structures": [
+        { "size": [58, 5.5, 0.5], "at": [0, 0, -22.7], "color": "#dde2ee" },
+        { "size": [58.4, 0.5, 0.9], "at": [0, 5.5, -22.7], "color": "#17a79d" },
+        { "size": [3.4, 1.6, 0.14], "at": [-24, 2.6, -22.4], "color": "#7f9df2", "repeat": { "count": [11, 1, 1], "step": [4.8, 0, 0] } }
+      ]
+    },
+    {
+      "id": "UTIL",
+      "name": "Utilities Yard",
+      "kind": "Supply",
+      "accent": "#e08a1e",
+      "origin": [0, -44],
+      "size": [70, 22],
+      "measure": { "value": "avg('tank.level')", "label": "coolant" },
+      "line": "{avg('compressor.pressure') | 1} bar · {sum('compressor.power') + sum('chiller.power') | 0} kW",
+      "zones": [{ "label": "COMPRESSED AIR", "at": [-20, 0], "size": [24, 15], "color": "#f6e3bf" }, { "label": "COOLING", "at": [15, 0], "size": [34, 15], "color": "#c9d5f7" }]
+    }
+  ],
+  "types": {
+    "compressor": {
+      "label": "Compressor",
+      "plural": "Compressors",
+      "icon": "wind",
+      "size": [4.2, 2.6, 2.4],
+      "parts": [
+        { "size": [4.2, 0.2, 2.4], "color": "#3a4256" },
+        { "size": [4, 2.2, 2.2], "at": [0, 0.2, 0], "color": "#f5b73a", "round": 0.14 },
+        { "size": [1.5, 1.2, 0.08], "at": [-0.9, 0.7, 1.1], "color": "#3a4256" },
+        { "shape": "cylinder", "size": [1.05, 0.08], "at": [1, 1.3, 1.1], "turn": [90, 0, 0], "color": "#1f2535" },
+        { "size": [0.9, 0.05, 0.14], "at": [1, 1.3, 1.2], "turn": [90, 0, 0], "color": "#aab2c6", "spin": { "axis": "y", "rpm": "running ? 90 : 0" } },
+        { "size": [0.5, 0.2, 0.5], "at": [-1.6, 2.4, 0.6], "status": true, "round": 0.06 }
+      ],
+      "properties": {
+        "on": { "label": "Switched on", "kind": "flag", "initial": true },
+        "running": { "label": "Running", "kind": "flag", "initial": true, "hidden": true },
+        "pressure": { "label": "Pressure", "unit": "bar", "decimals": 1, "min": 0, "max": 10, "initial": 7.2, "chart": true },
+        "power": { "label": "Power", "unit": "kW", "initial": 45 },
+        "hours": { "label": "Hours since service", "unit": "h", "decimals": 0, "initial": 1820 }
+      },
+      "status": {
+        "value": "on == false ? 'off' : pressure < 6 ? 'low' : 'running'",
+        "states": { "off": { "label": "Off", "tone": "grey", "say": "{id} switched off" }, "low": { "label": "Low pressure", "tone": "amber", "say": "{id} is down to {pressure | 1} bar" }, "running": { "label": "Running", "tone": "green" } }
+      },
+      "line": "{pressure | 1} bar · {power | 0} kW",
+      "list": { "columns": ["pressure"] },
+      "simulate": {
+        "running": "on",
+        "pressure": "clamp(approach(pressure, on ? 7.4 - 0.05 * total('machine.rate') : 0, 0.22 * dt), 0, 10)",
+        "power": "on ? 32 + total('machine.rate') * 1.1 : 0",
+        "hours": "hours + (on ? dt / 60 : 0)"
+      },
+      "commands": {
+        "stop": { "label": "Switch off", "when": "on", "set": { "on": "false" } },
+        "start": { "label": "Switch on", "when": "on == false", "set": { "on": "true" }, "say": "{id} switched on" }
+      }
+    },
+    "tank": {
+      "label": "Coolant tank",
+      "plural": "Tanks",
+      "icon": "droplets",
+      "size": [4.6, 6, 4.6],
+      "parts": [
+        { "shape": "cylinder", "size": [4.6, 0.3], "color": "#cfd5e4" },
+        { "shape": "cylinder", "size": [4, 5.2], "at": [0, 0.32, 0], "color": "#4b97ff", "level": "level / 100" },
+        { "shape": "cylinder", "size": [4.3, 5.4], "at": [0, 0.3, 0], "color": "#dfe9ff", "glass": true },
+        { "shape": "cylinder", "size": [4.6, 0.25], "at": [0, 5.7, 0], "color": "#cfd5e4" },
+        { "shape": "cylinder", "size": [0.8, 0.2], "at": [0, 5.95, 0], "status": true }
+      ],
+      "properties": {
+        "level": {
+          "label": "Level",
+          "unit": "%",
+          "decimals": 0,
+          "min": 0,
+          "max": 100,
+          "initial": 78,
+          "chart": true,
+          "forecast": [{ "reach": "15", "label": "Down to its reserve" }]
+        },
+        "feed": { "label": "Valve", "kind": "text", "initial": "closed", "names": { "closed": "Closed", "open": "Filling" } }
+      },
+      "status": {
+        "value": "feed == 'open' ? 'filling' : level < 25 ? 'low' : 'ok'",
+        "states": { "filling": { "label": "Filling", "tone": "blue" }, "low": { "label": "Low", "tone": "amber", "say": "{id} is down to {level | 0}%" }, "ok": { "label": "In use", "tone": "green" } }
+      },
+      "line": "{level | 0}% full",
+      "list": { "columns": ["level"] },
+      "simulate": {
+        "level": "clamp(level + (feed == 'open' ? 1.4 : -0.0055 * total('machine.rate') * (1 + rand())) * dt, 0, 100)",
+        "feed": "level >= 95 ? 'closed' : level < 12 ? 'open' : feed"
+      },
+      "commands": {
+        "fill": { "label": "Open the valve", "when": "feed != 'open' && level < 90", "set": { "feed": "'open'" }, "say": "{id}: valve opened" },
+        "close": { "label": "Close the valve", "when": "feed == 'open'", "set": { "feed": "'closed'" }, "say": "{id}: valve closed at {level | 0}%" }
+      }
+    },
+    "chiller": {
+      "label": "Chiller",
+      "plural": "Chillers",
+      "icon": "cold",
+      "size": [6, 2.7, 2.8],
+      "parts": [
+        { "size": [6, 2.2, 2.8], "at": [0, 0.15, 0], "color": "#e3e7f1", "round": 0.08 },
+        { "size": [5.6, 1.4, 0.06], "at": [0, 0.5, 1.4], "color": "#aab2c6" },
+        { "shape": "cylinder", "size": [1.8, 0.2], "at": [-1.6, 2.35, 0], "color": "#3a4256", "repeat": { "count": [2, 1, 1], "step": [3.2, 0, 0] } },
+        { "size": [1.6, 0.06, 0.2], "at": [-1.6, 2.56, 0], "color": "#dfe4f0", "spin": { "rpm": "load > 0 ? 40 + load : 0" } },
+        { "size": [1.6, 0.06, 0.2], "at": [1.6, 2.56, 0], "color": "#dfe4f0", "spin": { "rpm": "load > 0 ? -40 - load : 0" } },
+        { "size": [0.6, 0.24, 0.1], "at": [2.4, 1.6, 1.42], "status": true }
+      ],
+      "properties": {
+        "load": { "label": "Load", "unit": "%", "decimals": 0, "min": 0, "max": 100, "initial": 55, "chart": true },
+        "outlet": { "label": "Water out", "unit": "°C", "decimals": 1, "initial": 9 },
+        "power": { "label": "Power", "unit": "kW", "initial": 30 }
+      },
+      "status": { "value": "load > 92 ? 'full' : 'running'", "states": { "full": { "label": "At its limit", "tone": "amber" }, "running": { "label": "Running", "tone": "green" } } },
+      "line": "{load | 0}% · {outlet | 1} °C",
+      "list": { "columns": ["outlet", "load"] },
+      "simulate": {
+        "load": "approach(load, clamp(6 * total('machine.rate') / count('chiller'), 5, 100), 3 * dt)",
+        "outlet": "approach(outlet, 7 + load * 0.035, 0.2 * dt)",
+        "power": "4 + load * 0.46"
+      }
+    },
+    "machine": {
+      "label": "Machine tool",
+      "plural": "Machines",
+      "icon": "cpu",
+      "size": [4.6, 3.6, 3.4],
+      "parts": [
+        { "size": [4.6, 0.25, 3.2], "color": "#3a4256" },
+        { "size": [4.4, 2.5, 3], "at": [0, 0.25, 0], "color": "#f1f3f9", "round": 0.12 },
+        { "size": [2.5, 1.5, 0.1], "at": [-0.6, 0.9, 1.5], "color": "#151b2d" },
+        { "size": [0.12, 1.5, 0.14], "at": [-0.6, 0.9, 1.52], "color": "#aab2c6", "slide": { "by": [1.1, 0, 0], "to": "run ? 0 : 1" } },
+        { "size": [0.9, 1.1, 0.16], "at": [1.5, 1.1, 1.52], "color": "#2f5cea", "round": 0.05 },
+        { "size": [4.4, 0.18, 0.12], "at": [0, 2.45, 1.52], "color": "#2f5cea" },
+        { "shape": "cylinder", "size": [0.12, 0.5], "at": [1.8, 2.75, 0.8], "color": "#aab2c6" },
+        { "shape": "cylinder", "size": [0.34, 0.5], "at": [1.8, 3.1, 0.8], "status": true }
+      ],
+      "properties": {
+        "on": { "label": "Switched on", "kind": "flag", "initial": true, "hidden": true },
+        "down": { "label": "Broken down", "kind": "flag", "initial": false, "hidden": true },
+        "run": { "label": "Cutting", "kind": "flag", "initial": true, "hidden": true },
+        "job": { "label": "Job", "kind": "text", "initial": "Gear housing" },
+        "rate": { "label": "Output now", "unit": "parts/min", "decimals": 1, "initial": 1.2 },
+        "made": { "label": "Made today", "unit": "parts", "decimals": 0, "initial": 40 },
+        "wear": {
+          "label": "Tool wear",
+          "unit": "%",
+          "decimals": 0,
+          "min": 0,
+          "max": 100,
+          "initial": 20,
+          "chart": true,
+          "forecast": [{ "reach": "90", "label": "Tool due for a change" }]
+        },
+        "temperature": { "label": "Spindle temperature", "unit": "°C", "decimals": 0, "min": 20, "max": 95, "initial": 48, "chart": true },
+        "power": { "label": "Power", "unit": "kW", "decimals": 1, "initial": 16 },
+        "air": { "label": "Air from", "kind": "ref" }
+      },
+      "status": {
+        "value": "on == false ? 'off' : down ? 'down' : run == false ? 'waiting' : 'running'",
+        "states": {
+          "off": { "label": "Off", "tone": "grey", "say": "{id} switched off" },
+          "down": { "label": "Down", "tone": "red", "say": "{id} has stopped with a fault" },
+          "waiting": { "label": "Waiting", "tone": "amber", "say": "{id} is waiting for air or for room in the buffer" },
+          "running": { "label": "Running", "tone": "green", "say": "{id} is running again" }
+        }
+      },
+      "line": "{job} · {made | 0} parts",
+      "list": { "columns": ["job", "wear"] },
+      "silent": 5,
+      "simulate": {
+        "down": "on && (down ? !chance(0.05) : chance(0.0007 * (1 + pow(wear / 45, 3))))",
+        "run": "on && !down && air.pressure > 5 && total('buffer.stock') < 395",
+        "wear": "min(100, wear + (run ? 0.09 * lever('speed') / 100 * dt : 0))",
+        "rate": "run ? 1.3 * lever('speed') / 100 * (wear > 90 ? 0.6 : 1) : 0",
+        "made": "made + rate * dt",
+        "temperature": "approach(temperature, run ? 42 + wear * 0.34 + 4 * rand() : 22, 1.6 * dt)",
+        "power": "!on ? 0 : run ? 12 + 5 * lever('speed') / 100 + wear * 0.03 : 2.4"
+      },
+      "commands": {
+        "change_tool": { "label": "Change the tool", "when": "wear > 40", "set": { "wear": "0" }, "say": "{id}: tool changed" },
+        "repair": { "label": "Clear the fault", "when": "down", "set": { "down": "false" }, "say": "{id}: fault cleared" },
+        "stop": { "label": "Switch off", "when": "on && !down", "set": { "on": "false" } },
+        "start": { "label": "Switch on", "when": "on == false", "set": { "on": "true" }, "say": "{id} switched on" }
+      }
+    },
+    "buffer": {
+      "label": "Buffer rack",
+      "plural": "Buffers",
+      "icon": "boxes",
+      "size": [6.4, 4, 1.8],
+      "parts": [
+        { "size": [0.14, 4, 0.14], "at": [-3.1, 0, -0.75], "color": "#2f5cea", "repeat": { "count": [3, 1, 2], "step": [3.1, 0, 1.5] } },
+        { "size": [6.3, 0.12, 1.6], "at": [0, 0.35, 0], "color": "#f5b73a", "repeat": { "count": [1, 3, 1], "step": [0, 1.25, 0] } },
+        { "size": [0.5, 0.36, 0.1], "at": [2.8, 3.5, 0.84], "status": true },
+        { "size": [1.2, 0.9, 1.2], "at": [-2.3, 0.48, 0], "color": "#e8bb8c", "round": 0.04, "repeat": { "count": [4, 1, 1], "step": [1.5, 0, 0] }, "when": "stock > 10" },
+        { "size": [1.2, 0.9, 1.2], "at": [-2.3, 1.73, 0], "color": "#dfae7c", "round": 0.04, "repeat": { "count": [4, 1, 1], "step": [1.5, 0, 0] }, "when": "stock > 70" },
+        { "size": [1.2, 0.9, 1.2], "at": [-2.3, 2.98, 0], "color": "#e8bb8c", "round": 0.04, "repeat": { "count": [4, 1, 1], "step": [1.5, 0, 0] }, "when": "stock > 140" }
+      ],
+      "properties": {
+        "stock": {
+          "label": "Parts waiting",
+          "unit": "parts",
+          "decimals": 0,
+          "min": 0,
+          "max": 200,
+          "initial": 80,
+          "chart": true,
+          "forecast": [{ "reach": "0", "label": "Empty" }, { "reach": "197", "label": "Full" }]
+        }
+      },
+      "status": { "value": "stock < 8 ? 'empty' : stock > 190 ? 'full' : 'ok'", "states": { "empty": { "label": "Running out", "tone": "amber" }, "full": { "label": "Full", "tone": "amber" }, "ok": { "label": "In use", "tone": "green" } } },
+      "line": "{stock | 0} parts waiting",
+      "list": { "columns": ["stock"] },
+      "simulate": { "stock": "clamp(stock + (total('machine.rate') - total('cell.rate')) / count('buffer') * dt, 0, 200)" }
+    },
+    "cell": {
+      "label": "Assembly cell",
+      "plural": "Cells",
+      "icon": "bot",
+      "size": [5, 3.6, 4],
+      "parts": [
+        { "size": [5, 0.12, 4], "color": "#f6cf86" },
+        { "size": [3, 0.9, 1.3], "at": [0, 0.12, 1.1], "color": "#e3e7f1", "round": 0.06 },
+        { "size": [0.6, 0.35, 0.6], "at": [-0.8, 1.02, 1.1], "color": "#17a79d", "round": 0.05, "repeat": { "count": [2, 1, 1], "step": [1.6, 0, 0] } },
+        { "shape": "cylinder", "size": [1.1, 0.6], "at": [0, 0.12, -0.7], "color": "#3a4256" },
+        { "size": [0.5, 2, 0.6], "at": [0, 0.7, -0.7], "color": "#f5873a", "round": 0.1, "lean": { "axis": "x", "degrees": "run ? 14 + 16 * sin(seconds * 95 + rate * 40) : 0" } },
+        { "size": [0.42, 0.42, 1.9], "at": [0, 2.4, 0], "color": "#f5873a", "round": 0.1, "lean": { "axis": "y", "degrees": "run ? 34 * sin(seconds * 70) : 0" } },
+        { "size": [0.1, 1.7, 3.9], "at": [-2.45, 0.12, 0], "color": "#dfe9ff", "glass": true, "repeat": { "count": [2, 1, 1], "step": [4.9, 0, 0] } },
+        { "size": [0.34, 0.5, 0.34], "at": [2.2, 1.85, 1.7], "status": true, "round": 0.05 }
+      ],
+      "properties": {
+        "on": { "label": "Switched on", "kind": "flag", "initial": true, "hidden": true },
+        "run": { "label": "Working", "kind": "flag", "initial": true, "hidden": true },
+        "product": { "label": "Product", "kind": "text", "initial": "Gearbox G2" },
+        "rate": { "label": "Output now", "unit": "units/min", "decimals": 1, "initial": 1.6, "chart": true },
+        "built": { "label": "Built today", "unit": "units", "decimals": 0, "initial": 50 },
+        "power": { "label": "Power", "unit": "kW", "decimals": 1, "initial": 6 }
+      },
+      "status": {
+        "value": "on == false ? 'off' : run ? 'running' : 'waiting'",
+        "states": { "off": { "label": "Off", "tone": "grey" }, "running": { "label": "Running", "tone": "green" }, "waiting": { "label": "Waiting", "tone": "amber", "say": "{id} is waiting for parts" } }
+      },
+      "line": "{product} · {built | 0} units",
+      "list": { "columns": ["product", "built"] },
+      "simulate": {
+        "run": "on && total('buffer.stock') > 2 && total('store.stock') < 890",
+        "rate": "run ? approach(rate, 1.75 * lever('speed') / 100, 0.3 * dt) : 0",
+        "built": "built + rate * dt",
+        "power": "!on ? 0 : run ? 6.5 : 1.2"
+      },
+      "commands": {
+        "stop": { "label": "Switch off", "when": "on", "set": { "on": "false" }, "say": "{id} switched off" },
+        "start": { "label": "Switch on", "when": "on == false", "set": { "on": "true" }, "say": "{id} switched on" }
+      }
+    },
+    "store": {
+      "label": "Goods rack",
+      "plural": "Goods racks",
+      "icon": "package",
+      "size": [9, 5, 1.8],
+      "parts": [
+        { "size": [0.14, 5, 0.14], "at": [-4.4, 0, -0.75], "color": "#17a79d", "repeat": { "count": [4, 1, 2], "step": [2.93, 0, 1.5] } },
+        { "size": [8.9, 0.12, 1.6], "at": [0, 0.35, 0], "color": "#aab2c6", "repeat": { "count": [1, 3, 1], "step": [0, 1.55, 0] } },
+        { "size": [1.3, 1.1, 1.2], "at": [-3.7, 0.48, 0], "color": "#5d88f6", "round": 0.04, "repeat": { "count": [6, 1, 1], "step": [1.48, 0, 0] }, "when": "stock > 15" },
+        { "size": [1.3, 1.1, 1.2], "at": [-3.7, 2.03, 0], "color": "#e8bb8c", "round": 0.04, "repeat": { "count": [6, 1, 1], "step": [1.48, 0, 0] }, "when": "stock > 110" },
+        { "size": [1.3, 1.1, 1.2], "at": [-3.7, 3.58, 0], "color": "#5d88f6", "round": 0.04, "repeat": { "count": [6, 1, 1], "step": [1.48, 0, 0] }, "when": "stock > 210" }
+      ],
+      "properties": {
+        "stock": { "label": "Units in store", "unit": "units", "decimals": 0, "min": 0, "max": 300, "initial": 120, "chart": true, "forecast": [{ "reach": "0", "label": "Empty" }, { "reach": "297", "label": "Full" }] }
+      },
+      "line": "{stock | 0} units",
+      "list": { "columns": ["stock"] },
+      "simulate": { "stock": "clamp(stock + (total('cell.rate') - lever('orders') / 60) / count('store') * dt, 0, 300)" }
+    },
+    "agv": {
+      "label": "Vehicle",
+      "plural": "Vehicles",
+      "icon": "truck",
+      "size": [1.5, 1.7, 2.4],
+      "parts": [
+        { "size": [1.5, 0.5, 2.4], "at": [0, 0.12, 0], "color": "#2f5cea", "round": 0.12 },
+        { "size": [1.3, 0.1, 2.1], "at": [0, 0.62, 0], "color": "#1f2535" },
+        { "size": [1.52, 0.1, 0.5], "at": [0, 0.4, 0.98], "status": true },
+        { "size": [1.1, 0.85, 1.4], "at": [0, 0.72, 0], "color": "#e8bb8c", "round": 0.04, "when": "loaded" }
+      ],
+      "properties": {
+        "loaded": { "label": "Carrying a load", "kind": "flag", "initial": false },
+        "battery": { "label": "Battery", "unit": "%", "decimals": 0, "min": 0, "max": 100, "initial": 80, "chart": true, "forecast": [{ "reach": "20", "label": "Due to charge" }] },
+        "trips": { "label": "Trips today", "decimals": 0, "initial": 12 },
+        "charging": { "label": "Charging", "kind": "flag", "initial": false, "hidden": true }
+      },
+      "status": {
+        "value": "charging ? 'charging' : moving ? 'driving' : 'standing'",
+        "states": { "charging": { "label": "Charging", "tone": "blue", "say": "{id} is charging" }, "driving": { "label": "Driving", "tone": "green" }, "standing": { "label": "Standing", "tone": "grey" } }
+      },
+      "line": "{loaded ? 'Loaded' : 'Empty'} · {battery | 0}%",
+      "list": { "columns": ["trips", "battery"] },
+      "speed": "charging ? 0 : 34",
+      "silent": 2,
+      "simulate": {
+        "charging": "charging ? battery < 96 : battery < 18",
+        "battery": "clamp(battery + (charging ? 2.2 : moving ? -0.22 : -0.02) * dt, 0, 100)"
+      },
+      "commands": {
+        "charge": { "label": "Send to charge", "when": "!charging && battery < 90", "set": { "charging": "true" } },
+        "resume": { "label": "Back to work", "when": "charging && battery > 20", "set": { "charging": "false" }, "say": "{id} is back at work" }
+      }
+    }
+  },
+  "routes": {
+    "machining": { "place": "MACH", "points": [[-26, 5], [27, 5], [27, 21], [-26, 21]], "loop": true, "color": "#f3b33d", "stops": [{ "at": 0, "minutes": "0.8", "set": { "loaded": "true" } }, { "at": 1, "minutes": "0.8", "set": { "loaded": "false", "trips": "trips + 1" } }] },
+    "assembly": { "place": "ASSY", "points": [[-26, 5], [12.5, 5], [12.5, 18], [-26, 18]], "loop": true, "color": "#f3b33d", "stops": [{ "at": 0, "minutes": "0.8", "set": { "loaded": "true" } }, { "at": 1, "minutes": "0.8", "set": { "loaded": "false", "trips": "trips + 1" } }] }
+  },
+  "flows": [
+    { "place": "UTIL", "points": [[-20, 8], [-20, 11], [-46, 11], [-46, 21]], "value": "sum('machine.rate') > 0 ? total('machine.rate') : 0", "max": 16, "color": "#f3cf86", "width": 0.7 },
+    { "place": "UTIL", "points": [[6, 8], [6, 12.5], [-14, 12.5], [-14, 21]], "value": "avg('chiller.load')", "max": 100, "color": "#9fc3ff", "width": 0.7 },
+    { "points": [[-4, 14], [7, 14]], "value": "total('cell.rate')", "max": 14, "color": "#c9d2ea", "width": 1.6 }
+  ],
+  "entities": [
+    { "id": "CMP-1", "type": "compressor", "place": "UTIL", "at": [-26, 1] },
+    { "id": "CMP-2", "type": "compressor", "place": "UTIL", "at": [-17, 1], "properties": { "hours": 460 } },
+    { "id": "TNK-{n}", "type": "tank", "place": "UTIL", "at": [4, -1], "repeat": { "count": 2, "step": [6.5, 0], "pad": 1 } },
+    { "id": "CHL-{n}", "type": "chiller", "place": "UTIL", "at": [19.5, 1], "repeat": { "count": 2, "step": [7.5, 0], "pad": 1 } },
+    { "id": "MIL-01", "type": "machine", "place": "MACH", "at": [-23, -14], "properties": { "wear": 34, "made": 96, "air": "CMP-1" } },
+    { "id": "MIL-02", "type": "machine", "place": "MACH", "at": [-14.5, -14], "properties": { "wear": 71, "made": 88, "air": "CMP-1", "job": "Pump body" } },
+    { "id": "MIL-03", "type": "machine", "place": "MACH", "at": [-6, -14], "properties": { "wear": 12, "made": 103, "air": "CMP-1" } },
+    { "id": "MIL-04", "type": "machine", "place": "MACH", "at": [-19, -5.5], "properties": { "wear": 52, "made": 91, "air": "CMP-1", "job": "Bearing cap" } },
+    { "id": "MIL-05", "type": "machine", "place": "MACH", "at": [-10, -5.5], "properties": { "wear": 82, "made": 74, "air": "CMP-1", "job": "Pump body" } },
+    { "id": "TRN-01", "type": "machine", "place": "MACH", "at": [5, -14], "properties": { "wear": 25, "made": 110, "air": "CMP-2", "job": "Drive shaft" } },
+    { "id": "TRN-02", "type": "machine", "place": "MACH", "at": [14, -14], "properties": { "wear": 63, "made": 97, "air": "CMP-2", "job": "Drive shaft" } },
+    { "id": "TRN-03", "type": "machine", "place": "MACH", "at": [23, -14], "properties": { "wear": 8, "made": 120, "air": "CMP-2", "job": "Input shaft" } },
+    { "id": "TRN-04", "type": "machine", "place": "MACH", "at": [14, -5.5], "properties": { "wear": 45, "made": 99, "air": "CMP-2", "job": "Input shaft" } },
+    { "id": "BUF-{n}", "type": "buffer", "place": "MACH", "at": [18, 11], "repeat": { "count": 2, "columns": 1, "step": [0, 4.5], "pad": 1 } },
+    { "id": "CEL-{n}", "type": "cell", "place": "ASSY", "at": [-22, -14], "repeat": { "count": 6, "columns": 3, "step": [13, 10], "pad": 1 } },
+    { "id": "FG-{n}", "type": "store", "place": "ASSY", "at": [21, -14, 0], "repeat": { "count": 3, "columns": 1, "step": [0, 8], "pad": 1 } },
+    { "id": "AGV-1", "type": "agv", "place": "MACH", "route": "machining" },
+    { "id": "AGV-2", "type": "agv", "place": "MACH", "route": "machining", "along": 0.5, "properties": { "battery": 46 } },
+    { "id": "AGV-3", "type": "agv", "place": "ASSY", "route": "assembly", "along": 0.2, "properties": { "battery": 63 } }
+  ],
+  "kpis": [
+    { "key": "output", "label": "Output", "icon": "trend", "value": "sum('cell.rate') * 60", "unit": "units/h", "sub": "{sum('cell.built') | 0} today", "better": "more", "project": true },
+    { "key": "availability", "label": "Machines running", "short": "Running", "icon": "activity", "value": "count('machine') > 0 ? count('machine', 'running') / count('machine') : 0", "percent": true, "sub": "{count('machine', 'down')} down", "better": "more", "project": true },
+    { "key": "power", "label": "Power drawn", "short": "Power", "icon": "power", "value": "sum('machine.power') + sum('cell.power') + sum('compressor.power') + sum('chiller.power')", "unit": "kW", "better": "less", "project": true },
+    { "key": "store", "label": "Finished goods", "icon": "package", "value": "sum('store.stock')", "unit": "units", "project": true },
+    { "key": "buffer", "label": "Parts between halls", "icon": "boxes", "value": "sum('buffer.stock')", "unit": "parts", "project": true }
+  ],
+  "rules": [
+    { "id": "down", "type": "machine", "when": "down", "for": 3, "severity": "critical", "text": "{id} is down with a fault" },
+    { "id": "worn", "type": "machine", "when": "wear > 90", "until": "wear < 80", "severity": "warning", "text": "{id} needs a new tool: wear at {wear | 0}%" },
+    { "id": "pressure", "type": "compressor", "when": "pressure < 6", "until": "pressure > 6.5", "for": 1, "severity": "critical", "text": "{id}: air pressure at {pressure | 1} bar" },
+    { "id": "coolant", "type": "tank", "when": "level < 25 && feed != 'open'", "severity": "warning", "text": "{id} is low on coolant: {level | 0}%" },
+    { "id": "starved", "type": "buffer", "when": "stock < 8", "until": "stock > 20", "for": 5, "severity": "warning", "text": "{id} is running out of parts" },
+    { "id": "blocked", "type": "store", "when": "stock > 290", "until": "stock < 270", "severity": "warning", "text": "{id} is full" }
+  ],
+  "levers": [
+    { "key": "speed", "label": "Line speed", "unit": "%", "min": 60, "max": 130, "step": 5, "now": 100 },
+    { "key": "orders", "label": "Units ordered per hour", "min": 0, "max": 1200, "step": 20, "now": 600 }
+  ],
+  "messages": {
+    "zh": {
+      "Broken down": "故障停机",
+      "Cutting": "加工中",
+      "Working": "作业中",
+      "Plant Operations": "工厂运营",
+      "Machining Hall": "机加工车间",
+      "Assembly Hall": "装配车间",
+      "Utilities Yard": "公用工程区",
+      "Production": "生产",
+      "Supply": "供能",
+      "running": "运行中",
+      "coolant": "冷却液",
+      "{sum('machine.rate') * 60 | 0} parts/h · {sum('machine.power') | 0} kW": "{sum('machine.rate') * 60 | 0} 件/小时 · {sum('machine.power') | 0} kW",
+      "{sum('cell.rate') * 60 | 0} units/h · {sum('store.stock') | 0} in store": "{sum('cell.rate') * 60 | 0} 台/小时 · 库存 {sum('store.stock') | 0}",
+      "MILLING": "铣削",
+      "TURNING": "车削",
+      "BUFFER": "缓存",
+      "ASSEMBLY": "装配",
+      "FINISHED GOODS": "成品",
+      "COMPRESSED AIR": "压缩空气",
+      "COOLING": "冷却",
+      "Compressor": "空压机",
+      "Compressors": "空压机",
+      "Switched on": "已开机",
+      "Pressure": "压力",
+      "Power": "功率",
+      "Hours since service": "距上次保养",
+      "h": "小时",
+      "Off": "已关机",
+      "Low pressure": "压力偏低",
+      "Running": "运行中",
+      "{id} switched off": "{id} 已关机",
+      "{id} is down to {pressure | 1} bar": "{id} 压力降至 {pressure | 1} bar",
+      "Switch off": "关机",
+      "Switch on": "开机",
+      "{id} switched on": "{id} 已开机",
+      "Coolant tank": "冷却液罐",
+      "Tanks": "储罐",
+      "Level": "液位",
+      "Down to its reserve": "降至警戒液位",
+      "Valve": "进液阀",
+      "Closed": "关闭",
+      "Filling": "加注中",
+      "Low": "偏低",
+      "In use": "使用中",
+      "{id} is down to {level | 0}%": "{id} 液位降至 {level | 0}%",
+      "{level | 0}% full": "液位 {level | 0}%",
+      "Open the valve": "打开阀门",
+      "Close the valve": "关闭阀门",
+      "{id}: valve opened": "{id} 阀门已打开",
+      "{id}: valve closed at {level | 0}%": "{id} 阀门已关闭，液位 {level | 0}%",
+      "Chiller": "冷水机",
+      "Chillers": "冷水机",
+      "Load": "负荷",
+      "Water out": "出水温度",
+      "At its limit": "满负荷",
+      "Machine tool": "机床",
+      "Machines": "机床",
+      "Job": "加工任务",
+      "Gear housing": "齿轮箱壳体",
+      "Pump body": "泵体",
+      "Bearing cap": "轴承盖",
+      "Drive shaft": "传动轴",
+      "Input shaft": "输入轴",
+      "Output now": "当前产出",
+      "Made today": "今日产量",
+      "parts": "件",
+      "parts/min": "件/分钟",
+      "Tool wear": "刀具磨损",
+      "Tool due for a change": "需要换刀",
+      "Spindle temperature": "主轴温度",
+      "Air from": "供气来源",
+      "Down": "故障停机",
+      "Waiting": "等待",
+      "{id} has stopped with a fault": "{id} 因故障停机",
+      "{id} is waiting for air or for room in the buffer": "{id} 等待供气或缓存空位",
+      "{id} is running again": "{id} 已恢复运行",
+      "{job} · {made | 0} parts": "{job} · {made | 0} 件",
+      "Change the tool": "换刀",
+      "Clear the fault": "清除故障",
+      "{id}: tool changed": "{id} 已换刀",
+      "{id}: fault cleared": "{id} 故障已清除",
+      "Buffer rack": "缓存架",
+      "Buffers": "缓存",
+      "Parts waiting": "待装配零件",
+      "Empty": "空载",
+      "Full": "已满",
+      "Running out": "即将用完",
+      "{stock | 0} parts waiting": "{stock | 0} 件待装配",
+      "Assembly cell": "装配单元",
+      "Cells": "装配单元",
+      "Product": "产品",
+      "Gearbox G2": "G2 减速箱",
+      "units": "台",
+      "units/min": "台/分钟",
+      "units/h": "台/小时",
+      "Built today": "今日装配",
+      "{id} is waiting for parts": "{id} 等待零件",
+      "{product} · {built | 0} units": "{product} · {built | 0} 台",
+      "Goods rack": "成品货架",
+      "Goods racks": "成品货架",
+      "Units in store": "库存数量",
+      "{stock | 0} units": "{stock | 0} 台",
+      "Vehicle": "搬运车",
+      "Vehicles": "搬运车",
+      "Carrying a load": "载货",
+      "Battery": "电量",
+      "Due to charge": "需要充电",
+      "Trips today": "今日趟次",
+      "Charging": "充电中",
+      "Driving": "行驶中",
+      "Standing": "停靠",
+      "{id} is charging": "{id} 正在充电",
+      "{loaded ? 'Loaded' : 'Empty'} · {battery | 0}%": "{loaded ? '载货' : '空载'} · {battery | 0}%",
+      "Send to charge": "派去充电",
+      "Back to work": "恢复工作",
+      "{id} is back at work": "{id} 已恢复工作",
+      "Output": "产出",
+      "{sum('cell.built') | 0} today": "今日 {total('cell.built') | 0} 台",
+      "Machines running": "机床开动率",
+      "{count('machine', 'down')} down": "故障 {count('machine', 'down')} 台",
+      "Power drawn": "用电功率",
+      "Finished goods": "成品库存",
+      "Parts between halls": "车间间在制品",
+      "{id} is down with a fault": "{id} 故障停机",
+      "{id} needs a new tool: wear at {wear | 0}%": "{id} 需要换刀，磨损 {wear | 0}%",
+      "{id}: air pressure at {pressure | 1} bar": "{id} 气压 {pressure | 1} bar",
+      "{id} is low on coolant: {level | 0}%": "{id} 冷却液不足，液位 {level | 0}%",
+      "{id} is running out of parts": "{id} 零件即将用完",
+      "{id} is full": "{id} 已满",
+      "Line speed": "产线速度",
+      "Units ordered per hour": "每小时订单量"
+    }
+  }
+}

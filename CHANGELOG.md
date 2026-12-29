@@ -7,9 +7,46 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+WareTrack is no longer about warehouses alone. The program is now three layers: a core that any digital twin needs, a
+shell that knows no business, and domains. The warehouse is one domain; the other draws any business from a model file.
+Nothing here is connected to a real site: out of the box every view shows a simulation, and says so.
+
 ### Added
 
-- An online demo at https://kukutx.github.io/WareTrack/, with the built-in simulation. Every change on main that can alter it publishes it again.
+- An online demo at https://kukutx.github.io/WareTrack/, with the built-in simulation. Every change on main that can
+  alter it publishes it again.
+- **Twins from a model file.** One JSON file says what kinds of things there are, what is known of each, how they look,
+  what may be done to them, what to watch for and where they stand; scene, lists, cards, alerts, search, map, links,
+  replay, what-if and assistant tools all come from it, with no code. Two come with the build, a factory and a
+  microgrid: `?domain=factory`, `?domain=microgrid`. A deployment names its own under `model`. See docs/MODELS.md; the
+  file has a JSON Schema, and a view that cannot use a file says on screen everything that is wrong with it, and where.
+- **A gateway** (`npm run api -- --twin plant.json`) between existing systems and the views: it takes reports over
+  HTTP, asks existing APIs every so often, reads their JSON by a mapping in a settings file, passes commands on, keeps a
+  record and finds it again after a restart. Contract version 2 is the same for every model.
+- **Replay.** The last half hour of what the view has watched can be shown again, at up to four times its speed,
+  saved to a file and opened later (`R`, the host API's `startReplay` and `stopReplay`, the tools `show_past` and
+  `back_to_now`). Where a gateway keeps a record, the view can show that too.
+- **What-if.** The world run forward from now, as it is and with something changed, side by side: arrivals, handling
+  speed, forklifts and open bays in the warehouse, and whatever a model names (`W`, `levers` and `project` in the host
+  API, the tool `what_if`). The figures rest on the simulation's or the model's rules, and the card says so.
+- **A warehouse of your own size.** `sites` in the config file can replace the built-in five sites: the kind of
+  building, how many bays and chargers, how large. Before, this took code.
+- The warehouse contract takes a `position` for trucks and forklifts, which are then drawn where they are.
+- Assistants over MCP can be pointed at any model a gateway serves (`--api …/api/v2/{model}`), with the tools
+  `get_overview`, `list_things` and `operate`.
+- Trends on cards: where a figure is heading and when it meets its limit, only where its readings bear that out.
+
+### Changed
+
+- In live mode, what no backend has reported is shown as "No data", never as a default or a zero.
+- In live mode vehicles move at the pace of the backend's own clock.
+- Contributors: warehouse code moved to `src/domains/warehouse/`, and `src/domain/domain.test.ts` keeps the layers
+  apart. The config file, the URL, the host API, the SDK and contract version 1 work as before.
+
+### Fixed
+
+- Esc and the other shortcuts work while a slider has the focus.
+- The site's name on the operations panel no longer pushes its tabs out of sight.
 
 ### Security
 

@@ -8,10 +8,11 @@ vi.setConfig({ testTimeout: 20_000, hookTimeout: 20_000 })
 // Drawn as on a phone: the layout's media query matches, and nothing else does; on its side (`side`), the side sheet's too.
 async function phone(side = false) {
   vi.resetModules()
+  await import('../../testing/warehouse')
   const { SIDE_QUERY, phoneQuery } = await import('../../app/layout')
   vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === phoneQuery() || (side && q === SIDE_QUERY), addEventListener() {}, removeEventListener() {} }))
-  const { world } = await import('../../sim/world')
-  const { primeWorld } = await import('../../sim/simulation')
+  const { world } = await import('../../domains/warehouse/sim/world')
+  const { primeWorld } = await import('../../domains/warehouse/sim/simulation')
   const { useStore } = await import('../../store/useStore')
   const { config, resolveConfig } = await import('../../app/config')
   primeWorld()
@@ -35,7 +36,7 @@ describe('on a phone', () => {
     // The site chooser is named by what it shows, after what it is for, so the words on it reach it by voice (WCAG 2.5.3).
     const chooser = html.match(/<button[^>]*aria-controls="site-menu"[^>]*>([\s\S]*?)<\/button>/)!
     expect(chooser[0]).not.toMatch(/<button[^>]*aria-label=/)
-    const { siteLine, siteStats } = await import('../../sim/view')
+    const { siteLine, siteStats } = await import('../../domains/warehouse/sim/view')
     const stats = siteStats('WH-01')
     const name = chooser[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
     expect(name).toBe(`Choose site · WH-01 ${world.sites['WH-01'].name} ${siteLine(stats.pct, stats.docked)}`)
@@ -114,7 +115,7 @@ describe('on a phone', () => {
     expect(html).toContain(`>${world.sites['WH-01'].name}<`)
     expect(html).toContain('bottom:98px')
     // The site's card in the sheet does not offer it a second time; outside, it offers the way in.
-    const { SiteDetail } = await import('../warehouse/details')
+    const { SiteDetail } = await import('../../domains/warehouse/panels/details')
     const card = draw(SiteDetail, { id: 'WH-01' as const })
     expect(card).toContain(`>${world.sites['WH-01'].name}<`)
     expect(card).not.toContain('Back to the yard')
@@ -262,7 +263,7 @@ describe('on a phone', () => {
 
   it('the network card asks for a tap on a touch screen and a click with a mouse', async () => {
     const { draw } = await phone()
-    const { NetworkDetail } = await import('../warehouse/details')
+    const { NetworkDetail } = await import('../../domains/warehouse/panels/details')
     expect(draw(NetworkDetail)).toContain('Northern New Jersey · click a site to open it')
     vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === '(pointer: coarse)', addEventListener() {}, removeEventListener() {} }))
     expect(draw(NetworkDetail)).toContain('Northern New Jersey · tap a site to open it')

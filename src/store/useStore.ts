@@ -2,19 +2,16 @@ import { create } from 'zustand'
 import { has, type Theme } from '../app/config'
 import { inPhoneLayout, inSideSheet, measureStrip, noRoom } from '../app/layout'
 import { getLang, isLang, setLang as applyLang, type Lang } from '../i18n'
-import { SITES, SITE_ORDER, hasSite } from '../data/sites'
+import { domain, hasDomain, hasPlace, isSite, onDomain, type Pose, type Ref } from '../domain'
 import { HOME_AZIMUTH, INDOOR, NO_HOLD, cam, deskHold, flyTo, hallFrame, holdAt, inRoom, overviewFrame, phoneHold, pillAbove, restHold, siteFrame, type Hold } from '../scene/camera'
-import { pickedSize, shownInHall } from '../scene/interior/picked'
-import { HALLS, hallBounds } from '../scene/interior/plan'
-import { indoorSpots, spotKey } from '../scene/interior/spots'
 import { fontsLoading, plateSizes } from '../scene/plates'
+import { indoorSpots, spotKey } from '../scene/spots'
 import type { Quality } from '../scene/quality'
 import type { ViewState } from '../app/urlState'
-import { isMoving, poseOf, siteOf, type Pose } from '../sim/view'
-import { world } from '../sim/world'
-import type { EntityRef, SiteId } from '../types'
+import type { Replay } from './replay'
 
-export type OpsTab = 'docks' | 'forklifts' | 'trucks' | 'timeline'
+/** One of the operations panel's lists, as the domain names it (`Domain.tabs`). */
+export type OpsTab = string
 /** Simulation rate: 0 pauses the world, the camera and panels stay live. */
 export type SimSpeed = 0 | 1 | 2 | 4
 export type Projection = 'perspective' | 'isometric'
@@ -30,10 +27,10 @@ export interface Toast {
 }
 
 interface UIState {
-  activeSite: SiteId
+  activeSite: string
   overview: boolean
-  selection: EntityRef | null
-  hover: EntityRef | null
+  selection: Ref | null
+  hover: Ref | null
   follow: boolean
   tab: OpsTab
   speed: SimSpeed
@@ -42,7 +39,7 @@ interface UIState {
   lang: Lang
   theme: Theme
   /** The building whose interior is on screen, or null out in the yard. */
-  inside: SiteId | null
+  inside: string | null
   /** Curtain drawn across the scene while it changes between yard and interior. */
   veil: boolean
   /** The rendering tier in force: pinned by configuration, or chosen by the governor. */
@@ -55,15 +52,19 @@ interface UIState {
   cardFocus: number
   /** Unattended tour: the camera visits each site in turn until someone touches the view. */
   tour: boolean
+  /** The stretch of the past on screen and where in it the view is; null in the present (`replay.ts`). */
+  replay: Replay | null
+  /** The what-if card is open, in the place of the detail card. */
+  whatIf: boolean
   /** On a phone: the bottom sheet is open rather than collapsed. */
   sheet: boolean
   toasts: Toast[]
   /** Bumped a few times a second so panels re-read the live simulation. */
   tick: number
-  select: (ref: EntityRef | null, fly?: boolean) => void
-  setHover: (ref: EntityRef | null) => void
-  goToSite: (id: SiteId) => void
-  setActiveSite: (id: SiteId) => void
+  select: (ref: Ref | null, fly?: boolean) => void
+  setHover: (ref: Ref | null) => void
+  goToSite: (id: string) => void
+  setActiveSite: (id: string) => void
   goOverview: () => void
   goHome: () => void
   setTab: (tab: OpsTab) => void
@@ -74,11 +75,12 @@ interface UIState {
   setTheme: (theme: Theme) => void
   setProjection: (projection: Projection) => void
   /** Steps inside a building behind a curtain; `now`, at once (a link opened there). */
-  enterSite: (id: SiteId, now?: boolean) => void
+  enterSite: (id: string, now?: boolean) => void
   exitSite: () => void
   /** After the scene failed: graphics marked fine again, and out of any building at once, since its hall may be what failed. */
   recoverScene: () => void
   setTour: (tour: boolean) => void
+  setWhatIf: (open: boolean) => void
   setSheet: (open: boolean) => void
   /** The layout changed under the view: it takes the hold the panels ask for now. */
   settleSheet: () => void
@@ -129,9 +131,9 @@ function initialTheme(): Theme {
 let toastId = 0
 
 /** How tall a pick stands, from the ground, as it is shown now: in the hall, or in the yard. */
-function heightOf(ref: EntityRef) {
-  if (useStore.getState().inside) return pickedSize(ref.kind)?.[1] ?? 0
-  return poseOf(ref, pose) ? pose.y + pose.h : 0
+function heightOf(ref: Ref) {
+  if (useStore.getState().inside) return domain().interior?.size(ref.kind)?.[1] ?? 0
+  return domain().poseOf(ref, pose) ? pose.y + pose.h : 0
 }
 
 /**
@@ -220,11 +222,11 @@ function frameNetwork(turned = false) {
   const phone = inPhoneLayout()
   const { sheet, mapOpen } = useStore.getState()
   const open = phone && sheet
-  const plates = plateSizes(SITE_ORDER, !phone)
+  const plates = plateSizes(domain().places, !phone)
   // Asked after measuring: the copies measured may be what starts a font coming (a subset for a language's letters).
   const early = fontsLoading()
   const f = overviewFrame(
-    SITE_ORDER.map((id) => SITES[id]),
+    domain().places.map((id) => domain().place(id)),
     open,
     plates,
     mapOpen,
@@ -265,7 +267,7 @@ export function framePlaced() {
 let followPlaced: string | null = null
 
 /** What the camera follows from now, none placed by a hall yet. */
-function followOnly(ref: EntityRef | null) {
+function followOnly(ref: Ref | null) {
   cam.follow = ref
   followPlaced = null
 }
@@ -291,7 +293,7 @@ export function trackFollow() {
     return
   }
   if (spot) followPlaced = key
-  else if (!poseOf(ref, pose)) return
+  else if (!domain().poseOf(ref, pose)) return
   const [dx, dz] = holdAt(cam.hold)
   cam.gx = (spot ? INDOOR.x + spot.x : pose.x) + dx
   cam.gz = (spot ? INDOOR.z + spot.z : pose.z) + dz
@@ -312,7 +314,7 @@ interface View {
  * a phone's own px): the banner that leads out (its site's own), and on a desktop the camera controls' column and
  * the right-hand card.
  */
-const drawn: { banner: { id: SiteId; w: number; h: number } | null; tools?: { w: number; h: number }; card?: { w: number; h: number } } = { banner: null }
+const drawn: { banner: { id: string; w: number; h: number } | null; tools?: { w: number; h: number }; card?: { w: number; h: number } } = { banner: null }
 
 /**
  * The view as last framed whole (a hall, or a site's home in the yard), to tell whether it has been moved since: the
@@ -328,9 +330,8 @@ function heldPoint(): [number, number] {
 }
 
 /** A site's hall, framed whole clear of the panels drawn over it: as last measured, else as large as they are taken to be. */
-function frameHall(id: SiteId) {
-  return hallFrame(HALLS[SITES[id].style], {
-    sideDoors: world.docks.some((d) => d.siteId === id && d.heading !== 0),
+function frameHall(id: string) {
+  return hallFrame(domain().interior!.hall(id), {
     banner: drawn.banner?.id === id ? drawn.banner : undefined,
     tools: drawn.tools,
     card: drawn.card,
@@ -394,7 +395,7 @@ const sameSize = (a: { w: number; h: number } | undefined | null, w: number, h: 
  * its height, in px of the layout): the hall is framed clear of it, again as it changes (another language, the fonts
  * coming in), as `panelChanged` says.
  */
-export function bannerMeasured(id: SiteId, w: number, h: number, fresh = false) {
+export function bannerMeasured(id: string, w: number, h: number, fresh = false) {
   if (useStore.getState().inside !== id || !(w > 0 && h > 0)) return
   if (drawn.banner?.id === id && sameSize(drawn.banner, w, h)) return
   drawn.banner = { id, w, h }
@@ -415,12 +416,8 @@ export function deskMeasured(part: 'tools' | 'card', w: number, h: number, fresh
 let outdoors: View | null = null
 
 /** A site's home view, on this screen, framed for the collapsed sheet on a phone. */
-function homeOf(id: SiteId): View {
-  const f = siteFrame(
-    SITES[id],
-    world.docks.filter((d) => d.siteId === id),
-    world.chargers.filter((c) => c.siteId === id),
-  )
+function homeOf(id: string): View {
+  const f = siteFrame(domain().place(id), (lens) => domain().framing?.(id, lens) ?? [])
   return { ...f, hold: restHold(), whole: true }
 }
 
@@ -451,25 +448,25 @@ function leaveHall(bare = false) {
   cam.az = cam.gaz
 }
 /** Heads for a site's home view, on this screen. */
-function flyHome(id: SiteId) {
+function flyHome(id: string) {
   if (blank()) return
   const f = homeOf(id)
   flyFramed(f.x, f.z, f.zoom, f.az)
   markWhole()
 }
 
-const same = (a: EntityRef | null, b: EntityRef | null) => a?.kind === b?.kind && a?.id === b?.id
+const same = (a: Ref | null, b: Ref | null) => a?.kind === b?.kind && a?.id === b?.id
 
 /** Zoom used when the camera closes in on a single object. */
-const FOCUS_ZOOM: Record<EntityRef['kind'], number> = { site: 0, truck: 30, forklift: 34, pallet: 36, dock: 30, charger: 36, container: 30 }
+const focusZoom = (kind: string) => domain().kinds[kind]?.focusZoom ?? 30
 
 export const useStore = create<UIState>((set, get) => ({
-  activeSite: 'WH-01',
+  activeSite: hasDomain() ? domain().places[0] : '',
   overview: false,
   selection: null,
   hover: null,
   follow: false,
-  tab: 'docks',
+  tab: '',
   speed: 1,
   mapOpen: readFlag('waretrack.map'),
   projection: readFlag('waretrack.isometric') ? 'isometric' : 'perspective',
@@ -482,6 +479,8 @@ export const useStore = create<UIState>((set, get) => ({
   help: false,
   cardFocus: 0,
   tour: false,
+  replay: null,
+  whatIf: false,
   sheet: false,
   toasts: [],
   tick: 0,
@@ -494,18 +493,18 @@ export const useStore = create<UIState>((set, get) => ({
       set({ selection: null, follow: false })
       return
     }
-    if (ref.kind === 'site') {
-      get().goToSite(ref.id as SiteId)
+    if (isSite(ref)) {
+      get().goToSite(ref.id)
       return
     }
-    const site = siteOf(ref)
+    const site = domain().siteOf(ref)
     const inside = get().inside
     if (inside) {
       // Something the hall shows is picked without leaving it; anything else (another site's, a pallet
       // or container out in this yard, or a truck of this site on the road or at the gate) means stepping out to it.
-      if (site === inside && shownInHall(ref)) {
+      if (site === inside && domain().interior?.shows(ref)) {
         followOnly(null)
-        set({ selection: ref, follow: false })
+        set({ selection: ref, follow: false, whatIf: false })
         // The pick is brought into view as soon as the hall knows where it stands, as in the yard:
         // clear of the panels, or on a phone above the sheet that opens on it.
         if (fly) {
@@ -518,10 +517,10 @@ export const useStore = create<UIState>((set, get) => ({
       leaveHall()
       set({ inside: null })
     }
-    const follow = ref.kind === 'truck' && isMoving(ref)
+    const follow = !!domain().kinds[ref.kind]?.follows && domain().isMoving(ref)
     followOnly(follow ? ref : null)
-    set({ selection: ref, follow, overview: false, ...(site ? { activeSite: site } : {}) })
-    if (fly && poseOf(ref, pose)) {
+    set({ selection: ref, follow, overview: false, whatIf: false, ...(site ? { activeSite: site } : {}) })
+    if (fly && domain().poseOf(ref, pose)) {
       // Glide over at the current zoom, clear of the panels or above the sheet the pick opens; only move in when the view is far out.
       framePick(pose.x, pose.z, cam.gzoom < 13 ? 19 : undefined, pickHold)
     }
@@ -532,7 +531,7 @@ export const useStore = create<UIState>((set, get) => ({
   },
 
   goToSite: (id) => {
-    if (!hasSite(id)) return
+    if (!hasPlace(id)) return
     if (get().inside) {
       leaveHall()
       set({ inside: null })
@@ -616,7 +615,7 @@ export const useStore = create<UIState>((set, get) => ({
   },
 
   enterSite: (id, now = false) => {
-    if (!has('interior') || !hasSite(id) || get().inside === id || get().veil) return
+    if (!has('interior') || !hasPlace(id) || !domain().interior?.has(id) || get().inside === id || get().veil) return
     const go = () => {
       const { inside, activeSite, overview } = get()
       // A yard that waits to be framed is not the yard as it was.
@@ -626,10 +625,7 @@ export const useStore = create<UIState>((set, get) => ({
       // by; from another site's hall, this site's home too, once the window has a size to frame it for.
       outdoors = !stale && !inside && activeSite === id && !overview ? { x: cam.gx, z: cam.gz, zoom: cam.gzoom, az: cam.gaz, hold: cam.hold, whole: asWhole() } : none ? null : homeOf(id)
       const f = frameHall(id)
-      const b = hallBounds(
-        HALLS[SITES[id].style],
-        world.docks.some((d) => d.siteId === id && d.heading !== 0),
-      )
+      const b = domain().interior!.hall(id).bounds
       followOnly(null)
       cam.bounds = { x0: INDOOR.x + b.x0, x1: INDOOR.x + b.x1, z0: INDOOR.z + b.z0, z1: INDOOR.z + b.z1, zoomMin: f.zoom * 0.6 }
       cam.gaz = cam.az = f.az
@@ -673,6 +669,15 @@ export const useStore = create<UIState>((set, get) => ({
     if (get().tour !== tour) set({ tour })
   },
 
+  setWhatIf: (whatIf) => {
+    if (whatIf && (!has('whatIf') || !domain().projector || get().replay)) return
+    if (get().whatIf === whatIf) return
+    // The card takes the place of the pick's.
+    if (whatIf) get().select(null)
+    set({ whatIf })
+    if (whatIf && inPhoneLayout()) get().setSheet(true)
+  },
+
   setSheet: (sheet) => {
     if (get().sheet === sheet) return
     set({ sheet })
@@ -706,7 +711,7 @@ export const useStore = create<UIState>((set, get) => ({
     askedZoom = undefined
     // A hall framed smaller for a smaller window may be zoomed out as far again.
     if (inside && cam.bounds) cam.bounds.zoomMin = Math.min(cam.bounds.zoomMin, frameHall(inside).zoom * 0.6)
-    const spot = !selection ? undefined : inside ? indoorSpots.get(spotKey(selection)) : poseOf(selection, pose) ? { x: pose.x, z: pose.z } : undefined
+    const spot = !selection ? undefined : inside ? indoorSpots.get(spotKey(selection)) : domain().poseOf(selection, pose) ? { x: pose.x, z: pose.z } : undefined
     const at = spot && { x: (inside ? INDOOR.x : 0) + spot.x, z: (inside ? INDOOR.z : 0) + spot.z }
     if (cam.follow) {
       settle()
@@ -759,7 +764,7 @@ export const useStore = create<UIState>((set, get) => ({
       else frameAt(INDOOR.x, INDOOR.z + 3)
       return
     }
-    if (selection && poseOf(selection, pose)) framePick(pose.x, pose.z, Math.max(cam.gzoom, FOCUS_ZOOM[selection.kind]))
+    if (selection && domain().poseOf(selection, pose)) framePick(pose.x, pose.z, Math.max(cam.gzoom, focusZoom(selection.kind)))
     else flyHome(activeSite)
   },
 
@@ -769,12 +774,27 @@ export const useStore = create<UIState>((set, get) => ({
 // Framing reads the lens chosen before the rig takes it (CameraRig), as the first view is framed.
 cam.perspective = useStore.getState().projection === 'perspective'
 
-// A truck that drives off the map takes its selection with it.
-world.onTruckGone = (id) => {
-  const { selection, hover } = useStore.getState()
-  if (selection?.kind === 'truck' && selection.id === id) useStore.getState().select(null)
-  if (hover?.kind === 'truck' && hover.id === id) useStore.getState().setHover(null)
+/** Starts the view on the first place there is, with nothing picked: as a domain becomes the one shown, and once its places are settled. */
+export function openFirst() {
+  const { places, place, tabs } = domain()
+  useStore.setState({ activeSite: places[0] ?? '', tab: tabs(places)[0]?.key ?? '', selection: null, hover: null, follow: false, inside: null, whatIf: false })
+  if (!places.length) return
+  const home = place(places[0])
+  // Opens a touch wide, and settles in.
+  Object.assign(cam, { gx: home.origin[0] + home.focus[0], gz: home.origin[1] + home.focus[1], gzoom: home.zoom, gaz: HOME_AZIMUTH + (home.turn ?? 0) })
+  Object.assign(cam, { x: cam.gx, z: cam.gz, zoom: cam.gzoom * 0.84, az: cam.gaz })
 }
+
+// Another domain: its first place, and what leaves its world takes its pick with it.
+onDomain((next) => {
+  openFirst()
+  next.onGone((ref) => {
+    if (domain() !== next) return
+    const { selection, hover } = useStore.getState()
+    if (same(selection, ref)) useStore.getState().select(null)
+    if (same(hover, ref)) useStore.getState().setHover(null)
+  })
+})
 
 /**
  * Opens on the view a link describes (`parseView`), before the first paint, so a link into a hall never shows the

@@ -1,18 +1,4 @@
-import { SITES } from '../data/sites'
-import { t } from '../i18n'
-import { dockedCount, siteStats } from '../sim/view'
-import type { SiteId } from '../types'
-
-/** What a site's live card says under its name: how full it is, the trucks docked, and those on their way, if any. */
-export function cardLine(id: SiteId) {
-  const stats = siteStats(id)
-  return {
-    pct: stats.pct,
-    full: t('{pct}% full', { pct: stats.pct }),
-    docked: dockedCount(stats.docked),
-    inbound: stats.onTheWay > 0 ? t('{n} inbound', { n: stats.onTheWay }) : null,
-  }
-}
+import { domain } from '../domain'
 
 /** A site's plate as drawn, in px of the layout (before the interface's scale). */
 export interface PlateSize {
@@ -28,23 +14,29 @@ const el = (tag: string, className = '', text = '') => {
 }
 
 /** A copy of a site's plate as `SitePlate` (Overlays.tsx) draws it: its live card, or its name pill. */
-function plateCopy(id: SiteId, card: boolean) {
-  const name = SITES[id].name
+function plateCopy(id: string, card: boolean) {
+  const { name } = domain().place(id)
   if (!card) {
     const pill = el('button', 'world-pill world-pill--site')
     pill.append(el('b', '', id), el('span', '', name))
     return pill
   }
-  const line = cardLine(id)
+  const line = domain().card(id)
   const plate = el('button', 'site-card')
   const head = el('span', 'site-card__head')
   head.append(el('i', '', id), el('b', '', name))
-  const bar = el('span', 'site-card__bar')
-  bar.append(el('span'))
   const meta = el('span', 'site-card__meta')
-  // With room for a count of trucks on their way, which comes and goes as they set off and arrive.
-  meta.append(el('span', '', line.full), el('span', '', line.docked), el('em', '', line.inbound ?? t('{n} inbound', { n: 1 })))
-  plate.append(head, bar, meta)
+  meta.append(...line.lines.map((words) => el('span', '', words)))
+  // With room for the last word, which comes and goes (trucks on their way, as they set off and arrive).
+  const extra = line.extra ?? line.extraRoom
+  if (extra) meta.append(el('em', '', extra))
+  plate.append(head)
+  if (line.pct !== undefined) {
+    const bar = el('span', 'site-card__bar')
+    bar.append(el('span'))
+    plate.append(bar)
+  }
+  plate.append(meta)
   return plate
 }
 
@@ -56,7 +48,7 @@ export const fontsLoading = () => typeof document !== 'undefined' && document.fo
  * them, or their name pills. Measured from copies laid out out of sight with the plates' own styles
  * (index.css), in the language and the fonts the page has; null without a page.
  */
-export function plateSizes(ids: readonly SiteId[], card: boolean): PlateSize[] | null {
+export function plateSizes(ids: readonly string[], card: boolean): PlateSize[] | null {
   if (typeof document === 'undefined' || !document.body) return null
   const host = el('div')
   host.setAttribute('aria-hidden', 'true')

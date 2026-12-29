@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useStore } from '../../store/useStore'
-import type { EntityRef } from '../../types'
+import type { Ref } from '../../domain'
 
 /**
  * What the control that opened a card becomes when the selection changes:
@@ -15,7 +15,7 @@ export function openerStep(before: boolean, after: boolean, inCard: boolean): 't
 }
 
 /** The mark a row carries for what it selects, so the row drawn again for it can be found. */
-export const pickKey = (ref: EntityRef) => `${ref.kind}:${ref.id}`
+export const pickKey = (ref: Ref) => `${ref.kind}:${ref.id}`
 
 /**
  * Closing a card with the keyboard gives the focus back to what opened it (a
