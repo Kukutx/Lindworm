@@ -2,7 +2,6 @@ import { CARRIERS, PRODUCTS, isCarrier, isProduct } from '../data/catalog'
 import { SITES } from '../data/sites'
 import { t } from '../../../i18n'
 import type { Status, Tone } from '../../../domain'
-import type { RejectReason } from '../protocol/contract'
 import type { Alert } from './alerts'
 import type { Visit } from './history'
 import type { Charger, Dock, EntityRef, Forklift, OpsEvent, ProductKey, SiteId, Truck } from '../types'
@@ -255,24 +254,6 @@ export function eventText(e: OpsEvent): string {
 // singular one.
 const lowStock = (p: Record<string, string | number>) =>
   t('{product} stock is low at {site} · {units} units', { ...p, product: isProduct(p.product) ? productName(p.product) : p.product }, Number(p.units))
-
-/** Why the world's owner said no to an operator action. */
-export function rejectText(reason: RejectReason): string {
-  switch (reason) {
-    case 'not_found':
-      return t('That is no longer on site')
-    case 'invalid_state':
-      return t('Not possible right now — its status has changed')
-    case 'forbidden':
-      return t('You are not allowed to do that here')
-    case 'network':
-      // No answer the contract knows: no link, no answer in time, or an error status. The command may still have
-      // been carried out, and sending it again does no harm (see applyCommand).
-      return t('The backend did not confirm this — if nothing changes, try again')
-    default:
-      return t('The request was not understood')
-  }
-}
 
 /** Words an alert from its code and parameters. */
 export function alertText(a: Alert): string {

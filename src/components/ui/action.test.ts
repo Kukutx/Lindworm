@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { CommandResult } from '../protocol/contract'
+import type { CommandAnswer } from '../../domain'
 import { mounted, perform } from './action'
 
 describe('operator action button', () => {
@@ -16,10 +16,10 @@ describe('operator action button', () => {
 
   it('says why a command was refused', async () => {
     const say = vi.fn()
-    await perform(() => Promise.resolve<CommandResult>({ ok: false, reason: 'forbidden' }), say)
+    await perform(() => Promise.resolve<CommandAnswer>({ ok: false, reason: 'forbidden' }), say)
     expect(say).toHaveBeenCalledWith('You are not allowed to do that here')
     say.mockClear()
-    await perform(() => Promise.resolve<CommandResult>({ ok: true }), say)
+    await perform(() => Promise.resolve<CommandAnswer>({ ok: true }), say)
     expect(say).not.toHaveBeenCalled()
   })
 

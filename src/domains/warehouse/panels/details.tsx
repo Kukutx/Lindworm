@@ -1,14 +1,10 @@
-import { DoorOpen, LogOut, Navigation, X } from 'lucide-react'
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+import { DoorOpen, LogOut } from 'lucide-react'
 import { CARRIERS, PRODUCTS } from '../data/catalog'
 import { SITES, SITE_ORDER, area } from '../data/sites'
-import { useCanAct } from '../../../app/command'
 import { has } from '../../../app/config'
 import { useTouchScreen } from '../../../app/layout'
 import { usePhone } from '../../../hooks/usePhone'
 import { t } from '../../../i18n'
-import type { CommandResult } from '../protocol/contract'
-import type { ThumbKey } from '../scene/portraits'
 import { departNow, toggleBay, toggleHold, toggleRest } from '../sim/actions'
 import { computeAlerts } from '../sim/alerts'
 import {
@@ -37,186 +33,19 @@ import {
   truckSummary,
   trucksLine,
   weightText,
-  type Status,
 } from '../sim/view'
 import { findCharger, findForklift, isCharged, world } from '../sim/world'
 import { useStore } from '../../../store/useStore'
-import type { Charger, Container, Dock, EntityRef, Forklift, Pallet, SiteId, Truck } from '../types'
+import type { Charger, Container, Dock, Forklift, Pallet, SiteId, Truck } from '../types'
 import { textOn } from '../../../components/ui/contrast'
 import { cx } from '../../../components/ui/cx'
-import { FocusGlyph } from '../../../components/ui/icons'
-import { mounted, perform } from './action'
-import { Bar, Chip, IconButton, Row, Thumb } from '../../../components/ui/primitives'
-
-/* ---------------------------------------------------------------- */
-/*  Shared chrome                                                     */
-/* ---------------------------------------------------------------- */
-// A card's head (`data-card-head`) is pinned at the top while a short card scrolls, so its name and buttons stay in
-// reach. Opaque, as the action row at the foot is, and covering the scroller's top padding too, so no row shows above
-// it (under its buttons, whose focus ring shows whole over that cover). Not on a window under 500 px tall (a phone on its side), where the sheet is so short that a pinned head would
-// leave a row or two to read. There the head, the status line and the action row are a little tighter too, so the
-// row under the status line (a truck's or a forklift's meter) shows whole above the action row.
-// The desktop card does the same by the room it has (DetailPanel.tsx): tighter where its rows would not all show
-// (`data-short`). Where that room is a phone sheet's (`data-low`) its head, pinned all the same, takes one line once
-// the rows are scrolled (`data-tucked`, cardFit.ts): the name and the buttons. The picture goes, the lines above and
-// under the name are still read out. What it gives up goes above what follows it, so the rows do not move (as a margin
-// of the head itself, Chrome took it off the scroll's reach).
-const HEAD =
-  'sticky top-0 z-[2] flex items-start gap-[10px] border-b border-line bg-(--pop) pb-[11px] before:absolute before:inset-x-0 before:bottom-full before:-z-1 before:h-[14px] before:bg-(--pop) [@media(max-height:499.98px)]:static [@media(max-height:499.98px)]:pb-[8px] [@media(max-height:499.98px)]:before:hidden group-data-[short]/card:pb-[8px] group-data-[tucked]/card:items-center group-data-[tucked]/card:[&+*]:mt-(--head-tuck)'
-/** What a tucked head leaves out: its picture, and, still read out, the lines above and under its name. */
-const TUCKED_OFF = 'group-data-[tucked]/card:hidden'
-const TUCKED_UNSEEN = 'group-data-[tucked]/card:sr-only'
-const EYEBROW = `truncate text-[9.5px] font-bold tracking-[0.07em] text-brand-ink uppercase phone:text-[10.5px] ${TUCKED_UNSEEN}`
-const TITLE = 'mt-[4px] truncate text-[15px] font-bold tracking-[-0.01em] text-ink group-data-[tucked]/card:mt-0'
-// Two lines where one is too short, as with larger text on a phone: a driver and plate are read whole.
-const SUB = `tnum mt-[4px] line-clamp-2 text-[11px] leading-[1.3] text-mute phone:text-[11.5px] ${TUCKED_UNSEEN}`
-
-/**
- * A "Maya Reyes · KTR-4410" line that wraps between its parts, never inside one (a plate at its hyphen), each
- * part keeping the dot after it. A line of one part wraps as words do.
- */
-function Parts({ text }: { text: string }) {
-  const parts = text.split(' · ')
-  if (parts.length === 1) return text
-  return parts.map((part, i) => (
-    <Fragment key={i}>
-      <span className="inline-block max-w-full truncate align-bottom">{i < parts.length - 1 ? `${part} ·` : part}</span>
-      {i < parts.length - 1 && ' '}
-    </Fragment>
-  ))
-}
-
-function Header({ thumb, eyebrow, title, sub, follow, closable = true }: { thumb: ThumbKey; eyebrow: string; title: string; sub: string; follow?: boolean; closable?: boolean }) {
-  const following = useStore((s) => s.follow)
-  const toggleFollow = useStore((s) => s.toggleFollow)
-  const focus = useStore((s) => s.focusSelection)
-  const select = useStore((s) => s.select)
-  return (
-    <div data-card-head className={HEAD}>
-      {/* Narrow phones (360 and 375 px are common) give its room to the words beside the buttons: a driver and plate. */}
-      <Thumb k={thumb} size={42} className={`@max-[380px]:hidden ${TUCKED_OFF}`} />
-      <div className="min-w-0 flex-1 pt-[1px] leading-none">
-        <div className={EYEBROW}>{eyebrow}</div>
-        <div className={TITLE}>{title}</div>
-        <div className={SUB}>
-          <Parts text={sub} />
-        </div>
-      </div>
-      {/* On a touch screen given the desktop layout, the buttons' 44 px tap boxes side by side, not overlapping. */}
-      <div className="flex gap-[5px] phone:gap-[6px] touch:gap-[18px]">
-        <IconButton title={t('Centre on this')} onClick={focus}>
-          <FocusGlyph size={14} />
-        </IconButton>
-        {follow && (
-          <IconButton title={following ? t('Stop following') : t('Follow')} active={following} onClick={toggleFollow}>
-            {/* The location arrow of a map app's "follow" mode, filled while it follows. */}
-            <Navigation size={13} strokeWidth={2.2} fill={following ? 'currentColor' : 'none'} />
-          </IconButton>
-        )}
-        {closable && (
-          <IconButton title={t('Close')} onClick={() => select(null)}>
-            <X size={14} strokeWidth={2.3} />
-          </IconButton>
-        )}
-      </div>
-    </div>
-  )
-}
-
-function StatusLine({ status, children }: { status: Status; children: string }) {
-  return (
-    <div className="flex items-center gap-[9px] pt-[11px] pb-[9px] [@media(max-height:499.98px)]:pt-[8px] [@media(max-height:499.98px)]:pb-[6px] group-data-[short]/card:pt-[8px] group-data-[short]/card:pb-[6px]">
-      <Chip tone={status.tone} className="h-[24px] shrink-0 px-[9px] text-[11.5px]">
-        {status.label}
-      </Chip>
-      <span className="tnum line-clamp-2 min-w-0 text-[11px] leading-[1.3] text-mute">
-        <Parts text={children} />
-      </span>
-    </div>
-  )
-}
-
-function Meter({ value, tone, children }: { value: number; tone: 'blue' | 'green'; children: ReactNode }) {
-  return (
-    <div className="flex items-center gap-[10px] pb-[5px]">
-      <Bar value={value} tone={tone} className="h-[5px] flex-1" />
-      <span className="tnum text-[10.5px] text-mute">{children}</span>
-    </div>
-  )
-}
-
-/** Row of operator actions at the foot of a card; it stays in view while the card scrolls (`card-foot`). */
-function Actions({ children, hint }: { children: ReactNode; hint?: string }) {
-  // A read-only view, or one that shows the past, offers no actions at all, rather than buttons that refuse.
-  if (!useCanAct()) return null
-  return (
-    <div className="card-foot flex items-center gap-[9px] pt-[9px] [@media(max-height:499.98px)]:pt-[6px] group-data-[short]/card:pt-[6px]">
-      {children}
-      {hint && <span className="line-clamp-2 min-w-0 flex-1 text-[10.5px] leading-[1.3] text-mute phone:text-[11.5px]">{hint}</span>}
-    </div>
-  )
-}
-
-/**
- * A button that asks the world's owner to do something. It stays busy until
- * the owner has answered, and says so if the answer is no.
- */
-function Action({ children, onClick, primary }: { children: ReactNode; onClick: () => Promise<CommandResult>; primary?: boolean }) {
-  const bump = useStore((s) => s.bump)
-  const toast = useStore((s) => s.toast)
-  const [busy, setBusy] = useState(false)
-  const alive = useRef(true)
-  useEffect(() => mounted(alive), [])
-  return (
-    <button
-      disabled={busy}
-      aria-busy={busy}
-      onClick={() => {
-        setBusy(true)
-        void perform(onClick, toast).finally(() => {
-          bump()
-          if (alive.current) setBusy(false)
-        })
-      }}
-      className={cx(
-        'flex h-[27px] shrink-0 items-center gap-[6px] rounded-[8px] px-[11px] text-[11.5px] font-semibold transition-colors disabled:cursor-default disabled:opacity-60 phone:h-[44px] phone:rounded-[11px] phone:px-[14px] phone:text-[12.5px] touch:hit-area',
-        primary ? 'bg-brand text-white hover:bg-brand-600' : 'border border-line-2 bg-card text-ink hover:bg-tile',
-      )}
-    >
-      {busy && <span className="spinner" aria-hidden />}
-      {children}
-    </button>
-  )
-}
-
-/** A value that jumps to another entity when clicked. */
-function Link({ to, children }: { to: EntityRef; children: ReactNode }) {
-  const select = useStore((s) => s.select)
-  return (
-    // On a phone, padded for a finger without moving the text around it; on a touch screen given the desktop layout,
-    // tapped in a 44 px box over the rows beside it, which hold no buttons.
-    <button className="font-semibold text-brand-ink hover:underline phone:-mx-[6px] phone:px-[6px] phone:py-[10px] touch:hit-area" onClick={() => select(to)}>
-      {children}
-    </button>
-  )
-}
+import { Action, Actions, Header, Link, Meter, StatusLine, Tile } from '../../../components/ui/card'
+import { EYEBROW, HEAD, SUB, TITLE, TUCKED_OFF } from '../../../components/ui/cardHead'
+import { Bar, Chip, Row, Thumb } from '../../../components/ui/primitives'
 
 /* ---------------------------------------------------------------- */
 /*  Site                                                              */
 /* ---------------------------------------------------------------- */
-function Tile({ label, children, bar, tone }: { label: string; children: ReactNode; bar?: number; tone?: 'blue' | 'green' }) {
-  return (
-    // A figure whose unit does not fit beside it takes the unit to the next line whole; the bars of a row of tiles
-    // stay level at the foot.
-    // On a short desktop card, tighter.
-    <div className="flex flex-col rounded-[11px] bg-tile px-[9px] pt-[8px] pb-[8px] group-data-[short]/card:pt-[5px] group-data-[short]/card:pb-[6px]">
-      <div className="text-[10px] text-mute phone:text-[11px] group-data-[short]/card:leading-[13px]">{label}</div>
-      <div className="tnum mt-[3px] flex flex-wrap items-baseline gap-x-[4px] gap-y-[3px] text-[14px] leading-none font-bold text-ink group-data-[short]/card:mt-[1px]">{children}</div>
-      {bar !== undefined && <div className="mt-auto pt-[7px] group-data-[short]/card:pt-[5px]"><Bar value={bar} tone={tone} /></div>}
-    </div>
-  )
-}
-
 /** The way into a building, and back out of it. */
 function EnterButton({ id }: { id: SiteId }) {
   const inside = useStore((s) => s.inside)
