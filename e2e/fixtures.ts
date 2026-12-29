@@ -27,9 +27,14 @@ export const ALLOWED_MESSAGES: { text: RegExp; engines?: readonly Engine[]; once
     why: 'webgl2Available (src/scene/capability.ts) releases its test context on purpose as the page loads, which Firefox reports',
   },
   {
-    text: /^WebGL warning: drawElementsInstanced: Depth texture comparison requests \(e\.g\. `LINEAR`\) Filtering, but behavior is implementation-defined/,
+    text: /^WebGL warning: draw\w+: Depth texture comparison requests \(e\.g\. `LINEAR`\) Filtering, but behavior is implementation-defined/,
     engines: ['firefox'],
     why: 'three.js shadow maps compare depth with linear filtering, which WebGL leaves to the driver; a note, not an error',
+  },
+  {
+    text: /^WebGL warning: draw\w+: Drawing to a destination rect smaller than the viewport rect/,
+    engines: ['firefox'],
+    why: 'where the pixel ratio makes half pixels (390 x 1.75), three.js rounds the canvas down and its viewport up: one pixel at most, past the edge',
   },
   {
     text: /^ResizeObserver loop completed with undelivered notifications\.$/,

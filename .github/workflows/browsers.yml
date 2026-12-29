@@ -1,0 +1,56 @@
+name: browsers
+
+# The built app in real browsers (e2e/): Chromium, Firefox and WebKit, each on a desktop and on a phone.
+on:
+  pull_request:
+    paths:
+      - src/**
+      - public/**
+      - e2e/**
+      - index.html
+      - package-lock.json
+      - playwright.config.ts
+      - vite.config.ts
+      - .github/workflows/browsers.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: ${{ matrix.browser }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    container:
+      # The browsers of this version of Playwright: change it together with @playwright/test in package.json.
+      image: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
+      options: --init --ipc=host
+    env:
+      # Firefox does not start as root in a home that is somebody else's.
+      HOME: /root
+      BROWSER: ${{ matrix.browser }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install dependencies
+        run: npm ci
+
+      # With a window, on a display of its own: without one Firefox has no WebGL on a machine without a GPU.
+      - name: Check
+        run: xvfb-run -a -s "-screen 0 1600x1000x24" npm run check:browsers -- --headed --project="$BROWSER-desktop" --project="$BROWSER-phone"
+
+      - name: Say what failed
+        if: failure()
+        run: find test-results -name error-context.md -exec head -c 6000 {} +

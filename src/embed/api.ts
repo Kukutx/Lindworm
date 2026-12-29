@@ -56,7 +56,7 @@ export interface WarehouseState {
   sites: { id: string; name: string; kind: string; fillPercent: number; stock: number; capacity: number; docksBusy: number; docksInUse: number; docksTotal: number; trucksOnSite: number; trucksInbound: number; alerts: number }[]
   docks: { id: string; site: string; label: string; closed: boolean; truck: string | null }[]
   /** `status` is enroute | gate | docking | working | departing. */
-  trucks: { id: string; site: string; dock: string; carrier: string; flow: 'inbound' | 'outbound'; status: string; held: boolean; palletsDone: number; palletsTotal: number; minutesLeft: number }[]
+  trucks: { id: string; site: string; dock: string; carrier: string; flow: 'inbound' | 'outbound'; status: string; held: boolean; palletsDone: number; palletsTotal: number; minutesLeft: number; minutesLate?: number; delayReason?: string }[]
   forklifts: { id: string; site: string; status: string; battery: number; truck: string | null; resting: boolean }[]
 }
 

@@ -63,6 +63,9 @@ function truckState(t: Truck): TruckState | null {
       transitAt: Math.round(shipment?.transitAt ?? 0),
     },
   }
+  if (t.planned !== null) state.plannedAt = t.planned
+  if (t.arrived !== null) state.arrivedAt = Math.round(t.arrived)
+  if (t.delayReason) state.delayReason = t.delayReason
   if (status === 'enroute') {
     const leg = t.legs[0]
     state.etaMinutes = leg ? Math.max(1, Math.ceil((leg.length - t.s) / leg.speed / SECONDS_PER_SIM_MINUTE)) : 1

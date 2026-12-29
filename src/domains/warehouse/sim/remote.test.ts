@@ -46,6 +46,50 @@ describe('what a backend reports', () => {
     expect(world.sites[site.id].stock).toBe(site.stock + 1)
   })
 
+  it('says how late a truck is only as far as it has been told', async () => {
+    const { world, snapshot, applySnapshot, applyMessage } = await client()
+    const { truckLateness } = await import('./world')
+    const { computeAlerts } = await import('./alerts')
+    const { affectedBy } = await import('./affected')
+    const { alertText, latenessText, reasonText } = await import('./wording')
+    const truck = snapshot.trucks.find((t) => t.status === 'enroute')!
+    for (const key of ['etaMinutes', 'plannedAt', 'arrivedAt', 'delayReason'] as const) delete truck[key]
+    applySnapshot({ ...snapshot, clock: 600 })
+    const mine = world.trucks.find((t) => t.id === truck.id)!
+    const say = (said: object) => (applyMessage({ type: 'truck', truck: { ...truck, ...said } }), truckLateness(mine))
+    const alert = () => computeAlerts().find((a) => a.code === 'truck.late')
+
+    // No plan; a plan and no word of when it comes: the way it is drawn on is not one.
+    expect(say({ etaMinutes: 10 })).toBeNull()
+    expect(say({ plannedAt: 605 })).toBeNull()
+    expect(latenessText(mine)).toBeNull()
+    // Past its time and still on the road, it is late by that at least.
+    expect(say({ plannedAt: 580 })).toBe(20)
+    expect(say({ plannedAt: 580, etaMinutes: 5 })).toBe(25)
+    expect(say({ plannedAt: 605, etaMinutes: 5 })).toBe(0)
+    expect(say({ plannedAt: 620, etaMinutes: 5 })).toBe(-15)
+    expect(latenessText(mine)).toBe('15 min early')
+    expect(alert()).toBeUndefined()
+
+    say({ plannedAt: 590, etaMinutes: 12, delayReason: 'traffic' })
+    expect(alert()).toMatchObject({ severity: 'warning', ref: { kind: 'truck', id: truck.id }, params: { minutes: 22, reason: 'traffic' } })
+    expect(alertText(alert()!)).toBe(`${truck.id} is 22 min late for ${truck.siteId} · Traffic`)
+    expect(affectedBy(alert()!)[0].text).toContain(truck.shipment.id)
+    expect(reasonText('Fähre verpasst')).toBe('Fähre verpasst')
+    expect(reasonText('toString')).toBe('toString')
+
+    // There at last: how late it was goes on being said, but nobody can do anything about it.
+    expect(say({ status: 'gate', plannedAt: 590, arrivedAt: 612 })).toBe(22)
+    expect(alert()).toBeUndefined()
+    expect(say({ status: 'gate', plannedAt: 590 })).toBeNull()
+    // Nothing that is no time counts, and midnight is no day's delay.
+    expect(say({ plannedAt: 'soon', etaMinutes: 5 })).toBeNull()
+    applyMessage({ type: 'clock', clock: 10 })
+    expect(say({ plannedAt: 1430, etaMinutes: 5 })).toBe(25)
+    applyMessage({ type: 'clock', clock: 1430 })
+    expect(say({ plannedAt: 5, etaMinutes: 20 })).toBe(5)
+  })
+
   it('ignores entities it has no place for', async () => {
     const { world, snapshot, applySnapshot, applyMessage } = await client()
     applySnapshot(snapshot)

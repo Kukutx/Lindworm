@@ -2,7 +2,7 @@ import { CARRIERS, isCarrier, isProduct } from '../data/catalog'
 import type { ForkliftState, Message, Position, SiteState, Snapshot, TruckState } from '../protocol/contract'
 import type { CarrierId, Fix, SiteId, Truck } from '../types'
 import { nearestOn, sampleLeg } from './path'
-import { arrivalLegs, clockwork, departureLegs, findCharger, findDock, findForklift, secondsPerMinute, siteById, toWorld, world } from './world'
+import { UNPLANNED, arrivalLegs, clockwork, departureLegs, findCharger, findDock, findForklift, secondsPerMinute, siteById, toWorld, world } from './world'
 
 /**
  * Applies what a backend reports to the local world.
@@ -70,9 +70,14 @@ function locate(t: Truck) {
   })
 }
 
+const minuteOf = (at: number | undefined) => (Number.isFinite(at) ? at! : null)
+
 function business(t: Truck, s: TruckState) {
   t.status = s.status
   t.due = s.etaMinutes !== undefined && (s.status === 'enroute' || s.status === 'docked') ? world.clock + s.etaMinutes : null
+  t.planned = minuteOf(s.plannedAt)
+  t.arrived = minuteOf(s.arrivedAt)
+  t.delayReason = (typeof s.delayReason === 'string' && s.delayReason.trim()) || null
   const known = t.fix !== null
   t.fix = s.status === 'departed' ? null : fixOf(t.siteId, s.position)
   if (known && s.status === 'departed') {
@@ -244,6 +249,7 @@ export function applySnapshot(s: Snapshot) {
     t.fresh = false
     t.fix = null
     t.due = null
+    Object.assign(t, UNPLANNED)
   }
   for (const d of world.docks) d.truckId = null
   for (const f of world.forklifts) {

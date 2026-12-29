@@ -1,7 +1,7 @@
 import { CARRIERS } from '../data/catalog'
 import { t } from '../../../i18n'
 import { bookingsOf, minutesOnBay, visitsOf } from '../sim/history'
-import { fmtTime, palletsMoved, truckMinutesLeft } from '../sim/view'
+import { fmtTime, latenessText, palletsMoved, truckMinutesLeft, truckMinutesToBay } from '../sim/view'
 import { findTruck } from '../sim/world'
 import type { Dock, EntityRef } from '../types'
 
@@ -48,7 +48,8 @@ export function barsFor(dock: Dock, now: number): Bar[] {
       kind: live ? 'now' : 'past',
     })
   }
-  for (const b of bookingsOf(dock.id, truckMinutesLeft)) {
+  for (const b of bookingsOf(dock.id, truckMinutesToBay)) {
+    const late = latenessText(b.truck)
     const carrier = CARRIERS[b.truck.carrier]
     bars.push({
       key: `booked:${b.truck.id}`,
@@ -57,7 +58,7 @@ export function barsFor(dock: Dock, now: number): Bar[] {
       color: carrier.color,
       label: b.truck.id,
       tag: '',
-      title: `${b.truck.id} · ${carrier.name} · ${t('ETA {time}', { time: fmtTime(b.start) })}`,
+      title: `${b.truck.id} · ${carrier.name} · ${t('ETA {time}', { time: fmtTime(b.start) })}${late ? ` · ${late}` : ''}`,
       ref: { kind: 'truck', id: b.truck.id },
       kind: 'booked',
     })

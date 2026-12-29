@@ -153,6 +153,10 @@ export interface Truck {
   moved: number
   /** When a backend says it will be at the gate, or done on its bay, on the world's clock. */
   due: number | null
+  /** When it is due at the gate by the plan, when it got there, and why it is late; null for what has not been said. */
+  planned: number | null
+  arrived: number | null
+  delayReason: string | null
   /** Where a backend that knows says it is, in the world; it is then drawn there instead of along its route. */
   fix: Fix | null
 }

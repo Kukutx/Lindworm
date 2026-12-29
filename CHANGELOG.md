@@ -31,6 +31,9 @@ Nothing here is connected to a real site: out of the box every view shows a simu
   API, the tool `what_if`). The figures rest on the simulation's or the model's rules, and the card says so.
 - **A warehouse of your own size.** `sites` in the config file can replace the built-in five sites: the kind of
   building, how many bays and chargers, how large. Before, this took code.
+- **Planned arrivals.** The warehouse contract takes `plannedAt`, `arrivedAt` and `delayReason` for a truck. Its card then says how
+  late or early it is and why, and an alert names a truck on the road that is expected 15 minutes late or more
+  (`lateMinutes`). Nothing is said where the backend does not report it.
 - The warehouse contract takes a `position` for trucks and forklifts, which are then drawn where they are.
 - Assistants over MCP can be pointed at any model a gateway serves (`--api …/api/v2/{model}`), with the tools
   `get_overview`, `list_things` and `operate`.
@@ -53,13 +56,17 @@ Nothing here is connected to a real site: out of the box every view shows a simu
 - In live mode vehicles move at the pace of the backend's own clock.
 - A step of a large model takes about a quarter of the time and a recording about a ninth of the memory
   (docs/PERFORMANCE.md). Recordings are saved in a new form (version 2); files saved before still open.
+- In the demo a truck's ETA is when it reaches the gate, as it is with a backend; the dock timeline still books a bay from
+  when the truck is on it.
 - The servers compress text and streams, and a view that falls far behind no longer holds up the others.
+- Contributors: a pull request is checked in Chromium, Firefox and WebKit, and the Docker image is built and started.
 - Contributors: warehouse code moved to `src/domains/warehouse/`, and `src/domain/domain.test.ts` keeps the layers
   apart. The config file, the URL, the host API, the SDK and contract version 1 work as before.
 
 ### Fixed
 
 - Esc and the other shortcuts work while a slider has the focus.
+- A model that draws with glTF files no longer has the page fetch its own script ahead a second time.
 - The site's name on the operations panel no longer pushes its tabs out of sight.
 
 ### Security

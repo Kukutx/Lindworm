@@ -3,7 +3,7 @@ import { t } from '../../../i18n'
 import type { Truck } from '../types'
 import type { Alert } from './alerts'
 import { bookingsOf } from './history'
-import { fmtTime, truckMinutesLeft } from './view'
+import { fmtTime, truckMinutesToBay } from './view'
 import { findForklift, findTruck, world } from './world'
 
 const shipmentOf = (truck: Truck): Affected[] => {
@@ -20,11 +20,12 @@ export function affectedBy({ code, ref, siteId }: Alert): Affected[] {
   const truck = ref?.kind === 'truck' ? findTruck(ref.id) : undefined
   switch (code) {
     case 'truck.held':
+    case 'truck.late':
       return truck ? shipmentOf(truck) : []
     case 'truck.stalled': {
       if (!truck) return []
       // It keeps the bay for as long as it stands there.
-      const [next] = bookingsOf(truck.dockId, truckMinutesLeft).sort((a, b) => a.start - b.start)
+      const [next] = bookingsOf(truck.dockId, truckMinutesToBay).sort((a, b) => a.start - b.start)
       return [...shipmentOf(truck), ...(next ? [truckOf(next.truck.id, t('{truck}, next at the bay about {time}', { truck: next.truck.id, time: fmtTime(next.start) }))] : [])]
     }
     case 'forklift.battery': {

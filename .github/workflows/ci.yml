@@ -49,3 +49,21 @@ jobs:
 
       - name: Build the portable core
         run: npm run build:core
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the Docker image
+        run: docker build -t waretrack .
+
+      - name: Run it
+        run: |
+          docker run -d --name waretrack -p 127.0.0.1:8787:8787 waretrack
+          curl -fsS --retry 10 --retry-delay 1 --retry-all-errors http://127.0.0.1:8787/api/v1/health
+          curl -fsS http://127.0.0.1:8787/ | grep -q 'id="root"'
+          docker exec waretrack sh -c 'test "$(id -u)" != 0'

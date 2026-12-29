@@ -53,6 +53,8 @@ export interface Position {
   heading?: number
 }
 
+export type DelayReason = 'traffic' | 'weather' | 'breakdown' | 'customs' | 'loading' | 'earlier_stop'
+
 export interface TruckState {
   id: string
   siteId: SiteId
@@ -72,6 +74,12 @@ export interface TruckState {
   capacity: number
   /** Minutes until arrival at the gate, while `enroute`; until the work on it is done, while `docked`. */
   etaMinutes?: number
+  /** When it is due at the gate by the plan: the slot it was booked for. With it, the view says how late or early the truck is. */
+  plannedAt?: number
+  /** When it got to the gate. Without it nobody can say how late it was once it is there. */
+  arrivedAt?: number
+  /** Why it is not on time: one of the codes the view has words for, or words of the backend's own, shown as they are. */
+  delayReason?: DelayReason | (string & {})
   position?: Position
   shipment: ShipmentState
 }

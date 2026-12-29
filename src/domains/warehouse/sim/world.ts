@@ -1,6 +1,7 @@
 import { CUSTOMERS, DESTINATIONS, FIRST_NAMES, FORKLIFT_MODEL, LAST_NAMES, PRODUCTS, addedCarriers } from '../data/catalog'
 import { ALL_SITES, LAYOUTS, SITES, hasSite } from '../data/sites'
 import type { CarrierId, Charger, Container, Dock, EntityRef, Forklift, OpsEvent, Pallet, PathLeg, Shipment, SiteId, Truck, Vec2, Warehouse } from '../types'
+import type { DelayReason } from '../protocol/contract'
 import { buildLeg } from './path'
 
 /* ---------------------------------------------------------------- */
@@ -206,6 +207,44 @@ export function rollIdentity(t: Truck) {
   t.fresh = false
   t.held = false
   t.moved = 0
+}
+
+/** Nothing said of when a truck is due, or why it is late. */
+export const UNPLANNED: Pick<Truck, 'planned' | 'arrived' | 'delayReason'> = { planned: null, arrived: null, delayReason: null }
+
+/** Minutes a truck on the road takes to the gate, along the way it is drawn on. */
+export const minutesToGate = (t: Truck) => (t.legs.length && t.leg === 0 ? (t.legs[0].length - t.s) / t.legs[0].speed / secondsPerMinute() : 0)
+
+/** To the minute; plain 0 for what rounds to it from below, which JSON has no other for. */
+const whole = (minutes: number) => Math.round(minutes) || 0
+/** Minutes from one time of day to another, the short way round midnight. */
+const minutesBetween = (from: number, to: number) => ((((to - from + 720) % 1440) + 1440) % 1440) - 720
+
+/**
+ * How many minutes after its plan a truck gets to the gate, or got there; below 0 before it. Null where that has not been
+ * said: a truck is then drawn on its way at a pace of the view's own, which tells nothing of when it comes. One that is
+ * past its time and still on the road is at least as late as it is now.
+ */
+export function truckLateness(t: Truck): number | null {
+  if (t.planned == null) return null
+  if (t.arrived != null) return whole(minutesBetween(t.planned, t.arrived))
+  if (t.status === null ? t.phase !== 'enroute' : t.status !== 'enroute') return null
+  const soFar = Math.floor(minutesBetween(t.planned, world.clock))
+  const expected = t.status === null ? world.clock + minutesToGate(t) : t.due
+  if (expected === null) return soFar > 0 ? soFar : null
+  return Math.max(whole(minutesBetween(t.planned, expected)), soFar)
+}
+
+const REASONS: DelayReason[] = ['traffic', 'earlier_stop', 'weather', 'breakdown']
+/**
+ * The demo's plan for a truck that gets to the gate at `arrival`: most are within a couple of minutes of it, one in six is
+ * well behind for a reason. Told by its number and not by the generator, so that what happens in the demo does not hang on it.
+ */
+export function bookSlot(t: Truck, arrival: number) {
+  const n = Number(/\d+/.exec(t.id)?.[0] ?? 0)
+  const late = n % 6 === 0
+  t.planned = Math.round(arrival) - (late ? 16 + (n % 23) : (n % 5) - 2)
+  t.delayReason = late ? REASONS[Math.floor(n / 6) % REASONS.length] : null
 }
 
 /* ---------------------------------------------------------------- */
@@ -424,6 +463,7 @@ export function initWorld() {
         status: null,
         moved: s?.done ?? 0,
         due: null,
+        ...UNPLANNED,
         fix: null,
       }
       if (s) {
@@ -432,6 +472,8 @@ export function initWorld() {
           t.phase = 'working'
           t.timer = 0
           dock.truckId = t.id
+          t.arrived = world.clock - Math.round(s.done * 2.4) - 6
+          bookSlot(t, t.arrived)
         } else if (s.phase === 'gate') {
           // Already waiting at the gate when the scene opens.
           t.legs = arrivalLegs(dock)
@@ -442,6 +484,7 @@ export function initWorld() {
           t.speed = t.legs[0].speed
           t.phase = 'enroute'
           dock.truckId = t.id
+          bookSlot(t, world.clock + minutesToGate(t))
         }
       }
       world.trucks.push(t)

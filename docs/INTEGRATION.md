@@ -148,6 +148,9 @@ Field notes:
 | `TruckState.flow` | `inbound` trucks are unloaded at the site, `outbound` trucks are loaded |
 | `TruckState.held` | Held at the gate by an operator |
 | `TruckState.etaMinutes` | Optional, minutes until the gate while `enroute`, which places a truck along its approach; minutes until the work on it is done while `docked`, which the view then shows in place of its own estimate |
+| `TruckState.plannedAt` | Optional: when it is due at the gate by the plan, in minutes since midnight. The view then says how late or early the truck is, and raises an alert for one on the road that is expected 15 minutes late or more. How late it is comes from `etaMinutes`, never from the view's own animation; without `etaMinutes` only a truck already past its time counts as late |
+| `TruckState.arrivedAt` | Optional: when it got to the gate, in minutes since midnight. Keep sending it for the rest of the visit: without it, nothing is said of how late the truck was once it is there |
+| `TruckState.delayReason` | Optional: why it is late. `traffic`, `weather`, `breakdown`, `customs`, `loading` and `earlier_stop` are shown in the reader's language, any other text as it is |
 | `TruckState.position`, `ForkliftState.position` | Optional: `{ x, z, heading? }`, in metres from the middle of the site's block, `x` to the right along the dock wall and `z` out of the doors into the yard. `heading` is in degrees, 0 pointing out of the doors and 90 to the right; without it, it is taken from the movement. The vehicle glides from one report to the next. As every message is the whole entity, one without a `position` says it is no longer known |
 | `ForkliftState.status` | `charging`, `working` or `resting` (sent by an operator to charge until full) |
 | `ForkliftState.truckId` | The truck it serves while `working`, otherwise `null`. The client treats this as the assignment |
@@ -942,7 +945,7 @@ interface StateSummary {
                          // "Truck bays … in use"; docksBusy: bays a truck is booked on or at, also counting trucks
                          // still inbound (kept for hosts that read it)
   docks: { id; site; label; closed; truck }[]
-  trucks: { id; site; dock; carrier; flow; status; held; palletsDone; palletsTotal; minutesLeft }[]
+  trucks: { id; site; dock; carrier; flow; status; held; palletsDone; palletsTotal; minutesLeft; minutesLate?; delayReason? }[]
   forklifts: { id; site; status; battery; truck; resting }[]
   alerts: { id; code; severity; text; ref; since; affects? }[]
   startup: { finished: boolean; config: 'none' | 'loaded' | 'unreadable'; skipped: string[] }  // see below
@@ -958,6 +961,8 @@ Notes on the values:
 - `trucks[].status` is where the truck is on screen: `enroute`, `gate`, `docking`, `working` or `departing`.
   These are the view's own phases, not the contract's `TruckStatus`: a truck being worked on its bay is
   `working` here and `docked` in the contract.
+- `trucks[].minutesLate` is how long after its planned arrival a truck gets to the gate, or got there, below 0 when it is
+  early; it is left out where no plan is reported or its arrival is not known. `delayReason` is as it was reported.
 - `trucks[].carrier` is the carrier's display name. `minutesLeft` is until arrival for a truck on the move
   and until the bay work is done for a truck being worked.
 - `forklifts[].status` is the forklift's current step: `charging`, `toWork`, `toPick`, `pick`, `toDrop`,

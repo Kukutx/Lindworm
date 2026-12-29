@@ -118,6 +118,7 @@ describe('live source', () => {
         expect(mine.done).toBe(truck.done)
         expect(mine.total).toBe(truck.total)
         expect(mine.held).toBe(truck.held)
+        expect([mine.planned, mine.delayReason]).toEqual([truck.planned, truck.delayReason])
         // What is drawn never runs ahead of what the backend has confirmed.
         expect(mine.moved).toBeLessThanOrEqual(mine.done)
       }

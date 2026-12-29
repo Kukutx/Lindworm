@@ -430,6 +430,11 @@
           "minimum": 0,
           "description": "A docked truck with work left and no forklift is reported after this long."
         },
+        "lateMinutes": {
+          "type": "number",
+          "minimum": 0,
+          "description": "A truck on the road is reported once it is expected this many minutes after its planned arrival."
+        },
         "batteryWarning": {
           "type": "number",
           "minimum": 0,

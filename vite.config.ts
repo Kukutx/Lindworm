@@ -68,6 +68,8 @@ export default defineConfig({
   // The servers built from here run where nothing is installed: what they use goes into them.
   ssr: { noExternal: true },
   build: {
+    // A part that shares code with the page's own script would have that script fetched ahead again, which runs already.
+    modulePreload: { resolveDependencies: (_file, deps, { hostType }) => (hostType === 'js' ? deps.filter((dep) => !/\/index-[^/]+\.js$/.test(dep)) : deps) },
     // three.js is two thirds of the bundle and changes far less often than the
     // app, so it and the other libraries get files of their own: they load in
     // parallel on a first visit and stay cached across releases.

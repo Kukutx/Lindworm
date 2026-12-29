@@ -1,6 +1,6 @@
 import { SITE_ORDER } from '../data/sites'
 import type { EntityRef, ProductKey, SiteId } from '../types'
-import { forkliftForTruck, world } from './world'
+import { forkliftForTruck, truckLateness, world } from './world'
 
 /**
  * Things that need someone's attention, worked out from the state of the
@@ -13,6 +13,7 @@ export type AlertCode =
   | 'link.offline'
   | 'truck.held'
   | 'truck.stalled'
+  | 'truck.late'
   | 'dock.closed'
   | 'forklift.battery'
   | 'stock.low'
@@ -41,6 +42,8 @@ export const ALERT_RULES = {
   heldCriticalMinutes: 10,
   /** A docked truck with work left and no forklift is reported after this long. */
   stalledMinutes: 3,
+  /** A truck on the road is reported once it is expected this many minutes after its plan. */
+  lateMinutes: 15,
   batteryWarning: 20,
   batteryCritical: 10,
   /** Percent of capacity. */
@@ -117,6 +120,14 @@ export function computeAlerts(): Alert[] {
       const dock = world.docks.find((d) => d.id === t.dockId)
       raise(`stalled:${t.id}`, 'truck.stalled', () => 'warning', { truck: t.id, dock: dock?.label ?? '', site: t.siteId }, ref, t.siteId, ALERT_RULES.stalledMinutes)
     }
+  }
+
+  for (const t of world.trucks) {
+    // Once it is there, there is nothing left to do about it.
+    if (t.phase !== 'enroute' || t.arrived != null) continue
+    const late = truckLateness(t)
+    if (late === null || late < ALERT_RULES.lateMinutes) continue
+    raise(`late:${t.id}`, 'truck.late', () => 'warning', { truck: t.id, site: t.siteId, minutes: late, ...(t.delayReason ? { reason: t.delayReason } : {}) }, { kind: 'truck', id: t.id }, t.siteId)
   }
 
   for (const d of world.docks) {

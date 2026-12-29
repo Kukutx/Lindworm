@@ -2,11 +2,12 @@ import { CARRIERS, PRODUCTS, isCarrier, isProduct } from '../data/catalog'
 import { SITES } from '../data/sites'
 import { t } from '../../../i18n'
 import type { Status, Tone } from '../../../domain'
+import type { DelayReason } from '../protocol/contract'
 import type { Alert } from './alerts'
 import type { Visit } from './history'
 import type { Charger, Dock, EntityRef, Forklift, OpsEvent, ProductKey, SiteId, Truck } from '../types'
-import { dockLabel, dockTruck, fmtInt, fmtNum, fmtTime, truckMinutesLeft } from './view'
-import { findCharger, findContainer, findDock, findForklift, findPallet, findTruck, isCharged, world } from './world'
+import { dockLabel, dockTruck, fmtInt, fmtNum, fmtTime, truckMinutesLeft, truckMinutesToBay } from './view'
+import { findCharger, findContainer, findDock, findForklift, findPallet, findTruck, isCharged, truckLateness, world } from './world'
 
 /**
  * Everything the interface says about the live world, in the current
@@ -97,6 +98,24 @@ export function truckEta(tr: Truck) {
   return `${fmtTime(world.clock + n)} (${t('{n} min', { n })})`
 }
 
+const REASONS: Record<DelayReason, () => string> = {
+  traffic: () => t('Traffic'),
+  weather: () => t('Weather'),
+  breakdown: () => t('Breakdown'),
+  customs: () => t('Customs'),
+  loading: () => t('Loading took longer'),
+  earlier_stop: () => t('Held up at an earlier stop'),
+}
+/** Why a truck is late, in the reader's language where it is one of the reasons known here, else as it was reported. */
+export const reasonText = (reason: string) => (Object.hasOwn(REASONS, reason) ? REASONS[reason as DelayReason]() : t(reason))
+
+/** How a truck keeps to its plan; null where that is not known. */
+export function latenessText(tr: Truck): string | null {
+  const late = truckLateness(tr)
+  if (late === null) return null
+  return late === 0 ? t('on time') : late > 0 ? t('{n} min late', { n: late }) : t('{n} min early', { n: -late })
+}
+
 /** What is on board, against the pallet spaces the truck has, and its weight. */
 export const truckCargo = (tr: Truck) => {
   const onBoard = tr.flow === 'outbound' ? tr.done : tr.total - tr.done
@@ -135,7 +154,7 @@ export function dockSummary(d: Dock) {
   if (!tr) return d.closed ? t('Closed to new trucks') : t('No truck assigned')
   if (tr.phase === 'working') return `${tr.id} · ${palletsMoved(tr.flow, tr.done, tr.total)}`
   if (tr.phase === 'docking') return t('{truck} is reversing in', { truck: tr.id })
-  return t('{truck} due in {n} min', { truck: tr.id, n: truckMinutesLeft(tr) })
+  return t('{truck} due in {n} min', { truck: tr.id, n: truckMinutesToBay(tr) })
 }
 
 /** `long` gives the fuller wording used on the forklift's own card and label. */
@@ -263,6 +282,10 @@ export function alertText(a: Alert): string {
       return t('Connection to the backend is down — the view may be out of date')
     case 'truck.held':
       return t('{truck} is being held at the {site} gate', p)
+    case 'truck.late': {
+      const text = t('{truck} is {minutes} min late for {site}', p)
+      return p.reason ? `${text} · ${reasonText(String(p.reason))}` : text
+    }
     case 'truck.stalled':
       return t('{truck} at {dock} · {site} has no forklift working on it', p)
     case 'dock.closed':
