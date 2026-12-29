@@ -3,6 +3,7 @@ import { CARRIERS, PRODUCTS } from '../data/catalog'
 import { SITES, SITE_ORDER, area } from '../data/sites'
 import { has } from '../../../app/config'
 import { useTouchScreen } from '../../../app/layout'
+import { Concerns } from '../../../components/ui/Concerns'
 import { usePhone } from '../../../hooks/usePhone'
 import { t } from '../../../i18n'
 import { departNow, toggleBay, toggleHold, toggleRest } from '../sim/actions'
@@ -219,6 +220,7 @@ export function TruckDetail({ truck: tr }: { truck: Truck }) {
     <>
       <Header thumb={`truck:${tr.carrier}`} eyebrow={carrier.legal} title={tr.id} sub={`${tr.driver} · ${tr.plate}`} follow />
       <StatusLine status={truckStatus(tr)}>{truckSummary(tr)}</StatusLine>
+      <Concerns of={{ kind: 'truck', id: tr.id }} />
       {moving ? (
         <Meter value={total ? 1 - left / total : 0} tone="blue">
           {tr.phase === 'departing' ? t('leaving') : distanceText(left)}
@@ -266,6 +268,7 @@ export function ForkliftDetail({ forklift: f }: { forklift: Forklift }) {
     <>
       <Header thumb="forklift" eyebrow={t('Forklift · {site}', { site: f.siteId })} title={f.id} sub={`${f.operator} · ${f.model}`} follow />
       <StatusLine status={forkliftStatus(f, true)}>{forkliftActivity(f)}</StatusLine>
+      <Concerns of={{ kind: 'forklift', id: f.id }} />
       <Meter value={f.battery / 100} tone="green">
         {t('Battery {n}%', { n: Math.round(f.battery) })}
       </Meter>
@@ -316,6 +319,7 @@ export function DockDetail({ dock: d }: { dock: Dock }) {
     <>
       <Header thumb="dock" eyebrow={t('Dock bay · {site}', { site: d.siteId })} title={d.label} sub={t('Dock door with leveller')} />
       <StatusLine status={dockStatus(d)}>{dockSummary(d)}</StatusLine>
+      <Concerns of={{ kind: 'dock', id: d.id }} />
       <Row label={t('Truck')}>
         {truck ? (
           <>

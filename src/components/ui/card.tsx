@@ -5,8 +5,7 @@ import type { CommandAnswer, Ref, Status } from '../../domain'
 import { t } from '../../i18n'
 import { useStore } from '../../store/useStore'
 import { mounted, perform } from './action'
-import { EYEBROW, HEAD, SUB, TITLE, TUCKED_OFF } from './cardHead'
-import { cx } from './cx'
+import { actionClass, EYEBROW, HEAD, SUB, TITLE, TUCKED_OFF } from './cardHead'
 import { FocusGlyph } from './icons'
 import { Bar, Chip, IconButton, Thumb } from './primitives'
 
@@ -102,7 +101,7 @@ export function Actions({ children, hint }: { children: ReactNode; hint?: string
  * A button that asks the world's owner to do something. It stays busy until
  * the owner has answered, and says so if the answer is no.
  */
-export function Action({ children, onClick, primary }: { children: ReactNode; onClick: () => Promise<CommandAnswer>; primary?: boolean }) {
+export function Action({ children, onClick, primary, disabled }: { children: ReactNode; onClick: () => Promise<CommandAnswer>; primary?: boolean; disabled?: boolean }) {
   const bump = useStore((s) => s.bump)
   const toast = useStore((s) => s.toast)
   const [busy, setBusy] = useState(false)
@@ -110,7 +109,7 @@ export function Action({ children, onClick, primary }: { children: ReactNode; on
   useEffect(() => mounted(alive), [])
   return (
     <button
-      disabled={busy}
+      disabled={busy || disabled}
       aria-busy={busy}
       onClick={() => {
         setBusy(true)
@@ -119,10 +118,7 @@ export function Action({ children, onClick, primary }: { children: ReactNode; on
           if (alive.current) setBusy(false)
         })
       }}
-      className={cx(
-        'flex h-[27px] shrink-0 items-center gap-[6px] rounded-[8px] px-[11px] text-[11.5px] font-semibold transition-colors disabled:cursor-default disabled:opacity-60 phone:h-[44px] phone:rounded-[11px] phone:px-[14px] phone:text-[12.5px] touch:hit-area',
-        primary ? 'bg-brand text-white hover:bg-brand-600' : 'border border-line-2 bg-card text-ink hover:bg-tile',
-      )}
+      className={actionClass(primary)}
     >
       {busy && <span className="spinner" aria-hidden />}
       {children}

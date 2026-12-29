@@ -28,7 +28,7 @@ export const BRIDGE_VERSION = 1
 
 export type { BridgeEvents, HostApi, StateSummary } from './api'
 
-const describeAlert = (a: Alert): StateSummary['alerts'][number] => ({ id: a.id, code: a.code, severity: a.severity, text: a.text, ref: a.ref, since: fmtClock(a.since) })
+const describeAlert = (a: Alert): StateSummary['alerts'][number] => ({ id: a.id, code: a.code, severity: a.severity, text: a.text, ref: a.ref, since: fmtClock(a.since), ...(a.affects?.length ? { affects: a.affects.map(({ ref, text }) => ({ ref, text })) } : {}) })
 
 export function summarise(): StateSummary {
   const s = useStore.getState()

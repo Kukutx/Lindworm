@@ -12,6 +12,10 @@
     "./sdk": {
       "types": "./dist/sdk/waretrack-embed.d.ts",
       "import": "./dist/sdk/waretrack-embed.js"
+    },
+    "./core": {
+      "types": "./dist-core/types/server/portable.d.ts",
+      "import": "./dist-core/waretrack-core.js"
     }
   },
   "scripts": {
@@ -19,6 +23,7 @@
     "build": "tsc -b && vite build && npm run build:sdk",
     "build:sdk": "vite build --config vite.sdk.config.ts && tsc -p tsconfig.sdk.json && node -e \"require('fs').copyFileSync('sdk/waretrack-embed.d.ts','dist/sdk/waretrack-embed.d.ts')\"",
     "build:api": "vite build --ssr server/standalone.ts --outDir dist-api --emptyOutDir",
+    "build:core": "vite build --config vite.core.config.ts && tsc -p tsconfig.core.json",
     "build:mcp": "vite build --ssr server/mcp.ts --outDir dist-mcp --emptyOutDir",
     "api": "npm run build:api && node dist-api/standalone.js",
     "serve": "npm run build && npm run build:api && node dist-api/standalone.js --static dist",
@@ -51,6 +56,8 @@
     "@types/three": "^0.188.0",
     "@vitejs/plugin-react": "^6.3.1",
     "axe-core": "^4.14.1",
+    "mqtt": "^5.18.1",
+    "mqtt-packet": "^9.0.2",
     "oxlint": "^1.99.0",
     "tailwindcss": "^4.3.3",
     "typescript": "~7.1.2",

@@ -1,4 +1,4 @@
-import { compile, num, talliesOf, truthy, type Scope, type Value } from './expression'
+import { compile, num, readPath, talliesOf, truthy, type Scope, type Tally, type Value } from './expression'
 import { readingsOf, type EntityModel, type TwinModel, type TypeModel } from './model'
 import type { EntityPatch } from './protocol'
 import type { Json } from './recorder'
@@ -36,6 +36,116 @@ export interface TwinEvent {
 
 const MAX_EVENTS = 40
 
+/** What a property of many things comes to. Nothing reported has no part in it, or would be the lowest of all. */
+interface Sum {
+  things: number
+  known: number
+  sum: number
+  high: number
+  low: number
+}
+const NONE: Sum = { things: 0, known: 0, sum: 0, high: -Infinity, low: Infinity }
+/** Of all of them, and of each group: those in one place, or those tied to one thing. */
+interface Groups<T> {
+  all: T
+  of: Map<string | null, T>
+}
+
+/** What a formula sees: a thing or none, the places it is asked of, and what a command was given. */
+class View implements Scope {
+  about: Entity | null
+  /** The places it takes in; null for all of them. */
+  within: readonly string[] | null
+  /** The one place, where there is only one: most formulas are asked of a thing in its own. */
+  here: string | null
+  readonly dt: number
+  private readonly state: TwinState
+  private readonly input: Readonly<Record<string, Value>> | undefined
+  constructor(state: TwinState, about: Entity | null, within: readonly string[] | null | undefined, dt: number, input?: Readonly<Record<string, Value>>) {
+    this.state = state
+    this.about = about
+    this.within = within ?? null
+    this.here = within === undefined ? (about?.place ?? null) : within?.length === 1 ? within[0] : null
+    this.dt = dt
+    this.input = input
+  }
+  /** The same question asked of the next thing, in its own place. */
+  of(entity: Entity) {
+    this.about = entity
+    this.here = entity.place
+    return this
+  }
+  name(name: string): Value {
+    switch (name) {
+      case 'dt':
+        return this.dt
+      case 'clock':
+        return this.state.clock % 1440
+      case 'seconds':
+        return this.state.seconds
+    }
+    return this.about ? own(this.about, name) : null
+  }
+  member(name: string, property: string): Value {
+    if (name === 'input') return this.input && Object.hasOwn(this.input, property) ? this.input[property] : null
+    const other = this.about ? this.state.entities.get(String(own(this.about, name))) : undefined
+    return other ? own(other, property) : null
+  }
+  call(name: string, args: Value[]): Value | undefined {
+    const { state } = this
+    switch (name) {
+      case 'rand':
+        return state.rand()
+      // How likely something is within a minute, asked of one step.
+      case 'chance':
+        return state.rand() < 1 - (1 - Math.min(1, Math.max(0, num(args[0])))) ** this.dt
+      case 'lever':
+        return state.lever(String(args[0]))
+    }
+    const text = String(args[0])
+    // `count('pump', 'running')`: only those in that state, by the type's own status.
+    if (name === 'count' && args.length > 1) return this.pick(state.states(text), text, false, 0, (a, b) => a + b, (n) => n.get(String(args[1])) ?? 0)
+    const total = name === 'total'
+    const sum = this.pick(state.sums(text), text, total, NONE, both, (s) => s)
+    switch (name) {
+      case 'count':
+        return sum.things
+      case 'sum':
+      case 'total':
+        return sum.sum
+      case 'avg':
+        return sum.known ? sum.sum / sum.known : 0
+      case 'highest':
+        return sum.known ? sum.high : 0
+      case 'lowest':
+        return sum.known ? sum.low : 0
+    }
+    return undefined
+  }
+  /** The group a path is asked of from here, or several put together. */
+  private pick<T, R>(groups: Groups<T>, path: string, everywhere: boolean, none: R, join: (a: R, b: R) => R, read: (group: T) => R): R {
+    const one = (key: string | null) => {
+      const group = groups.of.get(key)
+      return group === undefined ? none : read(group)
+    }
+    if (readPath(path).by !== null) return this.about ? one(this.about.id) : none
+    if (everywhere) return read(groups.all)
+    if (this.here !== null) return one(this.here)
+    if (this.within === null) return read(groups.all)
+    let out = none
+    for (const place of this.within) out = join(out, one(place))
+    return out
+  }
+}
+const both = (a: Sum, b: Sum): Sum => ({ things: a.things + b.things, known: a.known + b.known, sum: a.sum + b.sum, high: Math.max(a.high, b.high), low: Math.min(a.low, b.low) })
+
+function own(e: Entity, key: string): Value {
+  const value = e.properties[key]
+  // Its own keys are never a function; one that every object has (`constructor`) is.
+  if (value !== undefined && typeof value !== 'function') return value
+  return key === 'id' ? e.id : key === 'moving' ? e.moving : key === 'place' ? e.place : null
+}
+
 /**
  * Everything a twin knows now, and what its formulas may ask of it. It decides nothing: a feed writes what a backend
  * reports, or the simulation what the model says would happen; whoever shows the twin only reads.
@@ -50,6 +160,9 @@ export class TwinState {
   private lastEvent = 0
   /** Where chance has got to. */
   seed = 20260419
+  /** What has been added up since anything last changed (`touch`), by the path it was asked by. */
+  private summed = new Map<string, Groups<Sum>>()
+  private counted = new Map<string, Groups<Map<string, number>>>()
   /** The assumptions in force; the model's own `now` for one that is not here. */
   levers: Record<string, number> = {}
   /** Real seconds since the view opened, for what only moves to be seen moving; 0 where nobody is looking. */
@@ -80,6 +193,15 @@ export class TwinState {
     for (const e of this.model.entities) this.add(this.make(e))
   }
 
+  /**
+   * Says that something has changed, so that what formulas add up over many things is added up again when next asked.
+   * Everything here that changes a thing says so itself; whoever writes to one directly has to.
+   */
+  touch() {
+    if (this.summed.size) this.summed.clear()
+    if (this.counted.size) this.counted.clear()
+  }
+
   private make(e: EntityModel): Entity {
     const type = this.typeOf(e.type)!
     const [x, z, heading = 0] = e.at ?? [0, 0]
@@ -96,6 +218,7 @@ export class TwinState {
     if (!list) this.byType.set(entity.type, (list = []))
     list.push(entity)
     this.roster++
+    this.touch()
   }
 
   remove(id: string) {
@@ -105,6 +228,7 @@ export class TwinState {
     const list = this.byType.get(entity.type)!
     list.splice(list.indexOf(entity), 1)
     this.roster++
+    this.touch()
     this.onGone?.(entity)
   }
 
@@ -136,6 +260,7 @@ export class TwinState {
       if (Number.isFinite(x) && Number.isFinite(z)) Object.assign(entity, { x, z, ...(Number.isFinite(y) ? { y } : {}), ...(Number.isFinite(heading) ? { heading } : {}) })
     }
     entity.at = patch.at ?? now
+    this.touch()
     return true
   }
   private placeOf(id: string | null | undefined) {
@@ -167,54 +292,71 @@ export class TwinState {
     return Object.hasOwn(this.levers, key) ? this.levers[key] : (this.model.levers?.find((l) => l.key === key)?.now ?? 0)
   }
 
+  /** The key a thing is grouped under for a path: its place, or what it is tied to. */
+  private group(by: string | null, e: Entity) {
+    if (by === null) return e.place
+    const to = own(e, by)
+    return to === null ? null : String(to)
+  }
+  /** What a path comes to, over all things and by group: added up once, however many formulas ask. */
+  sums(path: string): Groups<Sum> {
+    let groups = this.summed.get(path)
+    if (groups) return groups
+    const { type, by, property } = readPath(path)
+    groups = { all: { ...NONE }, of: new Map() }
+    this.summed.set(path, groups)
+    const { all, of } = groups
+    for (const e of this.ofType(type)) {
+      const key = this.group(by, e)
+      let group = of.get(key)
+      if (!group) of.set(key, (group = { ...NONE }))
+      const value = property === null ? null : own(e, property)
+      const n = num(value)
+      for (const into of [all, group]) {
+        into.things++
+        if (value === null) continue
+        into.known++
+        into.sum += n
+        if (n > into.high) into.high = n
+        if (n < into.low) into.low = n
+      }
+    }
+    return groups
+  }
+  /** How many are in each state, over all things and by group. */
+  states(path: string): Groups<Map<string, number>> {
+    let groups = this.counted.get(path)
+    if (groups) return groups
+    const { type, by } = readPath(path)
+    groups = { all: new Map(), of: new Map() }
+    // There before it is filled: a status that asks how many are in it finds none, and no end is not reached.
+    this.counted.set(path, groups)
+    const { all, of } = groups
+    for (const e of this.ofType(type)) {
+      const status = this.statusOf(e)
+      if (status === null) continue
+      const key = this.group(by, e)
+      let group = of.get(key)
+      if (!group) of.set(key, (group = new Map()))
+      for (const into of [all, group]) into.set(status, (into.get(status) ?? 0) + 1)
+    }
+    return groups
+  }
+  /** Adds up what some formulas are about to ask for, as things stand now. */
+  gather(tallies: Iterable<Tally>) {
+    for (const { path, states } of tallies) {
+      if (states) this.states(path)
+      else this.sums(path)
+    }
+  }
+
   /**
-   * What a formula sees. Of one thing (`about`): its properties, `id`, `type`, `moving`; `sum('pump.flow')` and the
-   * like then take in its own place. Of some places (`within`): those. `total` always takes in everything.
+   * What a formula sees. Of one thing (`about`): its properties, `id`, `place`, `moving`; `sum('pump.flow')` and the
+   * like then take in its own place, and `sum('pump[feeds].flow')` the pumps whose `feeds` names it, wherever they
+   * are. Of some places (`within`): those. `total` always takes in everything. `input`: what a command was given.
    */
-  scope(about: Entity | null, within: readonly string[] | null = about?.place ? [about.place] : null, dt = 0): Scope {
-    const inside = (e: Entity) => !within || (e.place !== null && within.includes(e.place))
-    const gather = (path: string, everywhere = false): { list: Entity[]; property: string } => {
-      const [type, property = ''] = path.split('.')
-      const all = this.ofType(type)
-      return { list: everywhere || !within ? (all as Entity[]) : all.filter(inside), property }
-    }
-    const own = (e: Entity, key: string): Value => (Object.hasOwn(e.properties, key) ? e.properties[key] : key === 'id' ? e.id : key === 'moving' ? e.moving : key === 'place' ? e.place : null)
-    const scope: Scope = {
-      name: (name) => (name === 'dt' ? dt : name === 'clock' ? this.clock % 1440 : name === 'seconds' ? this.seconds : about ? own(about, name) : null),
-      member: (name, property) => {
-        const other = about ? this.entities.get(String(own(about, name))) : undefined
-        return other ? own(other, property) : null
-      },
-      call: (name, args) => {
-        switch (name) {
-          case 'rand':
-            return this.rand()
-          // How likely something is within a minute, asked of one step.
-          case 'chance':
-            return this.rand() < 1 - (1 - Math.min(1, Math.max(0, num(args[0])))) ** dt
-          case 'lever':
-            return this.lever(String(args[0]))
-        }
-        const { list, property } = gather(String(args[0]), name === 'total')
-        // `count('pump', 'running')`: only those in that state, by the type's own status.
-        if (name === 'count') return args.length > 1 ? list.filter((e) => this.statusOf(e) === args[1]).length : list.length
-        // What nobody has reported has no part in an average, or would be the lowest of all.
-        const values = list.map((e) => own(e, property)).filter((v) => v !== null).map(num)
-        switch (name) {
-          case 'sum':
-          case 'total':
-            return values.reduce((a, v) => a + v, 0)
-          case 'avg':
-            return values.length ? values.reduce((a, v) => a + v, 0) / values.length : 0
-          case 'highest':
-            return values.length ? Math.max(...values) : 0
-          case 'lowest':
-            return values.length ? Math.min(...values) : 0
-        }
-        return undefined
-      },
-    }
-    return scope
+  scope(about: Entity | null, within?: readonly string[] | null, dt = 0, input?: Readonly<Record<string, Value>>): View {
+    return new View(this, about, within, dt, input)
   }
 
   value(formula: string | number | boolean, about: Entity | null, within?: readonly string[] | null): Value {
@@ -253,20 +395,22 @@ export class TwinState {
       clock: this.clock,
       seed: this.seed,
       lastEvent: this.lastEvent,
-      events: this.events.slice() as unknown as Json,
+      // By number, so that a new one is one change and not a move of all the others.
+      events: Object.fromEntries(this.events.map((e) => [e.id, e])) as unknown as Json,
       entities: Object.fromEntries([...this.entities].map(([id, e]) => [id, { ...e, properties: { ...e.properties } }])) as unknown as Json,
     }
   }
 
   /** Puts a state back; with the one after it, what moves stands `k` of the way towards it. */
   restore(state: Json, after: Json | null = null, k = 0) {
-    type Kept = { clock: number; seed: number; lastEvent: number; events: TwinEvent[]; entities: Record<string, Entity> }
+    type Kept = { clock: number; seed: number; lastEvent: number; events: Record<string, TwinEvent> | TwinEvent[]; entities: Record<string, Entity> }
     const from = state as unknown as Kept
     const to = k > 0 ? (after as unknown as Kept | null) : null
     this.clock = to ? from.clock + (to.clock - from.clock) * k : from.clock
     this.seed = from.seed
     this.lastEvent = from.lastEvent
-    this.events = from.events.slice()
+    // Recordings made before events went by number have a list, newest first already.
+    this.events = Array.isArray(from.events) ? from.events.slice() : Object.values(from.events).sort((a, b) => b.id - a.id)
     const same = this.entities.size === Object.keys(from.entities).length && Object.keys(from.entities).every((id) => this.entities.has(id))
     if (!same) {
       this.entities.clear()
@@ -283,6 +427,7 @@ export class TwinState {
       e.z += (next.z - was.z) * k
       e.heading += turnTo(was.heading, next.heading) * k
     }
+    this.touch()
   }
 
   /** Another twin of the same model in the same state, that goes its own way from here. */
@@ -296,13 +441,14 @@ export class TwinState {
   /** The same, to try something out on: what has not been reported is taken to be as the model starts it. */
   supposed(): TwinState {
     const other = new TwinState(this.model)
-    const own = new Map([...other.entities].map(([id, e]) => [id, e.properties]))
+    const started = new Map([...other.entities].map(([id, e]) => [id, e.properties]))
     other.restore(this.capture())
     other.levers = { ...this.levers }
     for (const e of other.entities.values()) {
       const known = this.typeOf(e.type)!.properties ?? {}
-      for (const key of Object.keys(known)) e.properties[key] ??= own.get(e.id)?.[key] ?? known[key].initial ?? null
+      for (const key of Object.keys(known)) e.properties[key] ??= started.get(e.id)?.[key] ?? known[key].initial ?? null
     }
+    other.touch()
     return other
   }
 }

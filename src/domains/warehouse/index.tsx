@@ -20,6 +20,7 @@ import { YardOverlays } from './scene/Overlays'
 import { PIN_TOP } from './scene/Pallet'
 import { portrait } from './scene/portraits'
 import { Yard } from './scene/Yard'
+import { affectedBy } from './sim/affected'
 import { computeAlerts } from './sim/alerts'
 import { httpFeed } from '../../twin/httpFeed'
 import { recordHistory, seedHistory } from './sim/history'
@@ -207,7 +208,7 @@ export const warehouse: Domain = {
   PlaceDetail,
   Tracker: ShipmentTracker,
   TrackerSection,
-  alerts: () => computeAlerts().map((a) => ({ ...a, text: alertText(a) })),
+  alerts: () => computeAlerts().map((a) => ({ ...a, text: alertText(a), affects: affectedBy(a) })),
   events: () => world.events.map((e) => ({ id: e.id, at: e.at, tone: e.tone, ref: e.ref, text: eventText(e) })),
   map,
 

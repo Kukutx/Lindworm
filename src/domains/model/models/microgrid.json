@@ -254,6 +254,7 @@
       },
       "commands": {
         "hold": { "label": "Hold in reserve", "when": "!held", "set": { "held": "true" }, "say": "{id} is held in reserve" },
+        "limit": { "label": "Limit its power", "inputs": { "power": { "label": "Most power", "unit": "kW", "min": 0, "max": 250, "step": 10, "initial": "most" } }, "set": { "most": "input.power" }, "say": "{id} is limited to {input.power | 0} kW" },
         "release": { "label": "Release", "when": "held", "set": { "held": "false" }, "say": "{id} is released" }
       }
     },
@@ -334,6 +335,8 @@
   ],
   "messages": {
     "zh": {
+      "Limit its power": "限制功率",
+      "{id} is limited to {input.power | 0} kW": "{id} 限制为 {input.power | 0} kW",
       "Campus Energy": "园区能源",
       "Energy Hub": "能源站",
       "Solar Field": "光伏场",

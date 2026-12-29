@@ -24,22 +24,25 @@ export class Kit {
     this.bevel = bevel
   }
 
-  add(geo: THREE.BufferGeometry, color: THREE.ColorRepresentation, pos: V3 = [0, 0, 0], rot: V3 = [0, 0, 0], scale: V3 = [1, 1, 1]) {
+  /** `color` null: it has a colour in each of its corners already. */
+  add(geo: THREE.BufferGeometry, color: THREE.ColorRepresentation | null, pos: V3 = [0, 0, 0], rot: V3 = [0, 0, 0], scale: V3 = [1, 1, 1]) {
     const g = geo.index ? geo.toNonIndexed() : geo.clone()
     for (const name of Object.keys(g.attributes)) {
-      if (name !== 'position' && name !== 'normal') g.deleteAttribute(name)
+      if (name !== 'position' && name !== 'normal' && !(name === 'color' && color === null)) g.deleteAttribute(name)
     }
     _m.compose(_p.set(...pos), _q.setFromEuler(_e.set(...rot)), _s.set(...scale))
     g.applyMatrix4(_m)
-    _c.set(color)
-    const n = g.attributes.position.count
-    const colors = new Float32Array(n * 3)
-    for (let i = 0; i < n; i++) {
-      colors[i * 3] = _c.r
-      colors[i * 3 + 1] = _c.g
-      colors[i * 3 + 2] = _c.b
+    if (color !== null) {
+      _c.set(color)
+      const n = g.attributes.position.count
+      const colors = new Float32Array(n * 3)
+      for (let i = 0; i < n; i++) {
+        colors[i * 3] = _c.r
+        colors[i * 3 + 1] = _c.g
+        colors[i * 3 + 2] = _c.b
+      }
+      g.setAttribute('color', new THREE.BufferAttribute(colors, 3))
     }
-    g.setAttribute('color', new THREE.BufferAttribute(colors, 3))
     this.parts.push(g)
     if (geo !== g && !geo.userData.keep) geo.dispose()
     return this

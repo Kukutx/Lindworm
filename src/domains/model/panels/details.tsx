@@ -1,6 +1,6 @@
-import { sendCommand } from '../../../app/command'
 import { useTouchScreen } from '../../../app/layout'
-import { Action, Actions, Header, Link, Meter, StatusLine } from '../../../components/ui/card'
+import { Concerns } from '../../../components/ui/Concerns'
+import { Header, Link, Meter, StatusLine } from '../../../components/ui/card'
 import { EYEBROW, HEAD, SUB, TITLE, TUCKED_OFF } from '../../../components/ui/cardHead'
 import { textOn } from '../../../components/ui/contrast'
 import { Bar, Chip, Row } from '../../../components/ui/primitives'
@@ -15,6 +15,7 @@ import { kpiKey } from '../../../twin/memory'
 import type { PropertyModel, TypeModel } from '../../../twin/model'
 import type { Entity } from '../../../twin/state'
 import type { Twin } from '../twin'
+import { Commands } from './commands'
 import { doing, figure, kpiOf, kpiText, placeName, say, statusOf, valueText } from '../words'
 import { accentOf, lineOf, listed, measureOf, placeStatus, share, tabsOf, thingsIn } from './reading'
 
@@ -77,25 +78,17 @@ export function EntityCard({ twin, entity }: { twin: Twin; entity: Entity }) {
   const type = twin.model.types[entity.type]
   const shown = Object.entries(type.properties ?? {}).filter(([, p]) => !p.hidden)
   const silent = twin.silentFor(entity)
-  const commands = Object.entries(type.commands ?? {}).filter(([key]) => twin.state.allows(entity, key))
   const label = say(twin, type.label)
   return (
     <>
       <Header thumb={`type:${entity.type}`} eyebrow={entity.place === null ? label : `${label} · ${placeName(twin, entity.place)}`} title={entity.id} sub={silent === null ? doing(twin, entity) : t('No report for {n} min', { n: Math.round(silent) })} follow={type.speed !== undefined} />
       <StatusLine status={statusOf(twin, entity)}>{entity.place === null ? '' : placeName(twin, entity.place)}</StatusLine>
+      <Concerns of={{ kind: entity.type, id: entity.id }} />
       {shown.map(([name, p]) => (
         <Property key={name} twin={twin} entity={entity} type={type} name={name} p={p} />
       ))}
       {twin.live && <Row label={t('Last report')}>{ago(twin.sinceReport(entity))}</Row>}
-      {commands.length > 0 && (
-        <Actions>
-          {commands.map(([key, command], i) => (
-            <Action key={key} primary={i === 0 && commands.length === 1} onClick={() => sendCommand({ type: 'command', entity: entity.id, command: key })}>
-              {say(twin, command.label)}
-            </Action>
-          ))}
-        </Actions>
-      )}
+      <Commands key={entity.id} twin={twin} entity={entity} />
     </>
   )
 }

@@ -54,7 +54,7 @@ model file are there.
 | --- | --- | --- |
 | Described by | Code in `src/domains/warehouse` | A JSON file: [docs/MODELS.md](docs/MODELS.md) |
 | Sites | Five built in; more from the config file | In the file |
-| Follows a backend by | [Its contract](docs/INTEGRATION.md#part-a-backend-contract), version 1 | A gateway that takes in reports or asks existing APIs ([docs/MODELS.md](docs/MODELS.md#connect-it-to-real-systems)), or contract version 2 directly |
+| Follows a backend by | [Its contract](docs/INTEGRATION.md#part-a-backend-contract), version 1 | A gateway that takes in reports, asks existing APIs or listens to WebSockets and MQTT ([docs/MODELS.md](docs/MODELS.md#connect-it-to-real-systems)), or contract version 2 directly |
 | Try it | `/` | `/?domain=factory`, `/?domain=microgrid` |
 
 A business that needs a scene or cards of its own is a third kind of domain in code; the shell reaches every domain
@@ -62,13 +62,14 @@ through one interface, `Domain` in `src/domain/types.ts`.
 
 ## Use it as a module
 
-There are three ways in, and one way to shape what a deployment shows.
+There are four ways in, and one way to shape what a deployment shows.
 
 | Way in | For | What you use |
 | --- | --- | --- |
 | Iframe and SDK | A product that wants the view on one of its pages | `embed(container, options)` or the `<ware-track>` element from `sdk/waretrack-embed.js` |
 | Host API and tools | A host that drives the view, or lets an assistant drive it | `getState()`, `select()`, `command()` and the rest; `tools()` and `callTool()` for a language model |
 | MCP server | An assistant with no view at all | `dist-mcp/mcp.js`, which talks to the warehouse's backend or to a model's gateway |
+| Portable core | A server or a worker of your own, in Node, Deno or Bun | `dist-core/waretrack-core.js`: models, simulation, recordings and the gateway ([docs/MODELS.md](docs/MODELS.md#put-it-into-a-program-of-your-own)) |
 
 **Configuration.** A deployment sets the business shown, its brand name, signed-in user, sites, starting language and theme,
 data source, trusted origins and feature switches in a `waretrack.config.json` beside `index.html`, with no
@@ -356,6 +357,7 @@ A sketch of an assistant loop, the tool tables and the MCP details are in
 | `npm run build:sdk` | Build the embedding SDK into `dist/sdk/waretrack-embed.js`, and its type declarations into `dist/sdk/waretrack-embed.d.ts` and `dist/sdk/types/` |
 | `npm run build:api` | Bundle the standalone reference server into `dist-api/` |
 | `npm run build:mcp` | Bundle the MCP server into `dist-mcp/mcp.js` |
+| `npm run build:core` | Bundle the twin core and the gateway into `dist-core/waretrack-core.js`, with type declarations, for a program of your own |
 | `npm run api` | Build and run the reference API alone on port 8787 |
 | `npm run serve` | Build the app and the API and serve both from port 8787 |
 | `npm run mcp` | Build and run the MCP server on stdio, for trying it by hand |
@@ -371,7 +373,8 @@ The standalone server takes `--port` (or `PORT`, default 8787), `--host` (or `WA
 `ALLOWED_HOSTS`, names it answers to besides `localhost` and IP addresses, such as its public name behind a
 proxy),
 `--static` (or `STATIC_DIR`), `--twin` (or `WARETRACK_TWINS`: a model, a model file or a gateway's settings),
-`--data` (or `WARETRACK_DATA`: where a gateway keeps its reports),
+`--data` (or `WARETRACK_DATA`: where a gateway keeps its reports), `--plugin` (or `WARETRACK_PLUGINS`: modules that add
+kinds of sources),
 `--frame-ancestors` (or `FRAME_ANCESTORS`, a CSP source list naming who may frame the app; not sent by
 default) and `CORS_ORIGIN` (default `*`: pages anywhere may read the API; or a list of origins, which may
 also send commands). Commands from a page on another origin are refused unless that origin is listed. The
@@ -401,8 +404,9 @@ src/
   scene/          the shell's 3D: canvas and frame loop, camera, building kit, materials, name plates, rendering tiers
   store/          interface state and replay
 sdk/              the embedding SDK: embed(), WareTrackClient, the <ware-track> element
-server/           the reference API, the gateway of modelled twins (twin.ts, twins.ts, journal.ts), the standalone
-                  server, and the MCP server (mcp*.ts)
+server/           the reference API, the gateway of modelled twins (twin.ts, twins.ts, journal.ts) and its sources
+                  (sources.ts), both as one module for any runtime (portable.ts), the standalone server, and the MCP
+                  server (mcp*.ts)
 public/           files served as they are: icons, the example deployment config, the JSON Schemas of config and model
 embed-demo.html   a stand-in host page that embeds the view through the SDK
 e2e/              the checks in real browsers
@@ -425,7 +429,8 @@ Version 0.1.9; see [CHANGELOG.md](CHANGELOG.md). The view works end to end in de
 reference backend. What it is not, yet:
 
 - Nothing in it is real. The warehouse, the factory and the microgrid are invented, and no real plant, warehouse or
-  system has been connected yet. The gateway has been tested against stand-ins only.
+  system has been connected yet. The gateway has been tested against stand-ins only, an MQTT broker
+  with invented messages among them.
 - The reference backend is a simulation without persistence. Neither it nor the gateway authenticates anyone.
 - A what-if runs the demo's own rules forward. Its figures are not calibrated against a real operation.
 - A warehouse site is one of four kinds of building on one block of an invented city, not a real floor plan. Pallets in

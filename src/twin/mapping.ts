@@ -1,5 +1,5 @@
 import type { Value } from './expression'
-import type { EntityPatch } from './protocol'
+import type { EntityPatch, PoseReport } from './protocol'
 
 /**
  * Reads the reports of a system that has never heard of WareTrack. A mapping says where in its JSON each thing's id,
@@ -11,17 +11,55 @@ import type { EntityPatch } from './protocol'
 export interface Mapping {
   /** Where the list of things is; the whole message, without it. An object's values count as a list, their keys as `$key`. */
   items?: string
-  /** Path of the id. `prefix` goes before it. */
-  id: string
+  /** Path of the id. `prefix` goes before it. Not needed with `tags`. */
+  id?: string
   prefix?: string
   /** The type every one of them has, or where it says so. */
   type?: string | { path: string; names?: Record<string, string> }
   place?: string | { path: string; names?: Record<string, string> }
-  /** Paths of the position, and how to turn its units into metres from the place's origin. */
-  pose?: { x: string; z: string; y?: string; heading?: string; scale?: number; offset?: [number, number]; flipZ?: boolean }
+  /** Paths of the position, and how to turn its units into metres from the place's origin; or `lat` and `lon`. */
+  pose?: PoseMapping | GeoMapping
   /** When it was measured: ms or s since 1970, or an ISO time. */
   at?: string
   properties?: Record<string, string | PropertyMapping>
+  /** For a message that names one figure and gives its value: where each is. `names`: what it calls them, in the model's words. */
+  property?: { name: string; value: string; names?: Record<string, string> }
+  /**
+   * For a system that knows nothing of things and only has a list of tags, as control systems and historians do: where a
+   * message has the tag's name and its value, and what each tag is a figure of. A tag that is not listed is passed over.
+   */
+  tags?: { name: string; value: string; of: Record<string, TagMapping> }
+}
+export const MAPPING_KEYS: readonly string[] = ['items', 'id', 'prefix', 'type', 'place', 'pose', 'at', 'properties', 'property', 'tags']
+
+export interface PoseMapping {
+  x: string
+  z: string
+  y?: string
+  heading?: string
+  scale?: number
+  offset?: [number, number]
+  flipZ?: boolean
+}
+/** A position on the earth, in degrees. */
+export interface GeoMapping {
+  lat: string
+  lon: string
+  y?: string
+  /** Degrees clockwise from north, as a compass has them. */
+  heading?: string
+  /** Where the place's origin is, [latitude, longitude]. */
+  origin: [number, number]
+  /** Which way the plan's far side (-z) looks: degrees clockwise from north. 0: north is up on the plan. */
+  north?: number
+}
+export interface TagMapping {
+  id: string
+  property: string
+  type?: string
+  scale?: number
+  offset?: number
+  names?: Record<string, Value>
 }
 
 export interface PropertyMapping {
@@ -67,41 +105,85 @@ const named = (item: unknown, from: string | { path: string; names?: Record<stri
   return from.names ? (Object.hasOwn(from.names, String(raw)) ? from.names[String(raw)] : undefined) : String(raw)
 }
 
+/** A figure as the model has it: its codes put in the model's own, its units turned into the model's. Undefined: not one. */
+function reading(raw: Value | undefined, { scale, offset, names }: Pick<PropertyMapping, 'scale' | 'offset' | 'names'>): Value | undefined {
+  if (raw === undefined) return undefined
+  if (names) return Object.hasOwn(names, String(raw)) ? names[String(raw)] : undefined
+  const n = scale === undefined && offset === undefined ? undefined : number(raw)
+  return n === undefined ? raw : n * (scale ?? 1) + (offset ?? 0)
+}
+
+const RAD = Math.PI / 180
+/** A point of the earth's surface (the WGS 84 ellipsoid) in metres from its centre. */
+function fromCentre(lat: number, lon: number): [number, number, number] {
+  const [a, e2] = [6378137, 0.00669437999014]
+  const [sin, cos] = [Math.sin(lat * RAD), Math.cos(lat * RAD)]
+  const n = a / Math.sqrt(1 - e2 * sin * sin)
+  return [n * cos * Math.cos(lon * RAD), n * cos * Math.sin(lon * RAD), n * (1 - e2) * sin]
+}
+/** Metres east and north of an origin, on the level plane that touches the earth there. */
+function onPlane([lat0, lon0]: [number, number], lat: number, lon: number): [number, number] {
+  const [from, to] = [fromCentre(lat0, lon0), fromCentre(lat, lon)]
+  const [x, y, z] = [to[0] - from[0], to[1] - from[1], to[2] - from[2]]
+  const [sinLat, cosLat, sinLon, cosLon] = [Math.sin(lat0 * RAD), Math.cos(lat0 * RAD), Math.sin(lon0 * RAD), Math.cos(lon0 * RAD)]
+  return [cosLon * y - sinLon * x, cosLat * z - sinLat * (cosLon * x + sinLon * y)]
+}
+
+function poseOf(item: unknown, how: PoseMapping | GeoMapping): PoseReport | undefined {
+  const at = (path: string | undefined) => (path === undefined ? undefined : number(dig(item, path)))
+  if ('lat' in how) {
+    const [lat, lon, y, heading] = [at(how.lat), at(how.lon), at(how.y), at(how.heading)]
+    if (lat === undefined || lon === undefined) return undefined
+    const [east, north] = onPlane(how.origin, lat, lon)
+    const [sin, cos] = [Math.sin((how.north ?? 0) * RAD), Math.cos((how.north ?? 0) * RAD)]
+    // On the plan x goes right and z towards the reader; a heading of 180 is up it.
+    return { x: east * cos - north * sin, z: -(north * cos + east * sin), ...(y === undefined ? {} : { y }), ...(heading === undefined ? {} : { heading: 180 - (heading - (how.north ?? 0)) }) }
+  }
+  const { scale = 1, offset = [0, 0], flipZ } = how
+  const [x, z, y, heading] = [at(how.x), at(how.z), at(how.y), at(how.heading)]
+  if (x === undefined || z === undefined) return undefined
+  return { x: x * scale + offset[0], z: z * scale * (flipZ ? -1 : 1) + offset[1], ...(y === undefined ? {} : { y: y * scale }), ...(heading === undefined ? {} : { heading }) }
+}
+
 /** The things a message tells of. One without an id is passed over; a figure that is not there is left as it was. */
 export function mapMessage(message: unknown, mapping: Mapping): EntityPatch[] {
   const found = mapping.items === undefined ? message : dig(message, mapping.items)
   const items: unknown[] = Array.isArray(found) ? found : mapping.items !== undefined && isObject(found) ? Object.entries(found).map(([$key, v]) => (isObject(v) ? { $key, ...v } : { $key, value: v })) : [found]
   const out: EntityPatch[] = []
   for (const item of items) {
-    const id = scalar(dig(item, mapping.id))
+    if (mapping.tags) {
+      const { name, value, of } = mapping.tags
+      const tag = String(scalar(dig(item, name)) ?? '')
+      if (!Object.hasOwn(of, tag)) continue
+      const { id, type, property, ...how } = of[tag]
+      const now = reading(scalar(dig(item, value)), how)
+      const at = mapping.at === undefined ? undefined : time(dig(item, mapping.at))
+      if (now !== undefined) out.push({ id, ...(type === undefined ? {} : { type }), properties: { [property]: now }, ...(at === undefined ? {} : { at }) })
+      continue
+    }
+    const id = mapping.id === undefined ? undefined : scalar(dig(item, mapping.id))
     if (id === undefined || id === null || id === '') continue
     const patch: EntityPatch = { id: `${mapping.prefix ?? ''}${id}` }
     const type = named(item, mapping.type)
     if (type !== undefined) patch.type = type
     const place = named(item, mapping.place)
     if (place !== undefined) patch.place = place
-    if (mapping.pose) {
-      const { x: px, z: pz, y: py, heading: ph, scale = 1, offset = [0, 0], flipZ } = mapping.pose
-      const [x, z] = [number(dig(item, px)), number(dig(item, pz))]
-      if (x !== undefined && z !== undefined) {
-        const y = py === undefined ? undefined : number(dig(item, py))
-        const heading = ph === undefined ? undefined : number(dig(item, ph))
-        patch.pose = { x: x * scale + offset[0], z: z * scale * (flipZ ? -1 : 1) + offset[1], ...(y === undefined ? {} : { y: y * scale }), ...(heading === undefined ? {} : { heading }) }
-      }
-    }
+    const pose = mapping.pose && poseOf(item, mapping.pose)
+    if (pose) patch.pose = pose
     const at = mapping.at === undefined ? undefined : time(dig(item, mapping.at))
     if (at !== undefined) patch.at = at
     const properties: Record<string, Value> = {}
     for (const [key, how] of Object.entries(mapping.properties ?? {})) {
-      const { path, scale, offset, names } = typeof how === 'string' ? ({ path: how } as PropertyMapping) : how
-      const raw = scalar(dig(item, path))
-      if (raw === undefined) continue
-      if (names) {
-        if (Object.hasOwn(names, String(raw))) properties[key] = names[String(raw)]
-        continue
-      }
-      const n = scale === undefined && offset === undefined ? undefined : number(raw)
-      properties[key] = n === undefined ? raw : n * (scale ?? 1) + (offset ?? 0)
+      const from = typeof how === 'string' ? { path: how } : how
+      const now = reading(scalar(dig(item, from.path)), from)
+      if (now !== undefined) properties[key] = now
+    }
+    if (mapping.property) {
+      const { name, value, names } = mapping.property
+      const said = String(scalar(dig(item, name)) ?? '')
+      const key = names ? (Object.hasOwn(names, said) ? names[said] : '') : said
+      const now = scalar(dig(item, value))
+      if (key && now !== undefined) properties[key] = now
     }
     if (Object.keys(properties).length) patch.properties = properties
     out.push(patch)

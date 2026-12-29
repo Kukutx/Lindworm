@@ -50,7 +50,7 @@ React 19、TypeScript、React Three Fiber、three.js、Tailwind CSS v4、Zustand
 | --- | --- | --- |
 | 由什么描述 | `src/domains/warehouse` 里的代码 | 一个 JSON 文件：[docs/MODELS.md](docs/MODELS.md)（英文） |
 | 站点 | 内置五个，配置文件里可以再加 | 写在文件里 |
-| 如何跟随后端 | [自己的协议](docs/INTEGRATION.md#part-a-backend-contract)，第 1 版 | 网关接收上报或轮询现有 API（[docs/MODELS.md](docs/MODELS.md#connect-it-to-real-systems)），或直接实现第 2 版协议 |
+| 如何跟随后端 | [自己的协议](docs/INTEGRATION.md#part-a-backend-contract)，第 1 版 | 网关接收上报、轮询现有 API，或订阅 WebSocket 和 MQTT（[docs/MODELS.md](docs/MODELS.md#connect-it-to-real-systems)），或直接实现第 2 版协议 |
 | 试一试 | `/` | `/?domain=factory`、`/?domain=microgrid` |
 
 需要自己的场景或卡片的业务，可以另写一个代码领域；外壳只通过一个接口访问所有领域，即 `src/domain/types.ts` 里的
@@ -65,6 +65,7 @@ React 19、TypeScript、React Three Fiber、three.js、Tailwind CSS v4、Zustand
 | iframe 加 SDK | 想把视图放进自己某个页面的产品 | `sdk/waretrack-embed.js` 里的 `embed(container, options)` 或 `<ware-track>` 元素 |
 | 宿主 API 与工具 | 由宿主驱动视图，或让 AI 助手来驱动 | `getState()`、`select()`、`command()` 等方法；面向语言模型的 `tools()` 和 `callTool()` |
 | MCP 服务器 | 完全没有视图的 AI 助手 | `dist-mcp/mcp.js`，它对接仓储后端或模型的网关 |
+| 可移植核心 | 自己的服务端或 worker，Node、Deno、Bun 均可 | `dist-core/waretrack-core.js`：模型、仿真、录制和网关（[docs/MODELS.md](docs/MODELS.md#put-it-into-a-program-of-your-own)） |
 
 **配置。** 一个部署可以在 `index.html` 旁边放一份 `waretrack.config.json`，设置显示的业务、品牌名、登录用户、站点、
 初始语言和主题、数据源、受信任的源以及功能开关，无需重新构建。每个面板和每项能力都是一个有名字的功能，可以
@@ -332,6 +333,7 @@ claude mcp add waretrack -- node /absolute/path/to/dist-mcp/mcp.js
 | `npm run build:sdk` | 把嵌入 SDK 构建到 `dist/sdk/waretrack-embed.js`，并把类型声明生成到 `dist/sdk/waretrack-embed.d.ts` 和 `dist/sdk/types/` |
 | `npm run build:api` | 把独立的参考服务器打包到 `dist-api/` |
 | `npm run build:mcp` | 把 MCP 服务器打包到 `dist-mcp/mcp.js` |
+| `npm run build:core` | 把孪生核心和网关打包到 `dist-core/waretrack-core.js`，附类型声明，供自己的程序使用 |
 | `npm run api` | 构建并只运行参考 API，端口 8787 |
 | `npm run serve` | 构建应用和 API，并从 8787 端口同时提供 |
 | `npm run mcp` | 构建并在标准输入输出上运行 MCP 服务器，用于手动试用 |
@@ -345,7 +347,7 @@ claude mcp add waretrack -- node /absolute/path/to/dist-mcp/mcp.js
 独立服务器支持 `--port`（或 `PORT`，默认 8787）、`--host`（或 `WARETRACK_HOST`，默认 `127.0.0.1`，只有本机
 能访问；设为 `0.0.0.0` 才接受其他机器）、`--allowed-hosts`（或 `ALLOWED_HOSTS`，除 `localhost` 和 IP 地址外还接受的主机名，
 例如放在反向代理后面时的公开域名）、`--static`（或 `STATIC_DIR`）、`--twin`（或 `WARETRACK_TWINS`，内置模型、模型文件或网关设置）、
-`--data`（或 `WARETRACK_DATA`，网关保存上报记录的目录）、`--frame-ancestors`（或 `FRAME_ANCESTORS`，
+`--data`（或 `WARETRACK_DATA`，网关保存上报记录的目录）、`--plugin`（或 `WARETRACK_PLUGINS`，增加数据源种类的模块）、`--frame-ancestors`（或 `FRAME_ANCESTORS`，
 一份 CSP 源列表，指定谁可以把应用放进 iframe；默认不发送）和 `CORS_ORIGIN`（默认 `*`：任何页面都可以读取
 API；也可以是一份源列表，列出的源还可以发送命令）。来自其他源的页面发出的命令会被拒绝，除非该源在列表中。
 MCP 服务器支持 `--api`（或 `WARETRACK_API`，默认 `http://localhost:8787/api/v1`）和 `--read-only`（或
@@ -372,7 +374,8 @@ src/
   scene/          外壳的 3D 部分：画布与帧循环、相机、建模工具、材质、名称牌、渲染档位
   store/          界面状态与回放
 sdk/              嵌入 SDK：embed()、WareTrackClient、<ware-track> 元素
-server/           参考 API、模型孪生的网关（twin.ts、twins.ts、journal.ts）、独立服务器、MCP 服务器（mcp*.ts）
+server/           参考 API、模型孪生的网关（twin.ts、twins.ts、journal.ts）及其数据源（sources.ts）、
+                  两者合一的可移植模块（portable.ts）、独立服务器、MCP 服务器（mcp*.ts）
 public/           原样提供的文件：图标、部署配置示例、配置与模型的 JSON Schema
 embed-demo.html   一个模拟的宿主页面，通过 SDK 嵌入视图
 e2e/              在真实浏览器里运行的检查
@@ -393,7 +396,8 @@ docs/             下列文档、OpenAPI 描述、截图
 
 版本 0.1.9，见 [CHANGELOG.md](CHANGELOG.md)。演示模式和对接参考后端两种方式都已完整可用。目前还做不到的：
 
-- 里面没有任何真实内容。仓库、工厂和微电网都是虚构的，还没有接过真实的工厂、仓库或业务系统；网关只对着替身测试过。
+- 里面没有任何真实内容。仓库、工厂和微电网都是虚构的，还没有接过真实的工厂、仓库或业务系统；网关只对着替身测试过，
+  其中包括一个收发虚构消息的 MQTT 服务器。
 - 参考后端是一个仿真，没有持久化。它和网关都不做身份认证。
 - 假设推演用的是演示自己的规则，数字没有对照真实作业校准过。
 - 仓储站点是虚构城市里占一个街区的四种建筑之一，不是真实的平面图。场区里的托盘和海运集装箱由本地生成，并非后端

@@ -46,7 +46,7 @@ describe('going back in time', () => {
 
   it('plays on at the speed the world had, stops at its end, and does not record itself', () => {
     run(100)
-    const frames = JSON.parse(recordingFile()).frames.length
+    const frames = JSON.parse(recordingFile().join('')).frames.length
     const end = world.clock
     startReplay(end - 10)
     const from = useStore.getState().replay!.at
@@ -56,7 +56,7 @@ describe('going back in time', () => {
     run(60)
     expect(useStore.getState().replay!.at).toBe(useStore.getState().replay!.to)
     expect(useStore.getState().speed).toBe(0)
-    expect(JSON.parse(recordingFile()).frames.length).toBe(frames)
+    expect(JSON.parse(recordingFile().join('')).frames.length).toBe(frames)
   })
 
   it('takes no command, and lets go of what was not there', async () => {
@@ -74,7 +74,7 @@ describe('going back in time', () => {
 
   it('opens a recording saved before, and says what is wrong with another', () => {
     run(60)
-    const file = recordingFile()
+    const file = recordingFile().join('')
     resetWorld()
     expect(openRecording(file, 'shift.json')).toBeNull()
     expect(useStore.getState().replay).toMatchObject({ file: 'shift.json' })

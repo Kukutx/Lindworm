@@ -35,7 +35,8 @@ export interface ViewSummary {
   theme: Theme
   view: { site: string; network: boolean; inside: string | null; selection: EntityRef | null; graphics: 'ok' | 'lost' | 'failed' }
   sites: { id: string; name: string; kind?: string; alerts: number }[]
-  alerts: { id: string; code: string; severity: string; text: string; ref: EntityRef | null; since: string }[]
+  /** `affects`: what else each has a hold on, where that can be told. */
+  alerts: { id: string; code: string; severity: string; text: string; ref: EntityRef | null; since: string; affects?: { ref: EntityRef | null; text: string }[] }[]
   /**
    * How start-up went. `config` is `unreadable` when the deployment's config
    * file is there but could not be used, so the view runs on its defaults;

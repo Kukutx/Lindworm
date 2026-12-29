@@ -8,8 +8,9 @@ async function fresh() {
   const alerts = await import('./alerts')
   const history = await import('./history')
   const { applyCommand } = await import('./commands')
+  const { affectedBy } = await import('./affected')
   primeWorld()
-  return { world, stepWorld, applyCommand, ...alerts, ...history }
+  return { world, stepWorld, applyCommand, affectedBy, ...alerts, ...history }
 }
 
 describe('alerts', () => {
@@ -60,6 +61,28 @@ describe('alerts', () => {
 
     applyCommand({ type: 'truck.setHeld', truckId: truck.id, held: false })
     expect(computeAlerts().some((a) => a.code === 'truck.held')).toBe(false)
+  })
+
+  it('says what else a cause has a hold on, as far as the world bears it out', () => {
+    const { world, computeAlerts, affectedBy, ALERT_RULES } = ctx
+    const working = world.trucks.find((t) => t.phase === 'working' && t.done < t.total)!
+    const next = world.trucks.find((t) => t.phase === 'enroute' && t.id !== working.id)!
+    for (const f of world.forklifts) f.truckId = null
+    for (const t of world.trucks) if (t !== working && t.dockId === working.dockId) t.dockId = 'elsewhere'
+    next.dockId = working.dockId
+    computeAlerts()
+    world.clock += ALERT_RULES.stalledMinutes + 1
+    const stalled = computeAlerts().find((a) => a.id === `stalled:${working.id}`)!
+    const { customer, id } = world.shipments[working.shipmentId]
+    expect(affectedBy(stalled)).toEqual([{ ref: null, text: `Shipment #${id} for ${customer}` }, { ref: { kind: 'truck', id: next.id }, text: expect.stringContaining(`${next.id}, next at the bay about `) }])
+
+    const forklift = world.forklifts[0]
+    Object.assign(forklift, { truckId: working.id, battery: 12, state: 'toTruck' })
+    const left = working.total - working.done
+    expect(affectedBy(computeAlerts().find((a) => a.id === `battery:${forklift.id}`)!)).toEqual([{ ref: { kind: 'truck', id: working.id }, text: `${working.id}, which it is working on: ${left} pallet${left === 1 ? '' : 's'} left` }])
+
+    // A shipment does not say what is in it: nothing is made up for low stock.
+    expect(affectedBy(computeAlerts().find((a) => a.code === 'stock.low')!)).toEqual([])
   })
 
   it('holds back a stalled truck until it has been stalled a while', () => {

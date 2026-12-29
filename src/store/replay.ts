@@ -176,8 +176,8 @@ export function stopReplay() {
   store().bump()
 }
 
-/** Everything watched so far, as a file's content. */
-export const recordingFile = () => JSON.stringify((shown ?? watched).save(domain().id, domain().recording.past?.read()))
+/** Everything watched so far, as a file's content in parts: of a large world it can be more than one string holds. */
+export const recordingFile = () => [...(shown ?? watched).write(domain().id, domain().recording.past?.read())]
 
 /** Shows a recording from a file; gives what is wrong with one that cannot be shown, in words. */
 export function openRecording(content: string, name: string): string | null {

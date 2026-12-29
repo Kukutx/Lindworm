@@ -6,6 +6,8 @@
 export const en: Record<string, string> = {
   // A deployment may have a single site.
   '{n} sites|one': '{n} site',
+  '{truck}, which it is working on: {n} pallets left|one': '{truck}, which it is working on: {n} pallet left',
+  '{truck}, bringing {n} pallets|one': '{truck}, bringing {n} pallet',
   '{n} sites · {d} docked|one': '{n} site · {d} docked',
   'Network · {n} sites|one': 'Network · {n} site',
   'Zoom out to all {n} sites|one': 'Zoom out to the site',

@@ -65,6 +65,8 @@ export default defineConfig({
   plugins: [react(), tailwindcss(), backgroundFrames(), mockApi()],
   // PORT lets a launcher pick a free port when 5173 is taken by another project.
   server: { port: Number(process.env.PORT) || 5173 },
+  // The servers built from here run where nothing is installed: what they use goes into them.
+  ssr: { noExternal: true },
   build: {
     // three.js is two thirds of the bundle and changes far less often than the
     // app, so it and the other libraries get files of their own: they load in
@@ -75,8 +77,9 @@ export default defineConfig({
       output: {
         codeSplitting: {
           groups: [
-            { name: 'three', test: /node_modules[\\/]three[\\/]/, priority: 2 },
-            { name: 'vendor', test: /node_modules/, priority: 1 },
+            // What reads glTF files is left out of both: only a model that draws with files of its own fetches it.
+            { name: 'three', test: /node_modules[\\/]three[\\/](?!examples[\\/]jsm[\\/]loaders)/, priority: 2 },
+            { name: 'vendor', test: /node_modules[\\/](?!three[\\/])/, priority: 1 },
           ],
         },
       },

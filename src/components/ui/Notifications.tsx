@@ -2,20 +2,15 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { Bell, CircleCheck } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { usePopover } from '../../hooks/usePopover'
-import { domain, type Severity } from '../../domain'
+import { domain } from '../../domain'
 import { t } from '../../i18n'
 import { fmtInt, fmtTime } from '../../i18n/format'
 import { useStore, useTick } from '../../store/useStore'
 import { cx } from './cx'
 import { moveFocus, tabKeys } from './roving'
+import { SEVERITY } from './severity'
 
 const DOT = { green: '#22a559', blue: '#2f5cea', amber: '#e08a1e', red: '#e04848' }
-/** `color` marks the dot; `ink` is the same tone dark enough to read as text in the theme. */
-const SEVERITY: Record<Severity, { color: string; ink: string; label: () => string }> = {
-  critical: { color: '#e04848', ink: 'var(--color-bad-ink)', label: () => t('Critical') },
-  warning: { color: '#e08a1e', ink: 'var(--color-warn-ink)', label: () => t('Warning') },
-  info: { color: '#6f7890', ink: 'var(--color-mute)', label: () => t('Notice') },
-}
 
 type Tab = 'alerts' | 'activity'
 
@@ -150,6 +145,11 @@ export function Notifications({ phone = false }: { phone?: boolean }) {
                           {' · '}
                           {t('since {time}', { time: fmtTime(a.since) })}
                         </span>
+                        {!!a.affects?.length && (
+                          <span className="tnum mt-[2px] line-clamp-2 block text-[10px] leading-[13px] text-ink-2 phone:text-[11px] phone:leading-[14px]">
+                            {t('Affects')}: {a.affects.map((x) => x.text).join('; ')}
+                          </span>
+                        )}
                       </span>
                     </button>
                   ))

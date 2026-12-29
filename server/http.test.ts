@@ -2,7 +2,7 @@ import { request as httpRequest, createServer, type IncomingMessage, type Server
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { PassThrough, Readable } from 'node:stream'
+import { Readable } from 'node:stream'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 // Files whose read fails as if the disk or a virus scanner refused them.
@@ -22,6 +22,8 @@ vi.mock('node:fs', async (importOriginal) => {
 
 const { mkdirSync, mkdtempSync, rmSync, writeFileSync } = await import('node:fs')
 const { BodyTooLarge, createApi, readBody, writeAllowed } = await import('./api.ts')
+const { listener } = await import('./node.ts')
+const { staticFiles } = await import('./static.ts')
 const { corsHeaders, createHandler, hostAllowed, noteRefused, parseCors, parseHosts, serverOptions, showHost } = await import('./http.ts')
 
 const commands: unknown[] = []
@@ -67,7 +69,7 @@ describe('reference server', () => {
     writeFileSync(join(root, 'sdk', 'waretrack-embed.js'), '//')
     unreadable.add(join(root, 'locked.js'))
     const api = createApi(() => backend, { trustedOrigins: ['https://erp.example.com'] })
-    server = createServer(createHandler({ api, staticDir: root, cors: parseCors(undefined) }))
+    server = createServer(listener(createHandler({ api, files: staticFiles(root), cors: parseCors(undefined) })))
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
     port = (server.address() as AddressInfo).port
   })
@@ -191,7 +193,7 @@ describe('a server that answers only to its own names', () => {
   let port = 0
   beforeAll(async () => {
     const api = createApi(() => backend)
-    server = createServer(createHandler({ api, staticDir: null, cors: parseCors(undefined), allowedHosts: parseHosts('yard.internal') }))
+    server = createServer(listener(createHandler({ api, cors: parseCors(undefined), allowedHosts: parseHosts('yard.internal') })))
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
     port = (server.address() as AddressInfo).port
   })
@@ -255,7 +257,7 @@ describe('server answers to a backend’s refusals', () => {
         return { ok: false as const, reason: reasons.next }
       },
     }
-    server = createServer(createHandler({ api: createApi(() => odd), staticDir: null, cors: parseCors(undefined) }))
+    server = createServer(listener(createHandler({ api: createApi(() => odd), cors: parseCors(undefined) })))
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
     port = (server.address() as AddressInfo).port
   })
@@ -278,21 +280,30 @@ describe('server answers to a backend’s refusals', () => {
 })
 
 describe('request bodies', () => {
+  const bytes = (...parts: string[]) => {
+    const read = { parts: 0, stopped: false }
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        const part = parts[read.parts++]
+        if (part === undefined) controller.close()
+        else controller.enqueue(new TextEncoder().encode(part))
+      },
+      cancel: () => void (read.stopped = true),
+    }, { highWaterMark: 0 })
+    return { body, read }
+  }
   it('stop being read once they pass the limit', async () => {
-    const req = new PassThrough()
-    const body = readBody(req as unknown as IncomingMessage, 10)
-    req.write('12345')
-    req.write('678901')
-    await expect(body).rejects.toBeInstanceOf(BodyTooLarge)
-    // Nothing is listening for more, so whatever else arrives is not kept.
-    expect(req.listenerCount('data')).toBe(0)
+    const { body, read } = bytes('12345', '678901', 'more', 'and more')
+    await expect(readBody(body, 10)).rejects.toBeInstanceOf(BodyTooLarge)
+    expect(read).toEqual({ parts: 2, stopped: true })
   })
 
   it('are read whole when they fit, multi-byte characters included', async () => {
-    const req = new PassThrough()
-    const body = readBody(req as unknown as IncomingMessage, 12)
-    req.end(Buffer.from('€€€€'))
-    await expect(body).resolves.toBe('€€€€')
+    await expect(readBody(bytes('€€', '€€').body, 12)).resolves.toBe('€€€€')
+    // A character cut in two between parts.
+    const [a, b] = [new Uint8Array([0xe2, 0x82]), new Uint8Array([0xac])]
+    await expect(readBody(new ReadableStream({ start: (c) => (c.enqueue(a), c.enqueue(b), c.close()) }))).resolves.toBe('€')
+    await expect(readBody(null)).resolves.toBe('')
   })
 })
 

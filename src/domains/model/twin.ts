@@ -102,6 +102,7 @@ export class Twin {
 
   step(dt: number) {
     this.state.seconds += dt
+    this.state.touch()
     if (!this.feed) return advance(this.state, dt * this.rate)
     this.elapsed += dt
     // Between two words of the backend its clock goes on at the pace of the real one.

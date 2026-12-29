@@ -82,13 +82,19 @@ may hold real data, note also:
   the file holds none. Whoever can write the settings file decides which addresses the gateway calls, and with which of
   the environment's values: protect it as you would protect code. A redirect is not followed, so a key goes only to the
   address it was written for.
+- **Sources** of the kinds `websocket` and `mqtt` send their credentials as the settings say: use `wss:` and `mqtts:` on any
+  network that is not your own. The certificate is checked, and there is no setting to leave that out. Whoever may publish to
+  the topics a gateway listens to can tell it anything about the things mapped there: that is for the broker's rights to settle.
+- **Plugins** (`--plugin`, `WARETRACK_PLUGINS`) are code and run with everything the server may do. Name only files
+  you would run by hand.
 - **Commands** are posted to `commands.url` when there is one, with its headers, and are refused with `forbidden`
   when nothing is there to carry them out. The gateway checks that the model has the command, that it may be given now
   and that its arguments are in range; whether this caller may give it is for the receiving system to say.
 - **Files.** With `--data`, reports are written as they came to one file a day, unencrypted, and are never deleted by the
   gateway. How long to keep them is up to whoever runs it.
 - **A model file is data.** Its formulas are read by a parser of their own (`src/twin/expression.ts`) that knows a
-  fixed list of functions and never runs JavaScript. A model's texts are shown as text.
+  fixed list of functions and never runs JavaScript. A model's texts are shown as text. The glTF files it names are fetched by
+  the viewer's browser from the address given, may not fetch anything themselves, and are refused past 100,000 triangles.
 
 ## Configuration and the URL
 

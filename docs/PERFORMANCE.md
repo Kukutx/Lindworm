@@ -154,6 +154,42 @@ What these figures do not tell you:
   merge; the frame times were not.
 - Nothing has been measured on a phone, a tablet or a discrete GPU.
 
+### The core and the gateway
+
+Measured in Node 22.24 on a 4-core Linux container with invented models: machines with four figures and four formulas each,
+a rule and three KPIs, in ten places. "Before" is commit 3ff119d. The higher of two runs is given.
+
+| What | Before | After |
+| --- | --- | --- |
+| One simulation step, 1,000 things | 1.9 ms | 0.5 ms |
+| One simulation step, 4,900 things | 10.0 ms | 2.4 ms |
+| One step of a gateway, 4,900 things | 16.8 ms | 5.8 ms |
+| Finding what changed for the views, 4,900 things | 7.4 ms | 4.8 ms |
+| One step where each of 4,900 things needs a sum over all of them | 1,879 ms | 12 ms |
+| Memory for one recorded moment, 1,000 things with 4 figures | 368 KB | 41 KB |
+| The same, for the day a gateway keeps by default | 1.09 GB | 0.12 GB |
+
+What makes the difference:
+
+- Each formula becomes a small function of its own when the model is read, and a type's formulas run as one program over its
+  things (`src/twin/expression.ts`, `src/twin/simulate.ts`).
+- A sum over a group is worked out once for as long as nothing in it changes (`sums` in `src/twin/state.ts`).
+- A recording keeps numbers as packed arrays with a table of where each belongs, and has a limit in bytes: past it the
+  oldest moments go (`src/twin/recorder.ts`).
+- A message to many views is encoded, and compressed, once for all of them. A reader that is more than 8 MB behind is let
+  go and connects again, so it costs the others nothing (`server/api.ts`, `server/node.ts`).
+
+### What was looked at and left
+
+- **WebGPU.** three.js has it, but React Three Fiber supports it only in its
+  [10.0 beta](https://newreleases.io/project/npm/@react-three/fiber/release/10.0.0-beta.1) and drei in an alpha. The scene
+  has no shader code of its own, so little stands in the way once they are released.
+- **WebTransport** is [in every major browser](https://webrtc.ventures/2026/04/webtransport-is-now-baseline-what-it-means-for-real-time-media/).
+  It gains where loss on the way holds up unrelated streams or where much is sent both ways. A view gets one ordered stream and
+  sends a command now and then; server-sent events do that over plain HTTP, through any proxy, and reconnect by themselves.
+- **WebAssembly for the core.** A step of the largest model takes 2.4 ms a few times a second. It would add a toolchain and a copy of
+  the state on the other side for time nobody waits for.
+
 ## Measuring on your own machine
 
 ### The `?stats` readout

@@ -86,7 +86,7 @@ export class Memory {
   /** Whether a frame is of this model: things of the types it knows, in the places it has. */
   fits(frame: Json): boolean {
     const { state, watch } = (frame ?? {}) as { state?: { clock?: unknown; events?: unknown; entities?: Record<string, Partial<Entity>> }; watch?: unknown }
-    if (!state || typeof state.clock !== 'number' || !Array.isArray(state.events) || typeof state.entities !== 'object' || !state.entities || typeof watch !== 'object' || !watch) return false
+    if (!state || typeof state.clock !== 'number' || typeof state.events !== 'object' || !state.events || typeof state.entities !== 'object' || !state.entities || typeof watch !== 'object' || !watch) return false
     const { types, places } = this.model
     return Object.values(state.entities).every((e) => typeof e?.type === 'string' && Object.hasOwn(types, e.type) && typeof e.properties === 'object' && (e.place === null || places.some((p) => p.id === e.place)))
   }

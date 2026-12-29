@@ -36,6 +36,23 @@ for (const [model, type] of [
       await audit(page, info, `${model}, a card`, found)
     })
 
+    if (model === 'microgrid')
+      await test.step('a command that has to be told something asks for it', async () => {
+        const open = page.getByRole('button', { name: 'Limit its power…' })
+        await press(open, info)
+        const field = page.getByRole('spinbutton', { name: /Most power/ })
+        const send = page.getByRole('button', { name: 'Send', exact: true })
+        await expect(field).toHaveValue('150')
+        await field.fill('900')
+        await expect(send).toBeDisabled()
+        await audit(page, info, `${model}, a command's form`, found)
+        await field.fill('80')
+        await field.press('Enter')
+        await expect(field).toBeHidden()
+        await expect(open).toBeFocused()
+        await expect(page.getByText('80 kW', { exact: true }).first()).toBeVisible()
+      })
+
     await test.step('a what-if is worked out', async () => {
       if (phone) {
         await press(page.getByRole('button', { name: 'More', exact: true }), info)
@@ -64,3 +81,45 @@ for (const [model, type] of [
     await audit(page, info, `${model}, dark`, found)
     expect(found, `axe found WCAG violations:\n${report(found)}`).toEqual([])
   })
+
+// A deployment's own file: found at the address its settings name, with what the built-in models do not use.
+test('a model of one’s own: an alert leads to what its cause has a hold on', async ({ page }, info) => {
+  test.setTimeout(90_000)
+  const phone = isPhone(info)
+  const found: Finding[] = []
+  await page.route('**/pumps.json', (route) =>
+    route.fulfill({
+      json: {
+        version: 1,
+        id: 'pumps',
+        title: 'Pump house',
+        places: [{ id: 'A', name: 'Pump house', origin: [0, 0], size: [40, 30], structures: [{ shape: 'prism', size: [0.4], outline: [[-18, -13], [18, -13], [18, 2], [4, 2], [4, 13], [-18, 13]], holes: [[[-12, -8], [-6, -8], [-6, -2], [-12, -2]]], color: '#e0a050' }, { shape: 'prism', size: [5], at: [0, 0.4, 0], outline: [[6, -12], [17, -12], [17, 1], [12, 1], [6, -5]], color: '#5b8def' }] }],
+        types: {
+          pump: { label: 'Pump', size: [3, 3, 3], properties: { on: { label: 'On', kind: 'flag', initial: false } }, status: { value: "on ? 'on' : 'off'", states: { on: { label: 'Running', tone: 'green' }, off: { label: 'Stopped', tone: 'red' } } } },
+          valve: { label: 'Valve', size: [3, 4, 3], parts: [{ shape: 'cylinder', size: [3, 4], color: '#22a559' }, { shape: 'sphere', size: [2], at: [0, 4, 0], color: '#d9822b' }], properties: { from: { label: 'Fed by', kind: 'ref' } } },
+        },
+        entities: [
+          { id: 'P-1', type: 'pump', place: 'A', at: [-2, -8] },
+          { id: 'V-{n}', type: 'valve', place: 'A', at: [-14, 6], repeat: { count: 3, step: [5, 0], pad: 1 }, properties: { from: 'P-1' } },
+        ],
+        kpis: [{ key: 'pumps', label: 'Pumps running', value: "count('pump', 'on')" }],
+        rules: [{ id: 'off', type: 'pump', when: 'on == false', severity: 'critical', text: '{id} has stopped', affects: ['valve[from]'] }],
+      },
+    }),
+  )
+  await openApp(page, '/', { domain: 'model', model: './pumps.json' })
+  await expectSceneDrawn(page, 0.92)
+  expect((await state(page)).domain).toBe('pumps')
+  await press(page.getByRole('button', { name: /^Notifications/ }), info)
+  const alert = page.getByRole('button', { name: /P-1 has stopped/ })
+  await expect(alert).toContainText('V-2')
+  await audit(page, info, 'the bell, what an alert affects', found)
+  await press(alert, info)
+  const concern = page.locator('[data-concern="off"]')
+  await expect(concern).toBeVisible()
+  await audit(page, info, 'a card, what an alert affects', found)
+  await press(concern.getByRole('button', { name: /V-2/ }), info)
+  await expect.poll(async () => (await state(page)).view.selection).toEqual({ kind: 'valve', id: 'V-2' })
+  if (!phone) await expect(page.locator('[data-card-head]').first()).toContainText('V-2')
+  expect(found, `axe found WCAG violations:\n${report(found)}`).toEqual([])
+})

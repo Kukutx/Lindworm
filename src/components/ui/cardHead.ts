@@ -1,3 +1,5 @@
+import { cx } from './cx'
+
 // A card's head (`data-card-head`) is pinned at the top while a short card scrolls, so its name and buttons stay in
 // reach. Opaque, as the action row at the foot is, and covering the scroller's top padding too, so no row shows above
 // it (under its buttons, whose focus ring shows whole over that cover). Not on a window under 500 px tall (a phone on its side), where the sheet is so short that a pinned head would
@@ -17,3 +19,10 @@ export const EYEBROW = `truncate text-[9.5px] font-bold tracking-[0.07em] text-b
 export const TITLE = 'mt-[4px] truncate text-[15px] font-bold tracking-[-0.01em] text-ink group-data-[tucked]/card:mt-0'
 // Two lines where one is too short, as with larger text on a phone: a driver and plate are read whole.
 export const SUB = `tnum mt-[4px] line-clamp-2 text-[11px] leading-[1.3] text-mute phone:text-[11.5px] ${TUCKED_UNSEEN}`
+
+/** A button of a card's foot. */
+export const actionClass = (primary?: boolean) =>
+  cx(
+    'flex h-[27px] shrink-0 items-center gap-[6px] rounded-[8px] px-[11px] text-[11.5px] font-semibold transition-colors disabled:cursor-default disabled:opacity-60 phone:h-[44px] phone:rounded-[11px] phone:px-[14px] phone:text-[12.5px] touch:hit-area',
+    primary ? 'bg-brand text-white hover:bg-brand-600' : 'border border-line-2 bg-card text-ink hover:bg-tile',
+  )

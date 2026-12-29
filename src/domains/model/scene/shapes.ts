@@ -2,25 +2,40 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { Kit } from '../../../scene/kit'
 import { partsOf, type PartModel, type TypeModel } from '../../../twin/model'
+import { meshOf } from './meshes'
 
 /** The parts of a model's things as geometry: what never moves of a type baked into one, what moves on its own. */
 
 const RAD = Math.PI / 180
 export const DEFAULT_COLOR = '#dfe4f0'
 
-/** One solid with its foot's middle at the origin. */
-function solid({ shape = 'box', size, round = 0 }: PartModel): THREE.BufferGeometry {
+/** A floor plan, [x, z], as a shape that stands up into it. */
+const plan = (points: readonly (readonly [number, number])[]) => points.map(([x, z]) => new THREE.Vector2(x, -z))
+
+/** One solid with its foot's middle at the origin; a prism, where its outline says. */
+function solid({ shape = 'box', size, round = 0, outline = [], holes = [], file }: PartModel): THREE.BufferGeometry {
   const [a, b = a, c = a] = size
   switch (shape) {
     case 'cylinder':
       return new THREE.CylinderGeometry(a / 2, (size.length > 2 ? c : a) / 2, b, 24).translate(0, b / 2, 0)
     case 'cone':
       return new THREE.CylinderGeometry(size.length > 2 ? a / 2 : 0, (size.length > 2 ? c : a) / 2, b, 24).translate(0, b / 2, 0)
+    case 'prism': {
+      const floor = new THREE.Shape(plan(outline))
+      floor.holes.push(...holes.map((hole) => new THREE.Path(plan(hole))))
+      return new THREE.ExtrudeGeometry(floor, { depth: a, bevelEnabled: false }).rotateX(-Math.PI / 2)
+    }
+    case 'mesh': {
+      const mesh = meshOf(file)
+      if (!mesh) break
+      const { max, min } = mesh.boundingBox!
+      const fit = Math.min(...[a / (max.x - min.x), b / (max.y - min.y), c / (max.z - min.z)].filter(Number.isFinite))
+      return mesh.clone().scale(fit, fit, fit)
+    }
     case 'sphere':
       return new THREE.IcosahedronGeometry(a / 2, 3).translate(0, a / 2, 0)
-    default:
-      return (round > 0 ? new RoundedBoxGeometry(a, b, c, 2, Math.min(round, a / 2, b / 2, c / 2)) : new THREE.BoxGeometry(a, b, c)).translate(0, b / 2, 0)
   }
+  return (round > 0 ? new RoundedBoxGeometry(a, b, c, 2, Math.min(round, a / 2, b / 2, c / 2)) : new THREE.BoxGeometry(a, b, c)).translate(0, b / 2, 0)
 }
 
 /** Where a part's copies stand from its own point. */
@@ -39,7 +54,9 @@ export function bake(parts: readonly PartModel[], white = false): THREE.BufferGe
   for (const part of parts) {
     const [x, y, z] = part.at ?? [0, 0, 0]
     const [rx, ry, rz] = part.turn ?? [0, 0, 0]
-    for (const [dx, dy, dz] of copies(part)) kit.add(solid(part), white ? '#ffffff' : (part.color ?? DEFAULT_COLOR), [x + dx, y + dy, z + dz], [rx * RAD, ry * RAD, rz * RAD])
+    // A body from a file has colours of its own, unless the part says one.
+    const color = white ? '#ffffff' : (part.color ?? (part.shape === 'mesh' && meshOf(part.file) ? null : DEFAULT_COLOR))
+    for (const [dx, dy, dz] of copies(part)) kit.add(solid(part), color, [x + dx, y + dy, z + dz], [rx * RAD, ry * RAD, rz * RAD])
   }
   return kit.build()
 }
