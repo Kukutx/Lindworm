@@ -1,4 +1,4 @@
-import ts from 'typescript'
+import { parseSync, Visitor, type ESTree } from 'vite'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PRODUCTS } from '../data/catalog'
 import { REGION, SITES } from '../data/sites'
@@ -12,24 +12,31 @@ const sources = import.meta.glob<string>(['../**/*.{ts,tsx}', '!../**/*.test.ts'
 
 const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort()
 
+/** The text of a string literal, or of a template without values. */
+function literal(node: ESTree.Node) {
+  if (node.type === 'Literal' && typeof node.value === 'string') return node.value
+  if (node.type === 'TemplateLiteral' && !node.expressions.length) return node.quasis[0].value.cooked ?? undefined
+}
+
 /**
- * Every call of t() in the source, read as the compiler reads it (so not one in a comment): the string literals it
+ * Every call of t() in the source, read as Vite reads it (so not one in a comment): the string literals it
  * passes, t('…') or both arms of t(cond ? '…' : '…'), and whether it passes a count.
  */
 function calls() {
   const found: { key: string; file: string; counted: boolean }[] = []
   for (const [file, code] of Object.entries(sources)) {
-    const tree = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, false, file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS)
-    const visit = (node: ts.Node) => {
-      if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 't' && node.arguments.length) {
-        const first = node.arguments[0]
-        for (const arm of ts.isConditionalExpression(first) ? [first.whenTrue, first.whenFalse] : [first]) {
-          if (ts.isStringLiteralLike(arm)) found.push({ key: arm.text, file, counted: node.arguments.length > 2 })
+    const { program, errors } = parseSync(file, code)
+    if (errors.length) throw new Error(`${file}: ${errors[0].message}`)
+    new Visitor({
+      CallExpression({ callee, arguments: args }) {
+        if (callee.type !== 'Identifier' || callee.name !== 't' || !args.length) return
+        const first = args[0]
+        for (const arm of first.type === 'ConditionalExpression' ? [first.consequent, first.alternate] : [first]) {
+          const key = literal(arm)
+          if (key !== undefined) found.push({ key, file, counted: args.length > 2 })
         }
-      }
-      ts.forEachChild(node, visit)
-    }
-    visit(tree)
+      },
+    }).visit(program)
   }
   return found
 }
