@@ -112,7 +112,7 @@ describe('text contrast (WCAG AA, 4.5:1)', () => {
 
 describe("a deployment's own carriers on the dark theme's timeline", () => {
   // Dark colours that differ mostly in lightness (black, a dark brown and a grey; two navies), among others of their hues.
-  const palette = { black: '#000000', brown: '#351c15', purple: '#4d148c', navy: '#002664', 'navy 2': '#003369', blue: '#061ab1', bluepeak: '#1d2f7c', waretrack: '#2f5bea', green: '#0b5d1e', red: '#8b0000', grey: '#555555' }
+  const palette = { black: '#000000', brown: '#351c15', purple: '#4d148c', navy: '#002664', 'navy 2': '#003369', blue: '#061ab1', bluepeak: '#1d2f7c', lindworm: '#2f5bea', green: '#0b5d1e', red: '#8b0000', grey: '#555555' }
   const names = Object.keys(palette)
   const colours = Object.values(palette)
   const bars = darkBars(colours)
@@ -141,16 +141,16 @@ describe("a deployment's own carriers on the dark theme's timeline", () => {
     for (const [lo, hi] of [['black', 'brown'], ['brown', 'grey'], ['navy', 'navy 2']] as const) expect(luminance(of(hi)), `${hi} over ${lo}`).toBeGreaterThan(luminance(of(lo)))
   })
 
-  it('keeps the lighter of a light and a dark colour of one hue lighter: WareTrack’s blue over Bluepeak’s navy', () => {
+  it('keeps the lighter of a light and a dark colour of one hue lighter: Lindworm’s blue over Bluepeak’s navy', () => {
     const builtIn = Object.values(CARRIERS)
     const lit = Object.fromEntries(darkBars(builtIn.map((c) => c.color)).map((c, k) => [builtIn[k].id, c]))
-    expect(oklab(lit.waretrack)[0] - oklab(lit.bluepeak)[0]).toBeGreaterThanOrEqual(0.05)
+    expect(oklab(lit.lindworm)[0] - oklab(lit.bluepeak)[0]).toBeGreaterThanOrEqual(0.05)
     // Bluepeak's only as light as it must be; teal and orange as they are.
     expect(lit.bluepeak).toBe(darkBar(CARRIERS.bluepeak.color))
     expect(lit.nordline).toBe(CARRIERS.nordline.color)
     expect(lit.cargoviva).toBe(CARRIERS.cargoviva.color)
-    // In the host's palette too: WareTrack's blue over a navy, and a dark red over a dark brown.
-    expect(oklab(of('waretrack'))[0] - oklab(of('navy'))[0]).toBeGreaterThanOrEqual(0.05)
+    // In the host's palette too: Lindworm's blue over a navy, and a dark red over a dark brown.
+    expect(oklab(of('lindworm'))[0] - oklab(of('navy'))[0]).toBeGreaterThanOrEqual(0.05)
     expect(oklab(of('red'))[0] - oklab(of('brown'))[0]).toBeGreaterThanOrEqual(0.05)
   })
 })

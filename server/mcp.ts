@@ -15,24 +15,24 @@ import { httpBackend, warehouseKit } from './mcpWarehouse.ts'
  *
  * Options, as flags or environment variables:
  *
- *   --api, WARETRACK_API        the backend's base URL (default http://localhost:8787/api/v1); one that ends in
+ *   --api, LINDWORM_API        the backend's base URL (default http://localhost:8787/api/v1); one that ends in
  *                               /api/v2/{model} is a modelled twin's
- *   --read-only, WARETRACK_READ_ONLY=1
+ *   --read-only, LINDWORM_READ_ONLY=1
  *                               offer the read tools only, no operator commands
  *
  * To use it from Claude Code, with the reference backend running (`npm run api`):
  *
- *   claude mcp add waretrack -- node /absolute/path/to/dist-mcp/mcp.js
+ *   claude mcp add lindworm -- node /absolute/path/to/dist-mcp/mcp.js
  */
 const flag = (name: string) => {
   const i = process.argv.indexOf(`--${name}`)
   return i > 0 ? (process.argv[i + 1] ?? '') : undefined
 }
-const api = flag('api') || process.env.WARETRACK_API || 'http://localhost:8787/api/v1'
-const readOnly = process.argv.includes('--read-only') || process.env.WARETRACK_READ_ONLY === '1'
+const api = flag('api') || process.env.LINDWORM_API || 'http://localhost:8787/api/v1'
+const readOnly = process.argv.includes('--read-only') || process.env.LINDWORM_READ_ONLY === '1'
 
 const server = serveMcp(/\/v2\/[^/]+\/?$/.test(api) ? () => twinKit(api, { readOnly }) : warehouseKit(httpBackend(api), { readOnly }), version)
-console.error(`waretrack MCP server · backend ${api}${readOnly ? ' · read-only' : ''}`)
+console.error(`lindworm MCP server · backend ${api}${readOnly ? ' · read-only' : ''}`)
 
 const send = (message: unknown) => process.stdout.write(`${JSON.stringify(message)}\n`)
 

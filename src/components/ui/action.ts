@@ -40,7 +40,7 @@ export async function perform(action: () => Promise<CommandAnswer>, say: (text: 
     const result = await action()
     if (!result.ok) say(rejectText(result.reason))
   } catch (error) {
-    console.error('[waretrack] an operator action failed', error)
+    console.error('[lindworm] an operator action failed', error)
     say(t('That did not work — please try again'))
   }
 }

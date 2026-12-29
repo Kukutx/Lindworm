@@ -4,7 +4,7 @@ import { MODELS } from './load'
 import { ICONS } from './panels/icons'
 
 type Schema = Record<string, unknown> & { $defs: Record<string, Schema>; properties: Record<string, Schema> }
-const [schema] = Object.values(import.meta.glob<Schema>('../../../public/waretrack.model.schema.json', { import: 'default', eager: true }))
+const [schema] = Object.values(import.meta.glob<Schema>('../../../public/lindworm.model.schema.json', { import: 'default', eager: true }))
 
 const kindOf = (v: unknown) => (v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v)
 /** As much of JSON Schema as the file uses: what does not fit, and where. A keyword it does not know is a failure too. */

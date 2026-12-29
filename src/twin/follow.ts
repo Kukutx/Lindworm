@@ -88,7 +88,7 @@ export function follow<Snapshot extends { seq: number }, Message>(feed: Pick<Fee
     // part) are the same failure: the view says it is offline and asks again later.
     const fail = (error: unknown) => {
       if (mine !== generation) return
-      console.error('[waretrack] could not take the backend’s state; asking again', error)
+      console.error('[lindworm] could not take the backend’s state; asking again', error)
       loading = false
       synced = false
       to.link('offline')
@@ -123,7 +123,7 @@ export function follow<Snapshot extends { seq: number }, Message>(feed: Pick<Fee
           to.link('offline')
         })
       } catch (error) {
-        console.error('[waretrack] could not connect to the backend', error)
+        console.error('[lindworm] could not connect to the backend', error)
         to.link('offline')
       }
     },

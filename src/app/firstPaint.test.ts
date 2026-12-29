@@ -21,7 +21,7 @@ function firstPaint({ search = '', saved, storage = true, system }: { search?: s
   const localStorage = {
     getItem(key: string) {
       if (!storage) throw new Error('SecurityError')
-      return key === 'waretrack.theme' && saved !== undefined ? saved : null
+      return key === 'lindworm.theme' && saved !== undefined ? saved : null
     },
   }
   const matchMedia = system && ((query: string) => ({ matches: query === '(prefers-color-scheme: dark)' && system === 'dark' }))

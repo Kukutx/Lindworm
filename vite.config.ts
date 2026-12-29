@@ -9,7 +9,7 @@ import { mockApi } from './server/mockApi.ts'
  * Lets the scene be checked from an automated or occluded preview.
  */
 const backgroundFrames = (): Plugin => ({
-  name: 'waretrack:background-frames',
+  name: 'lindworm:background-frames',
   apply: 'serve',
   transformIndexHtml: () => [
     {

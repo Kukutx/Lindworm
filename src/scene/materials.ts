@@ -49,7 +49,7 @@ function toTexture(c: HTMLCanvasElement, repeat = false) {
 
 export const FONT = '"Inter Variable", Inter, system-ui, sans-serif'
 
-/** The WareTrack cube mark, drawn around (cx, cy) with half-width r. */
+/** The Lindworm cube mark, drawn around (cx, cy) with half-width r. */
 export function drawCube(g: CanvasRenderingContext2D, cx: number, cy: number, r: number, top = '#6b93ff', left = '#2f5cea', right = '#1e3fb8') {
   const h = r * 0.58
   const face = (pts: number[][], fill: string) => {
@@ -231,7 +231,7 @@ export const signDecal = (code: string, name: string) =>
     g.fillStyle = '#18224a'
     g.font = `700 78px ${FONT}`
     g.textBaseline = 'middle'
-    g.fillText('WareTrack', 176, 86)
+    g.fillText('Lindworm', 176, 86)
     g.fillStyle = '#3a63e6'
     g.font = `600 36px ${FONT}`
     g.fillText(`${code} · ${name}`, 180, 160)

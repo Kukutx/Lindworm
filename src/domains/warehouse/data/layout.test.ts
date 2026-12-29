@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
-import { resolveConfig, type WareTrackConfig } from '../../../app/config'
+import { resolveConfig, type LindwormConfig } from '../../../app/config'
 import { buildLeg } from '../sim/path'
 import { BUILDINGS, layOut } from './layout'
 
-async function deployed(sites: NonNullable<WareTrackConfig['sites']>) {
+async function deployed(sites: NonNullable<LindwormConfig['sites']>) {
   vi.resetModules()
   const { setUpSites } = await import('../setUp')
   const problems = setUpSites(resolveConfig({ sites }, {}, ''))

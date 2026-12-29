@@ -114,7 +114,7 @@ describe('a recording', () => {
     for (let n = 0; n < 60; n++) for (const rec of [r, back]) expect(JSON.parse(JSON.stringify(rec.at(n)!.state))).toEqual(JSON.parse(JSON.stringify(state(n))))
   })
 
-  it('reads a file of the form before this one', () => {
+  it('reads a file of the form before this one, and of the name', () => {
     const file = { waretrack: 'recording', version: 1, domain: 'plant', frames: [{ at: 0, state: { a: 1, b: { c: 2 } } }, { at: 1, patch: { k: { b: { k: { c: { v: 3 } } } } } }, { at: 2, patch: null }] }
     const back = Recorder.open(file, 'plant')
     expect([0, 1, 2].map((n) => back.at(n)!.state)).toEqual([{ a: 1, b: { c: 2 } }, { a: 1, b: { c: 3 } }, { a: 1, b: { c: 3 } }])

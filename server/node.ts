@@ -162,7 +162,7 @@ export async function respond(req: IncomingMessage, res: ServerResponse, handler
     // A method the standard has no word for, or a reader who left halfway through.
     if (res.headersSent) res.destroy()
     else {
-      console.error('[waretrack] a request failed', error)
+      console.error('[lindworm] a request failed', error)
       res.writeHead(400, { 'Content-Type': 'text/plain', Connection: 'close' }).end('Bad request')
     }
   }

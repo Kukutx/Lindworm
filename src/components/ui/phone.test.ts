@@ -41,7 +41,7 @@ describe('on a phone', () => {
     const name = chooser[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
     expect(name).toBe(`Choose site · WH-01 ${world.sites['WH-01'].name} ${siteLine(stats.pct, stats.docked)}`)
     // The brand is the mark alone, still named for a screen reader.
-    expect(html).toContain('<span class="sr-only">WareTrack</span>')
+    expect(html).toContain('<span class="sr-only">Lindworm</span>')
     // What the menu holds is not in the bar itself.
     expect(html).not.toContain('>Demo<')
     expect(html).not.toContain('aria-label="Language"')

@@ -38,7 +38,7 @@ export async function twinKit(base: string, { readOnly = false, fetcher = fetch 
   }
 
   return {
-    title: `WareTrack: ${model.title}`,
+    title: `Lindworm: ${model.title}`,
     instructions: `Tools for ${about}. Read with get_overview before acting. Commands are requests to the backend: "accepted" means it will happen, and the result shows on the next read.`,
     tools: [
       { ...OVERVIEW, title: 'Overview' },

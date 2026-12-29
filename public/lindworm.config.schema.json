@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "WareTrack deployment configuration",
-  "description": "Settings for one deployment of the view. Save as waretrack.config.json beside index.html. Every field is optional; see src/app/config.ts for how they combine with build settings and the URL.",
+  "title": "Lindworm deployment configuration",
+  "description": "Settings for one deployment of the view. Save as lindworm.config.json beside index.html. Every field is optional; see src/app/config.ts for how they combine with build settings and the URL.",
   "type": "object",
   "additionalProperties": false,
   "properties": {
@@ -58,7 +58,7 @@
       "description": "The business the view shows: \"warehouse\" (the default), or \"model\" for one described by a model file (see model)."
     },
     "model": {
-      "description": "With domain \"model\": the name of a model this build comes with (\"factory\", \"microgrid\"), the address of a model file, or the model itself (waretrack.model.schema.json).",
+      "description": "With domain \"model\": the name of a model this build comes with (\"factory\", \"microgrid\"), the address of a model file, or the model itself (lindworm.model.schema.json).",
       "oneOf": [
         {
           "type": "string"

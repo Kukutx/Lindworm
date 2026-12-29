@@ -2,7 +2,7 @@ import type { Value } from './expression'
 import type { EntityPatch, PoseReport } from './protocol'
 
 /**
- * Reads the reports of a system that has never heard of WareTrack. A mapping says where in its JSON each thing's id,
+ * Reads the reports of a system that has never heard of Lindworm. A mapping says where in its JSON each thing's id,
  * position and figures are; the rest of the program sees `EntityPatch`es. So an API or a gateway that already exists
  * is connected with a few lines of settings.
  *

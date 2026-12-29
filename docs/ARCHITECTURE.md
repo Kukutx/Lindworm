@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes how WareTrack fits together: where state lives, who may change it, how a frame is
+This document describes how Lindworm fits together: where state lives, who may change it, how a frame is
 produced, and how the interface and the 3D scene stay in step. File paths are relative to the repository
 root. For the wire format and the host API see [INTEGRATION.md](INTEGRATION.md).
 
@@ -33,12 +33,12 @@ A new business is a model file. One that needs a scene or a behaviour no file ca
 
 ## Module boundaries
 
-WareTrack is meant to be one part of a larger product, so it has three kinds of boundary and keeps them
+Lindworm is meant to be one part of a larger product, so it has three kinds of boundary and keeps them
 apart: where data comes in, how it is controlled, and how it is configured.
 
 ```
    configuration (src/app/config.ts)
-   defaults -> build env -> waretrack.config.json -> URL (may only narrow)
+   defaults -> build env -> lindworm.config.json -> URL (may only narrow)
                                   |
                                   v
                        +---------------------+
@@ -51,7 +51,7 @@ apart: where data comes in, how it is controlled, and how it is configured.
    /api/v2/{model}     +---------------------+                     | postMessage
      ^       ^                                                     |
      |       |                                            SDK (sdk/index.ts): iframe, promises,
-     |       | the same HTTP                              events, <ware-track>
+     |       | the same HTTP                              events, <lindworm-view>
      |       |                                                     ^
      |    MCP server (server/mcp.ts) <--- stdio, JSON-RPC ---+     |
      |    no view involved                                   |  host page
@@ -63,7 +63,7 @@ apart: where data comes in, how it is controlled, and how it is configured.
   built-in demo, which stands in for one). There are two contracts. Version 1 is the warehouse's own
   (`src/domains/warehouse/protocol/contract.ts`). Version 2 is the same for every model (`src/twin/protocol.ts`).
   Both are a snapshot, a numbered stream and commands, and one function follows either (`src/twin/follow.ts`).
-- **Control.** A host drives the view through the host API: in the same page as `window.WareTrack`, from a
+- **Control.** A host drives the view through the host API: in the same page as `window.Lindworm`, from a
   framing page over `postMessage`, usually through the SDK. The API can look (`getState`), point the view
   (`select`, `goToSite`, `enterSite`), go back in time and try a what-if, and send operator commands (`command`),
   which leave the same way as a button press. It cannot write state directly.
@@ -76,7 +76,7 @@ apart: where data comes in, how it is controlled, and how it is configured.
   `resolveConfig`, a pure function of the deployment config, the build environment and the URL. Components
   ask `has(feature)`.
 - **Extension.** What a deployment adds in code goes through `src/app/extensions.ts`: functions on
-  `window.WARETRACK_EXTENSIONS` or modules named in the config file. They are given the shell's calls (`domain`,
+  `window.LINDWORM_EXTENSIONS` or modules named in the config file. They are given the shell's calls (`domain`,
   `addLanguage`, `addTool`) and those the domain offers (`Domain.extensionApi`; the warehouse's carriers, products
   and alert rules are in `src/domains/warehouse/extend.ts`). All of it is applied once in `setUp()` in
   `src/main.tsx`, before the world starts. See [EXTENDING.md](EXTENDING.md).
@@ -404,8 +404,8 @@ outside React: UI code nudges the goal values (`flyTo`, `zoomBy`, `rotateBy`, `p
   44 px targets through the `touch:` variant; controls that would crowd a card if drawn at 44 px (a card's head buttons, its actions and links, the map button, the operations tabs) keep their mouse size and take taps in an invisible 44 px box (`hit-area`, `src/index.css`), and the clock's speed, the theme and the language move into
   the More menu there.
 - **Configuration and features.** `src/app/config.ts` settles the settings once at start-up from four
-  layers: defaults, build-time variables, the deployment's `waretrack.config.json` (or
-  `window.WARETRACK_CONFIG`), and the URL. `resolveConfig` is pure, so the precedence rules are tested
+  layers: defaults, build-time variables, the deployment's `lindworm.config.json` (or
+  `window.LINDWORM_CONFIG`), and the URL. `resolveConfig` is pure, so the precedence rules are tested
   directly. The result includes a map of features (`FEATURES`): a `ui` preset gives the starting set, the
   deployment config can switch features off, and `?features=-name` can switch more off but none on.
   `App.tsx` and the panels mount what `has(feature)` allows. `boot()` in `src/main.tsx` applies the rest:
@@ -435,7 +435,7 @@ outside React: UI code nudges the goal values (`flyTo`, `zoomBy`, `rotateBy`, `p
   without a curtain, and its way out is that site's home. A link that opens inside a hall on a pick makes the
   pick once the hall is entered (`linkedPick`), since stepping in clears what was selected.
 - **Persistence.** Language, theme, lens and minimap visibility are remembered in `localStorage` under
-  `waretrack.*` keys. Nothing else is stored.
+  `lindworm.*` keys. Nothing else is stored.
 
 ## Internationalisation
 
@@ -604,7 +604,7 @@ model's, so a projection is as good as those rules are; nothing calibrates them 
 ## A model twin
 
 `src/twin/model.ts` reads a model file and says everything that is wrong with it, each problem with where it is.
-[MODELS.md](MODELS.md) describes the file and `public/waretrack.model.schema.json` is its schema.
+[MODELS.md](MODELS.md) describes the file and `public/lindworm.model.schema.json` is its schema.
 
 | File in `src/twin/` | What it does |
 | --- | --- |
@@ -656,7 +656,7 @@ in [SECURITY.md](../SECURITY.md).
 
 The host API is declared in `src/embed/api.ts`, a file of types only, so that the SDK and its type
 declarations can be built from it without pulling the application in. `src/embed/bridge.ts` implements it:
-it installs `window.WareTrack` when the app mounts and, when the view is framed, answers
+it installs `window.Lindworm` when the app mounts and, when the view is framed, answers
 the same calls over `postMessage`. It is a thin layer over the store and the domain: `getState()` carries the
 domain's `summary()`, the navigation methods call store actions, and `command()` goes through
 `src/app/command.ts`, as the buttons on the cards do, so a read-only view refuses commands from every
@@ -669,11 +669,11 @@ direction.
   read-only view leaves operation tools out of `tools()`. `addTool` lets a deployment register a tool with
   a handler, which is listed and checked like the built-in ones.
 - **SDK.** `sdk/index.ts` is the host's side of the `postMessage` protocol: `embed()` makes the iframe,
-  `WareTrackClient` turns messages into promises and events, and `<ware-track>` wraps both as a custom
+  `LindwormClient` turns messages into promises and events, and `<lindworm-view>` wraps both as a custom
   element. Apart from types it imports only the two pure tool converters from `src/embed/toolSpec.ts`, and
-  `vite.sdk.config.ts` builds it as a dependency-free ES module into `dist/sdk/waretrack-embed.js`, so a
+  `vite.sdk.config.ts` builds it as a dependency-free ES module into `dist/sdk/lindworm-embed.js`, so a
   deployment of the view also serves the script that embeds it. `tsconfig.sdk.json` then emits its type
-  declarations into `dist/sdk/types/`, with `dist/sdk/waretrack-embed.d.ts` as the entry. `COVERS_HOST_API`
+  declarations into `dist/sdk/types/`, with `dist/sdk/lindworm-embed.d.ts` as the entry. `COVERS_HOST_API`
   in the SDK is a compile-time check that the client offers every method a framing page may call.
 - **Demo host.** `embed-demo.html` at the repository root is a stand-in host page that uses the SDK. It is a
   second entry of the Vite build (`build.rolldownOptions.input` in `vite.config.ts`) and is served at

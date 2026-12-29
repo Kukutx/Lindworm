@@ -166,7 +166,7 @@ describe('host API', () => {
       const { installBridge, BRIDGE_VERSION } = await import('./bridge')
       const remove = installBridge()
       posted.length = 0
-      const ask = (origin: string, source: unknown = parent) => listeners[0]({ origin, source, data: { waretrack: BRIDGE_VERSION, id: 1, method: 'getState', params: [] } } as unknown as MessageEvent)
+      const ask = (origin: string, source: unknown = parent) => listeners[0]({ origin, source, data: { lindworm: BRIDGE_VERSION, id: 1, method: 'getState', params: [] } } as unknown as MessageEvent)
       const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
 
       ask('https://evil.example.com')

@@ -15,7 +15,7 @@ async function openMore(page: Page, info: TestInfo) {
 }
 
 /** What is selected, as the page's own API says. */
-const selection = (page: Page) => page.evaluate(() => (window as { WareTrack?: { getState(): { view: { selection: unknown } } } }).WareTrack!.getState().view.selection)
+const selection = (page: Page) => page.evaluate(() => (window as { Lindworm?: { getState(): { view: { selection: unknown } } } }).Lindworm!.getState().view.selection)
 
 test('loads without errors, draws the scene and shows the panels', async ({ page }, info) => {
   await openApp(page)

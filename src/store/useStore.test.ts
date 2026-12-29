@@ -962,7 +962,7 @@ describe('framing what is picked, or in view, for the room the panels leave', ()
   })
 
   it('opens with the lens the reader chose last for framing, before the 3D view takes it', async () => {
-    vi.stubGlobal('localStorage', { getItem: (k: string) => (k === 'waretrack.isometric' ? '1' : null), setItem() {}, removeItem() {} })
+    vi.stubGlobal('localStorage', { getItem: (k: string) => (k === 'lindworm.isometric' ? '1' : null), setItem() {}, removeItem() {} })
     const { cam } = await setUp(844, 390)
     expect(cam.perspective).toBe(false)
   })

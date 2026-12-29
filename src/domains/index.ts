@@ -25,6 +25,6 @@ export async function loadDomain(settings: AppConfig): Promise<Domain> {
   if (isDomain(id)) return DOMAINS[id](settings)
   const { isModel } = await import('./model/load')
   if (isModel(id)) return DOMAINS.model({ ...settings, model: id })
-  console.error(`[waretrack] this build has no domain "${id}"; showing the ${DEFAULT_DOMAIN}`)
+  console.error(`[lindworm] this build has no domain "${id}"; showing the ${DEFAULT_DOMAIN}`)
   return DOMAINS[DEFAULT_DOMAIN](settings)
 }

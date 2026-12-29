@@ -1,4 +1,4 @@
-# Extending WareTrack
+# Extending Lindworm
 
 This document covers what a deployment can add to the view without changing its source, and, just as
 important, what it cannot. The code is in `src/app/extensions.ts`; the pieces it wires together are named in
@@ -8,8 +8,8 @@ There are two routes, and the difference between them is the difference between 
 
 | Route | For | How |
 | --- | --- | --- |
-| The config file | Data: the business shown, its sites, carriers, products, languages and wording, alert thresholds | Fields of `waretrack.config.json` (or `window.WARETRACK_CONFIG`) |
-| An extension script | Behaviour: alert rules and tools. It can also do everything the config file can | A function pushed onto `window.WARETRACK_EXTENSIONS` before the app loads |
+| The config file | Data: the business shown, its sites, carriers, products, languages and wording, alert thresholds | Fields of `lindworm.config.json` (or `window.LINDWORM_CONFIG`) |
+| An extension script | Behaviour: alert rules and tools. It can also do everything the config file can | A function pushed onto `window.LINDWORM_EXTENSIONS` before the app loads |
 
 Both are applied once, at start-up, in `boot()` in `src/main.tsx`: first the config file, then the scripts,
 and only then does the world start and anything get drawn. Nothing can be added later in the life of the
@@ -21,7 +21,7 @@ extension mechanism.
 ## Through the config file
 
 The config file is described in [INTEGRATION.md](INTEGRATION.md#configuration).
-`public/waretrack.config.schema.json` is its JSON Schema, and `public/waretrack.config.example.json` shows
+`public/lindworm.config.schema.json` is its JSON Schema, and `public/lindworm.config.example.json` shows
 the catalogue, language and alert fields below in use.
 
 ### Which sites there are
@@ -197,7 +197,7 @@ config file; a new rule needs a script.
 
 ## Through a script
 
-Behaviour needs code. A deployment defines `window.WARETRACK_EXTENSIONS`, an array of functions, before the
+Behaviour needs code. A deployment defines `window.LINDWORM_EXTENSIONS`, an array of functions, before the
 app loads. Each function is called once with the extension API:
 
 ```ts
@@ -221,13 +221,13 @@ There are two ways to get an extension to run.
 default export is called with the extension API. Relative URLs are resolved from the page.
 
 ```json
-{ "extensions": ["./waretrack.extensions.js"] }
+{ "extensions": ["./lindworm.extensions.js"] }
 ```
 
 ```js
-// waretrack.extensions.js, served beside index.html
-export default (wt) => {
-  // calls to wt.addAlertRule, wt.addTool and so on
+// lindworm.extensions.js, served beside index.html
+export default (lw) => {
+  // calls to lw.addAlertRule, lw.addTool and so on
 }
 ```
 
@@ -243,11 +243,11 @@ default export.
 an ordinary script anywhere in the page:
 
 ```html
-<script src="/waretrack.extensions.js"></script>
+<script src="/lindworm.extensions.js"></script>
 ```
 
 ```js
-;(window.WARETRACK_EXTENSIONS ||= []).push((wt) => {
+;(window.LINDWORM_EXTENSIONS ||= []).push((lw) => {
   // the same calls
 })
 ```
@@ -258,7 +258,7 @@ may run too late and would then be ignored; use the config field for a module.
 Extensions from the global run first, then the modules from the config, in the order listed.
 
 An entry that is not a function is skipped. A function that throws is reported on the console
-(`[waretrack] an extension failed to load and was skipped`) and the others still run; the view starts either
+(`[lindworm] an extension failed to load and was skipped`) and the others still run; the view starts either
 way.
 
 ### An alert rule
@@ -266,8 +266,8 @@ way.
 A rule is a function that looks at the world and raises what it finds. It runs beside the built-in rules.
 
 ```js
-;(window.WARETRACK_EXTENSIONS ||= []).push((wt) => {
-  wt.addAlertRule(({ world, raise }) => {
+;(window.LINDWORM_EXTENSIONS ||= []).push((lw) => {
+  lw.addAlertRule(({ world, raise }) => {
     for (const truck of world.trucks) {
       if (truck.phase !== 'working' || truck.flow !== 'inbound') continue
       if (truck.total - truck.done < 4) continue
@@ -318,8 +318,8 @@ A tool is a named call an assistant can make; see
 [Tools for an assistant](INTEGRATION.md#tools-for-an-assistant).
 
 ```js
-;(window.WARETRACK_EXTENSIONS ||= []).push((wt) => {
-  wt.addTool(
+;(window.LINDWORM_EXTENSIONS ||= []).push((lw) => {
+  lw.addTool(
     {
       name: 'count_trucks',
       description: 'Counts the trucks at a site that are in a given status.',

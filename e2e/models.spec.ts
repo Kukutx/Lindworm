@@ -8,7 +8,7 @@ type Api = {
   stopReplay(): void
   setTheme(theme: string): void
 }
-const state = (page: Page) => page.evaluate(() => (window as unknown as { WareTrack: Api }).WareTrack.getState())
+const state = (page: Page) => page.evaluate(() => (window as unknown as { Lindworm: Api }).Lindworm.getState())
 
 // The twins drawn from a file (docs/MODELS.md): the same shell and the same checks, whatever the business.
 for (const [model, type] of [
@@ -68,15 +68,15 @@ for (const [model, type] of [
     })
 
     await test.step('the past can be shown and left', async () => {
-      await expect.poll(() => page.evaluate(() => (window as unknown as { WareTrack: Api }).WareTrack.startReplay(5))).toBe(true)
+      await expect.poll(() => page.evaluate(() => (window as unknown as { Lindworm: Api }).Lindworm.startReplay(5))).toBe(true)
       await expect(page.getByLabel('Replay', { exact: true })).toBeVisible()
       expect((await state(page)).replaying).toBeTruthy()
       await audit(page, info, `${model}, a replay`, found)
-      await page.evaluate(() => (window as unknown as { WareTrack: Api }).WareTrack.stopReplay())
+      await page.evaluate(() => (window as unknown as { Lindworm: Api }).Lindworm.stopReplay())
       await expect(page.getByLabel('Replay', { exact: true })).toBeHidden()
     })
 
-    await page.evaluate(() => (window as unknown as { WareTrack: Api }).WareTrack.setTheme('dark'))
+    await page.evaluate(() => (window as unknown as { Lindworm: Api }).Lindworm.setTheme('dark'))
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
     await audit(page, info, `${model}, dark`, found)
     expect(found, `axe found WCAG violations:\n${report(found)}`).toEqual([])

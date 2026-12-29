@@ -32,7 +32,7 @@ async function setUp() {
   applyConfigExtensions(config)
   await domain().setUp?.(config)
   // What the deployment adds in code — alert rules, tools — before anything uses it.
-  runExtensions([...((globalThis as { WARETRACK_EXTENSIONS?: unknown[] }).WARETRACK_EXTENSIONS ?? []), ...(await loadExtensionModules(config.extensions))])
+  runExtensions([...((globalThis as { LINDWORM_EXTENSIONS?: unknown[] }).LINDWORM_EXTENSIONS ?? []), ...(await loadExtensionModules(config.extensions))])
   document.title = `${config.brand.name} — ${domain().title()}`
   // The places are settled now: open on the first of them.
   openFirst()
@@ -48,7 +48,7 @@ async function setUp() {
   const store = useStore.getState()
   // Languages may have just been registered, so the choice is made again: the reader's, the deployment's, the browser's.
   store.setLang(restoreLang(config.language))
-  if (config.theme && !chosen('waretrack.theme')) useStore.setState({ theme: config.theme })
+  if (config.theme && !chosen('lindworm.theme')) useStore.setState({ theme: config.theme })
 }
 const booted = boot()
 /** What is wrong with the deployment's model, where that is what kept the view from starting. */

@@ -79,7 +79,7 @@ describe('what a deployment can add through its config file', () => {
       if (i % 100 === 0) for (const t of world.trucks) if (t.phase !== 'scheduled') seen.add(t.carrier)
     }
     expect(seen.has('sf-express')).toBe(true)
-    expect(seen.has('waretrack')).toBe(true)
+    expect(seen.has('lindworm')).toBe(true)
   })
 
   it('a language is added whole, and an existing one reworded', async () => {
@@ -137,11 +137,11 @@ describe('what a deployment can add with a script', () => {
   it('an alert rule runs beside the built-in ones and words itself', async () => {
     const { world, alerts, wording, i18n, runExtensions } = await fresh()
     runExtensions([
-      (wt: import('./extensions').ExtensionApi & import('../domains/warehouse/extend').WarehouseExtensionApi) => {
-        wt.addAlertRule(({ world: w, raise }) => {
+      (lw: import('./extensions').ExtensionApi & import('../domains/warehouse/extend').WarehouseExtensionApi) => {
+        lw.addAlertRule(({ world: w, raise }) => {
           for (const t of w.trucks) if (t.phase === 'working') raise({ id: `on-bay:${t.id}`, severity: 'warning', text: `${t.id} is on a bay`, ref: { kind: 'truck', id: t.id }, siteId: t.siteId })
         })
-        wt.addLanguage('zh', { messages: { [`${world.trucks.find((t) => t.phase === 'working')!.id} is on a bay`]: '有车在车位上' } })
+        lw.addLanguage('zh', { messages: { [`${world.trucks.find((t) => t.phase === 'working')!.id} is on a bay`]: '有车在车位上' } })
       },
     ])
     const custom = alerts.computeAlerts().filter((a) => a.code === 'custom')
@@ -222,7 +222,7 @@ describe('what a deployment can add with a script', () => {
       asked.push(url)
       if (url.endsWith('missing.js')) throw new Error('404')
       if (url.endsWith('empty.js')) return {}
-      return { default: (wt: import('./extensions').ExtensionApi & import('../domains/warehouse/extend').WarehouseExtensionApi) => wt.addCarrier('yto', { name: 'YTO', color: '#5b2d90' }) }
+      return { default: (lw: import('./extensions').ExtensionApi & import('../domains/warehouse/extend').WarehouseExtensionApi) => lw.addCarrier('yto', { name: 'YTO', color: '#5b2d90' }) }
     })
     expect(asked).toEqual(['./rules.js', './missing.js', './empty.js'])
     expect(loaded).toHaveLength(1)
@@ -282,7 +282,7 @@ describe('what a deployment can add with a script', () => {
         throw new Error('broken extension')
       },
       'not a function',
-      (wt: import('./extensions').ExtensionApi & import('../domains/warehouse/extend').WarehouseExtensionApi) => wt.addCarrier('dhl', { name: 'DHL', color: '#ffcc00' }),
+      (lw: import('./extensions').ExtensionApi & import('../domains/warehouse/extend').WarehouseExtensionApi) => lw.addCarrier('dhl', { name: 'DHL', color: '#ffcc00' }),
     ])
     expect(catalog.CARRIERS.dhl?.name).toBe('DHL')
     expect(error).toHaveBeenCalledTimes(1)

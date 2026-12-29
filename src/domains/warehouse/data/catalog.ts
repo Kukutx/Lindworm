@@ -13,7 +13,7 @@ export const PRODUCTS: Record<ProductKey, Product> = {
 }
 
 export const CARRIERS: Record<CarrierId, Carrier> = {
-  waretrack: { id: 'waretrack', name: 'WareTrack', legal: 'WareTrack Freight', tagline: 'Delivering on time, every time', color: '#2f5bea', cab: '#2f5bea' },
+  lindworm: { id: 'lindworm', name: 'Lindworm', legal: 'Lindworm Freight', tagline: 'Delivering on time, every time', color: '#2f5bea', cab: '#2f5bea' },
   nordline: { id: 'nordline', name: 'Nordline', legal: 'Nordline Logistics', tagline: 'Northbound & beyond', color: '#14958f', cab: '#f4f5f8' },
   cargoviva: { id: 'cargoviva', name: 'Cargoviva', legal: 'Cargoviva', tagline: 'Cargo. Alive.', color: '#f07a26', cab: '#f4f5f8' },
   bluepeak: { id: 'bluepeak', name: 'Bluepeak', legal: 'Bluepeak Foods', tagline: 'Fresh from the peak', color: '#1d2f7c', cab: '#f4f5f8' },
@@ -62,11 +62,11 @@ const reserved = (id: string) => id in Object.prototype
 /** Adds a carrier to the catalogue, or replaces one. Its trucks are painted from these fields. */
 export function registerCarrier(id: string, input: CarrierInput) {
   if (reserved(id)) {
-    console.warn(`[waretrack] carrier "${id}" was not added: that name is reserved`)
+    console.warn(`[lindworm] carrier "${id}" was not added: that name is reserved`)
     return
   }
   if (!id || !input?.name || !HEX.test(input.color ?? '')) {
-    console.warn(`[waretrack] carrier "${id}" was not added: it needs a name and a colour like #d0021b`)
+    console.warn(`[lindworm] carrier "${id}" was not added: it needs a name and a colour like #d0021b`)
     return
   }
   CARRIERS[id] = { id, name: input.name, legal: input.legal ?? input.name, tagline: input.tagline ?? '', color: input.color, cab: HEX.test(input.cab ?? '') ? input.cab! : '#f4f5f8' }
@@ -75,11 +75,11 @@ export function registerCarrier(id: string, input: CarrierInput) {
 /** Adds a product to the catalogue, or replaces one. */
 export function registerProduct(key: string, input: ProductInput) {
   if (reserved(key)) {
-    console.warn(`[waretrack] product "${key}" was not added: that name is reserved`)
+    console.warn(`[lindworm] product "${key}" was not added: that name is reserved`)
     return
   }
   if (!key || !input?.name) {
-    console.warn(`[waretrack] product "${key}" was not added: it needs a name`)
+    console.warn(`[lindworm] product "${key}" was not added: it needs a name`)
     return
   }
   const look = (LOOKS.includes(input.look ?? '') ? input.look : 'cardboard') as PalletLook

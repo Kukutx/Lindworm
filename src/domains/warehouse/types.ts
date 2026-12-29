@@ -1,7 +1,7 @@
 /** The built-in sites are `WH-01` to `WH-05`; a deployment may lay out its own (`data/sites.ts`). */
 export type SiteId = string
 /** The built-in carriers, or one a deployment has added to the catalogue. */
-export type CarrierId = 'waretrack' | 'nordline' | 'cargoviva' | 'bluepeak' | (string & {})
+export type CarrierId = 'lindworm' | 'nordline' | 'cargoviva' | 'bluepeak' | (string & {})
 export type ProductKey =
   | 'cardboard'
   | 'container'

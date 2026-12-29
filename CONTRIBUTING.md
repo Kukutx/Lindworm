@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for taking an interest in WareTrack. This file covers how to set the project up, the conventions the
+Thanks for taking an interest in Lindworm. This file covers how to set the project up, the conventions the
 code already follows, and step-by-step recipes for the most common kinds of change. How the code is
 organised is described in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -42,7 +42,7 @@ installed), Firefox and WebKit, each at 1440 x 900 and as a 390 x 844 touch phon
 computer stays usable: the runner and the server run below normal priority, and the browsers start so (on Windows,
 Chrome and Firefox may set their page processes back to normal). It takes three to six minutes on an 8-core Windows
 PC, more while the computer is busy, and ends with a line per browser and screen. It uses the default settings: your own
-`public/waretrack.config.json`, `.env` files and `VITE_*` variables are left out.
+`public/lindworm.config.json`, `.env` files and `VITE_*` variables are left out.
 
 - A test fails on an uncaught error, a console error or warning, a failed request, or a WebGL context lost by a
   canvas in the page. Messages that are known and harmless are listed, each with its reason and the engines that
@@ -69,7 +69,7 @@ Things that help while developing:
 | `PORT` environment variable | Port for `npm run dev` (default 5173) |
 | `npm run test:watch` | Vitest in watch mode |
 | `/embed-demo.html` | A stand-in host page that embeds the view through the SDK. Its client is on `window.yard`, to try from the console |
-| `public/waretrack.config.json` | A deployment config for your own dev server; copy `waretrack.config.example.json` to start |
+| `public/lindworm.config.json` | A deployment config for your own dev server; copy `lindworm.config.example.json` to start |
 | `node dist-mcp/mcp.js` | The MCP server on stdio, after `npm run build:mcp`. Pipe it a JSON-RPC line to try it |
 
 ## Ground rules
@@ -209,13 +209,13 @@ deployment config's schema and example in `public/` (`src/app/config.test.ts`), 
 ### Add a business as a model
 
 1. Write the model file; [docs/MODELS.md](docs/MODELS.md) describes it. Name it
-   under `model` in `public/waretrack.config.json` to see it in the dev server. A view that cannot use it says
+   under `model` in `public/lindworm.config.json` to see it in the dev server. A view that cannot use it says
    everything that is wrong with it on screen.
 2. For one that ships with the build, put it in `src/domains/model/models/` and add its line to `MODELS` in
    `src/domains/model/load.ts` and to `BUILT_IN` in `server/twins.ts`. `src/domains/model/models.test.ts` then runs it
    for hours and checks that every text of it has its Chinese.
 3. When something cannot be said in a model, extend the file: `src/twin/model.ts` (the type, the reader and its
-   problems), `public/waretrack.model.schema.json`, `docs/MODELS.md`, and whatever draws it in `src/domains/model/`.
+   problems), `public/lindworm.model.schema.json`, `docs/MODELS.md`, and whatever draws it in `src/domains/model/`.
 
 ### Add a business in code
 
@@ -305,7 +305,7 @@ Every panel and capability that a deployment might not want has a name in `FEATU
    mounted in `src/App.tsx`, its keyboard shortcut in `useShortcuts`, and, if the host API can reach it, the
    store action behind it. `interior` is the example to follow: it is checked in the camera controls, the
    site card, the double-click handler, the `I` shortcut and `enterSite` in the store.
-4. Add the name to `features.properties` in `public/waretrack.config.schema.json`.
+4. Add the name to `features.properties` in `public/lindworm.config.schema.json`.
    `src/app/config.test.ts` fails if the schema and `FEATURES` differ.
 5. Add a row to the feature table in `docs/INTEGRATION.md`, the name to the list in both READMEs, and an
    entry to `CHANGELOG.md`.
@@ -338,7 +338,7 @@ For a view tool:
 
 1. If the host API cannot already do it, add the method to the `HostApi` type in `src/embed/api.ts`, to its
    implementation in `src/embed/bridge.ts`, to the
-   `REMOTE` set if a framing page may call it, and to `WareTrackClient` in `sdk/index.ts`. The last one is
+   `REMOTE` set if a framing page may call it, and to `LindwormClient` in `sdk/index.ts`. The last one is
    enforced: `COVERS_HOST_API` in that file stops compiling while the client lacks a method of the API.
 2. Add the `ToolSpec` to `VIEW_TOOLS` and a `case` to `callTool` that calls the host API and returns
    `{ ok: true, result }` or `{ ok: false, error }`. Do not reach past the API into the store or the world.

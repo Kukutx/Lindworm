@@ -188,7 +188,7 @@ export function makeShipment(truck: Truck, id?: string, customer?: string, desti
   return s
 }
 
-const CARRIER_POOL: CarrierId[] = ['waretrack', 'nordline', 'cargoviva', 'bluepeak', 'nordline', 'waretrack']
+const CARRIER_POOL: CarrierId[] = ['lindworm', 'nordline', 'cargoviva', 'bluepeak', 'nordline', 'lindworm']
 
 /** Gives a recycled truck slot a brand new identity before it drives in. */
 export function rollIdentity(t: Truck) {
@@ -272,14 +272,14 @@ interface TruckSeed {
 
 const TRUCK_SEEDS: Record<SiteId, TruckSeed[] | undefined> = {
   'WH-01': [
-    { bay: 0, id: 'TRK-2051', carrier: 'waretrack', flow: 'outbound', phase: 'working', done: 2, total: 6, capacity: 7, shipment: 'SHP-78442', customer: 'Northwind Supply', destination: 'Philadelphia, PA', driver: 'Maya Reyes', plate: 'KTR-4410' },
+    { bay: 0, id: 'TRK-2051', carrier: 'lindworm', flow: 'outbound', phase: 'working', done: 2, total: 6, capacity: 7, shipment: 'SHP-78442', customer: 'Northwind Supply', destination: 'Philadelphia, PA', driver: 'Maya Reyes', plate: 'KTR-4410' },
     { bay: 1, id: 'TRK-2287', carrier: 'bluepeak', flow: 'inbound', phase: 'gate', done: 0, total: 6, capacity: 8, shipment: 'SHP-78447', customer: 'Fairway Foods', driver: 'Omar Novak', plate: 'BPK-7731' },
   ],
   'WH-02': [
     { bay: 0, id: 'TRK-2104', carrier: 'nordline', flow: 'inbound', phase: 'working', done: 3, total: 6, capacity: 8, shipment: 'SHP-78444', customer: 'Lumen Home', driver: 'Iris Brandt', plate: 'NDL-2204' },
     { bay: 2, id: 'TRK-2127', carrier: 'bluepeak', flow: 'outbound', phase: 'working', done: 4, total: 7, capacity: 8, shipment: 'SHP-78446', customer: 'Harbor & Co.', destination: 'Hartford, CT', driver: 'Theo Okafor', plate: 'BPK-1187' },
     { bay: 1, id: 'TRK-2163', carrier: 'cargoviva', flow: 'inbound', phase: 'scheduled', done: 0, total: 7, capacity: 9, shipment: 'SHP-78449', customer: 'Halcyon Retail', driver: 'Nina Patel', plate: 'CGV-6120', delay: 6 },
-    { bay: 3, id: 'TRK-2190', carrier: 'waretrack', flow: 'outbound', phase: 'scheduled', done: 0, total: 6, capacity: 7, shipment: 'SHP-78451', customer: 'Oakridge Market', destination: 'Albany, NY', driver: 'Jonas Reyes', plate: 'WTK-3052', delay: 34 },
+    { bay: 3, id: 'TRK-2190', carrier: 'lindworm', flow: 'outbound', phase: 'scheduled', done: 0, total: 6, capacity: 7, shipment: 'SHP-78451', customer: 'Oakridge Market', destination: 'Albany, NY', driver: 'Jonas Reyes', plate: 'WTK-3052', delay: 34 },
   ],
   'WH-03': [
     { bay: 1, id: 'TRK-2148', carrier: 'bluepeak', flow: 'inbound', phase: 'working', done: 2, total: 6, capacity: 8, shipment: 'SHP-78448', customer: 'Fairway Foods', driver: 'Luis Chen', plate: 'BPK-9043' },
@@ -287,7 +287,7 @@ const TRUCK_SEEDS: Record<SiteId, TruckSeed[] | undefined> = {
     { bay: 0, id: 'TRK-2611', carrier: 'nordline', flow: 'outbound', phase: 'scheduled', done: 0, total: 6, capacity: 7, shipment: 'SHP-78474', customer: 'Sunvale Grocers', destination: 'Stamford, CT', driver: 'Zoe Tanaka', plate: 'NDL-5568', delay: 44 },
   ],
   'WH-04': [
-    { bay: 0, id: 'TRK-2205', carrier: 'waretrack', flow: 'inbound', phase: 'working', done: 2, total: 6, capacity: 7, shipment: 'SHP-78450', customer: 'Oakridge Market', driver: 'Sam Chen', plate: 'ZBY-5648' },
+    { bay: 0, id: 'TRK-2205', carrier: 'lindworm', flow: 'inbound', phase: 'working', done: 2, total: 6, capacity: 7, shipment: 'SHP-78450', customer: 'Oakridge Market', driver: 'Sam Chen', plate: 'ZBY-5648' },
     { bay: 4, id: 'TRK-2229', carrier: 'nordline', flow: 'outbound', phase: 'working', done: 3, total: 6, capacity: 7, shipment: 'SHP-78452', customer: 'Harbor & Co.', destination: 'Providence, RI', driver: 'Noah Tanaka', plate: 'CRX-5820' },
     { bay: 2, id: 'TRK-2307', carrier: 'nordline', flow: 'inbound', phase: 'scheduled', done: 0, total: 8, capacity: 8, shipment: 'SHP-78456', customer: 'Sunvale Grocers', driver: 'Ada Larsen', plate: 'EKT-2697', delay: 8 },
     { bay: 1, id: 'TRK-2481', carrier: 'cargoviva', flow: 'inbound', phase: 'scheduled', done: 0, total: 10, capacity: 10, shipment: 'SHP-78466', customer: 'Halcyon Retail', driver: 'Alex Haddad', plate: 'WKH-3157', delay: 19 },
@@ -295,7 +295,7 @@ const TRUCK_SEEDS: Record<SiteId, TruckSeed[] | undefined> = {
   'WH-05': [
     { bay: 0, id: 'TRK-2339', carrier: 'cargoviva', flow: 'outbound', phase: 'working', done: 1, total: 5, capacity: 6, shipment: 'SHP-78458', customer: 'Lumen Home', destination: 'Albany, NY', driver: 'Iris Okafor', plate: 'CGV-4471' },
     { bay: 1, id: 'TRK-2574', carrier: 'nordline', flow: 'inbound', phase: 'working', done: 2, total: 6, capacity: 8, shipment: 'SHP-78462', customer: 'Northwind Supply', driver: 'Theo Brandt', plate: 'NDL-8830' },
-    { bay: 2, id: 'TRK-2372', carrier: 'waretrack', flow: 'inbound', phase: 'scheduled', done: 0, total: 6, capacity: 6, shipment: 'SHP-78460', customer: 'Sunvale Grocers', driver: 'Luis Walsh', plate: 'TTC-2870', delay: 12 },
+    { bay: 2, id: 'TRK-2372', carrier: 'lindworm', flow: 'inbound', phase: 'scheduled', done: 0, total: 6, capacity: 6, shipment: 'SHP-78460', customer: 'Sunvale Grocers', driver: 'Luis Walsh', plate: 'TTC-2870', delay: 12 },
     { bay: 3, id: 'TRK-2390', carrier: 'bluepeak', flow: 'outbound', phase: 'scheduled', done: 0, total: 7, capacity: 8, shipment: 'SHP-78464', customer: 'Fairway Foods', destination: 'Baltimore, MD', driver: 'Maya Novak', plate: 'BPK-3306', delay: 40 },
   ],
 }
@@ -317,9 +317,9 @@ const MONTHS = ['Apr', 'Apr', 'Apr', 'Mar']
 /** Sea containers parked in the Riverside yard (local coordinates). */
 const CONTAINER_SEEDS: Omit<Container, 'siteId'>[] = [
   { id: 'MAEU 482913-0', line: 'MAERA LINE', kind: "20' dry van", status: 'Stripping', contents: 'Packing Tape · 18 pallets', grossKg: 14280, arrived: 'Apr 18, 07:12', slot: 'Yard C1', color: '#17a79d', x: -3.5, y: 0, z: 9.6, rot: 0.04, lettering: true },
-  { id: 'WTKU 220517-4', line: 'WareTrack Freight', kind: "20' dry van", status: 'Stored', contents: 'Cardboard Box (M) · 22 pallets', grossKg: 9640, arrived: 'Apr 16, 13:40', slot: 'Yard C2', color: '#2f5cea', x: -22, y: 0, z: -8.2, rot: 0.02, lettering: false },
-  { id: 'WTKU 220533-1', line: 'WareTrack Freight', kind: "20' dry van", status: 'Stored', contents: 'Plastic Container · 16 pallets', grossKg: 11020, arrived: 'Apr 17, 09:05', slot: 'Yard C3', color: '#3b6bee', x: -22, y: 0, z: -5.4, rot: -0.02, lettering: false },
-  { id: 'WTKU 220548-7', line: 'WareTrack Freight', kind: "20' dry van", status: 'Awaiting pickup', contents: 'Empty', grossKg: 2230, arrived: 'Apr 19, 11:26', slot: 'Yard C2 · tier 2', color: '#2448c6', x: -22, y: 2.59, z: -6.8, rot: 0.03, lettering: false },
+  { id: 'LWKU 220517-4', line: 'Lindworm Freight', kind: "20' dry van", status: 'Stored', contents: 'Cardboard Box (M) · 22 pallets', grossKg: 9640, arrived: 'Apr 16, 13:40', slot: 'Yard C2', color: '#2f5cea', x: -22, y: 0, z: -8.2, rot: 0.02, lettering: false },
+  { id: 'LWKU 220533-8', line: 'Lindworm Freight', kind: "20' dry van", status: 'Stored', contents: 'Plastic Container · 16 pallets', grossKg: 11020, arrived: 'Apr 17, 09:05', slot: 'Yard C3', color: '#3b6bee', x: -22, y: 0, z: -5.4, rot: -0.02, lettering: false },
+  { id: 'LWKU 220548-8', line: 'Lindworm Freight', kind: "20' dry van", status: 'Awaiting pickup', contents: 'Empty', grossKg: 2230, arrived: 'Apr 19, 11:26', slot: 'Yard C2 · tier 2', color: '#2448c6', x: -22, y: 2.59, z: -6.8, rot: 0.03, lettering: false },
 ]
 
 export function initWorld() {
@@ -441,7 +441,7 @@ export function initWorld() {
       const s = TRUCK_SEEDS[siteId]?.find((t) => t.bay === bayIndex)
       const t: Truck = {
         id: s?.id ?? `TRK-pending-${slot}`,
-        carrier: s?.carrier ?? 'waretrack',
+        carrier: s?.carrier ?? 'lindworm',
         driver: s?.driver ?? '',
         plate: s?.plate ?? '',
         siteId,

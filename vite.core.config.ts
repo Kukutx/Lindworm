@@ -11,7 +11,7 @@ export default defineConfig({
     outDir: 'dist-core',
     emptyOutDir: true,
     minify: false,
-    lib: { entry: 'server/portable.ts', formats: ['es'], fileName: () => 'waretrack-core.js' },
+    lib: { entry: 'server/portable.ts', formats: ['es'], fileName: () => 'lindworm-core.js' },
     rolldownOptions: { external: ['mqtt'] },
   },
 })

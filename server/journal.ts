@@ -30,7 +30,7 @@ export function fileJournal(dir: string, id: string, days: number, { now = Date.
         () =>
           new Promise((resolve) =>
             appendFile(file, `${start}${JSON.stringify(entry)}\n`, (error) => {
-              if (error && !failing) log(`[waretrack] ${file} cannot be written, so a restart will not know of this: ${error.message}`)
+              if (error && !failing) log(`[lindworm] ${file} cannot be written, so a restart will not know of this: ${error.message}`)
               failing = !!error
               resolve()
             }),

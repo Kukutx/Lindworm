@@ -141,7 +141,8 @@ describe('the operations list on a desktop', () => {
       return { cells, figure: px(tail, 'w') - px(tail, 'pl'), text: inner - px(head, 'w') - px(chip, 'w') - px(tail, 'w') - 14 - 4 * px(row, 'gap') }
     }
     // Measured on the page (Inter at 10.5 and 11.5 px): "18/18 pallets" (any two digits each side) 66.4 px, Chinese
-    // "18/18 托盘" 54.8; "TRK-2051 · WareTrack", the longest built-in carrier, 125.7, after a 6 px dot and a 7 px gap.
+    // "18/18 托盘" 54.8; a truck and its carrier up to 125.7 ("TRK-2163 · Cargoviva", the longest built in, is some 3 px less),
+    // after a 6 px dot and a 7 px gap.
     const bay = columns('docks', 'dock', 'pallets')
     expect(bay.figure).toBeGreaterThanOrEqual(66.4)
     expect(bay.text).toBeGreaterThanOrEqual(125.7 + 6 + 7)

@@ -75,7 +75,7 @@ function still() {
     const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')
     const a = document.createElement('a')
     a.href = url
-    a.download = `waretrack-${where}-${stamp}.png`
+    a.download = `lindworm-${where}-${stamp}.png`
     a.click()
   }
   s.toast(url ? t('Screenshot saved') : t('The scene is not ready yet'), 'green')

@@ -75,7 +75,7 @@ export function thumbnail(key: string): string | null {
   } catch (error) {
     // Asked during a panel's render: a throw here would take the whole interface down, not just the picture.
     unavailable = true
-    console.warn('[waretrack] object pictures are off: the renderer could not start', error)
+    console.warn('[lindworm] object pictures are off: the renderer could not start', error)
     return null
   }
 }

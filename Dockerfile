@@ -1,4 +1,4 @@
-# WareTrack: the built app, the warehouse's reference backend and, for each model named in WARETRACK_TWINS, its
+# Lindworm: the built app, the warehouse's reference backend and, for each model named in LINDWORM_TWINS, its
 # gateway, served from one port. None of it has authentication: see SECURITY.md before exposing this container
 # beyond your own machine.
 
@@ -31,7 +31,7 @@ ENV NODE_ENV=production
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/dist-api ./dist-api
 
-# Where a gateway keeps what it was told, once WARETRACK_DATA=/data is set; mount a volume there to keep it.
+# Where a gateway keeps what it was told, once LINDWORM_DATA=/data is set; mount a volume there to keep it.
 RUN mkdir /data && chown node:node /data
 
 USER node
@@ -40,6 +40,6 @@ EXPOSE 8787
 # container itself, so it listens on every interface here; publish it with `-p 127.0.0.1:8787:8787` to keep
 # it on the host alone. It answers to localhost and IP addresses; to reach it by a name, pass that name in
 # ALLOWED_HOSTS (`-e ALLOWED_HOSTS=yard.example.com`). A gateway for a model of your own (docs/MODELS.md):
-#   -v ./models:/models:ro -v twin-data:/data -e WARETRACK_TWINS=/models/plant.json -e WARETRACK_DATA=/data
-# Reports reach a container from outside it, so they need WARETRACK_INGEST_TOKEN.
+#   -v ./models:/models:ro -v twin-data:/data -e LINDWORM_TWINS=/models/plant.json -e LINDWORM_DATA=/data
+# Reports reach a container from outside it, so they need LINDWORM_INGEST_TOKEN.
 CMD ["node", "dist-api/standalone.js", "--static", "dist", "--host", "0.0.0.0"]

@@ -1,6 +1,6 @@
 # Models: a twin described by a file
 
-WareTrack shows a business through a *domain*. The warehouse is a domain written in code. Every other business can
+Lindworm shows a business through a *domain*. The warehouse is a domain written in code. Every other business can
 be described by a **model file**: JSON that says which places there are, what kinds of things stand in them, what is
 known of each, how they look, what may be done to them and what to watch for. The scene, the lists, the detail
 cards, the KPI cards, the alerts, search, replay, what-if, the host API and the assistant's tools are all worked out
@@ -25,7 +25,7 @@ http://localhost:5173/?domain=factory
 http://localhost:5173/?domain=microgrid
 ```
 
-A deployment names its own in `waretrack.config.json`:
+A deployment names its own in `lindworm.config.json`:
 
 ```json
 { "domain": "model", "model": "./plant.json", "brand": { "name": "Acme Plant" } }
@@ -37,7 +37,7 @@ names none; it can never give an address to load a model from.
 
 A file with anything wrong in it is not shown at all: the page lists every problem with where it stands, such as
 `types.pump.simulate.level: pump has no property "inflw"`. Misspelt settings, formulas that do not read, and names that
-refer to nothing are all found when the file is read. `public/waretrack.model.schema.json` gives an editor completion
+refer to nothing are all found when the file is read. `public/lindworm.model.schema.json` gives an editor completion
 and checks while typing.
 
 ## A first model
@@ -46,7 +46,7 @@ Two pumps that fill a tank, complete and usable as it stands:
 
 ```json
 {
-  "$schema": "./waretrack.model.schema.json",
+  "$schema": "./lindworm.model.schema.json",
   "id": "waterworks",
   "title": "Waterworks",
   "about": "a pumping station that fills one storage tank",
@@ -314,7 +314,7 @@ times:
   "name": "Plant broker",
   "url": "mqtts://broker.example:8883",
   "topics": ["plant/+/state"],
-  "username": "waretrack",
+  "username": "lindworm",
   "password": "$MQTT_PASSWORD",
   "mapping": { "id": "$topic.1", "properties": { "temperature": "temp" } }
 }
@@ -324,7 +324,7 @@ An MQTT message that is an object is read as it is, any other as its `value`; `$
 counted from 0. Payloads are JSON or text: Sparkplug B's binary form is not read.
 
 **A protocol of another kind**, such as OPC UA or Modbus, is a module of your own, named with `--plugin ./opcua.mjs` (or
-`WARETRACK_PLUGINS`). It exports `sources`, by the name used as `kind`:
+`LINDWORM_PLUGINS`). It exports `sources`, by the name used as `kind`:
 
 ```js
 export const sources = {
@@ -358,7 +358,7 @@ property can be scaled, shifted or translated from codes (`names`). `src/twin/ma
 
 ```bash
 curl -X POST http://localhost:8787/api/v2/waterworks/telemetry \
-  -H 'Content-Type: application/json' -H "Authorization: Bearer $WARETRACK_INGEST_TOKEN" \
+  -H 'Content-Type: application/json' -H "Authorization: Bearer $LINDWORM_INGEST_TOKEN" \
   -d '[{ "id": "P-1", "properties": { "flow": 38.2, "on": true } }]'
 ```
 
@@ -368,7 +368,7 @@ A report says only what it knows: what it leaves out stays as it was. It can als
 activity feed. The answer says how many reports were taken and what was wrong with the others. A
 protocol the gateway does not speak can also reach it through a bridge, such as Node-RED or Telegraf, that posts to it.
 
-Without `WARETRACK_INGEST_TOKEN` only programs on the same machine may send reports. Whoever can reach the gateway can
+Without `LINDWORM_INGEST_TOKEN` only programs on the same machine may send reports. Whoever can reach the gateway can
 read it and send commands; see [SECURITY.md](../SECURITY.md).
 
 **What is measured and what is not.** Behind a gateway, every property that the model's `simulate` or a command would
@@ -376,7 +376,7 @@ change is a *reading*, and is unknown until something reports it. The view says 
 demo's starting value in its place. What is not a reading, such as a tank's capacity, is as the model says. A total
 covers what has been reported so far.
 
-**Restarts.** With `--data` (or `WARETRACK_DATA`), reports are written to one file a day,
+**Restarts.** With `--data` (or `LINDWORM_DATA`), reports are written to one file a day,
 `{model}-2026-01-31.jsonl`, and read again at start-up as far back as `history.keep` reaches. The gateway never
 deletes these files; how long to keep them is for whoever runs it to decide. The clock is the local time of the
 machine it runs on.
@@ -392,13 +392,13 @@ starting values, and the card names what the figures rest on.
 
 ## Put it into a program of your own
 
-`npm run build:core` writes `dist-core/waretrack-core.js`: the model reader, the formulas, the state, the simulation, the
+`npm run build:core` writes `dist-core/lindworm-core.js`: the model reader, the formulas, the state, the simulation, the
 recorder and the whole gateway as one module, with its type declarations. It uses the web's standard `Request`, `Response`
 and `fetch` and nothing of Node, so it runs in Node, Deno, Bun or a worker. `mqtt` is the one package it may ask for, and
 only when a source is of that kind.
 
 ```js
-import { createApi, createGateway, createHandler, parseCors, readModel } from './waretrack-core.js'
+import { createApi, createGateway, createHandler, parseCors, readModel } from './lindworm-core.js'
 
 const { model, problems } = readModel(JSON.parse(await Deno.readTextFile('plant.json')))
 if (!model) throw new Error(problems.join('\n'))

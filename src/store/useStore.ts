@@ -120,7 +120,7 @@ const writeFlag = (key: string, on: boolean) => {
 
 function initialTheme(): Theme {
   try {
-    const saved = localStorage.getItem('waretrack.theme')
+    const saved = localStorage.getItem('lindworm.theme')
     if (saved === 'light' || saved === 'dark') return saved
   } catch {
     // no storage: fall through to the system preference
@@ -468,8 +468,8 @@ export const useStore = create<UIState>((set, get) => ({
   follow: false,
   tab: '',
   speed: 1,
-  mapOpen: readFlag('waretrack.map'),
-  projection: readFlag('waretrack.isometric') ? 'isometric' : 'perspective',
+  mapOpen: readFlag('lindworm.map'),
+  projection: readFlag('lindworm.isometric') ? 'isometric' : 'perspective',
   lang: getLang(),
   theme: initialTheme(),
   inside: null,
@@ -573,7 +573,7 @@ export const useStore = create<UIState>((set, get) => ({
 
   toggleMap: () => {
     const mapOpen = !get().mapOpen
-    writeFlag('waretrack.map', mapOpen)
+    writeFlag('lindworm.map', mapOpen)
     set({ mapOpen })
     // The network's cards make room for the desktop's map, and take back what it leaves.
     if (get().overview && !cam.follow && !inPhoneLayout()) frameNetwork(true)
@@ -595,7 +595,7 @@ export const useStore = create<UIState>((set, get) => ({
   toggleProjection: () => get().setProjection(get().projection === 'perspective' ? 'isometric' : 'perspective'),
 
   setProjection: (projection) => {
-    writeFlag('waretrack.isometric', projection === 'isometric')
+    writeFlag('lindworm.isometric', projection === 'isometric')
     // Framing reads the lens at once, before the rig takes it; a view nobody moved is framed again for it.
     cam.perspective = projection === 'perspective'
     set({ projection })
@@ -607,7 +607,7 @@ export const useStore = create<UIState>((set, get) => ({
 
   setTheme: (theme) => {
     try {
-      localStorage.setItem('waretrack.theme', theme)
+      localStorage.setItem('lindworm.theme', theme)
     } catch {
       // private mode: the preference just does not persist
     }

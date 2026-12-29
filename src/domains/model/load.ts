@@ -24,7 +24,7 @@ export function fitted(model: TwinModel, sites: AppConfig['sites']): TwinModel {
   const places = model.places.filter((p) => !off.has(p.id))
   // All of them switched off is a mistake, and nothing would be left to look at.
   if (!places.length) {
-    console.error('[waretrack] every site is switched off; showing them all')
+    console.error('[lindworm] every site is switched off; showing them all')
     return model
   }
   const labels = new Map(siteLabels(sites, places.map((p) => p.id)))

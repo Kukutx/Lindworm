@@ -161,7 +161,7 @@ export function computeAlerts(): Alert[] {
         },
       })
     } catch (error) {
-      if (!reported.has(rule)) console.error('[waretrack] an alert rule failed and is being skipped', error)
+      if (!reported.has(rule)) console.error('[lindworm] an alert rule failed and is being skipped', error)
       reported.add(rule)
     }
   }

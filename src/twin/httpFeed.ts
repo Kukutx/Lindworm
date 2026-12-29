@@ -60,7 +60,7 @@ export function httpFeed<S extends { seq: number }, M, C>(base: string): Feed<S,
           stream = new EventSource(`${base}/stream`)
         } catch (error) {
           // A base the browser cannot make an address of: the link is down, like any other failure.
-          console.error('[waretrack] could not open the stream', error)
+          console.error('[lindworm] could not open the stream', error)
           onLink?.(false)
           return later()
         }

@@ -36,7 +36,7 @@ class Boundary extends Component<BoundaryProps, { error: Error | null }> {
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error('[waretrack] the 3D scene failed', error, info.componentStack)
+    console.error('[lindworm] the 3D scene failed', error, info.componentStack)
     useStore.setState({ graphics: 'failed' })
   }
 

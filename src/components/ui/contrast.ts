@@ -112,7 +112,7 @@ function oneHue(x: string, y: string) {
  * A palette of carrier colours as the dark theme draws them, a dock timeline's bars and the dots alike. Each is
  * lightened, its hue kept, only as far as it takes to stand out from every surface it is drawn on at 3:1 (what WCAG
  * asks of a shape that means something) with the truck's id on a bar in white or dark at 4.5:1 (`textOn`). Two that then look alike, though they do not in light (dark ones that differ in lightness), are told
- * apart again: the lighter one in light is lightened further. So is the lighter of two of one hue (WareTrack's blue
+ * apart again: the lighter one in light is lightened further. So is the lighter of two of one hue (Lindworm's blue
  * and Bluepeak's navy), so they keep their order. A visit that is over washes its colour into the panel as on the
  * light theme (`.timeline-bar--past`). Its limit: a crowd of close colours of one hue (seven or eight blues and more)
  * has too little lightness to share between the panel and the text's grey; its lighter ones may end up identical,

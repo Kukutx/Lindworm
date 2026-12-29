@@ -1,5 +1,5 @@
 {
-  "$schema": "../../../../public/waretrack.model.schema.json",
+  "$schema": "../../../../public/lindworm.model.schema.json",
   "id": "factory",
   "title": "Plant Operations",
   "about": "a small discrete-manufacturing plant: machine tools, assembly cells, vehicles between them and the utilities that supply both",
