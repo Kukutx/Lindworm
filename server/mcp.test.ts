@@ -1,4 +1,3 @@
-import { Readable } from 'node:stream'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Command } from '../src/domains/warehouse/protocol/contract.ts'
 import { readModel } from '../src/twin/model'
@@ -218,13 +217,8 @@ describe('MCP server of a modelled twin', () => {
     const gateway = createGateway({ model: model!, simulate: options.simulate ?? true })
     const api = createApi(() => gateway)
     const fetcher = (async (url: string, init?: RequestInit) => {
-      const { pathname, search } = new URL(url)
-      let status = 0
-      let body = ''
-      const req = Object.assign(Readable.from(init?.body ? [init.body as string] : []), { method: init?.method ?? 'GET', url: pathname + search, headers: { 'content-type': 'application/json' }, socket: {} })
-      const res = { writeHead: (s: number) => (status = s), end: (text: string) => (body = text), on: () => {} }
-      await api.handle(req as never, res as never, pathname.replace('/api/v2/plant', ''))
-      return new Response(body, { status })
+      const { pathname } = new URL(url)
+      return (await api.fetch(new Request(url, init), pathname.replace('/api/v2/plant', '')))!
     }) as typeof fetch
     const server = serveMcp(() => twinKit('http://plant.test/api/v2/plant/', { readOnly: options.readOnly, fetcher }))
     const call = async (name: string, args?: unknown) => {

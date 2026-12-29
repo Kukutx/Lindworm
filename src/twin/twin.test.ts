@@ -196,6 +196,70 @@ describe('what a model says would happen', () => {
     expect(state.events[0]).toMatchObject({ text: '{id} is down to {level | 0} %', tone: 'amber', params: { id: 'T-1' } })
   })
 
+  it('adds up the things that refer to one, wherever they stand', () => {
+    const state = made((m) => {
+      m.types.pump.properties!.drain = { label: 'Drains', initial: "sum('tank[feed].level')" }
+      m.types.pump.simulate!.drain = "sum('tank[feed].level') + 1000 * count('tank[feed]')"
+    })
+    // T-2 stands in the south, and is fed from the north.
+    expect(state.value("sum('tank[feed].level')", state.entities.get('P-2')!)).toBe(90)
+    expect(state.value("count('tank[feed]', 'ok')", state.entities.get('P-1')!)).toBe(1)
+    advance(state, 0.5)
+    expect(state.entities.get('P-2')!.properties.drain).toBeCloseTo(1089.5, 5)
+    // One that is fed from elsewhere is counted there.
+    state.report({ id: 'T-2', properties: { feed: 'P-1' } })
+    expect(['P-1', 'P-2'].map((id) => state.value("count('tank[feed]')", state.entities.get(id)!))).toEqual([2, 0])
+    // Only from a property that refers to a thing, and only where there is a thing it could refer to.
+    const wrong = readModel({ ...file(), kpis: [{ key: 'a', label: 'A', value: "sum('tank[feed].level')" }, { key: 'b', label: 'B', value: "sum('tank[level].level')" }] })
+    expect(wrong.problems.length).toBeGreaterThanOrEqual(2)
+  })
+
+  it('does not depend on the order its things are listed in', () => {
+    const at = (turned: boolean) => {
+      const state = made((m) => {
+        for (const type of [m.types.tank, m.types.pump]) type.properties!.near = { label: 'Near', initial: 0 }
+        m.types.tank.simulate!.near = "avg('tank.level') + sum('pump.flow')"
+        m.entities.splice(1, 0, { id: 'T-3', type: 'tank', place: 'North', at: [9, 0], properties: { feed: 'P-1', level: 10 } })
+        if (turned) m.entities.reverse()
+      })
+      advance(state, 7)
+      return Object.fromEntries([...state.entities].filter(([, e]) => e.type === 'tank').map(([id, e]) => [id, e.properties]).sort())
+    }
+    expect(at(true)).toEqual(at(false))
+  })
+
+  it('runs in steps as long as its clock says', () => {
+    const steps = (step?: number) => {
+      const state = made((m) => {
+        if (step) m.clock!.step = step
+        m.types.pump.properties!.steps = { label: 'Steps', initial: 0 }
+        m.types.pump.simulate!.steps = 'steps + 1'
+      })
+      advance(state, 6)
+      return state.entities.get('P-1')!.properties.steps
+    }
+    expect([steps(), steps(0.1), steps(2)]).toEqual([12, 60, 3])
+    expect(readModel({ ...file(), clock: { step: 0 } }).problems).toEqual([expect.stringContaining('clock.step')])
+  })
+
+  it('is told what a command needs, and takes no other', () => {
+    const state = made((m) => {
+      m.types.tank.commands = {
+        set: { label: 'Fill to', inputs: { to: { label: 'Level', min: 0, max: 80 }, how: { label: 'How', kind: 'choice', options: { slow: 'Slowly', fast: 'Fast' } } }, set: { level: "input.how == 'fast' ? input.to : input.to / 2" }, say: '{id} to {input.to | 0} %' },
+      }
+    })
+    const set = (inputs?: unknown) => carryOut(state, { type: 'command', entity: 'T-1', command: 'set', ...(inputs === undefined ? {} : { inputs }) })
+    for (const bad of [undefined, {}, { to: 5 }, { to: 81, how: 'fast' }, { to: '5', how: 'fast' }, { to: 5, how: 'toString' }, { to: 5, how: 'fast', more: 1 }, [], 'x']) expect(set(bad), JSON.stringify(bad)).toEqual({ ok: false, reason: 'invalid' })
+    expect(set({ to: 30, how: 'fast' })).toEqual({ ok: true })
+    expect(state.entities.get('T-1')!.properties.level).toBe(30)
+    expect(state.events[0]).toMatchObject({ text: '{id} to {input.to | 0} %', params: { id: 'T-1', 'input.to | 0': '30' } })
+    expect(carryOut(state, { type: 'command', entity: 'P-1', command: 'stop', inputs: { to: 1 } })).toEqual({ ok: false, reason: 'invalid' })
+    const wrong = file()
+    wrong.types.tank.commands = { set: { label: 'Fill to', inputs: { to: { label: 'Level', min: 9, max: 1 } }, set: { level: 'input.two' } } }
+    expect(readModel(wrong).problems.join()).toMatch(/set\.level.*two/)
+    expect(readModel(wrong).problems.length).toBeGreaterThanOrEqual(2)
+  })
+
   it('what has a route goes along it, waits where it stops, and comes round', () => {
     const state = made()
     const cart = state.entities.get('C-1')!
@@ -318,6 +382,30 @@ describe('reports from a system of its own', () => {
     // An object of things by name, and own keys only.
     expect(mapMessage({ 'T-1': 5, 'T-2': { v: 6 } }, { items: '', id: '$key', properties: { level: 'value', v: 'v' } })).toEqual([{ id: 'T-1', properties: { level: 5 } }, { id: 'T-2', properties: { v: 6 } }])
     expect(mapMessage({ a: 1 }, { id: '__proto__.x' })).toEqual([])
+  })
+
+  it('are read by where on the earth it is, wherever that is', () => {
+    const pose = (lat: number, lon: number, north: number, origin: [number, number]) => mapMessage({ id: 1, lat, lon, dir: 90 }, { id: 'id', pose: { lat: 'lat', lon: 'lon', heading: 'dir', origin, north } })[0].pose!
+    // A minute of latitude is a nautical mile, near enough: here 1852.2 m.
+    expect(pose(45 + 1 / 60, 9, 0, [45, 9])).toMatchObject({ x: expect.closeTo(0, 6), z: expect.closeTo(-1852.2, 0), heading: 90 })
+    const east = pose(45, 9.001, 0, [45, 9])
+    expect([east.x, east.z]).toEqual([expect.closeTo(78.85, 2), expect.closeTo(0, 2)])
+    // The far side of the plan looks east: what goes east goes up it.
+    const turned = pose(45, 9.001, 90, [45, 9])
+    expect([turned.x, turned.z, turned.heading]).toEqual([expect.closeTo(0, 2), expect.closeTo(-78.85, 2), 180])
+    // Over the line where the days meet.
+    expect(pose(0, -179.999, 0, [0, 179.999]).x).toBeCloseTo(222.64, 1)
+    expect(mapMessage({ id: 1, lat: 'x' }, { id: 'id', pose: { lat: 'lat', lon: 'lon', origin: [0, 0] } })).toEqual([{ id: '1' }])
+  })
+
+  it('are read by the figure they name, and by a list of tags', () => {
+    const one = { id: 'dev', property: { name: 'what', value: 'v', names: { LVL: 'level' } } }
+    expect(mapMessage([{ dev: 'T-1', what: 'LVL', v: 4 }, { dev: 'T-1', what: 'toString', v: 5 }], one)).toEqual([{ id: 'T-1', properties: { level: 4 } }, { id: 'T-1' }])
+    const tags = { items: 'd', at: 't', tags: { name: 'n', value: 'v', of: { 'PLC1.DB4.W2': { id: 'T-1', property: 'level', scale: 0.1 }, 'PLC1.M0.1': { id: 'P-1', type: 'pump', property: 'on', names: { 0: false, 1: true } } } } }
+    expect(mapMessage({ d: [{ n: 'PLC1.DB4.W2', v: '415', t: 1_700_000_000 }, { n: 'PLC1.M0.1', v: 1 }, { n: 'other', v: 1 }, { v: 1 }] }, tags)).toEqual([
+      { id: 'T-1', properties: { level: 41.5 }, at: 1_700_000_000_000 },
+      { id: 'P-1', type: 'pump', properties: { on: true } },
+    ])
   })
 
   it('that are no reports are refused, saying why', () => {

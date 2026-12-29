@@ -1,0 +1,15 @@
+{
+  "extends": "./tsconfig.api.json",
+  "compilerOptions": {
+    /* Type declarations for the portable core. */
+    "types": [],
+    "noEmit": false,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "rootDir": ".",
+    "outDir": "dist-core/types",
+    "tsBuildInfoFile": null
+  },
+  "include": [],
+  "files": ["server/portable.ts"]
+}

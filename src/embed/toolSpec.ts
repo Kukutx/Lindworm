@@ -39,7 +39,7 @@ export function checkInput(spec: ToolSpec, input: unknown): Record<string, unkno
     const rule = properties[key]
     if (!rule) throw new ToolInputError(`${spec.name}: unknown field "${key}"`)
     const type = rule.type === 'integer' ? 'number' : rule.type
-    if (typeof value !== type || (rule.type === 'integer' && !Number.isInteger(value))) throw new ToolInputError(`${spec.name}: "${key}" must be ${rule.type === 'integer' ? 'an integer' : `a ${rule.type}`}`)
+    if (typeof value !== type || (rule.type === 'integer' && !Number.isInteger(value))) throw new ToolInputError(`${spec.name}: "${key}" must be ${rule.type === 'integer' ? 'an integer' : `${rule.type === 'object' ? 'an' : 'a'} ${rule.type}`}`)
     if (rule.enum && !rule.enum.includes(value as string)) throw new ToolInputError(`${spec.name}: "${key}" must be one of ${rule.enum.join(', ')}`)
     if (typeof value === 'number' && ((rule.minimum !== undefined && value < rule.minimum) || (rule.maximum !== undefined && value > rule.maximum))) throw new ToolInputError(`${spec.name}: "${key}" is out of range`)
   }

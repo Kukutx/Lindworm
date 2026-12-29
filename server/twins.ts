@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
+import { MAPPING_KEYS } from '../src/twin/mapping'
 import { readModel, type TwinModel } from '../src/twin/model'
+import { SOURCES, type Connector, type SourceKind } from './sources'
 import type { TwinSettings } from './twin'
 
 /** The models this build comes with. */
@@ -28,23 +30,28 @@ function readJson(file: string): unknown {
 const SETTINGS = ['$schema', 'model', 'connectors', 'mappings', 'simulate', 'commands', 'history']
 
 /** What is wrong with a gateway's settings, each with where. */
-export function settingsProblems(s: Record<string, unknown>): string[] {
+export function settingsProblems(s: Record<string, unknown>, more: Readonly<Record<string, SourceKind>> = {}): string[] {
+  const kinds: Readonly<Record<string, SourceKind>> = { ...SOURCES, ...more }
   const out: string[] = []
   for (const key of Object.keys(s)) if (!SETTINGS.includes(key)) out.push(`${key}: there is no such setting`)
   const url = (where: string, value: unknown) => {
     if (typeof value !== 'string' || !/^https?:$/.test(URL.parse(value)?.protocol ?? '')) out.push(`${where}: expected an http or https address`)
   }
   const mapping = (where: string, value: unknown) => {
-    if (!isObject(value) || typeof value.id !== 'string') return void out.push(`${where}: expected a mapping, with the path of the "id" at least`)
-    for (const key of Object.keys(value)) if (!['items', 'id', 'prefix', 'type', 'place', 'pose', 'at', 'properties'].includes(key)) out.push(`${where}.${key}: there is no such setting`)
+    if (!isObject(value) || !(typeof value.id === 'string' || isObject(value.tags))) return void out.push(`${where}: expected a mapping, with the path of the "id" at least, or "tags"`)
+    for (const key of Object.keys(value)) if (!MAPPING_KEYS.includes(key)) out.push(`${where}.${key}: there is no such setting`)
   }
   if (s.connectors !== undefined && !Array.isArray(s.connectors)) out.push('connectors: expected a list')
   else
     for (const [i, c] of ((s.connectors ?? []) as unknown[]).entries()) {
       if (!isObject(c)) out.push(`connectors[${i}]: expected an object`)
       else {
-        url(`connectors[${i}].url`, c.url)
-        if (c.every !== undefined && !(typeof c.every === 'number' && c.every >= 1)) out.push(`connectors[${i}].every: expected seconds, at least 1`)
+        const { kind = 'http' } = c
+        if (typeof kind !== 'string' || !Object.hasOwn(kinds, kind)) out.push(`connectors[${i}].kind: expected ${Object.keys(kinds).join(', ')}`)
+        else {
+          for (const key of Object.keys(c)) if (!['kind', 'name', 'url', 'headers', 'mapping', ...kinds[kind].settings].includes(key)) out.push(`connectors[${i}].${key}: there is no such setting`)
+          out.push(...kinds[kind].problems(c as unknown as Connector).map((what) => `connectors[${i}].${what}`))
+        }
         mapping(`connectors[${i}].mapping`, c.mapping)
       }
     }
@@ -59,12 +66,12 @@ export function settingsProblems(s: Record<string, unknown>): string[] {
  * A model to serve, as `--twin` names it: one of the build's own by name; a model file; or a file of settings that
  * names a model and says where its reports come from. Throws with everything that is wrong with it.
  */
-export async function readTwin(which: string): Promise<{ model: TwinModel; settings: TwinSettings }> {
+export async function readTwin(which: string, sources: Readonly<Record<string, SourceKind>> = {}): Promise<{ model: TwinModel; settings: TwinSettings }> {
   const find = async (name: string, from: string): Promise<unknown> => (Object.hasOwn(BUILT_IN, name) ? (await BUILT_IN[name]()).default : readJson(resolve(from, name)))
   let found = await find(which, '.')
   let settings: TwinSettings = {}
   if (isObject(found) && 'model' in found && !('types' in found)) {
-    const problems = settingsProblems(found)
+    const problems = settingsProblems(found, sources)
     if (problems.length) throw new Error(`the settings ${which} cannot be used:\n  ${problems.join('\n  ')}`)
     const { model, $schema: _, ...rest } = found
     settings = rest as TwinSettings

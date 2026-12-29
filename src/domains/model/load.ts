@@ -43,13 +43,19 @@ export function fitted(model: TwinModel, sites: AppConfig['sites']): TwinModel {
 export async function findModel({ model, sites }: Pick<AppConfig, 'model' | 'sites'>): Promise<TwinModel> {
   const which = typeof model === 'object' ? 'in the settings' : `"${model ?? ''}"`
   let source: unknown = model
+  // What the model draws with is looked for beside it.
+  let base = globalThis.document?.baseURI
   if (isModel(model)) source = (await MODELS[model]()).default
   else if (typeof model === 'string') {
-    const read = await readConfigFile(new URL(model, document.baseURI).href, fetch, CONFIG_TIMEOUT_MS)
+    base = new URL(model, document.baseURI).href
+    const read = await readConfigFile(base, fetch, CONFIG_TIMEOUT_MS)
     if (read.state !== 'loaded') throw new ModelError(which, [read.state === 'none' ? 'there is no such file, and this build has no model of that name' : read.reason])
     source = read.file
   } else if (!model) throw new ModelError(which, ['the settings name no model'])
   const { model: found, problems } = readModel(source)
   if (!found) throw new ModelError(which, problems)
-  return fitted(found, sites)
+  const shown = fitted(found, sites)
+  const { filesOf, loadMeshes } = await import('./scene/meshes')
+  if (filesOf(shown).length) await loadMeshes(shown, base)
+  return shown
 }

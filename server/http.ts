@@ -1,28 +1,12 @@
-import { createReadStream, existsSync } from 'node:fs'
-import type { IncomingMessage, ServerResponse } from 'node:http'
-import { extname, join, sep } from 'node:path'
-import type { Api } from './api.ts'
-import { resolveStatic, securityHeaders } from './static.ts'
+import type { Api, Caller } from './api.ts'
 
 /**
  * What the standalone server (`standalone.ts`) does with a request: the warehouse's API under `/api/v1`, that of each
  * modelled twin under `/api/v2/{model}`, and the built app from a folder if it was given one.
- * Kept apart from the process that listens, so it can be tested.
+ * Kept apart from the process that listens, so it can be tested; and of no runtime in particular, like `api.ts`.
  */
 export const BASE = '/api/v1'
 export const TWINS = '/api/v2'
-
-const TYPES: Record<string, string> = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.ico': 'image/x-icon',
-  '.woff2': 'font/woff2',
-  '.map': 'application/json',
-}
 
 /**
  * `CORS_ORIGIN` read: `*` (the default) lets a page anywhere read the API, a
@@ -58,7 +42,7 @@ function originOf(value: string): string | null {
 }
 
 /** The CORS answer for a request from `origin`. */
-export function corsHeaders(cors: Cors, origin: string | undefined): Record<string, string> {
+export function corsHeaders(cors: Cors, origin: string | null | undefined): Record<string, string> {
   if (cors.any) return { 'Access-Control-Allow-Origin': '*' }
   // The answer depends on who asked, so a cache must not hand it to someone else.
   if (origin && cors.origins.includes(origin)) return { 'Access-Control-Allow-Origin': origin, Vary: 'Origin' }
@@ -70,10 +54,8 @@ export interface HandlerOptions {
   api: Api | null
   /** Those of the modelled twins, by the model's id. */
   twins?: ReadonlyMap<string, Api>
-  /** Absolute path of a folder of static files to serve as well, or null. */
-  staticDir: string | null
-  /** Who may frame the app, as a CSP source list. */
-  frameAncestors?: string
+  /** Files to serve as well (`static.ts`): the answer to a path, or null where there is none. */
+  files?: (method: string, path: string) => Promise<Response | null> | Response | null
   cors: Cors
   /**
    * Host names the server answers to besides this machine's own names and
@@ -114,10 +96,9 @@ export function hostAllowed(host: string | undefined, allowed: readonly string[]
 }
 
 /** The names a request was sent to: `Host`, and each host a proxy says it passed on in `X-Forwarded-Host`. */
-export function requestedHosts(headers: IncomingMessage['headers']): (string | undefined)[] {
-  const forwarded = headers['x-forwarded-host']
-  const list = typeof forwarded === 'string' ? forwarded.split(',').map((h) => h.trim()).filter(Boolean) : []
-  return [headers.host, ...list]
+export function requestedHosts(headers: Headers): (string | undefined)[] {
+  const list = (headers.get('x-forwarded-host') ?? '').split(',').map((h) => h.trim()).filter(Boolean)
+  return [headers.get('host') ?? undefined, ...list]
 }
 
 /**
@@ -145,24 +126,6 @@ export function parseHosts(value: string | undefined, warn: (message: string) =>
   return names
 }
 
-/** Streams a file that `resolveStatic` chose. A file that cannot be read is an error answer, never an uncaught exception. */
-function sendFile(file: string, headers: Record<string, string>, res: ServerResponse) {
-  const stream = createReadStream(file)
-  stream.once('open', () => {
-    res.writeHead(200, headers)
-    stream.pipe(res)
-  })
-  stream.once('error', (error: NodeJS.ErrnoException) => {
-    console.error(`[waretrack] could not read ${file}: ${error.code ?? error.message}`)
-    if (res.headersSent) return void res.destroy()
-    const missing = error.code === 'ENOENT'
-    res.writeHead(missing ? 404 : 500, { 'Content-Type': 'text/plain' })
-    res.end(missing ? 'Not found' : 'Could not read the file')
-  })
-  // A client that goes away stops the read.
-  res.once('close', () => stream.destroy())
-}
-
 /** A host name as it can be shown: quoted, cut to 100 characters (and said so), and nothing but printable ASCII. */
 export function showHost(host: string): string {
   // JSON escapes only the C0 controls; a terminal may also act on C1 controls and the like.
@@ -185,7 +148,10 @@ export function noteRefused(log: { names: Set<string>; since: number; full: bool
   warn(`[waretrack] refused a request for the host name ${name}: to serve it, add it to ALLOWED_HOSTS (or --allowed-hosts)`)
 }
 
-export function createHandler({ api, twins = new Map(), staticDir, frameAncestors, cors, allowedHosts = 'any' }: HandlerOptions) {
+const plain = (status: number, text: string, headers: Record<string, string> = {}) => new Response(text, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8', ...headers } })
+const said = (status: number, value: unknown, headers: Record<string, string> = {}) => new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json', ...headers } })
+
+export function createHandler({ api, twins = new Map(), files, cors, allowedHosts = 'any' }: HandlerOptions) {
   // Each refused name is logged once an hour, so an operator sees which name to allow. A flood of names can
   // fill the hour's fifty, and a line then says so; the refused page names its host either way.
   const refused = { names: new Set<string>(), since: 0, full: false }
@@ -196,72 +162,38 @@ export function createHandler({ api, twins = new Map(), staticDir, frameAncestor
     const [, id = '', ...rest] = path.slice(TWINS.length).split('/')
     return { api: twins.get(id) ?? null, rest: `/${rest.join('/')}` }
   }
-  const route = async (req: IncomingMessage, res: ServerResponse) => {
-    const path = (req.url ?? '/').split('?')[0]
+  const route = async (request: Request, from: Caller): Promise<Response> => {
+    const { pathname: path } = new URL(request.url)
+    const { headers, method } = request
     const asked = apiOf(path)
 
     // Every name it was sent to: behind a proxy the browser's own is in X-Forwarded-Host.
-    const host = requestedHosts(req.headers).find((value) => !hostAllowed(value, allowedHosts))
+    const host = requestedHosts(headers).find((value) => !hostAllowed(value, allowedHosts))
     if (host !== undefined) {
       noteRefused(refused, host)
-      if (asked) {
-        // An API caller gets the protocol's refusal, readable where CORS allows, instead of a page of text.
-        for (const [header, value] of Object.entries(corsHeaders(cors, req.headers.origin))) res.setHeader(header, value)
-        res.writeHead(403, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
-        res.end(JSON.stringify({ ok: false, reason: 'forbidden' }))
-      } else {
-        res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' })
-        res.end(`This server does not answer to the host name ${showHost(host)}. To serve it under that name, add the name to ALLOWED_HOSTS (or --allowed-hosts).`)
-      }
-      return
+      // An API caller gets the protocol's refusal, readable where CORS allows, instead of a page of text.
+      if (asked) return said(403, { ok: false, reason: 'forbidden' }, { 'Cache-Control': 'no-store', ...corsHeaders(cors, headers.get('origin')) })
+      return plain(403, `This server does not answer to the host name ${showHost(host)}. To serve it under that name, add the name to ALLOWED_HOSTS (or --allowed-hosts).`, { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' })
     }
 
     if (asked) {
-      for (const [name, value] of Object.entries(corsHeaders(cors, req.headers.origin))) res.setHeader(name, value)
-      if (req.method === 'OPTIONS') {
-        res.writeHead(204, { 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '600' })
-        res.end()
-        return
-      }
-      if (await asked.api?.handle(req, res, asked.rest)) return
-      res.writeHead(404, { 'Content-Type': 'application/json' })
-      res.end(JSON.stringify({ ok: false, reason: 'not_found' }))
-      return
+      const readable = corsHeaders(cors, headers.get('origin'))
+      if (method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...readable, 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '600' } })
+      const answer = (await asked.api?.fetch(request, asked.rest, from)) ?? said(404, { ok: false, reason: 'not_found' })
+      for (const [name, value] of Object.entries(readable)) answer.headers.set(name, value)
+      return answer
     }
 
-    if (staticDir && (req.method === 'GET' || req.method === 'HEAD')) {
-      const { file, immutable } = resolveStatic(staticDir, path)
-      if (existsSync(file)) {
-        const headers: Record<string, string> = {
-          'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream',
-          'Cache-Control': immutable ? 'public, max-age=31536000, immutable' : 'no-cache',
-          ...securityHeaders({ html: extname(file) === '.html', frameAncestors }),
-        }
-        // The embedding SDK is meant to be imported by pages on other origins. Decided on the
-        // file that is served, not on the path asked for: `/sdk/../x` is not part of the SDK.
-        if (file.startsWith(join(staticDir, 'sdk') + sep)) headers['Access-Control-Allow-Origin'] = '*'
-        if (req.method === 'HEAD') {
-          res.writeHead(200, headers)
-          res.end()
-        } else sendFile(file, headers, res)
-        return
-      }
-    }
-
-    res.writeHead(404, { 'Content-Type': 'text/plain' })
-    res.end('Not found')
+    return (files && (method === 'GET' || method === 'HEAD') && (await files(method, path))) || plain(404, 'Not found')
   }
 
-  return async (req: IncomingMessage, res: ServerResponse) => {
+  return async (request: Request, from: Caller = {}): Promise<Response> => {
     try {
-      await route(req, res)
+      return await route(request, from)
     } catch (error) {
       // One request going wrong must not take the server down with it.
       console.error('[waretrack] a request failed', error)
-      if (!res.headersSent) {
-        res.writeHead(500, { 'Content-Type': 'text/plain' })
-        res.end('Internal error')
-      } else res.destroy()
+      return plain(500, 'Internal error')
     }
   }
 }
@@ -288,6 +220,8 @@ export function serverOptions(argv: readonly string[], env: Record<string, strin
     staticDir: staticDir || null,
     /** Models to serve: a name, or a file. */
     twins: twins.map((t) => t.trim()).filter(Boolean),
+    /** Modules with more kinds of connector. */
+    plugins: (flags('plugin').length ? flags('plugin') : (env.WARETRACK_PLUGINS ?? '').split(',')).map((p) => p.trim()).filter(Boolean),
     dataDir: (flag('data') ?? env.WARETRACK_DATA) || null,
     ingestToken: env.WARETRACK_INGEST_TOKEN || undefined,
     frameAncestors: flag('frame-ancestors') ?? env.FRAME_ANCESTORS,

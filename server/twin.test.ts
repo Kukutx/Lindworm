@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type Server } from 'node:http'
-import type { AddressInfo } from 'node:net'
+import { createServer as createTcp, type AddressInfo } from 'node:net'
 import { appendFileSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -8,7 +8,9 @@ import { readModel, type TwinModel } from '../src/twin/model'
 import { Recorder } from '../src/twin/recorder'
 import { createApi, ingestAllowed } from './api.ts'
 import { createHandler, parseCors, serverOptions } from './http.ts'
+import { listener } from './node.ts'
 import { fileJournal } from './journal'
+import type { SourceEvents, SourceKind } from './sources'
 import { createGateway, fillHeaders, type GatewayOptions, type JournalEntry } from './twin'
 import { readTwin, settingsProblems } from './twins'
 
@@ -116,7 +118,7 @@ describe('a gateway', () => {
       gateway.ingest({ id: 'T1', properties: { level: 50 + i } })
       pass(1)
     }
-    const file = JSON.parse(JSON.stringify(gateway.history()))
+    const file = JSON.parse([...gateway.history()].join(''))
     const recorder = Recorder.open(file, 'plant')
     // A moment is taken every half a minute: what is reported at 12:10 is in the one after.
     const was = recorder.at(731)!.state as { state: { entities: Record<string, { properties: { level: number } }> } }
@@ -144,7 +146,7 @@ describe('a gateway', () => {
     const second = made({ journal: journal() }, clock.t)
     expect(second.gateway.snapshot().entities).toMatchObject([{ id: 'T1', properties: { level: 19 }, at: late + 19 * 60_000 }])
     expect(second.gateway.snapshot().clock).toBe(15)
-    const recorder = Recorder.open(second.gateway.history(), 'plant')
+    const recorder = Recorder.open(JSON.parse([...second.gateway.history()].join('')), 'plant')
     expect(recorder.span!.from).toBe(1430)
     expect(recorder.span!.to).toBeGreaterThanOrEqual(1449)
   })
@@ -225,6 +227,86 @@ describe('a gateway to other systems', () => {
     expect(() => fillHeaders({ A: '$NOT_THERE' }, {})).toThrow(/NOT_THERE/)
   })
 
+  it('hears a system over a WebSocket, and connects again by itself', async () => {
+    // The standard's WebSocket, as the runtime has it, stood in for.
+    const sockets: FakeSocket[] = []
+    class FakeSocket {
+      onopen?: () => void
+      onmessage?: (e: { data: unknown }) => void
+      onclose?: (e: { code: number; reason: string }) => void
+      sent: string[] = []
+      constructor() {
+        sockets.push(this)
+      }
+      send(line: string) {
+        this.sent.push(line)
+      }
+      close() {}
+    }
+    vi.stubGlobal('WebSocket', FakeSocket)
+    vi.useFakeTimers()
+    open.push(() => (vi.useRealTimers(), vi.unstubAllGlobals()))
+    const { gateway, said } = made({ env: { KEY: 'k1' }, connectors: [{ kind: 'websocket', name: 'live', url: 'wss://b.example', hello: { auth: '$KEY' }, mapping: { id: 'no', prefix: 'T', properties: { level: 'fill' } } }] })
+    sockets[0].onopen!()
+    expect(sockets[0].sent).toEqual(['{"auth":"k1"}'])
+    sockets[0].onmessage!({ data: '{"no":1,"fill":44}' })
+    sockets[0].onmessage!({ data: new TextEncoder().encode('{"no":2,"fill":45}').buffer })
+    expect(gateway.snapshot().entities.map((e) => e.properties!.level)).toEqual([44, 45])
+    sockets[0].onclose!({ code: 1006, reason: '' })
+    expect(gateway.health()).toMatchObject({ connectors: [{ name: 'live', ok: false }] })
+    expect(said).toEqual(['[waretrack] live: the connection closed (1006)'])
+    vi.advanceTimersByTime(1000)
+    expect(sockets).toHaveLength(2)
+    // Refused again: it waits longer.
+    sockets[1].onclose!({ code: 1006, reason: '' })
+    vi.advanceTimersByTime(1000)
+    expect(sockets).toHaveLength(2)
+    vi.advanceTimersByTime(1000)
+    expect(sockets).toHaveLength(3)
+  })
+
+  it('hears the topics of an MQTT broker', async () => {
+    const { generate, parser } = await import('mqtt-packet')
+    const asked: { username?: string; password?: string; topics: string[] } = { topics: [] }
+    let say = (_topic: string, _payload: string) => {}
+    const broker = createTcp((socket) => {
+      const reader = parser()
+      reader.on('packet', (p) => {
+        if (p.cmd === 'connect') {
+          Object.assign(asked, { username: p.username, password: p.password?.toString() })
+          socket.write(generate({ cmd: 'connack', returnCode: 0, sessionPresent: false }))
+        } else if (p.cmd === 'subscribe') {
+          asked.topics = p.subscriptions.map((s) => s.topic)
+          socket.write(generate({ cmd: 'suback', messageId: p.messageId, granted: [0] }))
+          say = (topic, payload) => void socket.write(generate({ cmd: 'publish', topic, payload, qos: 0, dup: false, retain: false }))
+        }
+      })
+      socket.on('data', (data) => void reader.parse(data as Buffer))
+      socket.on('error', () => {})
+    })
+    await new Promise<void>((done) => broker.listen(0, '127.0.0.1', done))
+    open.push(() => broker.close())
+    const { gateway } = made({ env: { P: 'pw' }, connectors: [{ kind: 'mqtt', name: 'broker', url: `mqtt://127.0.0.1:${(broker.address() as AddressInfo).port}`, topics: ['plant/+/level'], username: 'u', password: '$P', mapping: { id: '$topic.1', properties: { level: 'value' } } }] })
+    await vi.waitFor(() => expect(gateway.health()).toMatchObject({ connectors: [{ name: 'broker', ok: true }] }))
+    expect(asked).toEqual({ username: 'u', password: 'pw', topics: ['plant/+/level'] })
+    say('plant/T1/level', '61.5')
+    say('plant/T2/level', '{"value":62}')
+    await vi.waitFor(() => expect(gateway.snapshot().entities.map((e) => e.properties!.level)).toEqual([61.5, 62]))
+  })
+
+  it('hears a kind of system it has never heard of, once somebody brings it', () => {
+    let on: SourceEvents | undefined
+    const stop = vi.fn()
+    const kind: SourceKind = { settings: ['node'], problems: () => [], open: (connector, { fill }) => ({ start: (events) => ((on = events), expect(fill({ a: '$K' }).a + String(connector.node)).toBe('k-7')), stop }) }
+    const { gateway } = made({ env: { K: 'k' }, sources: { opcua: kind }, connectors: [{ kind: 'opcua', url: 'opc.tcp://plc', node: '-7', mapping: { id: 'n', properties: { level: 'v' } } }] })
+    on!.up()
+    on!.message({ n: 'T1', v: 3 })
+    expect(gateway.snapshot().entities).toMatchObject([{ id: 'T1', properties: { level: 3 } }])
+    gateway.close()
+    expect(stop).toHaveBeenCalled()
+    expect(() => made({ connectors: [{ kind: 'opcua', url: 'x', mapping: { id: 'n' } }] })).toThrow(/opcua/)
+  })
+
   it('follows no redirect: not with a key, and not to a page that answers a command with 200', async () => {
     const led: unknown[] = []
     const elsewhere = await other((req) => (led.push(req.headers['x-key']), [200, []]))
@@ -256,6 +338,12 @@ describe('a gateway to other systems', () => {
     expect(await gateway.command(shut)).toEqual({ ok: false, reason: 'invalid_state' })
     expect(await gateway.command({ type: 'command', entity: 'T9', command: 'shut' })).toEqual({ ok: false, reason: 'not_found' })
     expect(got).toHaveLength(3)
+    // What it is told goes along, once it is what the model asks for.
+    answer = 200
+    const told = made({ commands: { url }, model: readModel({ ...FILE, types: { tank: { ...FILE.types.tank, commands: { fill: { label: 'Fill', inputs: { to: { label: 'To', max: 80 } }, set: { level: 'input.to' } } } } } }).model! }).gateway
+    expect(await told.command({ type: 'command', entity: 'T1', command: 'fill', inputs: { to: 81 } })).toEqual({ ok: false, reason: 'invalid' })
+    expect(await told.command({ type: 'command', entity: 'T1', command: 'fill', inputs: { to: 70 } })).toEqual({ ok: true })
+    expect(JSON.parse(got.at(-1)!)).toEqual({ model: 'plant', entity: 'T1', type: 'tank', command: 'fill', inputs: { to: 70 } })
     const nowhere = made({ commands: { url: 'http://127.0.0.1:1/' } })
     expect(await nowhere.gateway.command(shut)).toEqual({ ok: false, reason: 'unavailable' })
   })
@@ -266,7 +354,7 @@ describe('over HTTP', () => {
     const { gateway } = made({ mappings: { flat: { id: 'tag', properties: { level: 'v' } } } })
     const api = createApi(() => gateway, { ingestToken })
     open.push(() => api.close())
-    const base = await listen(createServer(createHandler({ api: null, twins: new Map([['plant', api]]), staticDir: null, cors: parseCors(undefined) })))
+    const base = await listen(createServer(listener(createHandler({ api: null, twins: new Map([['plant', api]]), cors: parseCors(undefined) }))))
     const post = (path: string, body: unknown, headers: Record<string, string> = {}) => fetch(`${base}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) })
     return { base, post }
   }
@@ -290,8 +378,8 @@ describe('over HTTP', () => {
     expect((await post('/api/v2/plant/telemetry', report, { Authorization: 'Bearer nope' })).status).toBe(401)
     expect((await post('/api/v2/plant/telemetry', report, { Authorization: 'Bearer s3cret' })).status).toBe(200)
     expect((await post('/api/v2/plant/telemetry', report, { Authorization: 'Bearer s3cret', Origin: 'https://elsewhere.example' })).status).toBe(403)
-    const from = (remoteAddress: string) => ingestAllowed({ headers: {}, socket: { remoteAddress } } as never, undefined)
-    expect(['127.0.0.1', '::1', '::ffff:127.0.0.1', '10.0.0.8', '::ffff:10.0.0.8'].map(from)).toEqual([true, true, true, false, false])
+    const from = (remoteAddress: string) => ingestAllowed(new Headers(), { address: remoteAddress }, undefined)
+    expect(await Promise.all(['127.0.0.1', '::1', '::ffff:127.0.0.1', '10.0.0.8', '::ffff:10.0.0.8'].map(from))).toEqual([true, true, true, false, false])
   })
 })
 
@@ -300,6 +388,16 @@ describe('what to serve', () => {
     expect(serverOptions(['node', 'x', '--twin', 'factory', '--twin', 'a.json'], {}).twins).toEqual(['factory', 'a.json'])
     expect(serverOptions(['node', 'x'], { WARETRACK_TWINS: 'factory, b.json', WARETRACK_DATA: '/data', WARETRACK_INGEST_TOKEN: 't' })).toMatchObject({ twins: ['factory', 'b.json'], dataDir: '/data', ingestToken: 't' })
     expect(serverOptions(['node', 'x'], {})).toMatchObject({ twins: [], dataDir: null, ingestToken: undefined })
+  })
+
+  it('names what is wrong with a source by its kind, and one of a kind of its own is known once it is brought', () => {
+    const of = (connector: Record<string, unknown>, more?: Parameters<typeof settingsProblems>[1]) => settingsProblems({ connectors: [{ mapping: { id: 'x' }, ...connector }] }, more)
+    expect(of({ kind: 'mqtt', url: 'mqtts://b.example', topics: ['a/+'], username: '$U', password: '$P', qos: 1 })).toEqual([])
+    expect(of({ kind: 'websocket', url: 'wss://b.example/live', hello: { subscribe: 'all' } })).toEqual([])
+    expect(of({ kind: 'mqtt', url: 'http://b.example', qos: 3 }).join()).toMatch(/url.*topics.*qos/)
+    expect(of({ kind: 'websocket', url: 'wss://b.example', headers: {}, every: 3 }).join()).toMatch(/headers|every/)
+    expect(of({ kind: 'opcua', url: 'opc.tcp://plc' }).join()).toMatch(/kind: expected http, websocket, mqtt/)
+    expect(of({ kind: 'opcua', url: 'opc.tcp://plc', node: 'x' }, { opcua: { settings: ['node'], problems: () => [], open: () => ({ start() {}, stop() {} }) } })).toEqual([])
   })
 
   it('is a model of the build, a model file, or settings beside one', async () => {

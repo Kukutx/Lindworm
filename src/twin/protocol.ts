@@ -63,6 +63,8 @@ export interface TwinCommand {
   type: 'command'
   entity: string
   command: string
+  /** What it has to be told, by the names the model gives (`CommandModel.inputs`). */
+  inputs?: Record<string, Value>
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)

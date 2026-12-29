@@ -3,6 +3,7 @@ node_modules
 dist
 dist-api
 dist-mcp
+dist-core
 coverage
 
 # The browser check's build and results (npm run check:browsers).

@@ -17,7 +17,7 @@ const MARK: Record<string, string> = { green: 'bg-ok', blue: 'bg-brand', amber: 
 const complain = (wrong: string | null) => void (wrong && useStore.getState().toast(wrong, 'amber'))
 
 function save() {
-  const url = URL.createObjectURL(new Blob([recordingFile()], { type: 'application/json' }))
+  const url = URL.createObjectURL(new Blob(recordingFile(), { type: 'application/json' }))
   const a = document.createElement('a')
   a.href = url
   a.download = `waretrack-${domain().id}-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.json`

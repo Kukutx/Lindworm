@@ -15,6 +15,10 @@
     "$schema": {
       "type": "string"
     },
+    "version": {
+      "const": 1,
+      "description": "Which form of model file this is. A program that knows only this one refuses a later one."
+    },
     "id": {
       "type": "string",
       "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}$",
@@ -197,6 +201,13 @@
           "description": "Minutes that pass in one real second of the demo.",
           "exclusiveMinimum": 0,
           "default": 1
+        },
+        "step": {
+          "type": "number",
+          "minimum": 0.016666666666666666,
+          "maximum": 1440,
+          "default": 0.5,
+          "description": "The longest step its formulas are run in, in minutes. Shorter for what is over in seconds."
         }
       }
     },
@@ -368,7 +379,9 @@
             "box",
             "cylinder",
             "cone",
-            "sphere"
+            "sphere",
+            "prism",
+            "mesh"
           ],
           "default": "box"
         },
@@ -379,7 +392,41 @@
           },
           "minItems": 1,
           "maxItems": 3,
-          "description": "Box [width, height, depth]; cylinder and cone [diameter, height] or [top, height, bottom]; sphere [diameter]."
+          "description": "Box and mesh [width, height, depth]; cylinder and cone [diameter, height] or [top, height, bottom]; sphere [diameter]; prism [height]."
+        },
+        "outline": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "minItems": 3,
+          "description": "Prism: the corners of its floor plan, [x, z]."
+        },
+        "holes": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "minItems": 3
+          },
+          "description": "Prism: what is cut out of it, each by its corners."
+        },
+        "file": {
+          "type": "string",
+          "pattern": "\\.glb$",
+          "description": "Mesh: the address of a glTF file (.glb), beside the model."
         },
         "at": {
           "type": "array",
@@ -614,6 +661,16 @@
           "minLength": 1,
           "description": "On the button."
         },
+        "inputs": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/name"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/input"
+          },
+          "description": "What it has to be told, by name: input.speed in its formulas."
+        },
         "when": {
           "$ref": "#/$defs/formula",
           "description": "While this does not hold, the command is refused."
@@ -629,6 +686,54 @@
           "type": "string",
           "minLength": 1,
           "description": "Said in the feed once done."
+        }
+      }
+    },
+    "input": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "label"
+      ],
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Its name in the form."
+        },
+        "kind": {
+          "enum": [
+            "number",
+            "text",
+            "flag",
+            "choice"
+          ],
+          "default": "number"
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "description": "After the field."
+        },
+        "min": {
+          "type": "number"
+        },
+        "max": {
+          "type": "number"
+        },
+        "step": {
+          "type": "number"
+        },
+        "initial": {
+          "$ref": "#/$defs/formula",
+          "description": "What the form starts with, often the property it changes."
+        },
+        "options": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Choice: what may be chosen, and what each is called."
         }
       }
     },

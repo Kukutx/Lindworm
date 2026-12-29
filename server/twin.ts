@@ -2,22 +2,23 @@ import { carryOut, advance, canRun, paramsOf, prime } from '../src/twin/simulate
 import { Memory } from '../src/twin/memory'
 import { mapMessage, type Mapping } from '../src/twin/mapping'
 import { fill } from '../src/twin/expression'
-import type { KpiModel, TwinModel } from '../src/twin/model'
-import { isEvent, isGone, reportProblem, TWIN_API_VERSION, type EntityPatch, type Report, type TwinEventReport, type TwinMessage, type TwinSnapshot } from '../src/twin/protocol'
-import { Recorder, type RecordingFile } from '../src/twin/recorder'
+import { commandWords, type KpiModel, type TwinModel } from '../src/twin/model'
+import { isEvent, isGone, reportProblem, TWIN_API_VERSION, type EntityPatch, type Report, type TwinEventReport, type TwinCommand, type TwinMessage, type TwinSnapshot } from '../src/twin/protocol'
+import { Recorder } from '../src/twin/recorder'
 import { TwinState, type Entity, type TwinEvent } from '../src/twin/state'
 import type { Backend } from './api'
+import { PATIENCE_MS, SOURCES, type Connector, type Source, type SourceKind } from './sources'
 
 /**
  * A gateway between the systems that know how things are and the views that show them: it takes in reports, keeps the
  * state they add up to, passes on what changes, and remembers. One model has one gateway, under `/api/v2/{model}`.
  *
  * Reports come in three ways: a system posts them to `/telemetry`, as patches or in its own JSON with a mapping; the
- * gateway asks an API for them every so often (`connectors`); or, with nothing connected, the model's own formulas
- * make them up (`simulate`), which is a demo and says so in `/health`.
+ * gateway fetches them or listens for them (`connectors`, of the kinds in `sources.ts` and any that are added); or, with
+ * nothing connected, the model's own formulas make them up (`simulate`), which is a demo and says so in `/health`.
  */
 export interface TwinSettings {
-  /** Asked for reports every so often. */
+  /** Where it gets reports from by itself: an API it asks, a broker or a socket it listens to. */
   connectors?: Connector[]
   /** For systems that post in their own words: `POST /telemetry?mapping=name`. */
   mappings?: Record<string, Mapping>
@@ -29,17 +30,9 @@ export interface TwinSettings {
     /** Minutes between two moments kept, and how many minutes back they reach. */
     every?: number
     keep?: number
+    /** Megabytes they may take in memory, 256 unless said: past it the oldest go first. */
+    room?: number
   }
-}
-
-export interface Connector {
-  name?: string
-  url: string
-  /** Seconds between two questions. */
-  every?: number
-  /** `$NAME` in a value is read from the environment, so that a key is never in the file. */
-  headers?: Record<string, string>
-  mapping: Mapping
 }
 
 /** What was taken in, to be read again after a restart. */
@@ -59,6 +52,8 @@ export interface JournalEntry {
 export interface GatewayOptions extends TwinSettings {
   model: TwinModel
   journal?: Journal
+  /** Kinds of connector beside those it comes with, by name. */
+  sources?: Readonly<Record<string, SourceKind>>
   env?: Record<string, string | undefined>
   now?: () => number
   log?: (line: string) => void
@@ -67,11 +62,6 @@ export interface GatewayOptions extends TwinSettings {
 const HISTORY = { every: 0.5, keep: 24 * 60 }
 /** Most moments kept in memory, whatever they cover. */
 const MOST_FRAMES = 20_000
-/**
- * How long an API may take to answer, in ms. A redirect is never followed: the key would go along to wherever it leads,
- * and a command would come back as a page that says nothing of whether it was carried out.
- */
-const PATIENCE_MS = 15_000
 const DAY = 1440
 /** Most of what is wrong with a report that is said back. */
 const MOST_SAID = 20
@@ -129,23 +119,28 @@ export interface Gateway extends Backend {
   snapshot(): TwinSnapshot
   poll(): (TwinMessage & { seq: number })[]
   ingest(body: unknown, mapping?: string | null): { taken: number; refused: string[] }
-  history(): RecordingFile
+  history(): Iterable<string>
   overview(): TwinOverview
   things(asked: { type?: string; place?: string; status?: string }): Thing[]
   health(): Record<string, unknown>
-  /** Asks every connector once, now. */
+  /** Asks every API once, now. */
   ask(): Promise<void>
   /** Asks no more, and resolves once what was taken in is written down. */
   close(): Promise<void>
 }
 
-export function createGateway({ model, connectors = [], mappings = {}, simulate, commands, history, journal, env = {}, now = Date.now, log = console.warn }: GatewayOptions): Gateway {
+export function createGateway({ model, connectors = [], mappings = {}, simulate, commands, history, journal, sources = {}, env = {}, now = Date.now, log = console.warn }: GatewayOptions): Gateway {
   const simulated = simulate ?? (!connectors.length && !Object.keys(mappings).length && !commands && canRun(model))
   if (simulated && !canRun(model)) throw new Error(`the model "${model.id}" has no formulas to run it by`)
-  const headers = connectors.map((c) => fillHeaders(c.headers, env))
+  const kinds: Readonly<Record<string, SourceKind>> = { ...SOURCES, ...sources }
+  const opened: Source[] = connectors.map((c) => {
+    const { kind = 'http' } = c
+    if (!Object.hasOwn(kinds, kind)) throw new Error(`there is no kind of connector "${kind}" (${Object.keys(kinds).join(', ')})`)
+    return kinds[kind].open(c, { fill: (values) => fillHeaders(values, env) })
+  })
   const commandHeaders = commands && fillHeaders(commands.headers, env)
   const state = new TwinState(model, !simulated)
-  const recorder = new Recorder({ every: history?.every ?? HISTORY.every, keep: history?.keep ?? HISTORY.keep, most: MOST_FRAMES })
+  const recorder = new Recorder({ every: history?.every ?? HISTORY.every, keep: history?.keep ?? HISTORY.keep, most: MOST_FRAMES, ...(history?.room ? { room: history.room * 1024 * 1024 } : {}) })
   const memory = new Memory(model, history?.keep ?? HISTORY.keep)
   const rate = model.clock?.rate ?? 1
 
@@ -230,41 +225,36 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
 
   /** The clock on the wall, where the gateway is, unless the model's own runs. */
   function tick() {
-    if (!simulated) state.clock = clockAt(now())
+    if (simulated) return
+    state.clock = clockAt(now())
+    state.touch()
   }
 
   /* -------------------------------------------------------------- */
   /*  Asking                                                          */
   /* -------------------------------------------------------------- */
-  const asked = connectors.map((c) => ({ name: c.name ?? new URL(c.url).host, ok: null as boolean | null, at: null as number | null, busy: false }))
-  async function askOne(i: number) {
-    const { url, mapping } = connectors[i]
-    const link = asked[i]
-    // An API slower than its turn comes round is not asked twice at once.
-    if (link.busy) return
-    link.busy = true
-    try {
-      const res = await fetch(url, { headers: { Accept: 'application/json', ...headers[i] }, redirect: 'manual', signal: AbortSignal.timeout(PATIENCE_MS) })
-      if (!res.ok) throw new Error(`it answered ${res.status}`)
-      const { taken, refused } = accept(mapMessage(await res.json(), mapping))
-      if (link.ok === null && !taken) log(`[waretrack] ${link.name}: nothing in its answer fits the model${refused.length ? ` (${refused[0]})` : '; see "items" and "id" in its mapping'}`)
-      if (link.ok === false) log(`[waretrack] ${link.name}: answering again`)
-      link.ok = true
-      link.at = now()
-    } catch (error) {
-      // Said once, not at every question: an API that is down for the night is one line.
-      if (link.ok !== false) log(`[waretrack] ${link.name}: ${(error as Error).message}`)
-      link.ok = false
-    } finally {
-      link.busy = false
-    }
+  const links = connectors.map((c) => ({ name: c.name ?? hostOf(c.url), ok: null as boolean | null, at: null as number | null }))
+  const listen = (source: Source, i: number) => {
+    const link = links[i]
+    const { mapping } = connectors[i]
+    source.start({
+      message(message) {
+        const { taken, refused } = accept(mapMessage(message, mapping))
+        // Said of the first: a mapping that reads nothing is a slip, and one message without news is not.
+        if (!taken && link.at === null) log(`[waretrack] ${link.name}: nothing in its answer fits the model${refused.length ? ` (${refused[0]})` : '; see "items" and "id" in its mapping'}`)
+        link.at = now()
+      },
+      up() {
+        if (link.ok === false) log(`[waretrack] ${link.name}: answering again`)
+        link.ok = true
+      },
+      down(why) {
+        // Said once, not at every attempt: an API that is down for the night is one line.
+        if (link.ok !== false) log(`[waretrack] ${link.name}: ${why}`)
+        link.ok = false
+      },
+    })
   }
-  const timers = connectors.map((c, i) => {
-    void askOne(i)
-    const timer = setInterval(() => void askOne(i), Math.max(1, c.every ?? 10) * 1000)
-    timer.unref()
-    return timer
-  })
 
   /* -------------------------------------------------------------- */
   /*  What goes out                                                   */
@@ -338,7 +328,7 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
               reported: all.filter(told).length,
               ...(type.status ? { states } : {}),
               properties: Object.fromEntries(shown.map(([key, p]) => [key, p.unit ? `${p.label} (${p.unit})` : p.label])),
-              ...(type.commands ? { commands: Object.fromEntries(Object.entries(type.commands).map(([key, c]) => [key, c.label])) } : {}),
+              ...(type.commands ? { commands: Object.fromEntries(Object.entries(type.commands).map(([key, c]) => [key, commandWords(c)])) } : {}),
             },
           ]
         }),
@@ -367,10 +357,12 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
       if (first) midnight = startOfDay(t)
       first = false
       state.clock = clockAt(t)
+      state.touch()
       take(reports, t)
       record()
     }
   }
+  opened.forEach(listen)
   tick()
   // What is already so is not news: the first poll tells what happened after.
   for (const e of state.entities.values()) if (told(e)) news(e, now())
@@ -424,13 +416,14 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
       if (!tried.ok) return tried
       // Only what carries commands out can say that one was.
       if (!commands) return { ok: false, reason: 'forbidden' }
-      const { entity, command: name } = command as { entity: string; command: string }
+      const { entity, command: name, inputs } = command as TwinCommand
       try {
         const res = await fetch(commands.url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', ...commandHeaders },
+          // One that leads elsewhere would come back as a page that says nothing of whether it was carried out.
           redirect: 'manual',
-          body: JSON.stringify({ model: model.id, entity, command: name, type: state.entities.get(entity)!.type }),
+          body: JSON.stringify({ model: model.id, entity, command: name, ...(inputs ? { inputs } : {}), type: state.entities.get(entity)!.type }),
           signal: AbortSignal.timeout(PATIENCE_MS),
         })
         if (res.ok) return { ok: true }
@@ -450,7 +443,8 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
       return reports.length ? accept(reports) : { taken: 0, refused: [`the mapping "${name}" finds nothing in this`] }
     },
 
-    history: () => recorder.save(model.id, memory.past.read()),
+    history: () => recorder.write(model.id, memory.past.read()),
+    seq: () => seq,
     overview,
     things,
 
@@ -459,16 +453,17 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
       simulated,
       entities: state.entities.size,
       reported: [...state.entities.values()].filter((e) => e.at !== null).length,
-      ...(asked.length ? { connectors: asked.map(({ name, ok, at }) => ({ name, ok, at })) } : {}),
+      ...(links.length ? { connectors: links.map(({ name, ok, at }) => ({ name, ok, at })) } : {}),
     }),
 
-    ask: async () => void (await Promise.all(connectors.map((_, i) => askOne(i)))),
+    ask: async () => void (await Promise.all(opened.map((source) => source.ask?.()))),
     close: async () => {
-      timers.forEach(clearInterval)
+      await Promise.all(opened.map((source) => source.stop()))
       await journal?.settled?.()
     },
   }
 }
 
+const hostOf = (url: string) => URL.parse(url)?.host || url
 const startOfDay = (t: number) => new Date(t).setHours(0, 0, 0, 0)
 const dayOf = (clock: number) => Math.floor(clock / DAY) * DAY

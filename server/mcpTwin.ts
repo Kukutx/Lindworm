@@ -33,7 +33,7 @@ export async function twinKit(base: string, { readOnly = false, fetcher = fetch 
   const OPERATE: ToolSpec = {
     name: 'operate',
     description: `Give a command to one thing. Commands by type: ${commands.map((c) => `${c.name}: ${c.command} (${c.label})`).join('; ')}. One that does not fit the thing's state is refused.`,
-    input_schema: { type: 'object', properties: { id: { type: 'string', description: 'The id of the thing, as list_things gives it.' }, command: { type: 'string', enum: [...new Set(commands.map((c) => c.command))] } }, required: ['id', 'command'], additionalProperties: false },
+    input_schema: { type: 'object', properties: { id: { type: 'string', description: 'The id of the thing, as list_things gives it.' }, command: { type: 'string', enum: [...new Set(commands.map((c) => c.command))] }, inputs: { type: 'object', description: 'What the command has to be told, by name, where its description lists inputs.' } }, required: ['id', 'command'], additionalProperties: false },
     effect: 'operation',
   }
 
@@ -47,8 +47,8 @@ export async function twinKit(base: string, { readOnly = false, fetcher = fetch 
     ],
     async call(name, input) {
       if (name === OPERATE.name) {
-        const { id, command } = checkInput(OPERATE, input)
-        const answer = await postCommand(root, { type: 'command', entity: id, command }, [...COMMAND_ANSWERS, 503], fetcher)
+        const { id, command, inputs } = checkInput(OPERATE, input)
+        const answer = await postCommand(root, { type: 'command', entity: id, command, ...(inputs ? { inputs } : {}) }, [...COMMAND_ANSWERS, 503], fetcher)
         if (!answer.ok) throw new Refusal(`Rejected: ${answer.reason}.`)
         return 'Accepted. The change will show in list_things shortly.'
       }

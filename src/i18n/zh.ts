@@ -452,4 +452,6 @@ export const zh: Record<string, string> = {
   'The backend keeps no record': '后端没有保存记录',
   'The backend’s record': '后端的记录',
   'Nothing reported yet': '还没有上报',
+  Send: '发送',
+  Cancel: '取消',
 }

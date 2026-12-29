@@ -1,10 +1,13 @@
 import { createServer } from 'node:http'
 import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { createMockBackend } from '../src/domains/warehouse/backend/mockBackend.ts'
 import { createApi, type Api } from './api.ts'
 import { BASE, createHandler, isLoopback, serverOptions, TWINS } from './http.ts'
 import { fileJournal } from './journal.ts'
-import { securityHeaders } from './static.ts'
+import { listener } from './node.ts'
+import { securityHeaders, staticFiles } from './static.ts'
+import type { SourceKind } from './sources.ts'
 import { createGateway, type Gateway } from './twin.ts'
 import { readTwin } from './twins.ts'
 
@@ -35,6 +38,9 @@ import { readTwin } from './twins.ts'
  *                         a model to serve: `factory`, `microgrid`, a model file, or a file of settings that
  *                         names a model and what to connect it to (docs/MODELS.md). The flag may be given several
  *                         times; the variable takes a list with commas.
+ *   --plugin, WARETRACK_PLUGINS
+ *                         a module of your own with more kinds of connector (`export const sources`, docs/MODELS.md).
+ *                         It runs with all this process may do. The flag may be given several times.
  *   --data, WARETRACK_DATA
  *                         folder where a gateway keeps what it was told, to find it again after a restart
  *   WARETRACK_INGEST_TOKEN
@@ -55,12 +61,23 @@ const STATIC_DIR = options.staticDir ? resolve(options.staticDir) : null
 const api = createApi(createMockBackend, { trustedOrigins: cors.origins })
 const twins = new Map<string, Api>()
 const gateways: Gateway[] = []
+const sources: Record<string, SourceKind> = {}
+for (const file of options.plugins) {
+  try {
+    const plugin = (await import(/* @vite-ignore */ pathToFileURL(resolve(file)).href)) as { sources?: Record<string, SourceKind> }
+    if (!plugin.sources || typeof plugin.sources !== 'object') throw new Error('it exports no "sources"')
+    Object.assign(sources, plugin.sources)
+  } catch (error) {
+    console.error(`[waretrack] --plugin ${file}: ${(error as Error).message}`)
+    process.exit(1)
+  }
+}
 for (const which of options.twins) {
   try {
-    const { model, settings } = await readTwin(which)
+    const { model, settings } = await readTwin(which, sources)
     if (twins.has(model.id)) throw new Error(`there are two models with the id "${model.id}"`)
     const days = Math.ceil((settings.history?.keep ?? 1440) / 1440)
-    const gateway = createGateway({ ...settings, model, env: process.env, journal: options.dataDir ? fileJournal(resolve(options.dataDir), model.id, days) : undefined })
+    const gateway = createGateway({ ...settings, model, sources, env: process.env, journal: options.dataDir ? fileJournal(resolve(options.dataDir), model.id, days) : undefined })
     gateways.push(gateway)
     const own = createApi(() => gateway, { trustedOrigins: cors.origins, ingestToken })
     twins.set(model.id, own)
@@ -71,7 +88,7 @@ for (const which of options.twins) {
     process.exit(1)
   }
 }
-const server = createServer(createHandler({ api, twins, staticDir: STATIC_DIR, frameAncestors: FRAME_ANCESTORS, cors, allowedHosts }))
+const server = createServer(listener(createHandler({ api, twins, files: STATIC_DIR ? staticFiles(STATIC_DIR, FRAME_ANCESTORS) : undefined, cors, allowedHosts })))
 
 server.listen(PORT, HOST, () => {
   const local = isLoopback(HOST)

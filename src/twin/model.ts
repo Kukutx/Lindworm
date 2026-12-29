@@ -1,4 +1,4 @@
-import { compile, formulasIn, referencesOf, type Value } from './expression'
+import { compile, formulasIn, readPath, referencesOf, type Value } from './expression'
 
 /**
  * A twin described as data: what kinds of things there are, what is known of each, how they look, what may be done to
@@ -11,6 +11,8 @@ import { compile, formulasIn, referencesOf, type Value } from './expression'
 export interface TwinModel {
   /** Editors: `waretrack.model.schema.json`. Ignored. */
   $schema?: string
+  /** Which form of model file this is: 1, or nothing. A later one is refused rather than half understood. */
+  version?: 1
   id: string
   /** The words after the product's name in the page's title: "Plant operations". */
   title: string
@@ -21,6 +23,8 @@ export interface TwinModel {
     start?: number
     /** Minutes that pass in a real second of the demo. */
     rate?: number
+    /** The longest step its formulas are run in, in minutes: 0.5 unless said. Shorter for what is over in seconds. */
+    step?: number
   }
   places: PlaceModel[]
   types: Record<string, TypeModel>
@@ -73,13 +77,21 @@ export interface ZoneModel {
   color?: string
 }
 
-export type Shape = 'box' | 'cylinder' | 'cone' | 'sphere'
+export type Shape = 'box' | 'cylinder' | 'cone' | 'sphere' | 'prism' | 'mesh'
 
 /** One solid of a thing's body. */
 export interface PartModel {
   shape?: Shape
-  /** Box [width, height, depth]; cylinder and cone [diameter, height] or [top, height, bottom]; sphere [diameter]. */
+  /**
+   * Box [width, height, depth]; cylinder and cone [diameter, height] or [top, height, bottom]; sphere [diameter]; prism
+   * [height]; mesh [width, height, depth], which what the file draws is fitted into, its proportions kept.
+   */
   size: number[]
+  /** Prism: the corners of its floor plan, [x, z]; and of what is cut out of it. */
+  outline?: [number, number][]
+  holes?: [number, number][][]
+  /** Mesh: the address of a glTF file (`.glb`), beside the model's own. */
+  file?: string
   /** Where its foot's middle stands, [x, y, z]. */
   at?: [number, number, number]
   /** Degrees about x, y and z. */
@@ -130,8 +142,24 @@ export interface StatusModel {
   states: Record<string, { label: string; tone: Tone; /** Said in the feed when it becomes so. */ say?: string }>
 }
 
+/** Something a command has to be told: how far, how fast, which. */
+export interface InputModel {
+  label: string
+  kind?: 'number' | 'text' | 'flag' | 'choice'
+  unit?: string
+  min?: number
+  max?: number
+  step?: number
+  /** What the form starts with: a formula, often the property it changes. */
+  initial?: string
+  /** What may be chosen, and what each is called. */
+  options?: Record<string, string>
+}
+
 export interface CommandModel {
   label: string
+  /** What it has to be told, by name: `input.speed` in its formulas. */
+  inputs?: Record<string, InputModel>
   /** While this does not hold, the command is refused. */
   when?: string
   /** What it does in the demo: a property and the formula of its new value. A backend decides for itself. */
@@ -261,6 +289,8 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 const NAME = /^[A-Za-z][A-Za-z0-9_]{0,39}$/
 /** Words any formula may say. */
 const WORLD_NAMES = new Set(['clock', 'seconds', 'dt'])
+/** What a command is told, in its own formulas (`input.speed`). */
+const INPUT = 'input'
 const COLOR = /^#[0-9a-f]{3}([0-9a-f]{3})?$/i
 const ID = /^[^\s{}"'<>][^{}"'<>]{0,79}$/
 /** What something is drawn from. */
@@ -268,21 +298,48 @@ export const partsOf = (type: Pick<TypeModel, 'parts' | 'size'>): readonly PartM
 
 /** What each part of a model file may say. `waretrack.model.schema.json` says the same to an editor. */
 export const KEYS = {
-  part: 'shape size at turn color round status repeat spin level slide lean when glass',
-  model: '$schema id title about clock places types routes flows entities kpis rules levers horizons messages',
-  clock: 'start rate',
+  part: 'shape size outline holes file at turn color round status repeat spin level slide lean when glass',
+  model: '$schema version id title about clock places types routes flows entities kpis rules levers horizons messages',
+  clock: 'start rate step',
   place: 'id name kind address accent origin size structures zones view measure line',
   view: 'focus zoom turn',
   zone: 'label at size color',
   type: 'label plural icon size parts properties status line list zoom commands simulate speed silent',
   property: 'label kind unit decimals min max initial names chart forecast hidden',
-  command: 'label when set say',
+  command: 'label inputs when set say',
+  input: 'label kind unit min max step initial options',
   route: 'place points loop color stops',
   flow: 'place points y value max color width',
   entity: 'id type place at y route along properties repeat',
   kpi: 'key label short icon value unit decimals percent sub better project',
   rule: 'id type when for until severity text',
   lever: 'key label unit min max step now',
+}
+
+/** What is wrong with what a command was given, or null: all it asks for has to be there, and nothing else. */
+export function inputProblem({ inputs = {} }: Pick<CommandModel, 'inputs'>, given: unknown): string | null {
+  if (given !== undefined && !isObject(given)) return '"inputs" is an object'
+  const values = (given ?? {}) as Record<string, unknown>
+  for (const key of Object.keys(values)) if (!Object.hasOwn(inputs, key)) return `there is no input "${key}"`
+  for (const [key, { kind = 'number', min = -Infinity, max = Infinity, options = {} }] of Object.entries(inputs)) {
+    const value = Object.hasOwn(values, key) ? values[key] : undefined
+    if (value === undefined) return `"${key}" is needed`
+    if (kind === 'number' && !(typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max)) return `"${key}" is a number${min > -Infinity ? ` from ${min}` : ''}${max < Infinity ? ` up to ${max}` : ''}`
+    if (kind === 'text' && !(typeof value === 'string' && value.length <= 300)) return `"${key}" is a text of at most 300 characters`
+    if (kind === 'flag' && typeof value !== 'boolean') return `"${key}" is true or false`
+    if (kind === 'choice' && !(typeof value === 'string' && Object.hasOwn(options, value))) return `"${key}" is one of ${Object.keys(options).join(', ')}`
+  }
+  return null
+}
+
+/** A command in a line, for whoever gives it by name: what it does, and what it has to be told. */
+export function commandWords({ label, inputs = {} }: CommandModel): string {
+  const told = Object.entries(inputs).map(([key, { label: name, kind = 'number', unit, min, max, options = {} }]) => {
+    const range = min !== undefined && max !== undefined ? ` from ${min} to ${max}` : min !== undefined ? ` from ${min}` : max !== undefined ? ` up to ${max}` : ''
+    const what = kind === 'choice' ? `one of ${Object.entries(options).map(([value, words]) => `"${value}" (${words})`).join(', ')}` : kind === 'flag' ? 'true or false' : kind === 'text' ? 'a text' : `a number${range}${unit ? ` in ${unit}` : ''}`
+    return `${key}: ${name}, ${what}`
+  })
+  return told.length ? `${label}; inputs {${told.join('; ')}}` : label
 }
 
 /** Most things one model may have: past it a file is a mistake, or too much for one view. */
@@ -311,23 +368,28 @@ export function readModel(value: unknown): ReadModel {
   /** What formulas speak of, looked up once everything has been read. */
   const later: (() => void)[] = []
   /** `about`: the type a formula is asked of; null, the world; undefined, something this cannot tell. */
-  const formula = (where: string, source: unknown, about?: string | null) => {
+  const formula = (where: string, source: unknown, about?: string | null, inputs?: Record<string, unknown>) => {
     if (typeof source === 'number' || typeof source === 'boolean') return
     if (typeof source !== 'string') return say(where, 'expected a formula')
     try {
       compile(source)
-      later.push(() => speaksOf(where, source, about))
+      later.push(() => speaksOf(where, source, about, inputs))
     } catch (error) {
       say(where, (error as Error).message)
     }
   }
-  const speaksOf = (where: string, source: string, about?: string | null) => {
+  const speaksOf = (where: string, source: string, about?: string | null, inputs?: Record<string, unknown>) => {
     const { names, members, calls } = referencesOf(source)
     const has = (type: string, property: string) => Object.hasOwn((types[type] as unknown as TypeModel).properties ?? {}, property) || property === 'moving'
     if (about !== undefined) {
       const own = (name: string) => about !== null && Object.hasOwn(types, about) && (has(about, name) || name === 'id' || name === 'place')
       for (const name of names) if (!WORLD_NAMES.has(name) && !own(name)) say(where, about === null ? `"${name}" means nothing here: a figure of many things is asked for as in sum('pump.flow')` : `${about} has no property "${name}"`)
-      for (const [name] of members) if (!own(name)) say(where, about === null ? `"${name}" means nothing here` : `${about} has no property "${name}"`)
+      for (const [name, key] of members) {
+        if (name !== INPUT) continue
+        if (!inputs) say(where, 'only what a command does can speak of its inputs')
+        else if (!Object.hasOwn(inputs, key)) say(where, `the command has no input "${key}"`)
+      }
+      for (const [name] of members) if (name !== INPUT && !own(name)) say(where, about === null ? `"${name}" means nothing here` : `${about} has no property "${name}"`)
     }
     for (const [name, first, second] of calls) {
       if (name === 'lever') {
@@ -335,16 +397,19 @@ export function readModel(value: unknown): ReadModel {
         continue
       }
       if (!['sum', 'avg', 'highest', 'lowest', 'total', 'count'].includes(name)) continue
-      const [type, property] = first.split('.')
-      if (!Object.hasOwn(types, type)) say(where, `no type "${type}"`)
-      else if (name !== 'count' && !(property && has(type, property))) say(where, property ? `${type} has no property "${property}"` : `${name}('${type}') needs a property: ${name}('${type}.…')`)
+      const { type, by, property } = readPath(first)
+      if (!type) say(where, `"${first}" is no type with a property, as in 'pump.flow'`)
+      else if (!Object.hasOwn(types, type)) say(where, `no type "${type}"`)
+      else if (by !== null && (types[type] as unknown as TypeModel).properties?.[by]?.kind !== 'ref') say(where, `${type} has no property "${by}" of the kind "ref"`)
+      else if (by !== null && about === null) say(where, `"${first}" asks for what is tied to one thing, and here it is asked of none`)
+      else if (name !== 'count' && !(property && has(type, property))) say(where, property ? `${type} has no property "${property}"` : `${name}('${first}') needs a property: ${name}('${first}.…')`)
       else if (name === 'count' && second !== undefined && !Object.hasOwn((types[type] as unknown as TypeModel).status?.states ?? {}, second)) say(where, `${type} has no state "${second}"`)
     }
   }
-  const words = (where: string, text: unknown, required = true, about?: string | null) => {
+  const words = (where: string, text: unknown, required = true, about?: string | null, inputs?: Record<string, unknown>) => {
     if (text === undefined && !required) return
     if (typeof text !== 'string' || !text.trim()) return say(where, 'expected some text')
-    for (const source of formulasIn(text)) formula(where, source, about)
+    for (const source of formulasIn(text)) formula(where, source, about, inputs)
   }
   const numbers = (where: string, list: unknown, ...lengths: number[]): list is number[] => {
     if (Array.isArray(list) && lengths.includes(list.length) && list.every((n) => typeof n === 'number' && Number.isFinite(n))) return true
@@ -366,12 +431,16 @@ export function readModel(value: unknown): ReadModel {
     if (!Array.isArray(items)) return say(where, 'expected a list')
     items.forEach((item, i) => (isObject(item) ? each(item, `${where}[${i}]`) : say(`${where}[${i}]`, 'expected an object')))
   }
-  const sets = (where: string, map: unknown, properties: Record<string, unknown>, about: string) => {
+  const sets = (where: string, map: unknown, properties: Record<string, unknown>, about: string, inputs?: Record<string, unknown>) => {
     if (!isObject(map)) return say(where, 'expected properties and formulas')
     for (const [key, source] of Object.entries(map)) {
       if (!Object.hasOwn(properties, key)) say(`${where}.${key}`, 'no such property')
-      formula(`${where}.${key}`, source, about)
+      formula(`${where}.${key}`, source, about, inputs)
     }
+  }
+  const corners = (where: string, points: unknown) => {
+    if (!Array.isArray(points) || points.length < 3) say(where, 'needs at least three corners')
+    else points.forEach((p, i) => numbers(`${where}[${i}]`, p, 2))
   }
   const part = (where: string, p: Record<string, unknown>, about: string | null) => {
     known(where, p, KEYS.part)
@@ -379,7 +448,16 @@ export function readModel(value: unknown): ReadModel {
     if (shape === 'box') numbers(`${where}.size`, p.size, 3)
     else if (shape === 'cylinder' || shape === 'cone') numbers(`${where}.size`, p.size, 2, 3)
     else if (shape === 'sphere') numbers(`${where}.size`, p.size, 1)
-    else say(`${where}.shape`, 'expected box, cylinder, cone or sphere')
+    else if (shape === 'prism') {
+      numbers(`${where}.size`, p.size, 1)
+      corners(`${where}.outline`, p.outline)
+      if (p.holes !== undefined && !Array.isArray(p.holes)) say(`${where}.holes`, 'expected a list')
+      else for (const [i, hole] of ((p.holes ?? []) as unknown[]).entries()) corners(`${where}.holes[${i}]`, hole)
+    } else if (shape === 'mesh') {
+      numbers(`${where}.size`, p.size, 3)
+      if (typeof p.file !== 'string' || !/^(?!\w+:)[^\s]+\.glb$/.test(p.file)) say(`${where}.file`, 'expected the address of a .glb file beside the model, such as "shapes/pump.glb"')
+    } else say(`${where}.shape`, 'expected box, cylinder, cone, sphere, prism or mesh')
+    for (const [key, of] of [['outline', 'prism'], ['holes', 'prism'], ['file', 'mesh']] as const) if (p[key] !== undefined && shape !== of) say(`${where}.${key}`, `is for the shape "${of}"`)
     if (p.at !== undefined) numbers(`${where}.at`, p.at, 3)
     if (p.turn !== undefined) numbers(`${where}.turn`, p.turn, 3)
     color(`${where}.color`, p.color)
@@ -405,6 +483,9 @@ export function readModel(value: unknown): ReadModel {
 
   known('', model, KEYS.model)
   known('clock', model.clock, KEYS.clock)
+  if (model.version !== undefined && model.version !== 1) say('version', `this program reads model files of version 1, not ${String(model.version)}`)
+  // Shorter than a second, a demo's first hours would be hundreds of thousands of steps.
+  if (model.clock?.step !== undefined && !(typeof model.clock.step === 'number' && model.clock.step >= 1 / 60 && model.clock.step <= 1440)) say('clock.step', 'expected minutes, from a second (1/60) to a day')
   if (typeof model.id !== 'string' || !NAME.test(model.id.replace(/-/g, '_'))) say('id', 'expected letters, digits, - and _')
   words('title', model.title)
 
@@ -434,6 +515,7 @@ export function readModel(value: unknown): ReadModel {
   entries('types', model.types, (name, type) => {
     const where = `types.${name}`
     if (name === 'site') say(where, '"site" is the word for a place')
+    if (isObject(type.properties) && Object.hasOwn(type.properties, INPUT)) say(`${where}.properties.${INPUT}`, '"input" is the word for what a command is told')
     known(where, type, KEYS.type)
     words(`${where}.label`, type.label)
     numbers(`${where}.size`, type.size, 3)
@@ -459,9 +541,20 @@ export function readModel(value: unknown): ReadModel {
     entries(`${where}.commands`, type.commands, (key, c) => {
       known(`${where}.commands.${key}`, c, KEYS.command)
       words(`${where}.commands.${key}.label`, c.label)
+      const inputs = isObject(c.inputs) ? c.inputs : {}
+      entries(`${where}.commands.${key}.inputs`, c.inputs, (input, i) => {
+        const at = `${where}.commands.${key}.inputs.${input}`
+        known(at, i, KEYS.input)
+        words(`${at}.label`, i.label)
+        if (i.kind !== undefined && !['number', 'text', 'flag', 'choice'].includes(i.kind as string)) say(`${at}.kind`, 'expected number, text, flag or choice')
+        for (const k of ['min', 'max', 'step']) if (i[k] !== undefined && !(typeof i[k] === 'number' && Number.isFinite(i[k]))) say(`${at}.${k}`, 'expected a number')
+        if (typeof i.min === 'number' && typeof i.max === 'number' && i.min > i.max) say(`${at}.min`, 'is more than "max"')
+        if (i.initial !== undefined) formula(`${at}.initial`, i.initial, name)
+        if ((i.kind === 'choice') !== (isObject(i.options) && Object.keys(i.options).length > 0)) say(`${at}.options`, i.kind === 'choice' ? 'a choice needs options' : 'are for the kind "choice"')
+      })
       if (c.when !== undefined) formula(`${where}.commands.${key}.when`, c.when, name)
-      sets(`${where}.commands.${key}.set`, c.set, properties, name)
-      words(`${where}.commands.${key}.say`, c.say, false, name)
+      sets(`${where}.commands.${key}.set`, c.set, properties, name, inputs)
+      words(`${where}.commands.${key}.say`, c.say, false, name, inputs)
     })
     if (type.simulate !== undefined) sets(`${where}.simulate`, type.simulate, properties, name)
     if (type.speed !== undefined) formula(`${where}.speed`, type.speed, name)

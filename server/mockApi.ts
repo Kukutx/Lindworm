@@ -1,5 +1,6 @@
 import type { Plugin } from 'vite'
 import { createApi, type Api, type Backend } from './api.ts'
+import { respond } from './node.ts'
 
 /**
  * Reference backends for development, served by the Vite dev server, so the view can be run against a real network API
@@ -41,12 +42,12 @@ export function mockApi(): Plugin {
         const [, name, ...rest] = (req.url ?? '').split('?')[0].split('/')
         const twin = twinOf(name)
         if (!twin) return next()
-        twin.handle(req, res, `/${rest.join('/')}`).then((handled) => {
+        void respond(req, res, (request, from) => twin.fetch(request, `/${rest.join('/')}`, from)).then((handled) => {
           if (!handled) next()
         })
       })
       server.middlewares.use('/api/v1', (req, res, next) => {
-        api.handle(req, res, (req.url ?? '').split('?')[0]).then((handled) => {
+        void respond(req, res, (request, from) => api.fetch(request, (req.url ?? '').split('?')[0], from)).then((handled) => {
           if (!handled) next()
         })
       })

@@ -153,6 +153,7 @@
       "properties": {
         "load": { "label": "Load", "unit": "%", "decimals": 0, "min": 0, "max": 100, "initial": 55, "chart": true },
         "outlet": { "label": "Water out", "unit": "°C", "decimals": 1, "initial": 9 },
+        "target": { "label": "Water wanted", "unit": "°C", "decimals": 1, "initial": 7 },
         "power": { "label": "Power", "unit": "kW", "initial": 30 }
       },
       "status": { "value": "load > 92 ? 'full' : 'running'", "states": { "full": { "label": "At its limit", "tone": "amber" }, "running": { "label": "Running", "tone": "green" } } },
@@ -160,8 +161,16 @@
       "list": { "columns": ["outlet", "load"] },
       "simulate": {
         "load": "approach(load, clamp(6 * total('machine.rate') / count('chiller'), 5, 100), 3 * dt)",
-        "outlet": "approach(outlet, 7 + load * 0.035, 0.2 * dt)",
-        "power": "4 + load * 0.46"
+        "outlet": "approach(outlet, target + load * 0.035, 0.2 * dt)",
+        "power": "4 + load * 0.46 + (7 - target) * 0.9"
+      },
+      "commands": {
+        "target": {
+          "label": "Set the water temperature",
+          "inputs": { "to": { "label": "Water wanted", "unit": "°C", "min": 5, "max": 14, "step": 0.5, "initial": "target" } },
+          "set": { "target": "input.to" },
+          "say": "{id}: water at {input.to | 1} °C wanted"
+        }
       }
     },
     "machine": {
@@ -403,6 +412,9 @@
   ],
   "messages": {
     "zh": {
+      "Water wanted": "目标水温",
+      "Set the water temperature": "设定水温",
+      "{id}: water at {input.to | 1} °C wanted": "{id}：目标水温设为 {input.to | 1} °C",
       "Broken down": "故障停机",
       "Cutting": "加工中",
       "Working": "作业中",

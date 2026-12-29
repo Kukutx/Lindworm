@@ -10,7 +10,7 @@ import { HOME_AZIMUTH } from '../../scene/camera'
 import { mats } from '../../scene/materials'
 import { httpFeed, readHistory } from '../../twin/httpFeed'
 import { kpiKey } from '../../twin/memory'
-import type { TwinModel } from '../../twin/model'
+import { commandWords, type TwinModel } from '../../twin/model'
 import type { Entity } from '../../twin/state'
 import { Group, Mesh, type BufferGeometry } from 'three'
 import { networkOf, placeOf } from './frame'
@@ -132,11 +132,11 @@ export function modelDomain(model: TwinModel): Domain {
   }
 
   /** The one tool every model has for what its commands do. */
-  const commands = Object.entries(model.types).flatMap(([type, { commands: own = {} }]) => Object.entries(own).map(([command, { label }]) => ({ type, command, label })))
+  const commands = Object.entries(model.types).flatMap(([type, { commands: own = {} }]) => Object.entries(own).map(([command, how]) => ({ type, command, label: commandWords(how) })))
   const OPERATE: ToolSpec = {
     name: 'operate',
     description: `Give a command to one thing. Commands by type: ${commands.map(({ type, command, label }) => `${type}: ${command} (${label})`).join('; ')}. A command that does not fit the thing’s state is refused.`,
-    input_schema: { type: 'object', properties: { id: { type: 'string', description: 'The id of the thing, as get_state and find give it.' }, command: { type: 'string', enum: [...new Set(commands.map((c) => c.command))] } }, required: ['id', 'command'], additionalProperties: false },
+    input_schema: { type: 'object', properties: { id: { type: 'string', description: 'The id of the thing, as get_state and find give it.' }, command: { type: 'string', enum: [...new Set(commands.map((c) => c.command))] }, inputs: { type: 'object', description: 'What the command has to be told, by name, where its description lists inputs.' } }, required: ['id', 'command'], additionalProperties: false },
     effect: 'operation',
   }
   const tools = commands.length ? [OPERATE] : []
@@ -267,8 +267,8 @@ export function modelDomain(model: TwinModel): Domain {
     tools,
     toCommand(tool, input) {
       if (tool !== OPERATE.name || !tools.length) return null
-      const { id, command } = checkInput(OPERATE, input)
-      return { type: 'command', entity: id, command }
+      const { id, command, inputs } = checkInput(OPERATE, input)
+      return { type: 'command', entity: id, command, ...(inputs ? { inputs } : {}) }
     },
     describe: () => ({
       state: `Read the current state of ${model.about ?? model.title}: the clock, each site with its figures, every thing with its status and readings, the open alerts, and what the 3D view is showing. Call this before answering questions about it or acting on it.`,

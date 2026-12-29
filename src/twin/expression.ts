@@ -3,6 +3,7 @@
  *
  *   temperature > 80 && status == 'running'
  *   sum('machine.output') / count('machine')
+ *   sum('pump[feeds].flow')
  *   clamp(level + (inflow - outflow) * dt, 0, capacity)
  *
  * A small language of its own rather than JavaScript: a model file is data that may come from elsewhere, and nothing
@@ -18,7 +19,7 @@ export type Value = number | string | boolean | null
 export interface Scope {
   /** A bare name: a property of what the formula is about, or a word such as `clock`. */
   name(name: string): Value
-  /** `machine.output`: a property of what the first name refers to. */
+  /** `machine.output`: a property of what the first name refers to; `input.speed`: what a command was given. */
   member(name: string, property: string): Value
   /** A function that depends on the world: `sum`, `count`, `rand`. Undefined where there is none of that name. */
   call(name: string, args: Value[]): Value | undefined
@@ -62,6 +63,28 @@ const PURE: Record<string, (...args: Value[]) => Value> = {
 
 /** Functions a scope over a world answers (`state.ts`): checked for by name as a formula is read. */
 export const WORLD_FUNCTIONS = ['sum', 'avg', 'count', 'highest', 'lowest', 'total', 'rand', 'chance', 'lever'] as const
+
+/** What a function over many things is asked of. */
+export interface Path {
+  type: string
+  /** `pump[feeds]`: only the pumps whose `feeds` names the thing that asks, wherever they stand. */
+  by: string | null
+  property: string | null
+}
+const PATH = /^([A-Za-z][A-Za-z0-9_]*)(?:\[([A-Za-z][A-Za-z0-9_]*)\])?(?:\.([A-Za-z][A-Za-z0-9_]*))?$/
+const NOWHERE: Path = { type: '', by: null, property: null }
+const pathsRead = new Map<string, Path>()
+/** `pump.flow`, `pump[feeds].flow`, `pump`; of no type at all where it is none of these. */
+export function readPath(text: string): Path {
+  let path = pathsRead.get(text)
+  if (!path) {
+    const [, type, by = null, property = null] = PATH.exec(text) ?? []
+    path = type === undefined ? NOWHERE : { type, by, property }
+    // Paths are written in formulas, of which there are so many; one put together as it goes is not kept for good.
+    if (pathsRead.size < 5000) pathsRead.set(text, path)
+  }
+  return path
+}
 
 const MAX_LENGTH = 600
 const MAX_DEPTH = 48
@@ -115,18 +138,50 @@ function tokens(source: string): Token[] {
 /** Lowest first: each level's operators bind less tightly than the next one's. */
 const LEVELS: string[][] = [['||'], ['&&'], ['==', '!='], ['<', '<=', '>', '>='], ['+', '-'], ['*', '/', '%']]
 
-const BINARY: Record<string, (a: Value, b: Value) => Value> = {
-  '==': (a, b) => a === b,
-  '!=': (a, b) => a !== b,
-  '<': (a, b) => (typeof a === 'string' && typeof b === 'string' ? a < b : a !== null && b !== null && num(a) < num(b)),
-  '<=': (a, b) => (typeof a === 'string' && typeof b === 'string' ? a <= b : a !== null && b !== null && num(a) <= num(b)),
-  '>': (a, b) => (typeof a === 'string' && typeof b === 'string' ? a > b : a !== null && b !== null && num(a) > num(b)),
-  '>=': (a, b) => (typeof a === 'string' && typeof b === 'string' ? a >= b : a !== null && b !== null && num(a) >= num(b)),
-  '+': (a, b) => (typeof a === 'string' || typeof b === 'string' ? `${a ?? ''}${b ?? ''}` : num(a) + num(b)),
-  '-': (a, b) => num(a) - num(b),
-  '*': (a, b) => num(a) * num(b),
-  '/': (a, b) => (num(b) === 0 ? 0 : num(a) / num(b)),
-  '%': (a, b) => (num(b) === 0 ? 0 : num(a) % num(b)),
+/** Each operator has a function of its own, so that the engine can make each one fast for what it is given. */
+const compared = (a: Value, b: Value, text: (a: string, b: string) => boolean, number: (a: number, b: number) => boolean) =>
+  typeof a === 'string' && typeof b === 'string' ? text(a, b) : a !== null && b !== null && number(num(a), num(b))
+const BINARY: Record<string, (a: Formula, b: Formula) => Formula> = {
+  '&&': (a, b) => (s) => truthy(a(s)) && truthy(b(s)),
+  '||': (a, b) => (s) => truthy(a(s)) || truthy(b(s)),
+  '==': (a, b) => (s) => a(s) === b(s),
+  '!=': (a, b) => (s) => a(s) !== b(s),
+  '<': (a, b) => (s) => compared(a(s), b(s), (x, y) => x < y, (x, y) => x < y),
+  '<=': (a, b) => (s) => compared(a(s), b(s), (x, y) => x <= y, (x, y) => x <= y),
+  '>': (a, b) => (s) => compared(a(s), b(s), (x, y) => x > y, (x, y) => x > y),
+  '>=': (a, b) => (s) => compared(a(s), b(s), (x, y) => x >= y, (x, y) => x >= y),
+  '+': (a, b) => (s) => {
+    const x = a(s)
+    const y = b(s)
+    return typeof x === 'string' || typeof y === 'string' ? `${x ?? ''}${y ?? ''}` : num(x) + num(y)
+  },
+  '-': (a, b) => (s) => num(a(s)) - num(b(s)),
+  '*': (a, b) => (s) => num(a(s)) * num(b(s)),
+  '/': (a, b) => (s) => {
+    const x = num(a(s))
+    const by = num(b(s))
+    return by === 0 ? 0 : x / by
+  },
+  '%': (a, b) => (s) => {
+    const x = num(a(s))
+    const by = num(b(s))
+    return by === 0 ? 0 : x % by
+  },
+}
+
+/** A call of a function of so many arguments, without a list made of them each time. */
+function calling(f: (...args: Value[]) => Value, args: Formula[]): Formula {
+  const [a, b, c] = args
+  switch (args.length) {
+    case 1:
+      return (s) => f(a(s))
+    case 2:
+      return (s) => f(a(s), b(s))
+    case 3:
+      return (s) => f(a(s), b(s), c(s))
+    default:
+      return (s) => f(...args.map((arg) => arg(s)))
+  }
 }
 
 /** What a formula speaks of, for whoever checks that there is such a thing. */
@@ -169,13 +224,7 @@ function parse(source: string, seen?: References): Formula {
     let left = level(n + 1)
     while (list[i].kind === 'op' && LEVELS[n].includes(list[i].text)) {
       const op = list[i++].text
-      const [a, b] = [left, level(n + 1)]
-      if (op === '&&') left = (s) => truthy(a(s)) && truthy(b(s))
-      else if (op === '||') left = (s) => truthy(a(s)) || truthy(b(s))
-      else {
-        const f = BINARY[op]
-        left = (s) => f(a(s), b(s))
-      }
+      left = BINARY[op](left, level(n + 1))
     }
     return left
   }
@@ -228,10 +277,7 @@ function parse(source: string, seen?: References): Formula {
       const written = (k: number) => (list[opened + k * 2]?.kind === 'string' ? list[opened + k * 2].text : undefined)
       const [first, second] = [written(0), args.length > 1 ? written(1) : undefined]
       if (first !== undefined) seen?.calls.push([name, first, second])
-      if (Object.hasOwn(PURE, name)) {
-        const f = PURE[name]
-        return (s) => f(...args.map((a) => a(s)))
-      }
+      if (Object.hasOwn(PURE, name)) return calling(PURE[name], args)
       if (!(WORLD_FUNCTIONS as readonly string[]).includes(name)) throw new FormulaError(`there is no function "${name}"`, source, token.at)
       return (s) => s.call(name, args.map((a) => a(s))) ?? null
     }
@@ -278,11 +324,13 @@ export function fill(template: string, scope: Scope, write: (value: Value, decim
   })
 }
 
-/** What a formula adds up or counts over many things. `everywhere`: of all of them, wherever it is asked (`total`). */
-export interface Tally {
-  type: string
-  /** None for a count. */
-  property: string | null
+/** What a formula adds up or counts over many things. */
+export interface Tally extends Path {
+  /** As written: `pump[feeds].flow`. */
+  path: string
+  /** `count('pump', …)`: how many are in each state is wanted. */
+  states: boolean
+  /** Of all of them, whatever place asks (`total`, and what is tied to the one that asks). */
   everywhere: boolean
 }
 const TALLIES = ['sum', 'avg', 'count', 'highest', 'lowest', 'total']
@@ -290,7 +338,12 @@ const tallied = new Map<string, Tally[]>()
 export function talliesOf(source: string): readonly Tally[] {
   let list = tallied.get(source)
   if (!list) {
-    list = referencesOf(source).calls.filter(([name]) => TALLIES.includes(name)).map(([name, path]) => ({ type: path.split('.')[0], property: name === 'count' ? null : (path.split('.')[1] ?? null), everywhere: name === 'total' }))
+    list = referencesOf(source)
+      .calls.filter(([name]) => TALLIES.includes(name))
+      .map(([name, text, state]) => {
+        const path = readPath(text)
+        return { ...path, path: text, property: name === 'count' ? null : path.property, states: name === 'count' && state !== undefined, everywhere: name === 'total' || path.by !== null }
+      })
     tallied.set(source, list)
   }
   return list
