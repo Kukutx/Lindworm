@@ -39,7 +39,7 @@ function unknown(kind: string, id: string) {
   const key = `${kind}:${id}`
   if (warned.has(key)) return
   warned.add(key)
-  console.warn(`[waretrack] the backend sent ${kind} "${id}", which this build does not know`)
+  console.warn(`[lindworm] the backend sent ${kind} "${id}", which this build does not know`)
 }
 
 function siteFields(s: SiteState): SiteState {

@@ -1,9 +1,9 @@
 openapi: 3.1.0
 
 info:
-  title: WareTrack reference API
+  title: Lindworm reference API
   version: 0.1.3
-  summary: The contract between the WareTrack 3D view and a logistics backend.
+  summary: The contract between the Lindworm 3D view and a logistics backend.
   description: |
     The HTTP face of the contract in `src/domains/warehouse/protocol/contract.ts` (`API_VERSION = 'v1'`), as served by the
     reference backend in `server/api.ts`.
@@ -272,7 +272,7 @@ components:
       description: |
         The carriers built into the view. On the wire `carrier` is an open string: a deployment can add
         carriers of its own to the view's catalogue (docs/EXTENDING.md), and a backend may send those ids.
-      enum: [waretrack, nordline, cargoviva, bluepeak]
+      enum: [lindworm, nordline, cargoviva, bluepeak]
 
     ProductKey:
       type: string

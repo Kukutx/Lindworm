@@ -26,7 +26,7 @@ export interface LanguageInfo {
   locale: string
 }
 
-const KEY = 'waretrack.lang'
+const KEY = 'lindworm.lang'
 
 const registry = new Map<Lang, LanguageInfo>([
   ['en', { code: 'en', label: 'EN', locale: 'en' }],

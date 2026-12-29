@@ -61,12 +61,12 @@ describe('reference server', () => {
   let port = 0
   let root = ''
   beforeAll(async () => {
-    root = mkdtempSync(join(tmpdir(), 'waretrack-http-'))
+    root = mkdtempSync(join(tmpdir(), 'lindworm-http-'))
     mkdirSync(join(root, 'sdk'))
     writeFileSync(join(root, 'index.html'), '<!doctype html>')
     writeFileSync(join(root, 'secret.json'), '{}')
     writeFileSync(join(root, 'locked.js'), '//')
-    writeFileSync(join(root, 'sdk', 'waretrack-embed.js'), '//')
+    writeFileSync(join(root, 'sdk', 'lindworm-embed.js'), '//')
     unreadable.add(join(root, 'locked.js'))
     const api = createApi(() => backend, { trustedOrigins: ['https://erp.example.com'] })
     server = createServer(listener(createHandler({ api, files: staticFiles(root), cors: parseCors(undefined) })))
@@ -129,7 +129,7 @@ describe('reference server', () => {
   })
 
   it('lets other origins load the SDK, and decides that on the file it serves', async () => {
-    const sdk = await send(port, { path: '/sdk/waretrack-embed.js' })
+    const sdk = await send(port, { path: '/sdk/lindworm-embed.js' })
     expect('headers' in sdk && sdk.headers['access-control-allow-origin']).toBe('*')
     for (const path of ['/sdk/../secret.json', '/sdk/%2e%2e/secret.json', '/sdk/..%2fsecret.json']) {
       const answer = await send(port, { path })
@@ -339,10 +339,10 @@ describe('server settings', () => {
   it('listen on this machine only unless told otherwise', () => {
     expect(serverOptions(['node', 'standalone.js'], {}).host).toBe('127.0.0.1')
     expect(serverOptions(['node', 'standalone.js', '--host', '0.0.0.0'], {}).host).toBe('0.0.0.0')
-    expect(serverOptions(['node', 'standalone.js'], { WARETRACK_HOST: '::' }).host).toBe('::')
+    expect(serverOptions(['node', 'standalone.js'], { LINDWORM_HOST: '::' }).host).toBe('::')
     // HOST is left alone: some shells and CI images set it to the machine's name. Empty means unset.
     expect(serverOptions(['node', 'standalone.js'], { HOST: 'build-agent-7' }).host).toBe('127.0.0.1')
-    expect(serverOptions(['node', 'standalone.js'], { WARETRACK_HOST: '' }).host).toBe('127.0.0.1')
+    expect(serverOptions(['node', 'standalone.js'], { LINDWORM_HOST: '' }).host).toBe('127.0.0.1')
     // Wherever it listens, it answers to this machine's names and IP addresses, and to the names it is given:
     // the Docker image listens on 0.0.0.0 and may still be published on 127.0.0.1 alone.
     expect(serverOptions(['node', 'standalone.js'], {}).allowedHosts).toEqual([])

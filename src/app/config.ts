@@ -5,14 +5,14 @@ import { startupState } from './startup'
 /**
  * How this instance of the view is set up.
  *
- * WareTrack is meant to be a module of something larger, so what it shows and
+ * Lindworm is meant to be a module of something larger, so what it shows and
  * what it lets people do is configuration, not code. Settings come from four
  * places, each overriding the one before:
  *
  *   1. defaults                         everything on, the demo, the reader's language
  *   2. build-time settings              VITE_WORLD_SOURCE, VITE_API_BASE, VITE_EMBED_ORIGINS
- *   3. the deployment's config          `waretrack.config.json` beside index.html, or a
- *                                       `window.WARETRACK_CONFIG` object set before the app loads
+ *   3. the deployment's config          `lindworm.config.json` beside index.html, or a
+ *                                       `window.LINDWORM_CONFIG` object set before the app loads
  *   4. the URL                          ?source= ?ui= ?features= ?stats
  *
  * The URL is under the control of whoever opens or frames the page, so it may
@@ -51,9 +51,9 @@ export const FEATURES = [
 ] as const
 export type Feature = (typeof FEATURES)[number]
 
-/** What `waretrack.config.json` (or `window.WARETRACK_CONFIG`) may contain. Every field is optional. */
-export interface WareTrackConfig {
-  /** For editors: points at `waretrack.config.schema.json`. Ignored by the view. */
+/** What `lindworm.config.json` (or `window.LINDWORM_CONFIG`) may contain. Every field is optional. */
+export interface LindwormConfig {
+  /** For editors: points at `lindworm.config.schema.json`. Ignored by the view. */
   $schema?: string
   /** Product name shown in the top bar and the page title. */
   brand?: { name?: string }
@@ -109,16 +109,16 @@ export interface AppConfig {
   apiBase: string
   ui: UiMode
   features: Record<Feature, boolean>
-  sites: NonNullable<WareTrackConfig['sites']>
+  sites: NonNullable<LindwormConfig['sites']>
   region?: string
   /** Show the frame-rate readout. */
   stats: boolean
   embedOrigins: string[]
   quality: QualityMode
-  catalog: NonNullable<WareTrackConfig['catalog']>
-  languages: NonNullable<WareTrackConfig['languages']>
-  messages: NonNullable<WareTrackConfig['messages']>
-  alerts: NonNullable<WareTrackConfig['alerts']>
+  catalog: NonNullable<LindwormConfig['catalog']>
+  languages: NonNullable<LindwormConfig['languages']>
+  messages: NonNullable<LindwormConfig['messages']>
+  alerts: NonNullable<LindwormConfig['alerts']>
   extensions: string[]
 }
 
@@ -156,7 +156,7 @@ function userOf(value: unknown): AppConfig['user'] {
  * hand-written JSON: a field of the wrong type is ignored, never a reason to
  * fail, so one typo cannot keep the rest of the settings from applying.
  */
-export function resolveConfig(file: WareTrackConfig, env: Record<string, string | undefined>, search: string): AppConfig {
+export function resolveConfig(file: LindwormConfig, env: Record<string, string | undefined>, search: string): AppConfig {
   const q = new URLSearchParams(search)
 
   // `ui` only ever goes one way from a URL: towards less interface than the deployment draws.
@@ -180,7 +180,7 @@ export function resolveConfig(file: WareTrackConfig, env: Record<string, string 
   // which is how a build that is live by default is opened on the demo and the other way round.
   const source = text(file.source) ?? q.get('source') ?? env.VITE_WORLD_SOURCE
   return {
-    brand: { name: text(record(file.brand).name)?.trim() || 'WareTrack' },
+    brand: { name: text(record(file.brand).name)?.trim() || 'Lindworm' },
     user: file.user === undefined ? userOf({}) : userOf(file.user),
     // Whether the language exists is known only once the deployment's own have been registered.
     language: typeof file.language === 'string' && /^[a-z]{2,3}(-[A-Za-z0-9]+)*$/.test(file.language) ? file.language : undefined,
@@ -211,7 +211,7 @@ export const config: AppConfig = resolveConfig({}, {}, '')
 /** How long the config file may take before the view starts without it. */
 export const CONFIG_TIMEOUT_MS = 10_000
 
-export type ConfigRead = { state: 'none' } | { state: 'loaded'; file: WareTrackConfig } | { state: 'unreadable'; reason: string }
+export type ConfigRead = { state: 'none' } | { state: 'loaded'; file: LindwormConfig } | { state: 'unreadable'; reason: string }
 
 /**
  * Fetches the deployment's config file and says what came of it. No file is
@@ -238,7 +238,7 @@ export async function readConfigFile(url: string, fetcher: typeof fetch = fetch,
       return { state: 'unreadable', reason: 'it is not valid JSON' }
     }
     if (!value || typeof value !== 'object' || Array.isArray(value)) return { state: 'unreadable', reason: 'it is not a JSON object' }
-    return { state: 'loaded', file: value as WareTrackConfig }
+    return { state: 'loaded', file: value as LindwormConfig }
   } catch {
     return { state: 'unreadable', reason: controller.signal.aborted ? `it did not arrive within ${timeoutMs / 1000} s` : 'it could not be fetched' }
   } finally {
@@ -248,15 +248,15 @@ export async function readConfigFile(url: string, fetcher: typeof fetch = fetch,
 
 /** Reads the deployment's config, if there is one, and settles the settings. What came of it is in `startupState.config`. */
 export async function loadConfig(): Promise<AppConfig> {
-  const given: unknown = (globalThis as { WARETRACK_CONFIG?: WareTrackConfig }).WARETRACK_CONFIG
+  const given: unknown = (globalThis as { LINDWORM_CONFIG?: LindwormConfig }).LINDWORM_CONFIG
   const read: ConfigRead =
     given === undefined
-      ? await readConfigFile(`${import.meta.env.BASE_URL}waretrack.config.json`)
+      ? await readConfigFile(`${import.meta.env.BASE_URL}lindworm.config.json`)
       : given && typeof given === 'object' && !Array.isArray(given)
-        ? { state: 'loaded', file: given as WareTrackConfig }
-        : { state: 'unreadable', reason: 'WARETRACK_CONFIG is not an object' }
+        ? { state: 'loaded', file: given as LindwormConfig }
+        : { state: 'unreadable', reason: 'LINDWORM_CONFIG is not an object' }
   startupState.config = read.state
-  if (read.state === 'unreadable') console.error(`[waretrack] the config could not be used (${read.reason}); using the defaults`)
+  if (read.state === 'unreadable') console.error(`[lindworm] the config could not be used (${read.reason}); using the defaults`)
   return Object.assign(config, resolveConfig(read.state === 'loaded' ? read.file : {}, import.meta.env, location.search))
 }
 

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "WareTrack twin model",
+  "title": "Lindworm twin model",
   "description": "One twin described as data: its places, its kinds of things, how they look and behave, and what to watch for. docs/MODELS.md explains it.",
   "type": "object",
   "additionalProperties": false,

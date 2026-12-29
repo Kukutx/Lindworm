@@ -116,7 +116,7 @@ describe("a timeline's colours", () => {
       } else expect(b.text, b.carrier).toBe(textOn(b.fill))
     }
     // No two carriers alike, washed out or not: at least as far apart (CIE76) as the light theme's closest two, the
-    // washed-out WareTrack and Bluepeak (13.4), less a little.
+    // washed-out Lindworm and Bluepeak (13.4), less a little.
     const fill = (name: string) => dark.find((b) => b.carrier === name)!.fill
     const names = Object.values(CARRIERS).map((c) => c.name)
     for (const a of names)
@@ -150,7 +150,7 @@ describe("a timeline's colours", () => {
     const after = fills()
     for (const other of ['Grey Freight', 'Black Line']) expect(difference(after.get('Navy Haul')!, after.get(other)!), other).toBeGreaterThanOrEqual(10)
     // A list's dot is drawn in the colour of its carrier's bars.
-    for (const [id, name] of [['nordline', 'Grey Freight'], ['cargoviva', 'Black Line'], ['bluepeak', 'Navy Haul'], ['waretrack', 'WareTrack']] as const)
+    for (const [id, name] of [['nordline', 'Grey Freight'], ['cargoviva', 'Black Line'], ['bluepeak', 'Navy Haul'], ['lindworm', 'Lindworm']] as const)
       expect((dotStyle(carriers[id].color) as Record<string, string>)['--dot-dark'], name).toBe(after.get(name))
   })
 })

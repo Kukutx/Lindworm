@@ -11,11 +11,11 @@ import { startupState } from './startup'
  * Data — carriers, products, languages, alert thresholds — comes from the
  * deployment's config file. Behaviour — a new alert rule, a new tool for an
  * assistant — needs code, so a deployment loads a script before the app that
- * pushes a function onto `window.WARETRACK_EXTENSIONS`:
+ * pushes a function onto `window.LINDWORM_EXTENSIONS`:
  *
  *   <script>
- *     ;(window.WARETRACK_EXTENSIONS ||= []).push((wt) => {
- *       wt.addAlertRule(({ world, raise }) => {
+ *     ;(window.LINDWORM_EXTENSIONS ||= []).push((lw) => {
+ *       lw.addAlertRule(({ world, raise }) => {
  *         for (const t of world.trucks)
  *           if (t.phase === 'working' && t.capacity - t.total > 4)
  *             raise({ id: `underfilled:${t.id}`, severity: 'info', text: `${t.id} is leaving with room to spare`, ref: { kind: 'truck', id: t.id }, siteId: t.siteId })
@@ -68,9 +68,9 @@ export async function loadExtensionModules(urls: readonly string[], load: (url: 
         const late = new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new Error(`no answer within ${timeoutMs / 1000} s`)), timeoutMs)))
         const module = await Promise.race([load(typeof document === 'undefined' ? url : new URL(url, document.baseURI).href), late])
         if (typeof module.default === 'function') return module.default as Extension
-        console.error(`[waretrack] the extension at ${url} has no default export to run`)
+        console.error(`[lindworm] the extension at ${url} has no default export to run`)
       } catch (error) {
-        console.error(`[waretrack] the extension at ${url} could not be loaded and was skipped`, error)
+        console.error(`[lindworm] the extension at ${url} could not be loaded and was skipped`, error)
       } finally {
         clearTimeout(timer)
       }
@@ -86,14 +86,14 @@ export async function loadExtensionModules(urls: readonly string[], load: (url: 
 export const EXTENSION_TIMEOUT_MS = 10_000
 
 /** Runs the deployment's extension scripts. One that throws is reported and skipped; the view still starts. */
-export function runExtensions(list: unknown = (globalThis as { WARETRACK_EXTENSIONS?: unknown }).WARETRACK_EXTENSIONS) {
+export function runExtensions(list: unknown = (globalThis as { LINDWORM_EXTENSIONS?: unknown }).LINDWORM_EXTENSIONS) {
   if (!Array.isArray(list)) return
   for (const extension of list) {
     if (typeof extension !== 'function') continue
     try {
       ;(extension as (api: ExtensionApi) => void)(extensionApi())
     } catch (error) {
-      console.error('[waretrack] an extension failed to load and was skipped', error)
+      console.error('[lindworm] an extension failed to load and was skipped', error)
     }
   }
 }

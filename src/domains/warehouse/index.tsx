@@ -154,7 +154,7 @@ export const warehouse: Domain = {
   title: () => 'Warehouse Operations',
 
   setUp(settings) {
-    for (const problem of setUpSites(settings)) console.error(`[waretrack] ${problem}`)
+    for (const problem of setUpSites(settings)) console.error(`[lindworm] ${problem}`)
   },
   extensionApi: { ...warehouseExtensionApi },
 

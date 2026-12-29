@@ -13,7 +13,7 @@ import { respond } from './node.ts'
  */
 export function mockApi(): Plugin {
   return {
-    name: 'waretrack:mock-api',
+    name: 'lindworm:mock-api',
     apply: 'serve',
     configureServer(server) {
       const api = createApi(async () => {

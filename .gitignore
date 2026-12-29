@@ -39,4 +39,4 @@ test-results
 playwright-report
 
 # A deployment's own settings; the example and the schema are what is kept here
-public/waretrack.config.json
+public/lindworm.config.json

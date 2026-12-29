@@ -1,6 +1,6 @@
 import { Activity, Battery, BatteryCharging, Bot, Box, Boxes, Building2, Clock, Container, Cpu, Droplets, Factory, Fan, Flame, Forklift, Gauge, Home, Leaf, Lightbulb, MapPin, Package, Percent, Plug, PlugZap, Server, Snowflake, Sun, Thermometer, Timer, TrendingUp, Truck, Users, Warehouse, Waves, Wind, Wrench, Zap, type LucideIcon } from 'lucide-react'
 
-/** The icons a model may name, by the names it names them by (listed in `waretrack.model.schema.json`). */
+/** The icons a model may name, by the names it names them by (listed in `lindworm.model.schema.json`). */
 export const ICONS: Record<string, LucideIcon> = {
   activity: Activity,
   battery: Battery,

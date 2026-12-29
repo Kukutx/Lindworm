@@ -13,12 +13,12 @@ import { callTool, tools } from './tools'
  * The view as a component of something larger.
  *
  * A host — an ERP screen, a CRM side panel, an AI assistant — talks to the
- * view through one small API. In the same page it is `window.WareTrack`; from
+ * view through one small API. In the same page it is `window.Lindworm`; from
  * outside an iframe it is the same calls over postMessage:
  *
- *   → { waretrack: 1, id: 7, method: 'select', params: [{ kind: 'truck', id: 'TRK-2148' }] }
- *   ← { waretrack: 1, id: 7, ok: true, result: null }
- *   ← { waretrack: 1, event: 'selection', data: { kind: 'truck', id: 'TRK-2148' } }
+ *   → { lindworm: 1, id: 7, method: 'select', params: [{ kind: 'truck', id: 'TRK-2148' }] }
+ *   ← { lindworm: 1, id: 7, ok: true, result: null }
+ *   ← { lindworm: 1, event: 'selection', data: { kind: 'truck', id: 'TRK-2148' } }
  *
  * `getState()` returns a compact, self-describing summary of the yard — the
  * thing to hand a language model that has been asked "which bay is free?" —
@@ -150,19 +150,19 @@ const REMOTE: ReadonlySet<string> = new Set(['getState', 'select', 'goToSite', '
 export const trusted = (origin: string, own: string, allowed: readonly string[]) => origin === own || allowed.includes(origin)
 
 /**
- * Installs the API on `window.WareTrack`, starts announcing changes, and —
+ * Installs the API on `window.Lindworm`, starts announcing changes, and —
  * when the view is framed by a trusted page — answers its messages.
  * Returns the function that takes it all down again.
  */
 export function installBridge(): () => void {
   const { api, emit } = createHostApi()
-  window.WareTrack = api
+  window.Lindworm = api
 
   const parent = window.parent !== window ? window.parent : null
   /** The origin events are addressed to: known once a trusted parent has spoken, or when there is exactly one it could be. */
   let parentOrigin: string | null = config.embedOrigins.length === 1 ? config.embedOrigins[0] : null
   const post = (message: object) => {
-    if (parent && parentOrigin) parent.postMessage({ waretrack: BRIDGE_VERSION, ...message }, parentOrigin)
+    if (parent && parentOrigin) parent.postMessage({ lindworm: BRIDGE_VERSION, ...message }, parentOrigin)
   }
   const announce = <K extends keyof BridgeEvents>(event: K, data: BridgeEvents[K]) => {
     emit(event, data)
@@ -171,10 +171,10 @@ export function installBridge(): () => void {
 
   const onMessage = (e: MessageEvent) => {
     const m = e.data
-    if (!parent || e.source !== parent || !m || m.waretrack !== BRIDGE_VERSION || typeof m.method !== 'string') return
+    if (!parent || e.source !== parent || !m || m.lindworm !== BRIDGE_VERSION || typeof m.method !== 'string') return
     if (!trusted(e.origin, location.origin, config.embedOrigins)) return
     parentOrigin = e.origin
-    const reply = (body: object) => parent.postMessage({ waretrack: BRIDGE_VERSION, id: m.id, ...body }, e.origin)
+    const reply = (body: object) => parent.postMessage({ lindworm: BRIDGE_VERSION, id: m.id, ...body }, e.origin)
     if (!REMOTE.has(m.method)) return reply({ ok: false, error: `unknown method: ${m.method}` })
     try {
       const fn = api[m.method as keyof HostApi] as (...args: unknown[]) => unknown
@@ -218,12 +218,12 @@ export function installBridge(): () => void {
   return () => {
     window.removeEventListener('message', onMessage)
     unsubscribe()
-    delete window.WareTrack
+    delete window.Lindworm
   }
 }
 
 declare global {
   interface Window {
-    WareTrack?: HostApi
+    Lindworm?: HostApi
   }
 }

@@ -306,7 +306,7 @@ export function createApi(load: () => Promise<Backend> | Backend, options: ApiOp
         return await answer(await boot(), route, request, from)
       } catch (error) {
         // The details are for whoever runs the server, not for the caller.
-        console.error('[waretrack] an API request failed', error)
+        console.error('[lindworm] an API request failed', error)
         return json(500, { ok: false, error: 'internal error' })
       }
     },

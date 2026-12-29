@@ -33,7 +33,7 @@ export const truckGeo = memoBy((id: CarrierId) => {
   const carrier = CARRIERS[id]
   const body = '#f5f6fa'
   const cab = carrier.cab
-  const blueCab = id === 'waretrack'
+  const blueCab = id === 'lindworm'
   const k = new Kit()
 
   // chassis rails, tanks, mudguards

@@ -1,11 +1,11 @@
-# WareTrack
+# Lindworm
 
 [简体中文](README.zh-CN.md)
 
-**[Open the live demo](https://kukutx.github.io/WareTrack/)**: the warehouse, [a factory](https://kukutx.github.io/WareTrack/?domain=factory), [a campus microgrid](https://kukutx.github.io/WareTrack/?domain=microgrid) · [The same
-view inside another product's page](https://kukutx.github.io/WareTrack/embed-demo.html)
+**[Open the live demo](https://kukutx.github.io/Lindworm/)**: the warehouse, [a factory](https://kukutx.github.io/Lindworm/?domain=factory), [a campus microgrid](https://kukutx.github.io/Lindworm/?domain=microgrid) · [The same
+view inside another product's page](https://kukutx.github.io/Lindworm/embed-demo.html)
 
-WareTrack shows an operation as a live 3D scene: its places, the things in them, what state each is in and what needs
+Lindworm shows an operation as a live 3D scene: its places, the things in them, what state each is in and what needs
 attention. It runs on a built-in demo or follows the systems that know how things really are.
 
 What it shows is a **domain**. The warehouse is the one it comes with in code: sites in one continuous yard, with
@@ -17,6 +17,9 @@ them.
 It is packaged as a module: configured per deployment, embedded through an SDK, driven through a host API, and offered
 to an assistant as a set of tools. It is built with React 19, TypeScript, React Three Fiber, three.js, Tailwind CSS v4,
 Zustand and Vite. Every object in the scene is procedural geometry; there are no 3D model files.
+
+The name comes from the Danish tale of King Lindworm, in which a queen bears twins, one a serpent and one a man: two of one
+origin, as a place and its digital twin are.
 
 **What it is not by itself:** a digital twin of a particular place. Everything it comes with is invented. It becomes
 one when it is given the layout of a real place and connected to real data, for which the contract, the gateway and the
@@ -66,13 +69,13 @@ There are four ways in, and one way to shape what a deployment shows.
 
 | Way in | For | What you use |
 | --- | --- | --- |
-| Iframe and SDK | A product that wants the view on one of its pages | `embed(container, options)` or the `<ware-track>` element from `sdk/waretrack-embed.js` |
+| Iframe and SDK | A product that wants the view on one of its pages | `embed(container, options)` or the `<lindworm-view>` element from `sdk/lindworm-embed.js` |
 | Host API and tools | A host that drives the view, or lets an assistant drive it | `getState()`, `select()`, `command()` and the rest; `tools()` and `callTool()` for a language model |
 | MCP server | An assistant with no view at all | `dist-mcp/mcp.js`, which talks to the warehouse's backend or to a model's gateway |
-| Portable core | A server or a worker of your own, in Node, Deno or Bun | `dist-core/waretrack-core.js`: models, simulation, recordings and the gateway ([docs/MODELS.md](docs/MODELS.md#put-it-into-a-program-of-your-own)) |
+| Portable core | A server or a worker of your own, in Node, Deno or Bun | `dist-core/lindworm-core.js`: models, simulation, recordings and the gateway ([docs/MODELS.md](docs/MODELS.md#put-it-into-a-program-of-your-own)) |
 
 **Configuration.** A deployment sets the business shown, its brand name, signed-in user, sites, starting language and theme,
-data source, trusted origins and feature switches in a `waretrack.config.json` beside `index.html`, with no
+data source, trusted origins and feature switches in a `lindworm.config.json` beside `index.html`, with no
 rebuild. Every panel and capability is a named feature that can be switched off; switching off `actions`
 makes the view read-only. A URL can switch features off but never on.
 
@@ -213,15 +216,15 @@ URL. The contract, status codes, example payloads and how to write another trans
 The image builds the app and the reference backend and serves both from one port.
 
 ```bash
-docker build -t waretrack .
-docker run --rm -p 8787:8787 waretrack
+docker build -t lindworm .
+docker run --rm -p 8787:8787 lindworm
 ```
 
 The app is then at `http://localhost:8787/?source=live`. Without the parameter the same page runs the demo in
 the browser. The build-time settings (`VITE_WORLD_SOURCE`, `VITE_API_BASE`, `VITE_EMBED_ORIGINS`) can be
-passed with `--build-arg`. A deployment config can be mounted at `/app/dist/waretrack.config.json`. To say
+passed with `--build-arg`. A deployment config can be mounted at `/app/dist/lindworm.config.json`. To say
 who may put the app in a frame, pass a CSP source list at run time:
-`docker run -e FRAME_ANCESTORS="'self' https://erp.example.com" -p 8787:8787 waretrack`. The image does not
+`docker run -e FRAME_ANCESTORS="'self' https://erp.example.com" -p 8787:8787 lindworm`. The image does not
 contain the MCP server.
 
 Outside a container the server listens on this machine only. The image has to listen on every interface of
@@ -231,12 +234,12 @@ your machine.
 ## Configure it
 
 Settings come from four layers: built-in defaults, build-time variables, the deployment's
-`waretrack.config.json` (or a `window.WARETRACK_CONFIG` object), and the URL. Each overrides the one before,
+`lindworm.config.json` (or a `window.LINDWORM_CONFIG` object), and the URL. Each overrides the one before,
 except that the URL may only narrow what the deployment allows.
 
 ```json
 {
-  "$schema": "./waretrack.config.schema.json",
+  "$schema": "./lindworm.config.schema.json",
   "brand": { "name": "Acme Yard" },
   "user": { "name": "Li Wei", "role": "Dispatch Lead" },
   "language": "zh",
@@ -247,8 +250,8 @@ except that the URL may only narrow what the deployment allows.
 }
 ```
 
-Save it beside `index.html`; `public/waretrack.config.example.json` is a starting point and
-`public/waretrack.config.schema.json` describes every field.
+Save it beside `index.html`; `public/lindworm.config.example.json` is a starting point and
+`public/lindworm.config.schema.json` describes every field.
 
 - **Features.** `topbar`, `search`, `notifications`, `account`, `kpi`, `detail`, `controls`, `minimap`,
   `tracker`, `operations`, `timeline`, `interior`, `tour`, `capture`, `replay`, `whatIf` and `actions` can each be switched off.
@@ -275,14 +278,14 @@ The details are in [docs/INTEGRATION.md](docs/INTEGRATION.md#configuration).
 ## Embed it
 
 The view runs in an iframe. The SDK makes the frame and turns `postMessage` into promises and events. It is
-one dependency-free ES module, built to `dist/sdk/waretrack-embed.js` with its type declarations beside it,
-so a deployment of the view also serves it at `/sdk/waretrack-embed.js`.
+one dependency-free ES module, built to `dist/sdk/lindworm-embed.js` with its type declarations beside it,
+so a deployment of the view also serves it at `/sdk/lindworm-embed.js`.
 
 ```html
 <div id="yard" style="height: 480px"></div>
 
 <script type="module">
-  import { embed } from 'https://yard.example.com/sdk/waretrack-embed.js'
+  import { embed } from 'https://yard.example.com/sdk/lindworm-embed.js'
 
   const yard = embed(document.querySelector('#yard'), { src: 'https://yard.example.com/', ui: 'compact', site: 'WH-03' })
   await yard.ready
@@ -299,29 +302,29 @@ so a deployment of the view also serves it at `/sdk/waretrack-embed.js`.
 Or as markup, with the same module loaded:
 
 ```html
-<ware-track src="https://yard.example.com/" ui="compact" site="WH-03" style="height: 480px"></ware-track>
+<lindworm-view src="https://yard.example.com/" ui="compact" site="WH-03" style="height: 480px"></lindworm-view>
 ```
 
-In the page that runs the view itself, the same API is `window.WareTrack`.
+In the page that runs the view itself, the same API is `window.Lindworm`.
 
 Things to know:
 
 - A host page on another origin is answered only if its origin is trusted: listed in `embedOrigins` in the
   deployment config, or in `VITE_EMBED_ORIGINS` at build time. Otherwise `ready` rejects after its timeout.
-- Type declarations are built with the SDK: `dist/sdk/waretrack-embed.d.ts` and the `dist/sdk/types/`
+- Type declarations are built with the SDK: `dist/sdk/lindworm-embed.d.ts` and the `dist/sdk/types/`
   folder it refers to. Keep them together when copying the SDK elsewhere.
 - The reference server sends CORS headers for `/sdk/`, so a page on another origin can import the module
-  from it. Behind another web server, add the header for that path or copy `waretrack-embed.js` into the host
+  from it. Behind another web server, add the header for that path or copy `lindworm-embed.js` into the host
   application.
 
 `embed-demo.html` is a stand-in host application that uses the SDK: it embeds the view with `ui: 'compact'`,
 switches sites, steps inside, changes theme and language, and lists trucks and alerts from `getState()`. It is
-served at `/embed-demo.html`. Every option, method and event, the `<ware-track>` attributes and the
+served at `/embed-demo.html`. Every option, method and event, the `<lindworm-view>` attributes and the
 underlying `postMessage` protocol are in [docs/INTEGRATION.md](docs/INTEGRATION.md#part-b-embedding).
 
 ## Use it from an assistant
 
-No assistant ships with WareTrack. Two things make adding one a small job.
+No assistant ships with Lindworm. Two things make adding one a small job.
 
 **Tools in the view.** `tools()` returns the host API as tool definitions (a name, a description, a JSON
 Schema, and an `effect` of `read`, `view` or `operation`), and `callTool(name, input)` runs one and answers in
@@ -338,7 +341,7 @@ the backend contract, not to a browser.
 ```bash
 npm run api          # a backend to talk to, in one terminal
 npm run build:mcp    # writes dist-mcp/mcp.js
-claude mcp add waretrack -- node /absolute/path/to/dist-mcp/mcp.js
+claude mcp add lindworm -- node /absolute/path/to/dist-mcp/mcp.js
 ```
 
 Its tools are `get_yard_overview`, `list_trucks`, `find_free_docks` and the same four operations;
@@ -354,10 +357,10 @@ A sketch of an assistant loop, the tool tables and the MCP details are in
 | --- | --- |
 | `npm run dev` | Vite dev server on port 5173 (set `PORT` to change it), with the reference API at `/api/v1` |
 | `npm run build` | Type-check, build the app and the demo host page into `dist/`, then build the SDK |
-| `npm run build:sdk` | Build the embedding SDK into `dist/sdk/waretrack-embed.js`, and its type declarations into `dist/sdk/waretrack-embed.d.ts` and `dist/sdk/types/` |
+| `npm run build:sdk` | Build the embedding SDK into `dist/sdk/lindworm-embed.js`, and its type declarations into `dist/sdk/lindworm-embed.d.ts` and `dist/sdk/types/` |
 | `npm run build:api` | Bundle the standalone reference server into `dist-api/` |
 | `npm run build:mcp` | Bundle the MCP server into `dist-mcp/mcp.js` |
-| `npm run build:core` | Bundle the twin core and the gateway into `dist-core/waretrack-core.js`, with type declarations, for a program of your own |
+| `npm run build:core` | Bundle the twin core and the gateway into `dist-core/lindworm-core.js`, with type declarations, for a program of your own |
 | `npm run api` | Build and run the reference API alone on port 8787 |
 | `npm run serve` | Build the app and the API and serve both from port 8787 |
 | `npm run mcp` | Build and run the MCP server on stdio, for trying it by hand |
@@ -368,18 +371,18 @@ A sketch of an assistant loop, the tool tables and the MCP details are in
 | `npm run check` | Type-check, lint, test and build, in that order |
 | `npm run preview` | Serve the built app with Vite's preview server (no API) |
 
-The standalone server takes `--port` (or `PORT`, default 8787), `--host` (or `WARETRACK_HOST`, default
+The standalone server takes `--port` (or `PORT`, default 8787), `--host` (or `LINDWORM_HOST`, default
 `127.0.0.1`, so only this machine can reach it; `0.0.0.0` lets other machines in), `--allowed-hosts` (or
 `ALLOWED_HOSTS`, names it answers to besides `localhost` and IP addresses, such as its public name behind a
 proxy),
-`--static` (or `STATIC_DIR`), `--twin` (or `WARETRACK_TWINS`: a model, a model file or a gateway's settings),
-`--data` (or `WARETRACK_DATA`: where a gateway keeps its reports), `--plugin` (or `WARETRACK_PLUGINS`: modules that add
+`--static` (or `STATIC_DIR`), `--twin` (or `LINDWORM_TWINS`: a model, a model file or a gateway's settings),
+`--data` (or `LINDWORM_DATA`: where a gateway keeps its reports), `--plugin` (or `LINDWORM_PLUGINS`: modules that add
 kinds of sources),
 `--frame-ancestors` (or `FRAME_ANCESTORS`, a CSP source list naming who may frame the app; not sent by
 default) and `CORS_ORIGIN` (default `*`: pages anywhere may read the API; or a list of origins, which may
 also send commands). Commands from a page on another origin are refused unless that origin is listed. The
-MCP server takes `--api` (or `WARETRACK_API`, default `http://localhost:8787/api/v1`) and `--read-only` (or
-`WARETRACK_READ_ONLY=1`).
+MCP server takes `--api` (or `LINDWORM_API`, default `http://localhost:8787/api/v1`) and `--read-only` (or
+`LINDWORM_READ_ONLY=1`).
 
 ## Project layout
 
@@ -397,13 +400,13 @@ src/
   app/            configuration (config.ts), extension points (extensions.ts), layout rules, the view-in-URL codec
   components/ui/  the shell's panels: top bar and search, KPI cards, detail panel, operations panel, notifications, camera
                   controls, minimap, replay bar, what-if card, phone sheet, and what stands in for a failed scene
-  embed/          the host API: its types (api.ts), its implementation over window.WareTrack and postMessage
+  embed/          the host API: its types (api.ts), its implementation over window.Lindworm and postMessage
                   (bridge.ts), and its tools (tools.ts, toolSpec.ts)
   hooks/          tour mode, interface scaling, layout
   i18n/           t() and the Chinese dictionary
   scene/          the shell's 3D: canvas and frame loop, camera, building kit, materials, name plates, rendering tiers
   store/          interface state and replay
-sdk/              the embedding SDK: embed(), WareTrackClient, the <ware-track> element
+sdk/              the embedding SDK: embed(), LindwormClient, the <lindworm-view> element
 server/           the reference API, the gateway of modelled twins (twin.ts, twins.ts, journal.ts) and its sources
                   (sources.ts), both as one module for any runtime (portable.ts), the standalone server, and the MCP
                   server (mcp*.ts)

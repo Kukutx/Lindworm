@@ -8,7 +8,7 @@ describe('static file resolution', () => {
   let base = ''
   let root = ''
   beforeAll(() => {
-    base = mkdtempSync(join(tmpdir(), 'waretrack-'))
+    base = mkdtempSync(join(tmpdir(), 'lindworm-'))
     root = join(base, 'dist')
     mkdirSync(join(root, 'assets'), { recursive: true })
     writeFileSync(join(root, 'index.html'), '<!doctype html>')

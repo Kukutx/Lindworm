@@ -9,7 +9,7 @@ import { compile, formulasIn, readPath, referencesOf, type Value } from './expre
  * positioned from that place's own origin. Headings are degrees: 0 faces +z, 90 faces +x. Colours are CSS hex.
  */
 export interface TwinModel {
-  /** Editors: `waretrack.model.schema.json`. Ignored. */
+  /** Editors: `lindworm.model.schema.json`. Ignored. */
   $schema?: string
   /** Which form of model file this is: 1, or nothing. A later one is refused rather than half understood. */
   version?: 1
@@ -301,7 +301,7 @@ const ID = /^[^\s{}"'<>][^{}"'<>]{0,79}$/
 /** What something is drawn from. */
 export const partsOf = (type: Pick<TypeModel, 'parts' | 'size'>): readonly PartModel[] => (type.parts?.length ? type.parts : [{ size: type.size, status: true, round: Math.min(...type.size) * 0.04 }])
 
-/** What each part of a model file may say. `waretrack.model.schema.json` says the same to an editor. */
+/** What each part of a model file may say. `lindworm.model.schema.json` says the same to an editor. */
 export const KEYS = {
   part: 'shape size outline holes file at turn color round status repeat spin level slide lean when glass',
   model: '$schema version id title about clock places types routes flows entities kpis rules levers horizons messages',

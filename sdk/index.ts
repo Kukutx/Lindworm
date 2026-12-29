@@ -3,16 +3,16 @@ import type { Command, CommandResult } from '../src/domains/warehouse/protocol/c
 import type { ToolResult, ToolSpec } from '../src/embed/toolSpec'
 
 /**
- * WareTrack embedding SDK.
+ * Lindworm embedding SDK.
  *
  * The view runs in an iframe, which keeps its WebGL context, styles and
  * globals out of the host page. This file is what the host page loads
  * instead of writing postMessage by hand: one small module with no
  * dependencies.
  *
- *   import { embed } from 'https://your-waretrack-host/sdk/waretrack-embed.js'
+ *   import { embed } from 'https://your-lindworm-host/sdk/lindworm-embed.js'
  *
- *   const yard = embed(document.querySelector('#yard'), { src: 'https://your-waretrack-host/', ui: 'compact', site: 'WH-03' })
+ *   const yard = embed(document.querySelector('#yard'), { src: 'https://your-lindworm-host/', ui: 'compact', site: 'WH-03' })
  *   await yard.ready
  *   const state = await yard.getState()
  *   yard.on('selection', (ref) => console.log('user selected', ref))
@@ -20,7 +20,7 @@ import type { ToolResult, ToolSpec } from '../src/embed/toolSpec'
  *
  * Or, with no script of your own:
  *
- *   <ware-track src="https://your-waretrack-host/" ui="compact" site="WH-03"></ware-track>
+ *   <lindworm-view src="https://your-lindworm-host/" ui="compact" site="WH-03"></lindworm-view>
  */
 export const PROTOCOL = 1
 
@@ -83,7 +83,7 @@ type Handler<K extends keyof BridgeEvents> = (data: BridgeEvents[K]) => void
  * Talks to one embedded view. Every method of the view's host API is here as
  * a promise; events arrive through `on`.
  */
-export class WareTrackClient {
+export class LindwormClient {
   /** Resolves once the view has answered for the first time. */
   readonly ready: Promise<void>
   readonly frame: HTMLIFrameElement
@@ -109,8 +109,8 @@ export class WareTrackClient {
   private onMessage = (e: MessageEvent) => {
     // Only the frame this client was made for, only from where it was loaded.
     if (e.source !== this.frame.contentWindow || e.origin !== this.origin) return
-    const m = e.data as { waretrack?: number; id?: number; ok?: boolean; result?: unknown; error?: string; event?: string; data?: unknown } | null
-    if (!m || m.waretrack !== PROTOCOL) return
+    const m = e.data as { lindworm?: number; id?: number; ok?: boolean; result?: unknown; error?: string; event?: string; data?: unknown } | null
+    if (!m || m.lindworm !== PROTOCOL) return
     if (typeof m.id === 'number') {
       const waiting = this.pending.get(m.id)
       if (!waiting) return
@@ -157,7 +157,7 @@ export class WareTrackClient {
       }, timeout)
       this.pending.set(id, { resolve, reject, timer })
       try {
-        target.postMessage({ waretrack: PROTOCOL, id, method, params }, this.origin)
+        target.postMessage({ lindworm: PROTOCOL, id, method, params }, this.origin)
       } catch (error) {
         // An origin that cannot be posted to, such as that of a `data:` or `file:` frame.
         clearTimeout(timer)
@@ -222,32 +222,32 @@ export class WareTrackClient {
  * may call and the client does not offer it, this line stops compiling.
  */
 type Remote = Exclude<keyof HostApi, 'version' | 'on'>
-type Missing = Exclude<Remote, keyof WareTrackClient>
+type Missing = Exclude<Remote, keyof LindwormClient>
 export const COVERS_HOST_API: [Missing] extends [never] ? true : { missing: Missing } = true
 
 /** Creates the iframe inside `container` and returns the client that drives it. */
-export function embed(container: HTMLElement, options: EmbedOptions): WareTrackClient {
+export function embed(container: HTMLElement, options: EmbedOptions): LindwormClient {
   const frame = document.createElement('iframe')
   frame.src = viewUrl(options)
-  frame.title = options.title ?? 'WareTrack'
+  frame.title = options.title ?? 'Lindworm'
   frame.allow = 'fullscreen'
   frame.style.cssText = 'display:block;width:100%;height:100%;border:0'
   container.append(frame)
-  return new WareTrackClient(frame, { timeout: options.timeout })
+  return new LindwormClient(frame, { timeout: options.timeout })
 }
 
 /**
- * `<ware-track src="…" ui="compact" site="WH-03" theme="dark">`: the same thing
- * as a custom element. Its `client` property is the WareTrackClient; events
- * from the view are re-dispatched on the element as `waretrack:selection`,
- * `waretrack:site`, `waretrack:alerts` and `waretrack:ready`.
+ * `<lindworm-view src="…" ui="compact" site="WH-03" theme="dark">`: the same thing
+ * as a custom element. Its `client` property is the LindwormClient; events
+ * from the view are re-dispatched on the element as `lindworm:selection`,
+ * `lindworm:site`, `lindworm:alerts` and `lindworm:ready`.
  */
-export function defineElement(tag = 'ware-track') {
+export function defineElement(tag = 'lindworm-view') {
   if (typeof customElements === 'undefined' || customElements.get(tag)) return
   customElements.define(
     tag,
     class extends HTMLElement {
-      client: WareTrackClient | null = null
+      client: LindwormClient | null = null
 
       connectedCallback() {
         if (this.client) return
@@ -272,10 +272,10 @@ export function defineElement(tag = 'ware-track') {
           title: attr('title'),
         })
         this.client = client
-        for (const event of ['selection', 'site', 'alerts'] as const) client.on(event, (detail) => this.dispatchEvent(new CustomEvent(`waretrack:${event}`, { detail })))
+        for (const event of ['selection', 'site', 'alerts'] as const) client.on(event, (detail) => this.dispatchEvent(new CustomEvent(`lindworm:${event}`, { detail })))
         client.ready.then(
-          () => this.dispatchEvent(new CustomEvent('waretrack:ready')),
-          (error) => this.dispatchEvent(new CustomEvent('waretrack:error', { detail: error })),
+          () => this.dispatchEvent(new CustomEvent('lindworm:ready')),
+          (error) => this.dispatchEvent(new CustomEvent('lindworm:error', { detail: error })),
         )
       }
 

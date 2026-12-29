@@ -23,7 +23,7 @@ import { readTwin } from './twins.ts'
  * Options, as flags or environment variables:
  *
  *   --port, PORT          port to listen on (default 8787)
- *   --host, WARETRACK_HOST
+ *   --host, LINDWORM_HOST
  *                         address to listen on (default 127.0.0.1, this machine only;
  *                         0.0.0.0 or :: to accept connections from other machines)
  *   --allowed-hosts, ALLOWED_HOSTS
@@ -34,16 +34,16 @@ import { readTwin } from './twins.ts'
  *   --frame-ancestors, FRAME_ANCESTORS
  *                         who may frame the app, as a CSP source list, for example
  *                         "'self' https://erp.example.com" (default: anyone)
- *   --twin, WARETRACK_TWINS
+ *   --twin, LINDWORM_TWINS
  *                         a model to serve: `factory`, `microgrid`, a model file, or a file of settings that
  *                         names a model and what to connect it to (docs/MODELS.md). The flag may be given several
  *                         times; the variable takes a list with commas.
- *   --plugin, WARETRACK_PLUGINS
+ *   --plugin, LINDWORM_PLUGINS
  *                         a module of your own with more kinds of connector (`export const sources`, docs/MODELS.md).
  *                         It runs with all this process may do. The flag may be given several times.
- *   --data, WARETRACK_DATA
+ *   --data, LINDWORM_DATA
  *                         folder where a gateway keeps what it was told, to find it again after a restart
- *   WARETRACK_INGEST_TOKEN
+ *   LINDWORM_INGEST_TOKEN
  *                         what a program has to show to send telemetry (`Authorization: Bearer …`). Without it
  *                         only programs on this machine may.
  *   CORS_ORIGIN   who may read the API from a page on another origin: `*` (the
@@ -68,7 +68,7 @@ for (const file of options.plugins) {
     if (!plugin.sources || typeof plugin.sources !== 'object') throw new Error('it exports no "sources"')
     Object.assign(sources, plugin.sources)
   } catch (error) {
-    console.error(`[waretrack] --plugin ${file}: ${(error as Error).message}`)
+    console.error(`[lindworm] --plugin ${file}: ${(error as Error).message}`)
     process.exit(1)
   }
 }
@@ -84,7 +84,7 @@ for (const which of options.twins) {
     // Not only once someone looks: what is reported meanwhile is part of the record.
     await own.start()
   } catch (error) {
-    console.error(`[waretrack] --twin ${which}: ${(error as Error).message}`)
+    console.error(`[lindworm] --twin ${which}: ${(error as Error).message}`)
     process.exit(1)
   }
 }
@@ -94,9 +94,9 @@ server.listen(PORT, HOST, () => {
   const local = isLoopback(HOST)
   // A wildcard address is not somewhere to point a browser at; this machine is one of the places it answers.
   const shown = local || HOST === '0.0.0.0' || HOST === '::' ? 'localhost' : HOST.includes(':') ? `[${HOST}]` : HOST
-  console.log(`WareTrack reference backend on http://${shown}:${PORT}${BASE}`)
+  console.log(`Lindworm reference backend on http://${shown}:${PORT}${BASE}`)
   for (const [i, id] of [...twins.keys()].entries()) console.log(`Model ${id} on http://${shown}:${PORT}${TWINS}/${id}${gateways[i].health().simulated ? ' (a demo: its own formulas run it)' : ''}`)
-  if (twins.size && !local && !ingestToken) console.log('Telemetry is taken from this machine only; set WARETRACK_INGEST_TOKEN to take it from others.')
+  if (twins.size && !local && !ingestToken) console.log('Telemetry is taken from this machine only; set LINDWORM_INGEST_TOKEN to take it from others.')
   console.log(local ? 'Reachable from this machine only; start with --host 0.0.0.0 to accept other machines.' : `Listening on ${HOST}: other machines can reach it, and it has no authentication (see SECURITY.md).`)
   if (allowedHosts !== 'any') console.log(`Answers to localhost and IP addresses${allowedHosts.length ? ` and ${allowedHosts.join(', ')}` : ''}; to reach it by another name, add the name to ALLOWED_HOSTS.`)
   if (STATIC_DIR) console.log(`Serving ${STATIC_DIR} — open http://${shown}:${PORT}/?source=live`)

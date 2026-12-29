@@ -1,10 +1,10 @@
-# WareTrack
+# Lindworm
 
 [English](README.md)
 
-**[打开在线演示](https://kukutx.github.io/WareTrack/)**：仓储、[工厂](https://kukutx.github.io/WareTrack/?domain=factory)、[园区微电网](https://kukutx.github.io/WareTrack/?domain=microgrid) · [同一视图嵌在另一个产品的页面里](https://kukutx.github.io/WareTrack/embed-demo.html)
+**[打开在线演示](https://kukutx.github.io/Lindworm/)**：仓储、[工厂](https://kukutx.github.io/Lindworm/?domain=factory)、[园区微电网](https://kukutx.github.io/Lindworm/?domain=microgrid) · [同一视图嵌在另一个产品的页面里](https://kukutx.github.io/Lindworm/embed-demo.html)
 
-WareTrack 把一处作业现场显示成实时的 3D 场景：有哪些场地，里面有什么，各自处于什么状态，哪里需要关注。
+Lindworm 把一处作业现场显示成实时的 3D 场景：有哪些场地，里面有什么，各自处于什么状态，哪里需要关注。
 它可以跑内置的演示，也可以跟随掌握真实情况的业务系统。
 
 显示什么由**领域**决定。仓储是随附的、用代码写成的领域：若干站点连成一片场区，有卡车、叉车、泊位和库存。其他业务
@@ -14,6 +14,8 @@ WareTrack 把一处作业现场显示成实时的 3D 场景：有哪些场地，
 它被打包成一个模块：按部署配置，通过 SDK 嵌入别的产品，由宿主 API 驱动，也可以作为一组工具交给 AI 助手。技术栈是
 React 19、TypeScript、React Three Fiber、three.js、Tailwind CSS v4、Zustand 和 Vite。场景里的所有物体都是程序化
 生成的几何体，没有任何 3D 模型文件。
+
+名字取自丹麦民间故事《林德龙王》：王后生下一对双胞胎，一个是龙蛇，一个是人，同出一源，正如现实中的场地和它的数字孪生。
 
 **它本身还不是某个地方的数字孪生。** 随附的内容全部是虚构的。给它一处真实场地的布局并接上真实数据之后才是，协议、
 网关和模型文件就是为此准备的。
@@ -62,12 +64,12 @@ React 19、TypeScript、React Three Fiber、three.js、Tailwind CSS v4、Zustand
 
 | 接入方式 | 适用场景 | 用到的东西 |
 | --- | --- | --- |
-| iframe 加 SDK | 想把视图放进自己某个页面的产品 | `sdk/waretrack-embed.js` 里的 `embed(container, options)` 或 `<ware-track>` 元素 |
+| iframe 加 SDK | 想把视图放进自己某个页面的产品 | `sdk/lindworm-embed.js` 里的 `embed(container, options)` 或 `<lindworm-view>` 元素 |
 | 宿主 API 与工具 | 由宿主驱动视图，或让 AI 助手来驱动 | `getState()`、`select()`、`command()` 等方法；面向语言模型的 `tools()` 和 `callTool()` |
 | MCP 服务器 | 完全没有视图的 AI 助手 | `dist-mcp/mcp.js`，它对接仓储后端或模型的网关 |
-| 可移植核心 | 自己的服务端或 worker，Node、Deno、Bun 均可 | `dist-core/waretrack-core.js`：模型、仿真、录制和网关（[docs/MODELS.md](docs/MODELS.md#put-it-into-a-program-of-your-own)） |
+| 可移植核心 | 自己的服务端或 worker，Node、Deno、Bun 均可 | `dist-core/lindworm-core.js`：模型、仿真、录制和网关（[docs/MODELS.md](docs/MODELS.md#put-it-into-a-program-of-your-own)） |
 
-**配置。** 一个部署可以在 `index.html` 旁边放一份 `waretrack.config.json`，设置显示的业务、品牌名、登录用户、站点、
+**配置。** 一个部署可以在 `index.html` 旁边放一份 `lindworm.config.json`，设置显示的业务、品牌名、登录用户、站点、
 初始语言和主题、数据源、受信任的源以及功能开关，无需重新构建。每个面板和每项能力都是一个有名字的功能，可以
 单独关掉；关掉 `actions` 后视图就是只读的。URL 只能关闭功能，不能打开功能。
 
@@ -196,14 +198,14 @@ npm run serve    # 参考 API 加上构建好的应用：http://localhost:8787/?
 镜像会构建应用和参考后端，并用同一个端口提供服务。
 
 ```bash
-docker build -t waretrack .
-docker run --rm -p 8787:8787 waretrack
+docker build -t lindworm .
+docker run --rm -p 8787:8787 lindworm
 ```
 
 之后应用位于 `http://localhost:8787/?source=live`。不带这个参数时，同一个页面会在浏览器里运行演示。构建时
 设置项（`VITE_WORLD_SOURCE`、`VITE_API_BASE`、`VITE_EMBED_ORIGINS`）可以通过 `--build-arg` 传入。部署配置可以
-挂载到 `/app/dist/waretrack.config.json`。要指定谁可以把应用放进 iframe，在运行时传入一份 CSP 源列表：
-`docker run -e FRAME_ANCESTORS="'self' https://erp.example.com" -p 8787:8787 waretrack`。镜像里不包含 MCP
+挂载到 `/app/dist/lindworm.config.json`。要指定谁可以把应用放进 iframe，在运行时传入一份 CSP 源列表：
+`docker run -e FRAME_ANCESTORS="'self' https://erp.example.com" -p 8787:8787 lindworm`。镜像里不包含 MCP
 服务器。
 
 在容器之外，服务器只监听本机。镜像必须监听容器的所有网络接口，所以 `-p 8787:8787` 也会把它暴露到网络上；
@@ -211,12 +213,12 @@ docker run --rm -p 8787:8787 waretrack
 
 ## 配置
 
-设置来自四层：内置默认值、构建时变量、部署的 `waretrack.config.json`（或者一个
-`window.WARETRACK_CONFIG` 对象），以及 URL。后一层覆盖前一层，但 URL 只能在部署允许的范围内收窄。
+设置来自四层：内置默认值、构建时变量、部署的 `lindworm.config.json`（或者一个
+`window.LINDWORM_CONFIG` 对象），以及 URL。后一层覆盖前一层，但 URL 只能在部署允许的范围内收窄。
 
 ```json
 {
-  "$schema": "./waretrack.config.schema.json",
+  "$schema": "./lindworm.config.schema.json",
   "brand": { "name": "Acme Yard" },
   "user": { "name": "Li Wei", "role": "Dispatch Lead" },
   "language": "zh",
@@ -227,8 +229,8 @@ docker run --rm -p 8787:8787 waretrack
 }
 ```
 
-把它保存在 `index.html` 旁边；`public/waretrack.config.example.json` 可以作为起点，
-`public/waretrack.config.schema.json` 描述了每一个字段。
+把它保存在 `index.html` 旁边；`public/lindworm.config.example.json` 可以作为起点，
+`public/lindworm.config.schema.json` 描述了每一个字段。
 
 - **功能开关。** `topbar`、`search`、`notifications`、`account`、`kpi`、`detail`、`controls`、`minimap`、
   `tracker`、`operations`、`timeline`、`interior`、`tour`、`capture`、`replay`、`whatIf` 和 `actions` 都可以单独关掉。
@@ -254,14 +256,14 @@ docker run --rm -p 8787:8787 waretrack
 ## 嵌入
 
 视图运行在 iframe 里。SDK 负责创建这个 iframe，并把 `postMessage` 包装成 Promise 和事件。它是一个没有任何
-依赖的 ES 模块，构建产物是 `dist/sdk/waretrack-embed.js`（类型声明就在它旁边），所以部署了视图也就同时在 `/sdk/waretrack-embed.js`
+依赖的 ES 模块，构建产物是 `dist/sdk/lindworm-embed.js`（类型声明就在它旁边），所以部署了视图也就同时在 `/sdk/lindworm-embed.js`
 提供了这个脚本。
 
 ```html
 <div id="yard" style="height: 480px"></div>
 
 <script type="module">
-  import { embed } from 'https://yard.example.com/sdk/waretrack-embed.js'
+  import { embed } from 'https://yard.example.com/sdk/lindworm-embed.js'
 
   const yard = embed(document.querySelector('#yard'), { src: 'https://yard.example.com/', ui: 'compact', site: 'WH-03' })
   await yard.ready
@@ -278,28 +280,28 @@ docker run --rm -p 8787:8787 waretrack
 加载同一个模块后，也可以直接写标签：
 
 ```html
-<ware-track src="https://yard.example.com/" ui="compact" site="WH-03" style="height: 480px"></ware-track>
+<lindworm-view src="https://yard.example.com/" ui="compact" site="WH-03" style="height: 480px"></lindworm-view>
 ```
 
-在运行视图的页面自身里，同一套 API 就是 `window.WareTrack`。
+在运行视图的页面自身里，同一套 API 就是 `window.Lindworm`。
 
 需要了解的几点：
 
 - 跨源的宿主页面只有在它的源受信任时才会得到应答：要么列在部署配置的 `embedOrigins` 里，要么在构建时列在
   `VITE_EMBED_ORIGINS` 里。否则 `ready` 会在超时后被拒绝。
-- 类型声明随 SDK 一起构建：`dist/sdk/waretrack-embed.d.ts` 以及它引用的 `dist/sdk/types/` 目录。把 SDK
+- 类型声明随 SDK 一起构建：`dist/sdk/lindworm-embed.d.ts` 以及它引用的 `dist/sdk/types/` 目录。把 SDK
   复制到别处时，请让两者保持在一起。
 - 参考服务器会为 `/sdk/` 下的文件发送 CORS 响应头，所以跨源页面可以直接从它那里 import 这个模块。换成
-  别的 Web 服务器时，要么给这个路径加上该响应头，要么把 `waretrack-embed.js` 复制到宿主应用里。
+  别的 Web 服务器时，要么给这个路径加上该响应头，要么把 `lindworm-embed.js` 复制到宿主应用里。
 
 `embed-demo.html` 是一个使用 SDK 的模拟宿主应用：它以 `ui: 'compact'` 嵌入视图，可以切换站点、进入仓库、
 切换主题和语言，并根据 `getState()` 列出卡车和告警。访问路径是 `/embed-demo.html`。全部选项、方法和事件，
-`<ware-track>` 的属性，以及底层的 `postMessage` 协议，见
+`<lindworm-view>` 的属性，以及底层的 `postMessage` 协议，见
 [docs/INTEGRATION.md](docs/INTEGRATION.md#part-b-embedding)。
 
 ## 交给 AI 助手使用
 
-WareTrack 本身不带任何 AI 助手，但有两样东西让接入一个助手变得很省事。
+Lindworm 本身不带任何 AI 助手，但有两样东西让接入一个助手变得很省事。
 
 **视图里的工具。** `tools()` 把宿主 API 以工具定义的形式返回（名称、描述、JSON Schema，以及取值为 `read`、
 `view` 或 `operation` 的 `effect`），`callTool(name, input)` 执行其中一个，返回的结果可以原样交还给模型。
@@ -314,7 +316,7 @@ WareTrack 本身不带任何 AI 助手，但有两样东西让接入一个助手
 ```bash
 npm run api          # 在一个终端里启动一个可对接的后端
 npm run build:mcp    # 生成 dist-mcp/mcp.js
-claude mcp add waretrack -- node /absolute/path/to/dist-mcp/mcp.js
+claude mcp add lindworm -- node /absolute/path/to/dist-mcp/mcp.js
 ```
 
 它提供的工具是 `get_yard_overview`、`list_trucks`、`find_free_docks` 以及同样的四个操作类工具；加上
@@ -330,10 +332,10 @@ claude mcp add waretrack -- node /absolute/path/to/dist-mcp/mcp.js
 | --- | --- |
 | `npm run dev` | Vite 开发服务器，端口 5173（可用 `PORT` 修改），并在 `/api/v1` 提供参考 API |
 | `npm run build` | 类型检查，把应用和演示宿主页面构建到 `dist/`，然后构建 SDK |
-| `npm run build:sdk` | 把嵌入 SDK 构建到 `dist/sdk/waretrack-embed.js`，并把类型声明生成到 `dist/sdk/waretrack-embed.d.ts` 和 `dist/sdk/types/` |
+| `npm run build:sdk` | 把嵌入 SDK 构建到 `dist/sdk/lindworm-embed.js`，并把类型声明生成到 `dist/sdk/lindworm-embed.d.ts` 和 `dist/sdk/types/` |
 | `npm run build:api` | 把独立的参考服务器打包到 `dist-api/` |
 | `npm run build:mcp` | 把 MCP 服务器打包到 `dist-mcp/mcp.js` |
-| `npm run build:core` | 把孪生核心和网关打包到 `dist-core/waretrack-core.js`，附类型声明，供自己的程序使用 |
+| `npm run build:core` | 把孪生核心和网关打包到 `dist-core/lindworm-core.js`，附类型声明，供自己的程序使用 |
 | `npm run api` | 构建并只运行参考 API，端口 8787 |
 | `npm run serve` | 构建应用和 API，并从 8787 端口同时提供 |
 | `npm run mcp` | 构建并在标准输入输出上运行 MCP 服务器，用于手动试用 |
@@ -344,14 +346,14 @@ claude mcp add waretrack -- node /absolute/path/to/dist-mcp/mcp.js
 | `npm run check` | 依次执行类型检查、lint、测试和构建 |
 | `npm run preview` | 用 Vite 的预览服务器提供构建产物（不含 API） |
 
-独立服务器支持 `--port`（或 `PORT`，默认 8787）、`--host`（或 `WARETRACK_HOST`，默认 `127.0.0.1`，只有本机
+独立服务器支持 `--port`（或 `PORT`，默认 8787）、`--host`（或 `LINDWORM_HOST`，默认 `127.0.0.1`，只有本机
 能访问；设为 `0.0.0.0` 才接受其他机器）、`--allowed-hosts`（或 `ALLOWED_HOSTS`，除 `localhost` 和 IP 地址外还接受的主机名，
-例如放在反向代理后面时的公开域名）、`--static`（或 `STATIC_DIR`）、`--twin`（或 `WARETRACK_TWINS`，内置模型、模型文件或网关设置）、
-`--data`（或 `WARETRACK_DATA`，网关保存上报记录的目录）、`--plugin`（或 `WARETRACK_PLUGINS`，增加数据源种类的模块）、`--frame-ancestors`（或 `FRAME_ANCESTORS`，
+例如放在反向代理后面时的公开域名）、`--static`（或 `STATIC_DIR`）、`--twin`（或 `LINDWORM_TWINS`，内置模型、模型文件或网关设置）、
+`--data`（或 `LINDWORM_DATA`，网关保存上报记录的目录）、`--plugin`（或 `LINDWORM_PLUGINS`，增加数据源种类的模块）、`--frame-ancestors`（或 `FRAME_ANCESTORS`，
 一份 CSP 源列表，指定谁可以把应用放进 iframe；默认不发送）和 `CORS_ORIGIN`（默认 `*`：任何页面都可以读取
 API；也可以是一份源列表，列出的源还可以发送命令）。来自其他源的页面发出的命令会被拒绝，除非该源在列表中。
-MCP 服务器支持 `--api`（或 `WARETRACK_API`，默认 `http://localhost:8787/api/v1`）和 `--read-only`（或
-`WARETRACK_READ_ONLY=1`）。
+MCP 服务器支持 `--api`（或 `LINDWORM_API`，默认 `http://localhost:8787/api/v1`）和 `--read-only`（或
+`LINDWORM_READ_ONLY=1`）。
 
 ## 目录结构
 
@@ -367,13 +369,13 @@ src/
   app/            配置（config.ts）、扩展点（extensions.ts）、布局规则、视图与 URL 之间的编解码
   components/ui/  外壳的面板：顶栏与搜索、KPI 卡片、详情面板、作业面板、通知、相机控件、小地图、回放条、
                   推演卡片、手机底部面板，以及场景无法绘制时的替代内容
-  embed/          宿主 API：类型（api.ts）、基于 window.WareTrack 和 postMessage 的实现（bridge.ts）、
+  embed/          宿主 API：类型（api.ts）、基于 window.Lindworm 和 postMessage 的实现（bridge.ts）、
                   工具（tools.ts、toolSpec.ts）
   hooks/          巡视模式、界面缩放、布局
   i18n/           t() 和中文词典
   scene/          外壳的 3D 部分：画布与帧循环、相机、建模工具、材质、名称牌、渲染档位
   store/          界面状态与回放
-sdk/              嵌入 SDK：embed()、WareTrackClient、<ware-track> 元素
+sdk/              嵌入 SDK：embed()、LindwormClient、<lindworm-view> 元素
 server/           参考 API、模型孪生的网关（twin.ts、twins.ts、journal.ts）及其数据源（sources.ts）、
                   两者合一的可移植模块（portable.ts）、独立服务器、MCP 服务器（mcp*.ts）
 public/           原样提供的文件：图标、部署配置示例、配置与模型的 JSON Schema

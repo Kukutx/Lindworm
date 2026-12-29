@@ -3,7 +3,7 @@ import { CARRIERS } from '../data/catalog'
 import type { CarrierId } from '../types'
 
 function carrierMark(g: CanvasRenderingContext2D, id: CarrierId, x: number, y: number, s: number, color: string) {
-  if (id === 'waretrack') {
+  if (id === 'lindworm') {
     drawCube(g, x, y, s)
     return
   }
@@ -43,7 +43,7 @@ export const trailerDecal = (id: CarrierId) =>
     return paint(1220, 510, (g) => {
     g.fillStyle = '#f5f6fa'
     g.fillRect(0, 0, 1220, 510)
-    if (id === 'waretrack') {
+    if (id === 'lindworm') {
       g.strokeStyle = carrier.color
       g.lineWidth = 14
       rounded(g, 150, 50, 1020, 410, 22)

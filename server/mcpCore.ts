@@ -69,7 +69,7 @@ export function serveMcp(kit: McpKit | (() => Promise<McpKit>), version = '0.0.0
         return reply({
           protocolVersion: VERSIONS.includes(asked) ? asked : VERSIONS[0],
           capabilities: { tools: {} },
-          serverInfo: { name: 'waretrack', title: own?.title ?? 'WareTrack', version },
+          serverInfo: { name: 'lindworm', title: own?.title ?? 'Lindworm', version },
           ...(own ? { instructions: own.instructions } : {}),
         })
       }
@@ -115,7 +115,7 @@ export async function askBackend<T>(root: string, path: string, fetcher: typeof 
   const what = path.slice(1).split('?')[0]
   const res = await fetcher(`${root}${path}`)
   // The reference server refuses a host name it was not told about; say which, and where it goes.
-  if (res.status === 403) throw new Error(`${what} answered 403: a WareTrack server answers so to a host name it does not know, so add ${JSON.stringify(hostOf(root))} to its ALLOWED_HOSTS (or --allowed-hosts)`)
+  if (res.status === 403) throw new Error(`${what} answered 403: a Lindworm server answers so to a host name it does not know, so add ${JSON.stringify(hostOf(root))} to its ALLOWED_HOSTS (or --allowed-hosts)`)
   if (!res.ok) throw new Error(`${what} answered ${res.status}`)
   return (await res.json()) as T
 }

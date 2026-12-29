@@ -148,7 +148,7 @@ function useViewInUrl() {
     openView(view)
 
     // A linked selection waits until it can be made; until then the URL is left as it came.
-    const pick = linkedPick(view.select ?? null, (ref) => !!window.WareTrack?.select(ref))
+    const pick = linkedPick(view.select ?? null, (ref) => !!window.Lindworm?.select(ref))
     let written = location.search
     return useStore.subscribe((state) => {
       if (pick(state)) return

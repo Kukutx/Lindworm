@@ -1,6 +1,6 @@
 # Integration guide
 
-WareTrack is built to be a module of something larger. There are three ways to connect it to that something,
+Lindworm is built to be a module of something larger. There are three ways to connect it to that something,
 and they are independent of each other.
 
 - [Part A](#part-a-backend-contract) is for a team that owns operational data and wants the view to show it:
@@ -104,7 +104,7 @@ A fragment, with the values the reference backend starts from (arrays shortened)
       "id": "TRK-2051",
       "siteId": "WH-01",
       "dockId": "WH-01:Bay 1",
-      "carrier": "waretrack",
+      "carrier": "lindworm",
       "driver": "Maya Reyes",
       "plate": "KTR-4410",
       "flow": "outbound",
@@ -175,7 +175,7 @@ does not know is ignored.
 | Truck, shipment | Free; the backend's own | `TRK-2148`, `SHP-78448` |
 
 `carrier` and `product` are open strings. The view draws the ones in its catalogue: the built-in carriers
-(`waretrack`, `nordline`, `cargoviva`, `bluepeak`) and products in `src/domains/warehouse/data/catalog.ts`, plus any that the
+(`lindworm`, `nordline`, `cargoviva`, `bluepeak`) and products in `src/domains/warehouse/data/catalog.ts`, plus any that the
 deployment has added through `catalog` in its config file, which needs no rebuild (see
 [EXTENDING.md](EXTENDING.md#carriers-and-products)). The view does not fail on anything still unknown: a
 truck with an unknown carrier is drawn in the first carrier's livery, an inventory line with an unknown
@@ -208,7 +208,7 @@ data: {"type":"clock","clock":584.01,"seq":118}
 
 data: {"type":"forklift","forklift":{"id":"FL-01","battery":74,"movesToday":29,"status":"working","truckId":"TRK-2051","operator":"Sam Haddad"},"seq":119}
 
-data: {"type":"truck","truck":{"id":"TRK-2051","siteId":"WH-01","dockId":"WH-01:Bay 1","carrier":"waretrack","driver":"Maya Reyes","plate":"KTR-4410","flow":"outbound","status":"docked","held":false,"palletsDone":3,"palletsTotal":6,"capacity":7,"shipment":{"id":"SHP-78442","customer":"Northwind Supply","destination":"Philadelphia, PA","confirmedAt":412,"pickedAt":503,"loadedAt":551,"transitAt":572}},"seq":120}
+data: {"type":"truck","truck":{"id":"TRK-2051","siteId":"WH-01","dockId":"WH-01:Bay 1","carrier":"lindworm","driver":"Maya Reyes","plate":"KTR-4410","flow":"outbound","status":"docked","held":false,"palletsDone":3,"palletsTotal":6,"capacity":7,"shipment":{"id":"SHP-78442","customer":"Northwind Supply","destination":"Philadelphia, PA","confirmedAt":412,"pickedAt":503,"loadedAt":551,"transitAt":572}},"seq":120}
 
 : keep-alive
 ```
@@ -357,8 +357,8 @@ all: the client derives them from state (see [ARCHITECTURE.md](ARCHITECTURE.md#d
 | Setting | Where | Effect |
 | --- | --- | --- |
 | `?source=live` | URL | Follow a backend for this page load (`?source=demo` does the opposite). Ignored when the deployment config sets `source` |
-| `"source": "live"` | `waretrack.config.json` | Follow a backend by default in this deployment |
-| `"apiBase"` | `waretrack.config.json` | Base URL of the contract endpoints for this deployment |
+| `"source": "live"` | `lindworm.config.json` | Follow a backend by default in this deployment |
+| `"apiBase"` | `lindworm.config.json` | Base URL of the contract endpoints for this deployment |
 | `VITE_WORLD_SOURCE=live` | Build time | Follow a backend by default in this build |
 | `VITE_API_BASE` | Build time | Base URL of the contract endpoints. Default `/api/v1`, the same origin as the app |
 
@@ -385,7 +385,7 @@ The standalone server takes these options, as flags or environment variables:
 | Flag | Environment variable | Default | Effect |
 | --- | --- | --- | --- |
 | `--port` | `PORT` | 8787 | Port to listen on |
-| `--host` | `WARETRACK_HOST` | `127.0.0.1` | Address to listen on. The default lets only this machine in; `0.0.0.0` (or `::`) accepts other machines. The Docker image uses `0.0.0.0` inside the container. `HOST` is not read: some shells and CI images set it to the machine's name |
+| `--host` | `LINDWORM_HOST` | `127.0.0.1` | Address to listen on. The default lets only this machine in; `0.0.0.0` (or `::`) accepts other machines. The Docker image uses `0.0.0.0` inside the container. `HOST` is not read: some shells and CI images set it to the machine's name |
 | `--allowed-hosts` | `ALLOWED_HOSTS` | none | Host names the server answers to besides `localhost`, `*.localhost` and any IP address, comma or space separated; `.example.com` (or `*.example.com`) for a domain and every name under it; `*` for any. A request for another name gets `403`, so a site that points its own name at the server's address cannot reach it. Behind a proxy, the name the browser used (in `X-Forwarded-Host`) must be allowed too. A refused page names the host it was asked for; an API request for it is answered `{ "ok": false, "reason": "forbidden" }`. Each refused name is logged once an hour, fifty names an hour at most |
 | `--static` | `STATIC_DIR` | none | A folder of static files to serve as well, such as `dist` |
 | `--frame-ancestors` | `FRAME_ANCESTORS` | not sent | Who may put the app in a frame, as a CSP source list; see [Origin trust](#origin-trust) |
@@ -522,13 +522,13 @@ come from four places, each overriding the one before:
 
 | Layer | Where it is set | When | What it can set |
 | --- | --- | --- | --- |
-| 1. Defaults | Built in | | Everything on, the demo, `/api/v1`, brand "WareTrack" |
+| 1. Defaults | Built in | | Everything on, the demo, `/api/v1`, brand "Lindworm" |
 | 2. Build | `VITE_WORLD_SOURCE`, `VITE_API_BASE`, `VITE_EMBED_ORIGINS` | `npm run build` | Source, API base, trusted origins |
-| 3. Deployment | `waretrack.config.json` beside `index.html`, or a `window.WARETRACK_CONFIG` object set before the app loads | Each page load | Every field below |
+| 3. Deployment | `lindworm.config.json` beside `index.html`, or a `window.LINDWORM_CONFIG` object set before the app loads | Each page load | Every field below |
 | 4. URL | `?source=`, `?ui=`, `?features=`, `?quality=`, `?stats` | Each page load | Source where the deployment has not set it, less interface, features to switch off, rendering quality, the frame-rate readout |
 
 The deployment config is the layer to use for anything that differs per customer or per environment, because
-it needs no rebuild. The app fetches `waretrack.config.json` once at start-up, before anything is drawn. A
+it needs no rebuild. The app fetches `lindworm.config.json` once at start-up, before anything is drawn. A
 missing file (a `404`, or the app itself served in its place) is not an error: the defaults stand. A file that
 is there but cannot be used is: an error status, content that is not a JSON object, or no answer within 10
 seconds. A host must answer a missing file with `404`: S3 behind CloudFront answers `403` for a key that is
@@ -536,17 +536,17 @@ not there unless the bucket grants `s3:ListBucket`, so grant it or map `403` to 
 is not taken as "missing", since that would hide a file whose permissions are wrong. The view then runs on the defaults and says so on screen until the notice is dismissed, in the
 console, and in `getState().startup`; a field of the wrong type is ignored on its own and the rest of the
 file applies. The content decides, not the content type, so a host that labels `.json` as `text/plain` is
-fine. If `window.WARETRACK_CONFIG` is set, the file is not fetched.
+fine. If `window.LINDWORM_CONFIG` is set, the file is not fetched.
 
-`public/waretrack.config.example.json` is an example and `public/waretrack.config.schema.json` is a JSON
+`public/lindworm.config.example.json` is an example and `public/lindworm.config.schema.json` is a JSON
 Schema for the file, which an editor can validate against through the `$schema` line. Both are copied into
-the build. To start from the example, save a copy as `waretrack.config.json` in the folder that serves
+the build. To start from the example, save a copy as `lindworm.config.json` in the folder that serves
 `index.html` (`dist/` after a build, or `public/` before one). With the Docker image, mount the file at
-`/app/dist/waretrack.config.json`.
+`/app/dist/lindworm.config.json`.
 
 ```json
 {
-  "$schema": "./waretrack.config.schema.json",
+  "$schema": "./lindworm.config.schema.json",
   "brand": { "name": "Acme Yard" },
   "user": { "name": "Li Wei", "role": "Dispatch Lead" },
   "language": "zh",
@@ -613,7 +613,7 @@ not have, and lays out sites of its own:
   site's place.
 - `"*"` speaks for every built-in site the file does not name; `"*": { "enabled": false }` leaves only the
   deployment's own.
-- What each field may be is in `public/waretrack.config.schema.json`. What is out of range is brought into it, and what
+- What each field may be is in `public/lindworm.config.schema.json`. What is out of range is brought into it, and what
   cannot be used is reported on the console.
 - Up to fifteen sites fit in the city's blocks (three columns and five rows). `block` chooses one.
 - The ids of the bays and chargers follow the form under [Identifiers](#identifiers): `MI-1:Bay 1`, `BG-2:A`, `MI-1:C1`.
@@ -758,16 +758,16 @@ stored in the browser, then the deployment config, then the browser's language a
 ### The embedding SDK
 
 `sdk/index.ts` is what a host page loads instead of writing `postMessage` by hand: one ES module with no
-dependencies. `npm run build` writes it to `dist/sdk/waretrack-embed.js`, next to the app, so a deployment of
-the view also serves the script that embeds it at `/sdk/waretrack-embed.js`. Its type declarations are
-written beside it: `dist/sdk/waretrack-embed.d.ts`, which re-exports the generated files under
+dependencies. `npm run build` writes it to `dist/sdk/lindworm-embed.js`, next to the app, so a deployment of
+the view also serves the script that embeds it at `/sdk/lindworm-embed.js`. Its type declarations are
+written beside it: `dist/sdk/lindworm-embed.d.ts`, which re-exports the generated files under
 `dist/sdk/types/`.
 
 ```html
 <div id="yard" style="height: 480px"></div>
 
 <script type="module">
-  import { embed } from 'https://yard.example.com/sdk/waretrack-embed.js'
+  import { embed } from 'https://yard.example.com/sdk/lindworm-embed.js'
 
   const yard = embed(document.querySelector('#yard'), { src: 'https://yard.example.com/', ui: 'compact', site: 'WH-03' })
   await yard.ready
@@ -782,22 +782,22 @@ Things to know before relying on it:
 
 - The host page's origin still has to be one the view trusts; see [Origin trust](#origin-trust). If it is
   not, `ready` rejects after the timeout with a message that says so.
-- For TypeScript, keep `waretrack-embed.d.ts` and the `types/` folder next to `waretrack-embed.js` when
+- For TypeScript, keep `lindworm-embed.d.ts` and the `types/` folder next to `lindworm-embed.js` when
   copying the SDK somewhere, since the first refers to the second. Inside this repository's package the
-  pair is also reachable as `waretrack/sdk` through the `exports` field of `package.json`; the package is
+  pair is also reachable as `lindworm/sdk` through the `exports` field of `package.json`; the package is
   marked private and is not published to a registry.
 - The built file exists only after a build. Under `npm run dev`, import `/sdk/index.ts` instead, as
   `embed-demo.html` does.
 - A page on another origin can import the module only if the server sends CORS headers for it. The reference
   server does, for everything under `/sdk/`. Behind another web server, either add
   `Access-Control-Allow-Origin` for that path or, since the module has no dependencies, copy
-  `waretrack-embed.js` into the host application and serve it from there.
+  `lindworm-embed.js` into the host application and serve it from there.
 - The module also exports `toAnthropicTools` and `toOpenAITools`, which put the result of `tools()` into the
   shape a model API takes.
 
 #### `embed(container, options)`
 
-Creates an iframe that fills `container` and returns a `WareTrackClient` for it. The container needs a
+Creates an iframe that fills `container` and returns a `LindwormClient` for it. The container needs a
 height. Each option becomes a URL parameter of the view:
 
 | Option | Value | Effect |
@@ -814,16 +814,16 @@ height. Each option becomes a URL parameter of the view:
 | `lens` | `perspective`, `isometric` | Camera lens |
 | `disable` | array of feature names | Features to switch off, for example `['kpi', 'actions']`. A host can only take features away |
 | `timeout` | milliseconds | How long `ready` waits for the view. Default 20 000 |
-| `title` | string | The frame's `title`. Default "WareTrack" |
+| `title` | string | The frame's `title`. Default "Lindworm" |
 
 Of `network`, `inside`, `select` and `site`, the first one given in that order is used. `viewUrl(options)`
 returns the URL without creating anything. There is no option for the rendering tier; add `?quality=low`
 to `src` itself, whose own parameters are kept.
 
-#### `WareTrackClient`
+#### `LindwormClient`
 
 `embed` returns one. To drive an iframe you made yourself, construct it directly:
-`new WareTrackClient(frame, { origin?, timeout? })`. The client sends only to the origin of the frame's `src`
+`new LindwormClient(frame, { origin?, timeout? })`. The client sends only to the origin of the frame's `src`
 and listens only to messages from that frame and that origin.
 
 | Member | What it does |
@@ -838,27 +838,27 @@ and listens only to messages from that frame and that origin.
 A call rejects when the view refuses it (an unknown method, for instance). A command that the owner of the
 world rejects is not a refusal of the call: `command()` resolves with `{ ok: false, reason }`.
 
-#### The `<ware-track>` element
+#### The `<lindworm-view>` element
 
 Importing the module also registers a custom element, for hosts that would rather write markup:
 
 ```html
-<script type="module" src="https://yard.example.com/sdk/waretrack-embed.js"></script>
+<script type="module" src="https://yard.example.com/sdk/lindworm-embed.js"></script>
 
-<ware-track src="https://yard.example.com/" ui="compact" site="WH-03" style="height: 480px"></ware-track>
+<lindworm-view src="https://yard.example.com/" ui="compact" site="WH-03" style="height: 480px"></lindworm-view>
 
 <script type="module">
-  const yard = document.querySelector('ware-track')
-  yard.addEventListener('waretrack:ready', async () => console.log(await yard.client.getState()))
-  yard.addEventListener('waretrack:selection', (e) => console.log('selected', e.detail))
+  const yard = document.querySelector('lindworm-view')
+  yard.addEventListener('lindworm:ready', async () => console.log(await yard.client.getState()))
+  yard.addEventListener('lindworm:selection', (e) => console.log('selected', e.detail))
 </script>
 ```
 
 | Part | Detail |
 | --- | --- |
 | Attributes | `src` (required), `ui`, `source`, `site`, `inside`, `network` (present or absent), `select` (`kind:id`), `lang`, `theme`, `lens`, `disable` (comma-separated feature names), `title` |
-| `client` property | The `WareTrackClient` |
-| DOM events | `waretrack:ready`, `waretrack:error` (detail: the error), `waretrack:selection`, `waretrack:site`, `waretrack:alerts` (detail: the event's data) |
+| `client` property | The `LindwormClient` |
+| DOM events | `lindworm:ready`, `lindworm:error` (detail: the error), `lindworm:selection`, `lindworm:site`, `lindworm:alerts` (detail: the event's data) |
 
 The element is displayed as a block and, like the container of `embed`, needs a height. Attributes are read
 once, when the element is connected; changing one afterwards has no effect, so use `client` to move the view.
@@ -869,7 +869,7 @@ another name.
 
 The SDK is a wrapper around one small API. Its types are in `src/embed/api.ts`, a file of types only, and
 its implementation is in `src/embed/bridge.ts`. In the page that runs the
-view it is `window.WareTrack`, installed when the app mounts. From a framing page it is the same methods over
+view it is `window.Lindworm`, installed when the app mounts. From a framing page it is the same methods over
 [postMessage](#the-postmessage-protocol), except `on`, which is replaced by events posted to the parent.
 
 | Method | Returns | What it does |
@@ -910,16 +910,16 @@ Events:
 In the same page:
 
 ```js
-const wt = window.WareTrack
+const lw = window.Lindworm
 
-const state = wt.getState()
+const state = lw.getState()
 const free = state.docks.filter((d) => d.site === 'WH-02' && !d.closed && !d.truck)
-if (free.length) wt.select({ kind: 'dock', id: free[0].id })
+if (free.length) lw.select({ kind: 'dock', id: free[0].id })
 
-const result = await wt.command({ type: 'dock.setClosed', dockId: 'WH-02:Bay 3', closed: true })
+const result = await lw.command({ type: 'dock.setClosed', dockId: 'WH-02:Bay 3', closed: true })
 if (!result.ok) console.warn('refused:', result.reason)
 
-const off = wt.on('alerts', (alerts) => console.log(alerts.length, 'alerts'))
+const off = lw.on('alerts', (alerts) => console.log(alerts.length, 'alerts'))
 off() // stop listening
 ```
 
@@ -1016,46 +1016,46 @@ which comes to a few kilobytes of JSON.
 ### The postMessage protocol
 
 This is what the SDK speaks. A host that cannot load the SDK can speak it directly. Every message is an
-object with `waretrack: 1`.
+object with `lindworm: 1`.
 
 Request, from the framing page to the view. `params` is the array of arguments, in order:
 
 ```json
-{ "waretrack": 1, "id": 7, "method": "select", "params": [{ "kind": "truck", "id": "TRK-2148" }] }
+{ "lindworm": 1, "id": 7, "method": "select", "params": [{ "kind": "truck", "id": "TRK-2148" }] }
 ```
 
 Response, from the view to the framing page. `id` is the one from the request; a method that returns nothing
 gives `null`:
 
 ```json
-{ "waretrack": 1, "id": 7, "ok": true, "result": true }
+{ "lindworm": 1, "id": 7, "ok": true, "result": true }
 ```
 
 ```json
-{ "waretrack": 1, "id": 8, "ok": false, "error": "unknown method: fly" }
+{ "lindworm": 1, "id": 8, "ok": false, "error": "unknown method: fly" }
 ```
 
 `command` answers when the owner of the world has answered, with the `CommandResult` as `result`:
 
 ```json
-{ "waretrack": 1, "id": 9, "method": "command", "params": [{ "type": "truck.setHeld", "truckId": "TRK-2287", "held": true }] }
+{ "lindworm": 1, "id": 9, "method": "command", "params": [{ "type": "truck.setHeld", "truckId": "TRK-2287", "held": true }] }
 ```
 
 ```json
-{ "waretrack": 1, "id": 9, "ok": true, "result": { "ok": false, "reason": "invalid_state" } }
+{ "lindworm": 1, "id": 9, "ok": true, "result": { "ok": false, "reason": "invalid_state" } }
 ```
 
 Note the two levels: the outer `ok` says the call was made, the inner one says whether the command was
 accepted. `callTool` has the same two levels:
 
 ```json
-{ "waretrack": 1, "id": 10, "method": "callTool", "params": ["find", { "query": "bluepeak", "kind": "truck" }] }
+{ "lindworm": 1, "id": 10, "method": "callTool", "params": ["find", { "query": "bluepeak", "kind": "truck" }] }
 ```
 
 Event, from the view to the framing page:
 
 ```json
-{ "waretrack": 1, "event": "selection", "data": { "kind": "truck", "id": "TRK-2148" } }
+{ "lindworm": 1, "event": "selection", "data": { "kind": "truck", "id": "TRK-2148" } }
 ```
 
 Callable methods are `getState`, `select`, `goToSite`, `showNetwork`, `setLanguage`, `setTheme`, `setLens`,
@@ -1067,7 +1067,7 @@ Callable methods are `getState`, `select`, `goToSite`, `showNetwork`, `setLangua
 The view answers a message only if all of these hold:
 
 - it comes from the window that directly frames the view (`window.parent`);
-- it has `waretrack: 1` and a string `method`;
+- it has `lindworm: 1` and a string `method`;
 - its origin is the view's own origin, or one of the trusted origins.
 
 Anything else is ignored without a reply. Origins are matched whole: scheme, host and port, no prefixes and
@@ -1088,7 +1088,7 @@ at build time, or in the deployment config, which needs no rebuild:
 The list is deliberately not a URL parameter. The framing page chooses the URL of the frame, so a parameter
 would let any page that frames the view name itself as trusted. A trusted origin can send operator commands
 (unless the view is read-only), so list only hosts that are allowed to operate the yard, and treat write
-access to `waretrack.config.json` on the server accordingly.
+access to `lindworm.config.json` on the server accordingly.
 
 The bridge decides who may *talk* to the view. It does not decide who may *display* it. To stop other sites
 from framing the view at all, the pages have to be served with a `Content-Security-Policy` header, which the
@@ -1143,12 +1143,12 @@ function call(method, params = [], timeout = 8000) {
     const id = ++seq
     const timer = setTimeout(() => pending.delete(id) && reject(new Error(`${method} timed out`)), timeout)
     pending.set(id, { resolve, reject, timer })
-    frame.contentWindow.postMessage({ waretrack: 1, id, method, params }, origin)
+    frame.contentWindow.postMessage({ lindworm: 1, id, method, params }, origin)
   })
 }
 
 window.addEventListener('message', (e) => {
-  if (e.source !== frame.contentWindow || e.origin !== origin || e.data?.waretrack !== 1) return
+  if (e.source !== frame.contentWindow || e.origin !== origin || e.data?.lindworm !== 1) return
   const m = e.data
   const waiting = pending.get(m.id)
   if (waiting) {
@@ -1187,12 +1187,12 @@ there, it works without any trusted origins being listed.
 
 ### Tools for an assistant
 
-No assistant ships with WareTrack. What ships is the host API described as tools: named calls with a JSON
+No assistant ships with Lindworm. What ships is the host API described as tools: named calls with a JSON
 Schema for their arguments, which is the form a language model's tool or function calling takes. An assistant
 that lives in the host product can be handed these and can then read the yard, point the view at things and,
 if allowed, operate it.
 
-`tools()` returns the definitions and `callTool(name, input)` runs one. Both are on `window.WareTrack`, on the
+`tools()` returns the definitions and `callTool(name, input)` runs one. Both are on `window.Lindworm`, on the
 SDK client, and callable over `postMessage`.
 
 ```ts
@@ -1272,7 +1272,7 @@ the host's server, where the API key is, and the tool calls happen in the page t
 import Anthropic from '@anthropic-ai/sdk'
 
 const client = new Anthropic()
-const specs = await yard.tools() // yard is the SDK client, or window.WareTrack
+const specs = await yard.tools() // yard is the SDK client, or window.Lindworm
 const tools = toAnthropicTools(specs) // from the SDK module: drops `effect`, which the API does not take
 const effect = Object.fromEntries(specs.map((tool) => [tool.name, tool.effect]))
 
@@ -1344,7 +1344,7 @@ npm run api          # http://localhost:8787/api/v1
 Then register the server with the MCP client, giving the absolute path to the built file. For Claude Code:
 
 ```bash
-claude mcp add waretrack -- node /absolute/path/to/dist-mcp/mcp.js
+claude mcp add lindworm -- node /absolute/path/to/dist-mcp/mcp.js
 ```
 
 For a client that is configured with a JSON file, the entry has this general shape:
@@ -1352,12 +1352,12 @@ For a client that is configured with a JSON file, the entry has this general sha
 ```json
 {
   "mcpServers": {
-    "waretrack": {
+    "lindworm": {
       "command": "node",
       "args": ["/absolute/path/to/dist-mcp/mcp.js"],
       "env": {
-        "WARETRACK_API": "http://localhost:8787/api/v1",
-        "WARETRACK_READ_ONLY": "1"
+        "LINDWORM_API": "http://localhost:8787/api/v1",
+        "LINDWORM_READ_ONLY": "1"
       }
     }
   }
@@ -1368,8 +1368,8 @@ Options, as flags or environment variables:
 
 | Flag | Environment variable | Default | Effect |
 | --- | --- | --- | --- |
-| `--api <url>` | `WARETRACK_API` | `http://localhost:8787/api/v1` | Base URL of the warehouse's backend, or of a modelled twin's gateway (`…/api/v2/{model}`) |
-| `--read-only` | `WARETRACK_READ_ONLY=1` | off | Offer the read tools only |
+| `--api <url>` | `LINDWORM_API` | `http://localhost:8787/api/v1` | Base URL of the warehouse's backend, or of a modelled twin's gateway (`…/api/v2/{model}`) |
+| `--read-only` | `LINDWORM_READ_ONLY=1` | off | Offer the read tools only |
 
 `npm run mcp` builds the server and runs it, which is convenient for trying it by hand. Do not use it as the
 command in an MCP client: npm prints its own lines on stdout, and stdout is the protocol. Point the client at
@@ -1418,7 +1418,7 @@ moved stay behind, and it cannot be undone).
 
 ### Offering the read tools only
 
-With `--read-only` (or `WARETRACK_READ_ONLY=1`) the server lists the read tools only, and a call to an
+With `--read-only` (or `LINDWORM_READ_ONLY=1`) the server lists the read tools only, and a call to an
 operation tool answers "Unknown tool". Like the view's read-only mode, this limits what this server offers.
 It is not access control on the backend.
 

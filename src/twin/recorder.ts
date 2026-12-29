@@ -182,7 +182,7 @@ type FileFrame = { at: number; state: Json } | { at: number; i?: number[]; n?: n
 
 /** A recording as a file. */
 export interface RecordingFile {
-  waretrack: 'recording'
+  lindworm: 'recording'
   /** Version 1 had a `patch` in each frame that is not whole, and no `spots`; it is still read. */
   version: 2
   /** The domain it is of: another cannot show it. */
@@ -408,7 +408,7 @@ export class Recorder {
     }
   }
   private fileHead(domain: string, past?: Json): Omit<RecordingFile, 'frames'> {
-    return { waretrack: 'recording', version: 2, domain, spots: this.spots.list.slice(1).map((s) => [s.parent!.id, s.key]), ...(past === undefined ? {} : { past }) }
+    return { lindworm: 'recording', version: 2, domain, spots: this.spots.list.slice(1).map((s) => [s.parent!.id, s.key]), ...(past === undefined ? {} : { past }) }
   }
   /** The recording as a file's content. */
   save(domain: string, past?: Json): RecordingFile {
@@ -433,7 +433,8 @@ export class Recorder {
   /** A recording read back from a file; throws, in words, what is wrong with one that cannot be shown. */
   static open(value: unknown, domain: string): Recorder {
     const file = value as RecordingFile
-    if (!isObject(value) || file.waretrack !== 'recording' || !Array.isArray(file.frames)) throw new Error('not a recording')
+    // A file saved before the program had this name says `waretrack`.
+    if (!isObject(value) || (file.lindworm ?? value.waretrack) !== 'recording' || !Array.isArray(file.frames)) throw new Error('not a recording')
     const version = file.version as number
     if (version !== 1 && version !== 2) throw new Error(`a recording of version ${String(file.version)}`)
     if (file.domain !== domain) throw new Error(`a recording of "${file.domain}"`)

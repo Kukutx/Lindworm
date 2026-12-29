@@ -241,16 +241,16 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
       message(message) {
         const { taken, refused } = accept(mapMessage(message, mapping))
         // Said of the first: a mapping that reads nothing is a slip, and one message without news is not.
-        if (!taken && link.at === null) log(`[waretrack] ${link.name}: nothing in its answer fits the model${refused.length ? ` (${refused[0]})` : '; see "items" and "id" in its mapping'}`)
+        if (!taken && link.at === null) log(`[lindworm] ${link.name}: nothing in its answer fits the model${refused.length ? ` (${refused[0]})` : '; see "items" and "id" in its mapping'}`)
         link.at = now()
       },
       up() {
-        if (link.ok === false) log(`[waretrack] ${link.name}: answering again`)
+        if (link.ok === false) log(`[lindworm] ${link.name}: answering again`)
         link.ok = true
       },
       down(why) {
         // Said once, not at every attempt: an API that is down for the night is one line.
-        if (link.ok !== false) log(`[waretrack] ${link.name}: ${why}`)
+        if (link.ok !== false) log(`[lindworm] ${link.name}: ${why}`)
         link.ok = false
       },
     })
@@ -430,7 +430,7 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
         if (res.status < 400 || res.status >= 500) throw new Error(`it answered ${res.status}`)
         return { ok: false, reason: ({ 400: 'invalid', 401: 'forbidden', 403: 'forbidden', 404: 'not_found' } as Record<number, string>)[res.status] ?? 'invalid_state' }
       } catch (error) {
-        log(`[waretrack] a command could not be passed on: ${(error as Error).message}`)
+        log(`[lindworm] a command could not be passed on: ${(error as Error).message}`)
         return { ok: false, reason: 'unavailable' }
       }
     },

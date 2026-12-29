@@ -1,5 +1,5 @@
 {
-  "$schema": "../../../../public/waretrack.model.schema.json",
+  "$schema": "../../../../public/lindworm.model.schema.json",
   "id": "microgrid",
   "title": "Campus Energy",
   "about": "the energy supply of a campus: a solar field, wind turbines, battery storage and a grid connection, and the buildings and vehicle chargers they feed",

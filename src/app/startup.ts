@@ -31,7 +31,7 @@ export function whenReady(booted: Promise<unknown>, ...waits: Promise<unknown>[]
   const reported = booted.then(
     () => true,
     (error: unknown) => {
-      console.error('[waretrack] start-up did not finish; showing the view with what was set up', error)
+      console.error('[lindworm] start-up did not finish; showing the view with what was set up', error)
       return false
     },
   )

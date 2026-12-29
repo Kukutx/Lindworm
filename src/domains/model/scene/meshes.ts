@@ -30,7 +30,7 @@ export async function loadMeshes(model: TwinModel, base: string): Promise<void> 
         if (!res.ok) throw new Error(`it answered ${res.status}`)
         loaded.set(file, await readMesh(await res.arrayBuffer()))
       } catch (error) {
-        console.error(`[waretrack] the shape ${file} cannot be used, so a box stands for it: ${(error as Error).message}`)
+        console.error(`[lindworm] the shape ${file} cannot be used, so a box stands for it: ${(error as Error).message}`)
       }
     }),
   )

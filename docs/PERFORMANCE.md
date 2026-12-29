@@ -34,8 +34,8 @@ The tier is chosen by the `quality` setting:
 
 | Setting | Where | Effect |
 | --- | --- | --- |
-| `"quality": "auto"` | `waretrack.config.json` | The default. The governor chooses, starting from `high` |
-| `"quality": "high"`, `"medium"` or `"low"` | `waretrack.config.json` | Pins the tier for the deployment. The governor does not run |
+| `"quality": "auto"` | `lindworm.config.json` | The default. The governor chooses, starting from `high` |
+| `"quality": "high"`, `"medium"` or `"low"` | `lindworm.config.json` | Pins the tier for the deployment. The governor does not run |
 | `?quality=auto`, `high`, `medium` or `low` | URL | The same, for one page load. It takes precedence over the config file |
 
 Pin a tier when you know the hardware, for example `low` for a wall of many embedded views or for thin

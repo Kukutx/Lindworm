@@ -62,7 +62,7 @@ function send(file: string, headers: Record<string, string>): Promise<Response> 
   return new Promise((resolve) => {
     stream.once('open', () => resolve(new Response(Readable.toWeb(stream) as ReadableStream<Uint8Array>, { headers })))
     stream.once('error', (error: NodeJS.ErrnoException) => {
-      console.error(`[waretrack] could not read ${file}: ${error.code ?? error.message}`)
+      console.error(`[lindworm] could not read ${file}: ${error.code ?? error.message}`)
       const missing = error.code === 'ENOENT'
       resolve(new Response(missing ? 'Not found' : 'Could not read the file', { status: missing ? 404 : 500, headers: { 'Content-Type': 'text/plain' } }))
     })

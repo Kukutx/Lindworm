@@ -41,7 +41,7 @@ describe('MCP server', () => {
 
   it('introduces itself and agrees a protocol version', async () => {
     const hello = await ask('initialize', { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'test', version: '1' } })
-    expect(hello.result).toMatchObject({ protocolVersion: '2025-03-26', capabilities: { tools: {} }, serverInfo: { name: 'waretrack', version: '9.9.9' } })
+    expect(hello.result).toMatchObject({ protocolVersion: '2025-03-26', capabilities: { tools: {} }, serverInfo: { name: 'lindworm', version: '9.9.9' } })
     // A revision it has never heard of gets its own newest instead.
     expect((await ask('initialize', { protocolVersion: '2099-01-01' })).result.protocolVersion).toBe('2025-06-18')
     expect((await ask('ping')).result).toEqual({})
@@ -232,7 +232,7 @@ describe('MCP server of a modelled twin', () => {
   it('describes its tools from what the gateway says there is', async () => {
     const { server, close } = plant()
     const hello = ((await server.handle(rpc(1, 'initialize', {}))) as Reply).result
-    expect(hello.serverInfo.title).toBe('WareTrack: Plant')
+    expect(hello.serverInfo.title).toBe('Lindworm: Plant')
     expect(hello.instructions).toContain('a small plant')
     const { tools } = ((await server.handle(rpc(2, 'tools/list'))) as Reply).result
     expect(tools.map((t: { name: string }) => t.name)).toEqual(['get_overview', 'list_things', 'operate'])
@@ -275,7 +275,7 @@ describe('MCP server of a modelled twin', () => {
       return warehouseKit((await yard()).backend)
     }
     const server = serveMcp(kit)
-    expect(((await server.handle(rpc(1, 'initialize', {}))) as Reply).result.serverInfo.name).toBe('waretrack')
+    expect(((await server.handle(rpc(1, 'initialize', {}))) as Reply).result.serverInfo.name).toBe('lindworm')
     expect(((await server.handle(rpc(2, 'tools/list'))) as Reply).error!.message).toContain('ECONNREFUSED')
     up = true
     expect(((await server.handle(rpc(3, 'tools/list'))) as Reply).result.tools).toHaveLength(7)

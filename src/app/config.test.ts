@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { FEATURES, readConfigFile, resolveConfig, siteLabels, type WareTrackConfig } from './config'
+import { FEATURES, readConfigFile, resolveConfig, siteLabels, type LindwormConfig } from './config'
 
 // The files a deployer actually reads: the schema their editor validates against, and the example they copy.
-const files = import.meta.glob<Record<string, any>>('../../public/waretrack.config.*.json', { import: 'default', eager: true })
-const schema = files['../../public/waretrack.config.schema.json']
-const example = files['../../public/waretrack.config.example.json'] as WareTrackConfig & { $schema?: string }
+const files = import.meta.glob<Record<string, any>>('../../public/lindworm.config.*.json', { import: 'default', eager: true })
+const schema = files['../../public/lindworm.config.schema.json']
+const example = files['../../public/lindworm.config.example.json'] as LindwormConfig & { $schema?: string }
 
 describe('settings', () => {
   it('default to everything on, the demo, and the built-in names', () => {
@@ -12,24 +12,24 @@ describe('settings', () => {
     expect(c.ui).toBe('full')
     expect(c.live).toBe(false)
     expect(c.apiBase).toBe('')
-    expect(c.brand.name).toBe('WareTrack')
+    expect(c.brand.name).toBe('Lindworm')
     expect(c.user).toMatchObject({ name: 'Alex Chen' })
     expect(FEATURES.every((f) => c.features[f])).toBe(true)
     expect(c.embedOrigins).toEqual([])
   })
 
   it('ignore a field of the wrong type, and keep the rest of the file', () => {
-    const typo = { source: 'live', brand: { name: 5 }, user: { name: 7 }, apiBase: 9, sites: 'all', features: 'none', ui: 'compact' } as unknown as WareTrackConfig
+    const typo = { source: 'live', brand: { name: 5 }, user: { name: 7 }, apiBase: 9, sites: 'all', features: 'none', ui: 'compact' } as unknown as LindwormConfig
     const c = resolveConfig(typo, {}, '')
     expect(c.live).toBe(true)
     expect(c.ui).toBe('compact')
-    expect(c.brand.name).toBe('WareTrack')
+    expect(c.brand.name).toBe('Lindworm')
     expect(c.user).toEqual({ name: 'Alex Chen', role: 'Operations Manager' })
     expect(c.apiBase).toBe('')
     expect(c.sites).toEqual({})
     expect(resolveConfig({ user: null }, {}, '').user).toBeNull()
     expect(resolveConfig({ user: { name: ' Dana ' } }, {}, '').user).toEqual({ name: 'Dana' })
-    expect(resolveConfig({ source: 5 } as unknown as WareTrackConfig, {}, '?source=live').live).toBe(true)
+    expect(resolveConfig({ source: 5 } as unknown as LindwormConfig, {}, '?source=live').live).toBe(true)
   })
 
   it('take the deployment’s word over the build’s, and the URL’s over both', () => {
@@ -101,13 +101,13 @@ describe('settings', () => {
 
   it('are described by a schema that names every feature and every field', () => {
     expect(Object.keys(schema.properties.features.properties).sort()).toEqual([...FEATURES].sort())
-    const fields: (keyof WareTrackConfig)[] = ['brand', 'user', 'language', 'theme', 'domain', 'model', 'region', 'source', 'apiBase', 'ui', 'features', 'sites', 'embedOrigins', 'quality', 'catalog', 'languages', 'messages', 'alerts', 'extensions']
+    const fields: (keyof LindwormConfig)[] = ['brand', 'user', 'language', 'theme', 'domain', 'model', 'region', 'source', 'apiBase', 'ui', 'features', 'sites', 'embedOrigins', 'quality', 'catalog', 'languages', 'messages', 'alerts', 'extensions']
     expect(Object.keys(schema.properties).filter((key) => key !== '$schema').sort()).toEqual([...fields].sort())
   })
 
   it('accept the example file as it ships', () => {
     const { $schema, ...file } = example
-    expect($schema).toBe('./waretrack.config.schema.json')
+    expect($schema).toBe('./lindworm.config.schema.json')
     // Nothing in the example that the schema does not know.
     expect(Object.keys(file).filter((key) => !(key in schema.properties))).toEqual([])
     expect(Object.keys(file.features ?? {}).filter((key) => !(FEATURES as readonly string[]).includes(key))).toEqual([])

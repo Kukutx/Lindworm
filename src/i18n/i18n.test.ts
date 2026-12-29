@@ -5,7 +5,7 @@ import { REGION, SITES } from '../domains/warehouse/data/sites'
 import { en } from './en'
 import { formatNumber, formatPercent, formatTime, registerLanguage, setLang, t } from './index'
 import { zh } from './zh'
-import example from '../../public/waretrack.config.example.json?raw'
+import example from '../../public/lindworm.config.example.json?raw'
 
 // Every source file as text, to find the strings that go through t().
 const sources = import.meta.glob<string>(['../**/*.{ts,tsx}', '!../**/*.test.ts'], { query: '?raw', import: 'default', eager: true })

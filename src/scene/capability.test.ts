@@ -29,7 +29,7 @@ describe('graphics capability', () => {
     const { thumbnail } = await import('./thumbnails')
     expect(thumbnail('dock')).toBeNull()
     expect(thumbnail('charger')).toBeNull()
-    expect(thumbnail('truck:waretrack')).toBeNull()
+    expect(thumbnail('truck:lindworm')).toBeNull()
     // Tried once and reported once, not on every card that asks.
     expect(warn).toHaveBeenCalledTimes(1)
     const tries = getContext.mock.calls.length

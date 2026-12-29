@@ -27,7 +27,7 @@ export function parseCors(value: string | undefined, warn: (message: string) => 
     // Written the way a browser sends it: `https://ERP.example.com/` is `https://erp.example.com`.
     const origin = originOf(item)
     if (origin) origins.push(origin)
-    else warn(`[waretrack] CORS_ORIGIN: "${item}" is not an origin such as https://erp.example.com, so it is ignored`)
+    else warn(`[lindworm] CORS_ORIGIN: "${item}" is not an origin such as https://erp.example.com, so it is ignored`)
   }
   return { any: items.length === 0 || items.includes('*'), origins: [...new Set(origins)] }
 }
@@ -121,7 +121,7 @@ export function parseHosts(value: string | undefined, warn: (message: string) =>
     const name = item.includes('@') ? null : hostName(under ? domain.slice(1) : domain)
     const address = !!name && (name.startsWith('[') || /^[\d.]+$/.test(name))
     if (name && NAME.test(name) && !(under && address)) names.push(under ? `.${name}` : name)
-    else warn(`[waretrack] ALLOWED_HOSTS: "${item}" is not a host name, so it is ignored`)
+    else warn(`[lindworm] ALLOWED_HOSTS: "${item}" is not a host name, so it is ignored`)
   }
   return names
 }
@@ -140,12 +140,12 @@ export function noteRefused(log: { names: Set<string>; since: number; full: bool
   const name = showHost(host)
   if (log.names.has(name)) return
   if (log.names.size >= 50) {
-    if (!log.full) warn('[waretrack] more host names were refused this hour; they are not logged until the hour is up')
+    if (!log.full) warn('[lindworm] more host names were refused this hour; they are not logged until the hour is up')
     log.full = true
     return
   }
   log.names.add(name)
-  warn(`[waretrack] refused a request for the host name ${name}: to serve it, add it to ALLOWED_HOSTS (or --allowed-hosts)`)
+  warn(`[lindworm] refused a request for the host name ${name}: to serve it, add it to ALLOWED_HOSTS (or --allowed-hosts)`)
 }
 
 const plain = (status: number, text: string, headers: Record<string, string> = {}) => new Response(text, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8', ...headers } })
@@ -192,7 +192,7 @@ export function createHandler({ api, twins = new Map(), files, cors, allowedHost
       return await route(request, from)
     } catch (error) {
       // One request going wrong must not take the server down with it.
-      console.error('[waretrack] a request failed', error)
+      console.error('[lindworm] a request failed', error)
       return plain(500, 'Internal error')
     }
   }
@@ -210,9 +210,9 @@ export function serverOptions(argv: readonly string[], env: Record<string, strin
   const staticDir = flag('static') ?? env.STATIC_DIR
   // This machine only, unless asked: the server has no authentication. Not `HOST`, which some
   // shells and CI images set to the machine's own name for other reasons.
-  const host = flag('host') || env.WARETRACK_HOST || '127.0.0.1'
+  const host = flag('host') || env.LINDWORM_HOST || '127.0.0.1'
   const flags = (name: string) => argv.flatMap((word, i) => (i > 0 && word === `--${name}` && argv[i + 1] ? [argv[i + 1]] : []))
-  const twins = flags('twin').length ? flags('twin') : (env.WARETRACK_TWINS ?? '').split(',')
+  const twins = flags('twin').length ? flags('twin') : (env.LINDWORM_TWINS ?? '').split(',')
   const hosts = flag('allowed-hosts') ?? env.ALLOWED_HOSTS
   return {
     port: Number(flag('port') ?? env.PORT) || 8787,
@@ -221,9 +221,9 @@ export function serverOptions(argv: readonly string[], env: Record<string, strin
     /** Models to serve: a name, or a file. */
     twins: twins.map((t) => t.trim()).filter(Boolean),
     /** Modules with more kinds of connector. */
-    plugins: (flags('plugin').length ? flags('plugin') : (env.WARETRACK_PLUGINS ?? '').split(',')).map((p) => p.trim()).filter(Boolean),
-    dataDir: (flag('data') ?? env.WARETRACK_DATA) || null,
-    ingestToken: env.WARETRACK_INGEST_TOKEN || undefined,
+    plugins: (flags('plugin').length ? flags('plugin') : (env.LINDWORM_PLUGINS ?? '').split(',')).map((p) => p.trim()).filter(Boolean),
+    dataDir: (flag('data') ?? env.LINDWORM_DATA) || null,
+    ingestToken: env.LINDWORM_INGEST_TOKEN || undefined,
     frameAncestors: flag('frame-ancestors') ?? env.FRAME_ANCESTORS,
     cors: parseCors(env.CORS_ORIGIN),
     // This machine's names and IP addresses, wherever it listens, unless told more. Published only on

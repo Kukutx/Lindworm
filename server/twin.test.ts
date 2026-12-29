@@ -51,7 +51,7 @@ afterEach(() => {
   for (const close of open.splice(0).reverse()) close()
 })
 const temp = () => {
-  const dir = mkdtempSync(join(tmpdir(), 'waretrack-twin-'))
+  const dir = mkdtempSync(join(tmpdir(), 'lindworm-twin-'))
   open.push(() => rmSync(dir, { recursive: true, force: true }))
   return dir
 }
@@ -220,7 +220,7 @@ describe('a gateway to other systems', () => {
     up = false
     await gateway.ask()
     await gateway.ask()
-    expect(said).toEqual(['[waretrack] MES: it answered 500'])
+    expect(said).toEqual(['[lindworm] MES: it answered 500'])
     up = true
     await gateway.ask()
     expect(said.at(-1)).toContain('answering again')
@@ -254,7 +254,7 @@ describe('a gateway to other systems', () => {
     expect(gateway.snapshot().entities.map((e) => e.properties!.level)).toEqual([44, 45])
     sockets[0].onclose!({ code: 1006, reason: '' })
     expect(gateway.health()).toMatchObject({ connectors: [{ name: 'live', ok: false }] })
-    expect(said).toEqual(['[waretrack] live: the connection closed (1006)'])
+    expect(said).toEqual(['[lindworm] live: the connection closed (1006)'])
     vi.advanceTimersByTime(1000)
     expect(sockets).toHaveLength(2)
     // Refused again: it waits longer.
@@ -312,7 +312,7 @@ describe('a gateway to other systems', () => {
     const elsewhere = await other((req) => (led.push(req.headers['x-key']), [200, []]))
     const url = await other(() => [302, elsewhere])
     const { gateway, said } = made({ env: { PLANT_KEY: 'k1' }, commands: { url, headers: { 'X-Key': '$PLANT_KEY' } }, connectors: [{ name: 'MES', url, every: 3600, headers: { 'X-Key': '$PLANT_KEY' }, mapping: { id: 'no' } }] })
-    await vi.waitFor(() => expect(said).toEqual(['[waretrack] MES: it answered 302']))
+    await vi.waitFor(() => expect(said).toEqual(['[lindworm] MES: it answered 302']))
     expect(await gateway.command({ type: 'command', entity: 'T1', command: 'shut' })).toEqual({ ok: false, reason: 'unavailable' })
     expect(led).toEqual([])
   })
@@ -365,7 +365,7 @@ describe('over HTTP', () => {
     expect(await (await post('/api/v2/plant/telemetry?mapping=flat', { tag: 'T2', v: 13 })).json()).toEqual({ ok: true, taken: 1 })
     const snapshot = await (await fetch(`${base}/api/v2/plant/snapshot`)).json()
     expect(snapshot.entities.map((e: { properties: { level: number } }) => e.properties.level)).toEqual([12, 13])
-    expect(await (await fetch(`${base}/api/v2/plant/history`)).json()).toMatchObject({ waretrack: 'recording', domain: 'plant' })
+    expect(await (await fetch(`${base}/api/v2/plant/history`)).json()).toMatchObject({ lindworm: 'recording', domain: 'plant' })
     const bad = await post('/api/v2/plant/telemetry', { id: 'nobody' })
     expect([bad.status, (await bad.json()).refused.length]).toEqual([400, 1])
     for (const path of ['/api/v2/other/snapshot', '/api/v2', '/api/v2/plant', '/api/v1/snapshot', '/api/v2/plant/x']) expect((await fetch(`${base}${path}`)).status, path).toBe(404)
@@ -386,7 +386,7 @@ describe('over HTTP', () => {
 describe('what to serve', () => {
   it('is read from the command line, or from the environment', () => {
     expect(serverOptions(['node', 'x', '--twin', 'factory', '--twin', 'a.json'], {}).twins).toEqual(['factory', 'a.json'])
-    expect(serverOptions(['node', 'x'], { WARETRACK_TWINS: 'factory, b.json', WARETRACK_DATA: '/data', WARETRACK_INGEST_TOKEN: 't' })).toMatchObject({ twins: ['factory', 'b.json'], dataDir: '/data', ingestToken: 't' })
+    expect(serverOptions(['node', 'x'], { LINDWORM_TWINS: 'factory, b.json', LINDWORM_DATA: '/data', LINDWORM_INGEST_TOKEN: 't' })).toMatchObject({ twins: ['factory', 'b.json'], dataDir: '/data', ingestToken: 't' })
     expect(serverOptions(['node', 'x'], {})).toMatchObject({ twins: [], dataDir: null, ingestToken: undefined })
   })
 

@@ -52,7 +52,7 @@ function Card({ site }: { site: string | null }) {
         },
         (error) => {
           if (!current) return
-          console.error('[waretrack] the projection failed', error)
+          console.error('[lindworm] the projection failed', error)
           setFailed(true)
         },
       )

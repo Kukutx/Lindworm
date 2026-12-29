@@ -20,7 +20,7 @@ function save() {
   const url = URL.createObjectURL(new Blob(recordingFile(), { type: 'application/json' }))
   const a = document.createElement('a')
   a.href = url
-  a.download = `waretrack-${domain().id}-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.json`
+  a.download = `lindworm-${domain().id}-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.json`
   a.click()
   setTimeout(() => URL.revokeObjectURL(url), 10_000)
 }

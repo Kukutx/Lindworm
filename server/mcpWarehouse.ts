@@ -52,7 +52,7 @@ const TITLES: Record<string, string> = {
 export function warehouseKit(backend: Backend, { readOnly = false } = {}): McpKit {
   const tools = readOnly ? READ_TOOLS : [...READ_TOOLS, ...OPERATION_TOOLS]
   return {
-    title: 'WareTrack logistics yard',
+    title: 'Lindworm logistics yard',
     instructions:
       'Tools for a logistics yard: five warehouse sites (WH-01 to WH-05) with dock bays, trucks and forklifts. Read with get_yard_overview before acting. Commands are requests to the backend: "accepted" means it will happen, and the result shows on the next read.',
     // Sending a truck off early cannot be undone: the pallets not yet moved stay behind.

@@ -2,7 +2,7 @@
 
 ## What this project is
 
-WareTrack is a browser front end, a server, an embedding SDK and an MCP server. The server (`server/`) is two things
+Lindworm is a browser front end, a server, an embedding SDK and an MCP server. The server (`server/`) is two things
 in one process. The *reference backend* for the warehouse (`src/domains/warehouse/backend/mockBackend.ts`) exists so the
 view can be developed and demonstrated against a real HTTP API; it runs a simulation and holds no real data. The
 *gateway* (`server/twin.ts`), which runs only when it is given a model with `--twin`, takes reports from real systems
@@ -16,7 +16,7 @@ to the product that embeds the view. The sections below say what each part does 
 - It has no authentication and no authorisation. Any program that can reach it can read the state and send
   commands.
 - The standalone server listens on `127.0.0.1` by default, so only programs on the same machine can reach it.
-  `--host 0.0.0.0` (or `WARETRACK_HOST`) opens it to the network; the Docker image does this inside the
+  `--host 0.0.0.0` (or `LINDWORM_HOST`) opens it to the network; the Docker image does this inside the
   container, so publish it with `-p 127.0.0.1:8787:8787` to keep it on the host.
 - It answers only requests for this machine's own names (`localhost`, `*.localhost`), for an IP address, and
   for the names in `ALLOWED_HOSTS`; any other name gets `403`. This holds wherever it listens, so also in
@@ -74,7 +74,7 @@ may hold real data, note also:
 
 - **Reading and commanding need no sign-in.** Whoever can reach the server can read a twin's state and record and send it
   commands. Put a proxy that signs people in before it, and keep `--host` at its default unless there is one.
-- **Reports** (`POST /telemetry`) are taken only from this machine, unless `WARETRACK_INGEST_TOKEN` is set; then every
+- **Reports** (`POST /telemetry`) are taken only from this machine, unless `LINDWORM_INGEST_TOKEN` is set; then every
   report has to carry it as `Authorization: Bearer …`, from this machine as well. Behind a proxy on the same machine
   every request comes from this machine, so set the token there. A page on another origin is refused whatever it sends.
   A body may be 2 MiB. What is wrong in a report is refused and said, and the rest is taken.
@@ -85,7 +85,7 @@ may hold real data, note also:
 - **Sources** of the kinds `websocket` and `mqtt` send their credentials as the settings say: use `wss:` and `mqtts:` on any
   network that is not your own. The certificate is checked, and there is no setting to leave that out. Whoever may publish to
   the topics a gateway listens to can tell it anything about the things mapped there: that is for the broker's rights to settle.
-- **Plugins** (`--plugin`, `WARETRACK_PLUGINS`) are code and run with everything the server may do. Name only files
+- **Plugins** (`--plugin`, `LINDWORM_PLUGINS`) are code and run with everything the server may do. Name only files
   you would run by hand.
 - **Commands** are posted to `commands.url` when there is one, with its headers, and are refused with `forbidden`
   when nothing is there to carry them out. The gateway checks that the model has the command, that it may be given now
@@ -98,7 +98,7 @@ may hold real data, note also:
 
 ## Configuration and the URL
 
-Settings come from the build, from the deployment's `waretrack.config.json` and from the URL
+Settings come from the build, from the deployment's `lindworm.config.json` and from the URL
 (`src/app/config.ts`). The URL is under the control of whoever opens or frames the page, so it is the least
 trusted of the three.
 
@@ -116,9 +116,9 @@ trusted of the three.
   does not. It cannot name an address to load a model from.
 - A URL can choose the rendering quality (`?quality=`), including a higher tier than the deployment config
   asks for. That costs only the viewer's own machine.
-- `waretrack.config.json` can list trusted origins and so decides who may drive the view. Protect write
+- `lindworm.config.json` can list trusted origins and so decides who may drive the view. Protect write
   access to it as you would protect the application's code. The same goes for anything that can set
-  `window.WARETRACK_CONFIG` before the app loads.
+  `window.LINDWORM_CONFIG` before the app loads.
 
 ## Read-only mode is not access control
 
@@ -168,7 +168,7 @@ handler must make any change through `command()`, which a read-only view refuses
 
 ## The config file and extension scripts are trusted
 
-`waretrack.config.json` and the scripts on `window.WARETRACK_EXTENSIONS` are the deployment's own data and
+`lindworm.config.json` and the scripts on `window.LINDWORM_EXTENSIONS` are the deployment's own data and
 code (see [docs/EXTENDING.md](docs/EXTENDING.md)). The view treats them as such:
 
 - An extension script runs in the page with the same privileges as the app. It can read the whole world,
@@ -189,8 +189,8 @@ the application's own code. Do not build either from input you do not control.
 - It has no authentication of its own. Whoever can start it, or write to its stdin, can use every tool it
   offers.
 - It sends no credentials to the backend. It can reach whatever the machine it runs on can reach at the URL
-  given by `--api` or `WARETRACK_API`.
-- With the default tools it can send operator commands: the warehouse's four, or those of a gateway's model. `--read-only` (or `WARETRACK_READ_ONLY=1`)
+  given by `--api` or `LINDWORM_API`.
+- With the default tools it can send operator commands: the warehouse's four, or those of a gateway's model. `--read-only` (or `LINDWORM_READ_ONLY=1`)
   removes them from this server; like the view's read-only mode, that is not access control on the backend.
 - Run it locally, on the machine of the person using the assistant, against a backend that person is allowed
   to use, or behind the backend's own authentication. Do not expose it as a network service.

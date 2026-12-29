@@ -2,7 +2,7 @@
 
 Known defects, open questions and ideas that are not done yet, by area. The ones that affect most users come first
 in each area. Items marked "to check" could not be
-settled from the code and need a look on screen before work starts. What WareTrack does not do by design is listed
+settled from the code and need a look on screen before work starts. What Lindworm does not do by design is listed
 under "Status" in the [README](../README.md).
 
 Remove an item in the commit that fixes it; the [CHANGELOG](../CHANGELOG.md) records the fix. Each item says what a
@@ -72,7 +72,7 @@ reader sees, then where the code is and when it was found.
 
 ## Camera and picking
 
-- On a phone, the browser's Back button or gesture leaves WareTrack instead of closing the open card: the address
+- On a phone, the browser's Back button or gesture leaves Lindworm instead of closing the open card: the address
   is kept current, but each pick replaces the history entry instead of adding one. A judgment call: mature map apps
   close the card on Back. (`src/App.tsx`, `history.replaceState`; found 2026-12-10)
 - A low-stock alert in the bell opens the site's card but does not point at the product that is low: the row is

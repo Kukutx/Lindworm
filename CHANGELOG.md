@@ -7,13 +7,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-WareTrack is no longer about warehouses alone. The program is now three layers: a core that any digital twin needs, a
-shell that knows no business, and domains. The warehouse is one domain; the other draws any business from a model file.
-Nothing here is connected to a real site: out of the box every view shows a simulation, and says so.
+Lindworm, called WareTrack until now, is no longer about warehouses alone. The program is now three layers: a core that any
+digital twin needs, a shell that knows no business, and domains. The warehouse is one domain; the other draws any business
+from a model file. Nothing here is connected to a real site: out of the box every view shows a simulation, and says so.
 
 ### Added
 
-- An online demo at https://kukutx.github.io/WareTrack/, with the built-in simulation. Every change on main that can
+- An online demo at https://kukutx.github.io/Lindworm/, with the built-in simulation. Every change on main that can
   alter it publishes it again.
 - **Twins from a model file.** One JSON file says what kinds of things there are, what is known of each, how they look,
   what may be done to them, what to watch for and where they stand; scene, lists, cards, alerts, search, map, links,
@@ -52,6 +52,20 @@ Nothing here is connected to a real site: out of the box every view shows a simu
 
 ### Changed
 
+- **WareTrack is now Lindworm**, because it shows any business, not warehouses alone. Nothing answers to the old names, except
+  that recordings saved under them still open. A deployment or a host page changes these:
+
+  | Before | Now |
+  | --- | --- |
+  | `<ware-track>`, its events `waretrack:*` | `<lindworm-view>`, `lindworm:*` |
+  | `window.WareTrack`, `WareTrackClient` | `window.Lindworm`, `LindwormClient` |
+  | `waretrack: 1` in `postMessage` | `lindworm: 1` |
+  | `waretrack.config.json`, `window.WARETRACK_CONFIG`, `window.WARETRACK_EXTENSIONS` | `lindworm.config.json`, `window.LINDWORM_CONFIG`, `window.LINDWORM_EXTENSIONS` |
+  | `WARETRACK_*` environment variables | `LINDWORM_*` |
+  | `sdk/waretrack-embed.js`, `waretrack-core.js` | `sdk/lindworm-embed.js`, `lindworm-core.js` |
+  | The carrier `waretrack` in the warehouse contract | `lindworm` |
+
+  The language, theme and lens a reader had chosen are asked for afresh, since the browser kept them under the old name.
 - In live mode, what no backend has reported is shown as "No data", never as a default or a zero.
 - In live mode vehicles move at the pace of the backend's own clock.
 - A step of a large model takes about a quarter of the time and a recording about a ninth of the memory
