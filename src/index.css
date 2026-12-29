@@ -643,6 +643,17 @@ body {
   }
 }
 
+/* The line of a card an alert is about, lit for a moment (pointOut.ts). */
+[data-part] {
+  border-radius: 6px;
+  transition: background-color 0.5s, box-shadow 0.5s;
+}
+[data-part].pointed-out {
+  --lit: color-mix(in srgb, var(--color-brand) 16%, transparent);
+  background: var(--lit);
+  box-shadow: 0 0 0 4px var(--lit);
+}
+
 /* Live indicator */
 @keyframes live-ping {
   0% {

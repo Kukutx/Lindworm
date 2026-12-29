@@ -122,6 +122,8 @@ export interface Alert {
   text: string
   /** What else is held up, late or short because of it; only what the state bears out. */
   affects?: readonly Affected[]
+  /** The line of the card opened that it is about, by the `data-part` it is marked with (a product in a site's stock). */
+  part?: string
 }
 
 export interface Happening {

@@ -29,8 +29,6 @@ reader sees, then where the code is and when it was found.
 - Inside a hall on a narrow desktop window (760 to about 800 px wide), the "Back to the yard" banner beside the
   operations panel shows only about 54 px of the site's name; the badge still names the site. A two-line label, as
   on the phone, would show more. (`src/components/ui/InsideBanner.tsx`; found 2026-12-10)
-- A window that switches between the phone and the desktop layout and back (a 2-in-1 turned, a window resized): a sheet
-  the reader had collapsed with something picked comes back open. (`src/components/ui/PhoneSheet.tsx`; found 2026-12-10)
 - The site pill in the top bar behaves differently by layout: on a desktop its main part goes to the site and only
   its arrow opens the list of sites; on a phone the whole pill opens the list. Making it the site switcher
   everywhere was proposed. (`src/components/ui/TopBar.tsx`; found 2026-12-10)
@@ -58,13 +56,8 @@ reader sees, then where the code is and when it was found.
 
 ## Camera and picking
 
-- A low-stock alert in the bell opens the site's card but does not point at the product that is low: the row is
-  neither highlighted nor scrolled to, and on a short window it may be below the rows in view. Alerts about a truck,
-  a bay or a forklift open that item. (`src/domains/warehouse/sim/alerts.ts`, the alert refers to the site;
-  `src/components/ui/Notifications.tsx`; found 2026-12-10)
-- Inside a hall, parked forklifts are small targets, about 15 px at the default zoom, by mouse or finger, and
-  chargers cannot be picked there at all (only from a forklift's card). (`src/domains/warehouse/scene/interior/InteriorScene.tsx`:
-  the forklift's own meshes are the target, chargers are part of the hall's merged shell; found 2026-12-10)
+- Inside a hall, parked forklifts are small targets for a mouse, about 15 px at the default zoom; a finger's tap has
+  some reach. (`src/domains/warehouse/scene/interior/InteriorScene.tsx`; found 2026-12-10)
 - A reader who drags the view right off a picked item, to look elsewhere with its card still open, is taken back
   to the pick when the phone is turned or the window resized: a turn keeps the reader's place only while the pick
   stays in view, as 0.1.8 framed the pick on every turn. Noting whether the pick was in view before the turn (when
@@ -74,9 +67,6 @@ reader sees, then where the code is and when it was found.
   the panels inside it (the open network map, a hall's banner, the KPI column on narrow windows), so a pick that
   ends up under the open map counts as in view and stays hidden. (`inRoom()` in `src/scene/camera.ts`; low; found
   2026-12-11)
-- To check: on a phone, a free truck bay may not be pickable by tapping its painted box in the yard (picking it
-  from the Docks list works; every bay has an invisible pick area). Tap a free bay at WH-02 in a 390 × 844 touch
-  emulation and with a mouse. (`src/domains/warehouse/scene/Warehouse.tsx`; found 2026-12-10)
 
 ## Words and numbers
 

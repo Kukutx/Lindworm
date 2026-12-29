@@ -1,4 +1,4 @@
-import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import { Canvas, events, useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { config } from '../app/config'
 import { domain } from '../domain'
@@ -9,6 +9,7 @@ import { recordFrame, registerCapture } from './capture'
 import { CameraRig } from './CameraRig'
 import { Overlays } from './Overlays'
 import { Governor, display, dprRange, onScreenNow } from './quality'
+import { compute, filter } from './tap'
 import { horizonColor } from './theme'
 
 /** Advances the simulation every frame and pulses the UI a few times a second. */
@@ -152,6 +153,9 @@ function World() {
 /** Longest the picture may have stood still before a backend is asked for everything again. */
 const STALE_AFTER = 5000
 
+/** The canvas's events: a finger's tap has some reach, and what comes to nothing is not there. */
+const pointing: typeof events = (store) => ({ ...events(store), compute, filter })
+
 export function Scene() {
   const [wrap, onScreen] = useOnScreen<HTMLDivElement>()
   // The tier's pixel-ratio cap is a prop of the canvas, so every render of the canvas keeps it.
@@ -168,6 +172,7 @@ export function Scene() {
     <div ref={wrap} className="h-full w-full">
     <Canvas
       frameloop={running ? 'always' : 'never'}
+      events={pointing}
       shadows="percentage"
       flat
       dpr={dprRange(tier)}

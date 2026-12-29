@@ -8,6 +8,7 @@ import { fmtInt, fmtTime } from '../../i18n/format'
 import { useStore, useTick } from '../../store/useStore'
 import { cx } from './cx'
 import { moveFocus, tabKeys } from './roving'
+import { pointOut } from './pointOut'
 import { SEVERITY } from './severity'
 
 const DOT = { green: '#22a559', blue: '#2f5cea', amber: '#e08a1e', red: '#e04848' }
@@ -133,6 +134,13 @@ export function Notifications({ phone = false }: { phone?: boolean }) {
                       onClick={() => {
                         if (a.ref) select(a.ref)
                         close()
+                        if (a.part === undefined) return
+                        // Read on the place's own card, which a phone holds in its sheet.
+                        if (phone) {
+                          useStore.getState().showSite(true)
+                          useStore.getState().setSheet(true)
+                        }
+                        pointOut(a.part)
                       }}
                     >
                       <span className="mt-[4px] h-[7px] w-[7px] shrink-0 rounded-full" style={{ background: SEVERITY[a.severity].color }} />

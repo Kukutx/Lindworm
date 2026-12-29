@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
 import { has } from '../../app/config'
 import { PHONE_TOP_SHORT, SIDE_SHEET, SIDE_WIDTH_CSS, phoneSheetCss } from '../../app/layout'
-import { domain } from '../../domain'
+import { domain, type Ref } from '../../domain'
 import { t } from '../../i18n'
 import { fmtInt } from '../../i18n/format'
 import { useStore, type OpsTab } from '../../store/useStore'
@@ -24,6 +24,9 @@ type Section = 'site' | OpsTab
  */
 const place = (side: boolean) =>
   side ? { top: PHONE_TOP_SHORT, right: SIDE_SHEET.edge, left: 'auto', bottom: 0, width: SIDE_WIDTH_CSS, maxWidth: 'none', height: 'auto' } : { height: phoneSheetCss() }
+
+/** What was picked when the sheet last went, for the desktop's panels, and whether it had been open before that. */
+let left: { selection: Ref | null; back: boolean | null } | null = null
 
 /**
  * The phone's bottom sheet, which holds what the desktop shows in the detail
@@ -89,10 +92,15 @@ export function PhoneSheet() {
   // Each pick, the same thing again included, opens the sheet on it.
   const selection = useStore((s) => s.selection)
   useEffect(() => {
+    // Drawn again with the pick it was left with (a tablet turned and turned back): it stands as it was left.
+    const was = selection && left?.selection === selection ? left : null
+    left = null
+    if (was) return void (back.current = was.back)
     const next = followSelection({ open: useStore.getState().sheet, back: back.current }, selected !== null)
     back.current = next.back
     useStore.getState().setSheet(next.open)
   }, [selected, selection])
+  useEffect(() => () => void (left = { selection: useStore.getState().selection, back: back.current }), [])
 
   // Stepping in or out is to look at the hall or the yard, so the sheet makes way.
   const inside = useStore((s) => s.inside)

@@ -92,6 +92,16 @@ test('picks a site, a truck and a dock through the interface', async ({ page }, 
   }
 })
 
+test('an alert about a product opens the stock at its line', async ({ page }, info) => {
+  await openApp(page)
+  await press(page.getByRole('button', { name: /^Notifications/ }), info)
+  await press(page.locator('#notifications-list button').filter({ hasText: 'Safety Helmet stock is low' }), info)
+  const line = page.locator('[data-part="helmet"]')
+  await expect(line).toHaveClass(/pointed-out/)
+  await expect(line).toBeInViewport()
+  await expect(line).toContainText('Low Stock')
+})
+
 test('switches to the dark theme and to Chinese', async ({ page }, info) => {
   await openApp(page)
   const phone = isPhone(info)

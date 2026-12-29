@@ -1,4 +1,3 @@
-import type { Object3D } from 'three'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLang, useStore } from '../../../store/useStore'
@@ -65,12 +64,8 @@ function Place({ twin, id }: { twin: Twin; id: string }) {
       if (y !== null) part.position.y = y
     }
   })
-  const pick = useMemo(() => {
-    const on = pickable({ kind: 'site', id })
-    // The floor is open ground: only what stands on it is the place's.
-    const only = <E extends { object: Object3D }>(f: (e: E) => void) => (e: E) => void (e.object.name === 'structures' && e.object.parent?.visible && f(e))
-    return { onPointerOver: only(on.onPointerOver), onPointerOut: only(on.onPointerOut), onClick: only(on.onClick), onDoubleClick: only(on.onDoubleClick) }
-  }, [id])
+  // The floor is open ground: only what stands on it is the place's.
+  const pick = useMemo(() => pickable((e: ThreeEvent<PointerEvent | MouseEvent>) => (e.object.name === 'structures' && e.object.parent?.visible ? { kind: 'site', id } : null)), [id])
   return <primitive object={group} {...pick} />
 }
 
