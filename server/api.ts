@@ -15,8 +15,10 @@ import type { IncomingHttpHeaders, IncomingMessage, ServerResponse } from 'node:
  *                           (and, from this server only: 413 body too large · 415 body not JSON)
  *   GET  /api/v1/health     { ok, clients, seq }
  *
- * A gateway (`twin.ts`) has two more:
+ * A gateway (`twin.ts`) has four more:
  *
+ *   GET  /overview    figures, counts, alerts and the latest events, worked out: for a program without a view
+ *   GET  /things      what is known of each thing (`?type=`, `?place=`, `?status=`)
  *   POST /telemetry   reports of what is measured (`?mapping=` names the settings that read them) → { ok, taken, refused }
  *   GET  /history     what it has kept, as a recording the view can play
  *
@@ -35,6 +37,8 @@ export interface Backend {
   /** Takes in reports from outside: how many it took, and what is wrong with the others. */
   ingest?(body: unknown, mapping: string | null): { taken: number; refused: string[] }
   history?(): unknown
+  overview?(): unknown
+  things?(asked: { type?: string; place?: string; status?: string }): unknown
   /** More for `/health`. */
   health?(): Record<string, unknown>
 }
@@ -196,7 +200,7 @@ export function createApi(load: () => Promise<Backend> | Backend, options: ApiOp
     start: boot,
     async handle(req, res, path) {
       const route = `${req.method} ${path}`
-      if (!['GET /snapshot', 'GET /stream', 'GET /health', 'GET /history', 'POST /commands', 'POST /telemetry', 'POST /debug/drop'].includes(route)) return false
+      if (!['GET /snapshot', 'GET /stream', 'GET /health', 'GET /history', 'GET /overview', 'GET /things', 'POST /commands', 'POST /telemetry', 'POST /debug/drop'].includes(route)) return false
       if (req.method === 'POST' && !writeAllowed(req.headers, trusted)) {
         refuse(req, res, 403, 'forbidden')
         return true
@@ -221,6 +225,16 @@ export function createApi(load: () => Promise<Backend> | Backend, options: ApiOp
             if (!b.history) return false
             json(res, 200, b.history())
             break
+          case 'GET /overview':
+            if (!b.overview) return false
+            json(res, 200, b.overview())
+            break
+          case 'GET /things': {
+            if (!b.things) return false
+            const asked = new URL(req.url ?? '/', 'http://localhost').searchParams
+            json(res, 200, b.things({ type: asked.get('type') ?? undefined, place: asked.get('place') ?? undefined, status: asked.get('status') ?? undefined }))
+            break
+          }
           case 'POST /telemetry': {
             if (!b.ingest) return false
             if (!ingestAllowed(req, options.ingestToken)) {

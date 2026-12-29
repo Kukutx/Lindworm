@@ -1,6 +1,14 @@
+import { Readable } from 'node:stream'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Command } from '../src/domains/warehouse/protocol/contract.ts'
-import { createMcpServer, httpBackend, type Backend } from './mcpCore.ts'
+import { readModel } from '../src/twin/model'
+import { createApi } from './api.ts'
+import { serveMcp } from './mcpCore.ts'
+import { twinKit } from './mcpTwin.ts'
+import { httpBackend, warehouseKit, type Backend } from './mcpWarehouse.ts'
+import { createGateway } from './twin.ts'
+
+const createMcpServer = (backend: Backend, { readOnly, version }: { readOnly?: boolean; version?: string } = {}) => serveMcp(warehouseKit(backend, { readOnly }), version)
 
 /** The reference backend in-process, standing in for the HTTP one. */
 async function yard() {
@@ -181,5 +189,101 @@ describe('backend over HTTP', () => {
     const broken = httpBackend('http://yard.test/api/v1', (async () => new Response('oops', { status: 502 })) as typeof fetch)
     await expect(broken.snapshot()).rejects.toThrow('502')
     await expect(broken.command({ type: 'truck.departNow', truckId: 'TRK-1' })).rejects.toThrow('502')
+  })
+})
+
+describe('MCP server of a modelled twin', () => {
+  /** The gateway of a small plant behind the routes it is asked by. */
+  function plant(options: { simulate?: boolean; readOnly?: boolean } = {}) {
+    const { model, problems } = readModel({
+      id: 'plant',
+      title: 'Plant',
+      about: 'a small plant',
+      places: [{ id: 'A', name: 'Hall', origin: [0, 0], size: [20, 20] }],
+      types: {
+        tank: {
+          label: 'Tank',
+          size: [2, 2, 2],
+          properties: { level: { label: 'Level', unit: '%', initial: 95 }, open: { label: 'Open', kind: 'flag', initial: true } },
+          status: { value: "level > 90 ? 'full' : 'fine'", states: { full: { label: 'Full', tone: 'red' }, fine: { label: 'Fine', tone: 'green' } } },
+          simulate: { level: 'level' },
+          commands: { shut: { label: 'Shut', when: 'open', set: { open: 'false' } } },
+        },
+      },
+      entities: [{ id: 'T1', type: 'tank', place: 'A', at: [0, 0] }, { id: 'T2', type: 'tank', place: 'A', at: [5, 0], properties: { level: 10 } }],
+      kpis: [{ key: 'level', label: 'Level', value: "avg('tank.level')", unit: '%' }],
+      rules: [{ id: 'full', type: 'tank', when: 'level > 90', severity: 'warning', text: '{id} is full: {level | 0}%' }],
+    })
+    expect(problems).toEqual([])
+    const gateway = createGateway({ model: model!, simulate: options.simulate ?? true })
+    const api = createApi(() => gateway)
+    const fetcher = (async (url: string, init?: RequestInit) => {
+      const { pathname, search } = new URL(url)
+      let status = 0
+      let body = ''
+      const req = Object.assign(Readable.from(init?.body ? [init.body as string] : []), { method: init?.method ?? 'GET', url: pathname + search, headers: { 'content-type': 'application/json' }, socket: {} })
+      const res = { writeHead: (s: number) => (status = s), end: (text: string) => (body = text), on: () => {} }
+      await api.handle(req as never, res as never, pathname.replace('/api/v2/plant', ''))
+      return new Response(body, { status })
+    }) as typeof fetch
+    const server = serveMcp(() => twinKit('http://plant.test/api/v2/plant/', { readOnly: options.readOnly, fetcher }))
+    const call = async (name: string, args?: unknown) => {
+      const { result } = (await server.handle(rpc(1, 'tools/call', { name, arguments: args }))) as Reply
+      return { text: result.content[0].text as string, isError: !!result.isError }
+    }
+    gateway.step(0.1)
+    return { gateway, server, call, close: () => api.close() }
+  }
+
+  it('describes its tools from what the gateway says there is', async () => {
+    const { server, close } = plant()
+    const hello = ((await server.handle(rpc(1, 'initialize', {}))) as Reply).result
+    expect(hello.serverInfo.title).toBe('WareTrack: Plant')
+    expect(hello.instructions).toContain('a small plant')
+    const { tools } = ((await server.handle(rpc(2, 'tools/list'))) as Reply).result
+    expect(tools.map((t: { name: string }) => t.name)).toEqual(['get_overview', 'list_things', 'operate'])
+    expect(tools[1].description).toContain('level = Level (%)')
+    expect(tools[2].inputSchema.properties.command.enum).toEqual(['shut'])
+    close()
+    const looking = plant({ readOnly: true })
+    expect(((await looking.server.handle(rpc(1, 'tools/list'))) as Reply).result.tools).toHaveLength(2)
+    expect((await looking.call('operate', { id: 'T1', command: 'shut' })).isError).toBe(true)
+    looking.close()
+  })
+
+  it('answers with figures worked out, narrows a list down, and passes a command on', async () => {
+    const { call, close } = plant()
+    expect(JSON.parse((await call('get_overview')).text)).toMatchObject({
+      simulated: true,
+      kpis: [{ key: 'level', value: 52.5, unit: '%' }],
+      types: { tank: { count: 2, reported: 2, states: { full: 1, fine: 1 } } },
+      alerts: [{ rule: 'full', thing: 'T1', text: 'T1 is full: 95%' }],
+    })
+    expect(JSON.parse((await call('list_things', { status: 'full' })).text)).toMatchObject([{ id: 'T1', status: 'full', values: { level: 95, open: true } }])
+    expect(await call('operate', { id: 'T1', command: 'shut' })).toMatchObject({ isError: false })
+    expect(JSON.parse((await call('list_things', { id: 'T1' })).text)[0].values.open).toBe(false)
+    expect(await call('operate', { id: 'T1', command: 'shut' })).toEqual({ isError: true, text: 'Rejected: invalid_state.' })
+    expect((await call('list_things', { colour: 'red' })).isError).toBe(true)
+    close()
+  })
+
+  it('says of what nobody has reported that it is not known', async () => {
+    const { call, close } = plant({ simulate: false })
+    expect(JSON.parse((await call('get_overview')).text)).toMatchObject({ simulated: false, kpis: [{ value: null }], types: { tank: { reported: 0, states: {} } }, alerts: [] })
+    expect(JSON.parse((await call('list_things')).text)[0]).toMatchObject({ id: 'T1', status: null, reported: null, values: { level: null } })
+    close()
+  })
+
+  it('says that the gateway is away, and works once it is back', async () => {
+    let up = false
+    const kit = async () => {
+      if (!up) throw new Error('connect ECONNREFUSED')
+      return warehouseKit((await yard()).backend)
+    }
+    const server = serveMcp(kit)
+    expect(((await server.handle(rpc(1, 'initialize', {}))) as Reply).result.serverInfo.name).toBe('waretrack')
+    expect(((await server.handle(rpc(2, 'tools/list'))) as Reply).error!.message).toContain('ECONNREFUSED')
+    up = true
+    expect(((await server.handle(rpc(3, 'tools/list'))) as Reply).result.tools).toHaveLength(7)
   })
 })

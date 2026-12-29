@@ -1,6 +1,8 @@
 import { createInterface } from 'node:readline'
 import { version } from '../package.json'
-import { createMcpServer, httpBackend } from './mcpCore.ts'
+import { serveMcp } from './mcpCore.ts'
+import { twinKit } from './mcpTwin.ts'
+import { httpBackend, warehouseKit } from './mcpWarehouse.ts'
 
 /**
  * The MCP server on stdio: one JSON-RPC message per line in, one per line out.
@@ -8,11 +10,13 @@ import { createMcpServer, httpBackend } from './mcpCore.ts'
  * protocol.
  *
  *   npm run build:mcp
- *   node dist-mcp/mcp.js --api http://localhost:8787/api/v1
+ *   node dist-mcp/mcp.js --api http://localhost:8787/api/v1            the warehouse
+ *   node dist-mcp/mcp.js --api http://localhost:8787/api/v2/factory    a modelled twin, by its gateway
  *
  * Options, as flags or environment variables:
  *
- *   --api, WARETRACK_API        the backend's base URL (default http://localhost:8787/api/v1)
+ *   --api, WARETRACK_API        the backend's base URL (default http://localhost:8787/api/v1); one that ends in
+ *                               /api/v2/{model} is a modelled twin's
  *   --read-only, WARETRACK_READ_ONLY=1
  *                               offer the read tools only, no operator commands
  *
@@ -27,7 +31,7 @@ const flag = (name: string) => {
 const api = flag('api') || process.env.WARETRACK_API || 'http://localhost:8787/api/v1'
 const readOnly = process.argv.includes('--read-only') || process.env.WARETRACK_READ_ONLY === '1'
 
-const server = createMcpServer(httpBackend(api), { readOnly, version })
+const server = serveMcp(/\/v2\/[^/]+\/?$/.test(api) ? () => twinKit(api, { readOnly }) : warehouseKit(httpBackend(api), { readOnly }), version)
 console.error(`waretrack MCP server · backend ${api}${readOnly ? ' · read-only' : ''}`)
 
 const send = (message: unknown) => process.stdout.write(`${JSON.stringify(message)}\n`)

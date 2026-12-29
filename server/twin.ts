@@ -1,7 +1,8 @@
 import { carryOut, advance, canRun, paramsOf, prime } from '../src/twin/simulate'
 import { Memory } from '../src/twin/memory'
 import { mapMessage, type Mapping } from '../src/twin/mapping'
-import type { TwinModel } from '../src/twin/model'
+import { fill } from '../src/twin/expression'
+import type { KpiModel, TwinModel } from '../src/twin/model'
 import { isEvent, isGone, reportProblem, TWIN_API_VERSION, type EntityPatch, type Report, type TwinEventReport, type TwinMessage, type TwinSnapshot } from '../src/twin/protocol'
 import { Recorder, type RecordingFile } from '../src/twin/recorder'
 import { TwinState, type Entity, type TwinEvent } from '../src/twin/state'
@@ -87,11 +88,45 @@ export function fillHeaders(headers: Record<string, string> = {}, env: Record<st
   )
 }
 
+/** The whole in a page: for a program or an assistant that has no view, and no formulas of the model to work out. */
+export interface TwinOverview {
+  model: { id: string; title: string; about?: string }
+  /** HH:MM, where the gateway is. */
+  clock: string
+  /** The model's own formulas run it: a demo, and nothing real. */
+  simulated: boolean
+  /** The model's figures: of everything, and of each place they say something of. Null while nothing is known of one. */
+  kpis: Figure[]
+  places: { id: string; name: string; kind?: string; kpis: Figure[] }[]
+  types: Record<string, { label: string; count: number; reported: number; states?: Record<string, number>; properties: Record<string, string>; commands?: Record<string, string> }>
+  alerts: { rule: string; severity: string; thing: string; place: string | null; text: string; minutes: number }[]
+  events: { at: string; text: string; thing?: string }[]
+}
+export interface Figure {
+  key: string
+  label: string
+  value: number | null
+  unit?: string
+}
+/** One thing with what is known of it; `status` and a reading are null until something has reported them. */
+export interface Thing {
+  id: string
+  type: string
+  place: string | null
+  status: string | null
+  /** When it was last heard of, as an ISO time. */
+  reported: string | null
+  values: Record<string, unknown>
+  position: { x: number; z: number }
+}
+
 export interface Gateway extends Backend {
   snapshot(): TwinSnapshot
   poll(): (TwinMessage & { seq: number })[]
   ingest(body: unknown, mapping?: string | null): { taken: number; refused: string[] }
   history(): RecordingFile
+  overview(): TwinOverview
+  things(asked: { type?: string; place?: string; status?: string }): Thing[]
   health(): Record<string, unknown>
   /** Asks every connector once, now. */
   ask(): Promise<void>
@@ -258,6 +293,66 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
     return patch
   }
 
+  /* -------------------------------------------------------------- */
+  /*  What it says to whoever asks in plain words                     */
+  /* -------------------------------------------------------------- */
+  const hhmm = (clock: number) => {
+    const minutes = Math.floor(clock % DAY)
+    return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
+  }
+  const words = (template: string, e: Entity) => fill(template, state.scope(e), (v, decimals) => (v === null ? '?' : typeof v === 'number' ? String(Number(v.toFixed(decimals ?? 1))) : String(v)))
+  const figure = ({ key, label, value, unit, percent }: KpiModel, within: string[] | null): Figure => {
+    const now = state.answers(value, within) ? state.value(value, null, within) : null
+    const shown = percent ? '%' : unit
+    return { key, label, value: now === null ? null : tidy(Number(now) * (percent ? 100 : 1)), ...(shown ? { unit: shown } : {}) }
+  }
+
+  function overview(): TwinOverview {
+    const kpis = model.kpis ?? []
+    return {
+      model: { id: model.id, title: model.title, ...(model.about ? { about: model.about } : {}) },
+      clock: hhmm(state.clock),
+      simulated,
+      kpis: kpis.map((k) => figure(k, null)),
+      places: model.places.map((p) => ({ id: p.id, name: p.name, ...(p.kind ? { kind: p.kind } : {}), kpis: kpis.filter((k) => memory.placesWith(k, state).includes(p.id)).map((k) => figure(k, [p.id])) })),
+      types: Object.fromEntries(
+        Object.entries(model.types).map(([name, type]) => {
+          const all = state.ofType(name)
+          const states: Record<string, number> = {}
+          for (const e of all) {
+            const now = state.statusOf(e)
+            if (now !== null) states[now] = (states[now] ?? 0) + 1
+          }
+          const shown = Object.entries(type.properties ?? {}).filter(([, p]) => !p.hidden)
+          return [
+            name,
+            {
+              label: type.label,
+              count: all.length,
+              reported: all.filter(told).length,
+              ...(type.status ? { states } : {}),
+              properties: Object.fromEntries(shown.map(([key, p]) => [key, p.unit ? `${p.label} (${p.unit})` : p.label])),
+              ...(type.commands ? { commands: Object.fromEntries(Object.entries(type.commands).map(([key, c]) => [key, c.label])) } : {}),
+            },
+          ]
+        }),
+      ),
+      // A thing may have gone since its cause was found.
+      alerts: memory.findings
+        .filter(({ entity }) => state.entities.has(entity.id))
+        .map(({ rule, entity, since }) => ({ rule: rule.id, severity: rule.severity, thing: entity.id, place: entity.place, text: words(rule.text, entity), minutes: Math.max(0, Math.round(state.clock - since)) })),
+      events: state.events.slice(0, 20).map((e) => {
+        const about = e.entity === null ? undefined : state.entities.get(e.entity)
+        return { at: hhmm(e.at), text: e.params ? e.text.replace(/\{([^{}]+)\}/g, (whole, inner: string) => e.params![inner] ?? whole) : about ? words(e.text, about) : e.text, ...(e.entity === null ? {} : { thing: e.entity }) }
+      }),
+    }
+  }
+
+  const things: Gateway['things'] = ({ type, place, status }) =>
+    [...state.entities.values()]
+      .filter((e) => (type === undefined || e.type === type) && (place === undefined || e.place === place) && (status === undefined || state.statusOf(e) === status))
+      .map((e) => ({ id: e.id, type: e.type, place: e.place, status: state.statusOf(e), reported: e.at === null ? null : new Date(e.at).toISOString(), values: propertiesOf(e), position: { x: tidy(e.x), z: tidy(e.z) } }))
+
   prime(state)
   // The state a restart finds itself in, and what is remembered of the time before it.
   if (journal && !simulated) {
@@ -347,6 +442,8 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
     },
 
     history: () => recorder.save(model.id, memory.past.read()),
+    overview,
+    things,
 
     health: () => ({
       model: model.id,
