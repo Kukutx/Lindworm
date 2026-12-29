@@ -178,7 +178,7 @@ async function other(answer: (req: IncomingMessage, body: string) => [number, un
     let body = ''
     req.on('data', (chunk) => (body += chunk)).on('end', () => {
       const [status, value] = answer(req, body)
-      res.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(value))
+      res.writeHead(status, { 'Content-Type': 'application/json', ...(status === 302 ? { Location: String(value) } : {}) }).end(JSON.stringify(value))
     })
   })
   return listen(server)
@@ -211,6 +211,16 @@ describe('a gateway to other systems', () => {
     expect(() => fillHeaders({ A: '$NOT_THERE' }, {})).toThrow(/NOT_THERE/)
   })
 
+  it('follows no redirect: not with a key, and not to a page that answers a command with 200', async () => {
+    const led: unknown[] = []
+    const elsewhere = await other((req) => (led.push(req.headers['x-key']), [200, []]))
+    const url = await other(() => [302, elsewhere])
+    const { gateway, said } = made({ env: { PLANT_KEY: 'k1' }, commands: { url, headers: { 'X-Key': '$PLANT_KEY' } }, connectors: [{ name: 'MES', url, every: 3600, headers: { 'X-Key': '$PLANT_KEY' }, mapping: { id: 'no' } }] })
+    await vi.waitFor(() => expect(said).toEqual(['[waretrack] MES: it answered 302']))
+    expect(await gateway.command({ type: 'command', entity: 'T1', command: 'shut' })).toEqual({ ok: false, reason: 'unavailable' })
+    expect(led).toEqual([])
+  })
+
   it('passes a command on to what can carry it out, and claims nothing without one', async () => {
     const got: string[] = []
     let answer = 200
@@ -224,11 +234,14 @@ describe('a gateway to other systems', () => {
     expect(gateway.snapshot().entities).toEqual([])
     answer = 409
     expect(await gateway.command(shut)).toEqual({ ok: false, reason: 'invalid_state' })
+    // One that breaks down has not said no.
+    answer = 500
+    expect(await gateway.command(shut)).toEqual({ ok: false, reason: 'unavailable' })
     // What the model rules out goes nowhere.
     gateway.ingest({ id: 'T1', properties: { open: false } })
     expect(await gateway.command(shut)).toEqual({ ok: false, reason: 'invalid_state' })
     expect(await gateway.command({ type: 'command', entity: 'T9', command: 'shut' })).toEqual({ ok: false, reason: 'not_found' })
-    expect(got).toHaveLength(2)
+    expect(got).toHaveLength(3)
     const nowhere = made({ commands: { url: 'http://127.0.0.1:1/' } })
     expect(await nowhere.gateway.command(shut)).toEqual({ ok: false, reason: 'unavailable' })
   })

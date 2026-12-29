@@ -80,8 +80,9 @@ may hold real data, note also:
   A body may be 2 MiB. What is wrong in a report is refused and said, and the rest is taken.
 - **Keys of the systems it asks** are written in the settings file as `$NAME` and read from the environment, so that
   the file holds none. Whoever can write the settings file decides which addresses the gateway calls, and with which of
-  the environment's values: protect it as you would protect code.
-- **Commands** are posted to `commands.url` when there is one, with its headers, and are refused with `invalid_state`
+  the environment's values: protect it as you would protect code. A redirect is not followed, so a key goes only to the
+  address it was written for.
+- **Commands** are posted to `commands.url` when there is one, with its headers, and are refused with `forbidden`
   when nothing is there to carry them out. The gateway checks that the model has the command, that it may be given now
   and that its arguments are in range; whether this caller may give it is for the receiving system to say.
 - **Files.** With `--data`, reports are written as they came to one file a day, unencrypted, and are never deleted by the

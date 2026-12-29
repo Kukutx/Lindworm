@@ -65,7 +65,10 @@ export interface GatewayOptions extends TwinSettings {
 const HISTORY = { every: 0.5, keep: 24 * 60 }
 /** Most moments kept in memory, whatever they cover. */
 const MOST_FRAMES = 20_000
-/** How long an API may take to answer, in ms. */
+/**
+ * How long an API may take to answer, in ms. A redirect is never followed: the key would go along to wherever it leads,
+ * and a command would come back as a page that says nothing of whether it was carried out.
+ */
 const PATIENCE_MS = 15_000
 const DAY = 1440
 /** Most of what is wrong with a report that is said back. */
@@ -238,7 +241,7 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
     if (link.busy) return
     link.busy = true
     try {
-      const res = await fetch(url, { headers: { Accept: 'application/json', ...headers[i] }, signal: AbortSignal.timeout(PATIENCE_MS) })
+      const res = await fetch(url, { headers: { Accept: 'application/json', ...headers[i] }, redirect: 'manual', signal: AbortSignal.timeout(PATIENCE_MS) })
       if (!res.ok) throw new Error(`it answered ${res.status}`)
       const { taken, refused } = accept(mapMessage(await res.json(), mapping))
       if (link.ok === null && !taken) log(`[waretrack] ${link.name}: nothing in its answer fits the model${refused.length ? ` (${refused[0]})` : '; see "items" and "id" in its mapping'}`)
@@ -422,10 +425,12 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
         const res = await fetch(commands.url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', ...commandHeaders },
+          redirect: 'manual',
           body: JSON.stringify({ model: model.id, entity, command: name, type: state.entities.get(entity)!.type }),
           signal: AbortSignal.timeout(PATIENCE_MS),
         })
         if (res.ok) return { ok: true }
+        if (res.status < 400 || res.status >= 500) throw new Error(`it answered ${res.status}`)
         return { ok: false, reason: ({ 400: 'invalid', 401: 'forbidden', 403: 'forbidden', 404: 'not_found' } as Record<number, string>)[res.status] ?? 'invalid_state' }
       } catch (error) {
         log(`[waretrack] a command could not be passed on: ${(error as Error).message}`)
