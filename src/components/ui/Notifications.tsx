@@ -134,13 +134,17 @@ export function Notifications({ phone = false }: { phone?: boolean }) {
                       onClick={() => {
                         if (a.ref) select(a.ref)
                         close()
-                        if (a.part === undefined) return
-                        // Read on the place's own card, which a phone holds in its sheet.
-                        if (phone) {
-                          useStore.getState().showSite(true)
-                          useStore.getState().setSheet(true)
-                        }
-                        pointOut(a.part)
+                        const { part } = a
+                        if (part === undefined) return
+                        // Once the sheet has settled for what the pick let go of: a card closed puts it back as it was.
+                        requestAnimationFrame(() => {
+                          // Read on the place's own card, which a phone holds in its sheet.
+                          if (phone) {
+                            useStore.getState().showSite(true)
+                            useStore.getState().setSheet(true)
+                          }
+                          pointOut(part)
+                        })
                       }}
                     >
                       <span className="mt-[4px] h-[7px] w-[7px] shrink-0 rounded-full" style={{ background: SEVERITY[a.severity].color }} />

@@ -116,7 +116,7 @@ export function SiteDetail({ id }: { id: SiteId }) {
         <span className="text-[10px] text-mute phone:text-[11px]">{t('units')}</span>
       </div>
       {site.inventory.map((item) => (
-        <div key={item.product} data-part={item.product} className="flex h-[30px] items-center gap-[9px] border-b border-line last:border-b-0 phone:h-[38px]">
+        <div key={item.product} data-part={`${id}:${item.product}`} className="flex h-[30px] items-center gap-[9px] border-b border-line last:border-b-0 phone:h-[38px]">
           <Thumb k={`icon:${PRODUCTS[item.product].icon}`} size={22} pad={0} className="!rounded-[6px] !bg-transparent" />
           <span className="flex-1 truncate text-[11.5px] text-ink-2 phone:text-[12.5px]">{productName(item.product)}</span>
           <span className="tnum text-[11.5px] font-bold text-ink phone:text-[12.5px]">{fmtInt(item.units)}</span>
