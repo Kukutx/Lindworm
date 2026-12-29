@@ -8,7 +8,7 @@ There are two routes, and the difference between them is the difference between 
 
 | Route | For | How |
 | --- | --- | --- |
-| The config file | Data: which sites there are, carriers, products, languages and wording, alert thresholds | Fields of `waretrack.config.json` (or `window.WARETRACK_CONFIG`) |
+| The config file | Data: the business shown, its sites, carriers, products, languages and wording, alert thresholds | Fields of `waretrack.config.json` (or `window.WARETRACK_CONFIG`) |
 | An extension script | Behaviour: alert rules and tools. It can also do everything the config file can | A function pushed onto `window.WARETRACK_EXTENSIONS` before the app loads |
 
 Both are applied once, at start-up, in `boot()` in `src/main.tsx`: first the config file, then the scripts,
@@ -26,39 +26,17 @@ the catalogue, language and alert fields below in use.
 
 ### Which sites there are
 
-The build knows five sites. A deployment that has fewer switches the others off:
+`sites` names the sites, switches off the ones a deployment does not have and lays out new ones, each from a kind of
+building, a number of bays and a few figures. The fields and what follows from them are in
+[INTEGRATION.md](INTEGRATION.md#sites).
 
-```json
-{
-  "sites": {
-    "WH-01": { "name": "Suzhou DC" },
-    "WH-04": { "enabled": false },
-    "WH-05": { "enabled": false }
-  }
-}
-```
+### Another business
 
-What happens to a site that is switched off:
+`domain` and `model` show something other than a warehouse, described by a model file:
+[MODELS.md](MODELS.md).
 
-- Its block of the city is drawn as ordinary city, and the world is built for the sites that remain: no
-  docks, chargers, forklifts, trucks or pallets of that site exist.
-- Nothing lists, counts, draws or accepts it: the site selector, the minimap, the KPI cards, the network
-  overview, the tour, search, links (`?site=`, `?inside=`), and `goToSite()` and `enterSite()`, which return
-  `false` for it. Keys `1` to `5` go to the first to fifth of the sites that remain.
-- The view opens on the first site that remains.
-- The tools still enumerate all five ids in their schemas. A `go_to_site` call for a site that is switched
-  off answers `unknown site`, and `enter_building` answers `cannot step inside that site`.
-
-What does not change:
-
-- Ids. A site keeps its id, and docks, chargers, forklifts and pallets keep the ids they have with every
-  site on: forklift and pallet numbering skips the missing sites. A backend's ids keep their meaning.
-- What a backend sends. Messages about a switched-off site's docks, trucks and forklifts are ignored, like
-  any id the view does not know.
-
-Switching every site off is treated as a mistake and keeps them all. Sites can be switched off and renamed
-(`name`, `address`, `kind`); they cannot be added, moved or given another layout. See
-[what cannot be extended](#what-cannot-be-extended-without-changing-the-source-yet).
+The carriers, products and alert thresholds below are the warehouse's. Languages and wording work for every domain; a
+model also brings translations of its own words (`messages`).
 
 ### Carriers and products
 
@@ -202,7 +180,7 @@ Two things to know:
 }
 ```
 
-These are the thresholds of the built-in rules (`ALERT_RULES` in `src/sim/alerts.ts`):
+These are the thresholds of the built-in rules (`ALERT_RULES` in `src/domains/warehouse/sim/alerts.ts`):
 
 | Name | Default | Meaning |
 | --- | --- | --- |
@@ -328,8 +306,8 @@ How it behaves:
 - A rule runs every time alerts are worked out. Keep it cheap, and only read `world`: writing to it breaks
   the rule that only a `WorldSource` does.
 
-The shape of `world` is the view's internal state (`World` in `src/sim/world.ts`, with the types in
-`src/types/index.ts`). It is not a published interface, there are no type declarations for it outside the
+The shape of `world` is the view's internal state (`World` in `src/domains/warehouse/sim/world.ts`, with the types in
+`src/domains/warehouse/types.ts`). It is not a published interface, there are no type declarations for it outside the
 repository, and it can change between versions. A rule that needs only what `getState()` reports is better
 written as a tool or in the host.
 
@@ -382,14 +360,11 @@ About `effect`:
 
 ## What cannot be extended without changing the source yet
 
-- **New sites, and the shape of the existing ones.** A deployment can switch sites off and rename them. It
-  cannot add a sixth, move one, or give one another layout or building. Each site's layout (doors, bays,
-  chargers, gates, staging slots) and its place in the city are code in `src/data/sites.ts`, its building
-  style is code in `src/scene/buildings.ts`, its hall dimensions are in `src/scene/interior/plan.ts`, the
-  `SiteId` type is still the fixed five ids `WH-01` to `WH-05`, and the tools' schemas and the MCP server
-  list those five.
-- **The operator commands.** There are four, defined by the contract (`Command` in
-  `src/protocol/contract.ts`) and carried out by the backend. An added tool can call them; it cannot define a
+- **A warehouse of another shape.** A deployment's own site is one of four kinds of building on one block of the
+  city, with up to seven bays on its front wall. Real floor plans, sites larger than a block, or bays on every side need
+  code (`src/domains/warehouse/data/layout.ts`, `scene/buildings.ts` and `scene/interior/plan.ts`).
+- **The warehouse's operator commands.** There are four, defined by the contract (`Command` in
+  `src/domains/warehouse/protocol/contract.ts`) and carried out by the backend. An added tool can call them; it cannot define a
   fifth.
 - **Panels.** Every panel can be switched off with a feature switch. None can be added. A host that needs
   its own panel draws it in its own page, beside or over the frame, and drives the view through the host
@@ -397,10 +372,10 @@ About `effect`:
 - **One view per page.** There is one world per page. Several views means several iframes.
 - **English wording.** It can be translated into other languages, not replaced.
 - **Models and marks.** A product is drawn with one of three pallet models, and an added carrier gets the
-  default mark. New models and marks are drawn in `src/scene/models.ts` and `src/scene/materials.ts`.
-- **The activity feed.** Its entries are the contract's event codes, worded in `src/sim/wording.ts`. A
+  default mark. New models and marks are drawn in `src/domains/warehouse/scene/models.ts` and `src/scene/materials.ts`.
+- **The activity feed.** Its entries are the contract's event codes, worded in `src/domains/warehouse/sim/wording.ts`. A
   deployment cannot add a code.
-- **The MCP server.** Its tools are fixed in `server/mcpCore.ts`.
+- **The MCP server.** The warehouse's tools are fixed in `server/mcpWarehouse.ts`; a model's follow from the model.
 
 For changes of these kinds, see [CONTRIBUTING.md](../CONTRIBUTING.md).
 

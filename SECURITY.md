@@ -2,9 +2,11 @@
 
 ## What this project is
 
-WareTrack is a browser front end, a *reference* backend, an embedding SDK and an MCP server. The reference
-backend (`server/`, backed by `src/backend/mockBackend.ts`) exists so the view can be developed and
-demonstrated against a real HTTP API. It runs a simulation and holds no real data.
+WareTrack is a browser front end, a server, an embedding SDK and an MCP server. The server (`server/`) is two things
+in one process. The *reference backend* for the warehouse (`src/domains/warehouse/backend/mockBackend.ts`) exists so the
+view can be developed and demonstrated against a real HTTP API; it runs a simulation and holds no real data. The
+*gateway* (`server/twin.ts`), which runs only when it is given a model with `--twin`, takes reports from real systems
+and holds what they said.
 
 None of these parts authenticates anyone. Access control belongs to the backend that holds the real data and
 to the product that embeds the view. The sections below say what each part does and does not protect.
@@ -65,6 +67,28 @@ Do not deploy the reference backend as it is on a network you do not control. A 
 implements the same routes (see [docs/INTEGRATION.md](docs/INTEGRATION.md)) over its own records and adds
 authentication, authorisation and transport security.
 
+## The gateway for model twins
+
+Everything above about hosts, origins and commands holds for the gateway's addresses under `/api/v2/{model}` too. As it
+may hold real data, note also:
+
+- **Reading and commanding need no sign-in.** Whoever can reach the server can read a twin's state and record and send it
+  commands. Put a proxy that signs people in before it, and keep `--host` at its default unless there is one.
+- **Reports** (`POST /telemetry`) are taken only from this machine, unless `WARETRACK_INGEST_TOKEN` is set; then every
+  report has to carry it as `Authorization: Bearer …`, from this machine as well. Behind a proxy on the same machine
+  every request comes from this machine, so set the token there. A page on another origin is refused whatever it sends.
+  A body may be 2 MiB. What is wrong in a report is refused and said, and the rest is taken.
+- **Keys of the systems it asks** are written in the settings file as `$NAME` and read from the environment, so that
+  the file holds none. Whoever can write the settings file decides which addresses the gateway calls, and with which of
+  the environment's values: protect it as you would protect code.
+- **Commands** are posted to `commands.url` when there is one, with its headers, and are refused with `invalid_state`
+  when nothing is there to carry them out. The gateway checks that the model has the command, that it may be given now
+  and that its arguments are in range; whether this caller may give it is for the receiving system to say.
+- **Files.** With `--data`, reports are written as they came to one file a day, unencrypted, and are never deleted by the
+  gateway. How long to keep them is up to whoever runs it.
+- **A model file is data.** Its formulas are read by a parser of their own (`src/twin/expression.ts`) that knows a
+  fixed list of functions and never runs JavaScript. A model's texts are shown as text.
+
 ## Configuration and the URL
 
 Settings come from the build, from the deployment's `waretrack.config.json` and from the URL
@@ -81,6 +105,8 @@ trusted of the three.
 - A feature that is off is off for every caller: the buttons, the keyboard, the URL, a host page and an
   assistant's tools all go through the same check. The same holds for a site the deployment has switched
   off: nothing lists it or accepts it.
+- A URL can choose among the domains and models of the build (`?domain=`, `?model=`) only where the deployment config
+  does not. It cannot name an address to load a model from.
 - A URL can choose the rendering quality (`?quality=`), including a higher tier than the deployment config
   asks for. That costs only the viewer's own machine.
 - `waretrack.config.json` can list trusted origins and so decides who may drive the view. Protect write
@@ -111,7 +137,7 @@ The signed-in user shown in the top bar is a label taken from the configuration.
 - The list is deliberately not a URL parameter: a URL parameter would let any page that frames the view
   declare itself trusted.
 - A trusted host can send operator commands through the bridge, directly or as tool calls, unless the view
-  is read-only. Treat the list of trusted origins as a list of parties allowed to operate the yard.
+  is read-only. Treat the list of trusted origins as a list of parties allowed to operate what the view shows.
 - The SDK client (`sdk/index.ts`) sends only to the origin of the frame it was given and accepts messages
   only from that frame and that origin.
 - The bridge does not stop other sites from displaying the view in a frame. If that matters, serve the pages
@@ -157,7 +183,7 @@ the application's own code. Do not build either from input you do not control.
   offers.
 - It sends no credentials to the backend. It can reach whatever the machine it runs on can reach at the URL
   given by `--api` or `WARETRACK_API`.
-- With the default tools it can send the four operator commands. `--read-only` (or `WARETRACK_READ_ONLY=1`)
+- With the default tools it can send operator commands: the warehouse's four, or those of a gateway's model. `--read-only` (or `WARETRACK_READ_ONLY=1`)
   removes them from this server; like the view's read-only mode, that is not access control on the backend.
 - Run it locally, on the machine of the person using the assistant, against a backend that person is allowed
   to use, or behind the backend's own authentication. Do not expose it as a network service.

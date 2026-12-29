@@ -2,12 +2,22 @@
 
 [简体中文](README.zh-CN.md)
 
-WareTrack is a 3D view of warehouse operations: five sites in one continuous yard, with trucks, forklifts,
-dock bays and stock that move as the state behind them changes. It runs on a built-in demo simulation or
-follows a logistics backend over a small HTTP contract. It is packaged as a module: it can be configured per
-deployment, embedded in another product through an SDK, driven through a host API, and offered to an
-assistant as a set of tools. It is built with React 19, TypeScript, React Three Fiber, three.js, Tailwind CSS
-v4, Zustand and Vite. Every object in the scene is procedural geometry; there are no model files.
+WareTrack shows an operation as a live 3D scene: its places, the things in them, what state each is in and what needs
+attention. It runs on a built-in demo or follows the systems that know how things really are.
+
+What it shows is a **domain**. The warehouse is the one it comes with in code: sites in one continuous yard, with
+trucks, forklifts, dock bays and stock. Any other business is described by a **model file**, JSON that says what there
+is, how it looks, what is known of each thing, how it behaves and what to watch for; a factory and a campus microgrid
+are included. The interface, alerts, replay, what-if projections, host API and assistant tools are the same for all of
+them.
+
+It is packaged as a module: configured per deployment, embedded through an SDK, driven through a host API, and offered
+to an assistant as a set of tools. It is built with React 19, TypeScript, React Three Fiber, three.js, Tailwind CSS v4,
+Zustand and Vite. Every object in the scene is procedural geometry; there are no 3D model files.
+
+**What it is not by itself:** a digital twin of a particular place. Everything it comes with is invented. It becomes
+one when it is given the layout of a real place and connected to real data, for which the contract, the gateway and the
+model file are there.
 
 <!-- screenshots -->
 ![The yard, with the dock timeline open](docs/images/yard.jpg)
@@ -25,7 +35,27 @@ v4, Zustand and Vite. Every object in the scene is procedural geometry; there ar
 ![The stand-in host page](docs/images/embed-demo.jpg)
 
 *The stand-in host page (`/embed-demo.html`) driving the view through the SDK.*
+
+![The factory, drawn from a model file](docs/images/factory.jpg)
+
+*The factory, drawn from a model file (`?domain=factory`).*
+
+![The campus microgrid, with a what-if](docs/images/microgrid.jpg)
+
+*The campus microgrid, with a what-if (`?domain=microgrid`).*
 <!-- /screenshots -->
+
+## Another business is another file
+
+| | Warehouse | A model |
+| --- | --- | --- |
+| Described by | Code in `src/domains/warehouse` | A JSON file: [docs/MODELS.md](docs/MODELS.md) |
+| Sites | Five built in; more from the config file | In the file |
+| Follows a backend by | [Its contract](docs/INTEGRATION.md#part-a-backend-contract), version 1 | A gateway that takes in reports or asks existing APIs ([docs/MODELS.md](docs/MODELS.md#connect-it-to-real-systems)), or contract version 2 directly |
+| Try it | `/` | `/?domain=factory`, `/?domain=microgrid` |
+
+A business that needs a scene or cards of its own is a third kind of domain in code; the shell reaches every domain
+through one interface, `Domain` in `src/domain/types.ts`.
 
 ## Use it as a module
 
@@ -35,21 +65,23 @@ There are three ways in, and one way to shape what a deployment shows.
 | --- | --- | --- |
 | Iframe and SDK | A product that wants the view on one of its pages | `embed(container, options)` or the `<ware-track>` element from `sdk/waretrack-embed.js` |
 | Host API and tools | A host that drives the view, or lets an assistant drive it | `getState()`, `select()`, `command()` and the rest; `tools()` and `callTool()` for a language model |
-| MCP server | An assistant with no view at all | `dist-mcp/mcp.js`, which talks to the backend contract |
+| MCP server | An assistant with no view at all | `dist-mcp/mcp.js`, which talks to the warehouse's backend or to a model's gateway |
 
-**Configuration.** A deployment sets its brand name, signed-in user, site names, starting language and theme,
+**Configuration.** A deployment sets the business shown, its brand name, signed-in user, sites, starting language and theme,
 data source, trusted origins and feature switches in a `waretrack.config.json` beside `index.html`, with no
 rebuild. Every panel and capability is a named feature that can be switched off; switching off `actions`
 makes the view read-only. A URL can switch features off but never on.
 
-**Extension.** In the same config file a deployment can switch off the sites it does not have and add
-carriers and products of its own, further languages, rewording and alert thresholds. With a small script it
+**Extension.** In the same config file a deployment can lay out warehouse sites of its own and add carriers,
+products, further languages, rewording and alert thresholds. With a small script it
 can add alert rules and assistant tools. What can
 and cannot be extended without changing the source is in [docs/EXTENDING.md](docs/EXTENDING.md).
 
 Each of these is covered below in brief and in [docs/INTEGRATION.md](docs/INTEGRATION.md) in full.
 
 ## What you can do
+
+In the warehouse; a model has the same but for halls, the dock timeline and the shipment tracker.
 
 - **Watch the yard.** Five sites share one city grid. Trucks arrive by road, check in at the gate, reverse
   onto a bay, are loaded or unloaded pallet by pallet by forklifts, and leave. Forklifts return to their
@@ -66,6 +98,10 @@ Each of these is covered below in brief and in [docs/INTEGRATION.md](docs/INTEGR
   low batteries, low stock, full sites, a lost connection) and clear by themselves.
 - **Read the dock timeline.** Per bay: who was there, who is there now and until about when, who is booked
   next.
+- **Go back in time.** The view keeps what it has watched, about half an hour of it. Replay it with `R`, at any speed,
+  save it as a file and open it elsewhere. A model's gateway keeps a day by default, over restarts too.
+- **Ask what if.** Change an assumption (arrivals, forklifts, line speed, sunshine) with `W` and see the figures run
+  forward from now beside those with everything as it is. An estimate, and the card says what it rests on.
 - **Move around.** Network overview with a live status card per site, a minimap, global search, and a camera
   with a perspective and a true isometric lens.
 - **Share a view.** The address bar always describes the current view (site, selection, tab, lens, interior),
@@ -100,6 +136,7 @@ npm run dev
 | URL | What runs |
 | --- | --- |
 | `http://localhost:5173/` | The demo: the simulation runs in the browser |
+| `http://localhost:5173/?domain=factory`, `?domain=microgrid` | The two models, simulated by their own formulas; add `&source=live` to follow the dev server's gateway |
 | `http://localhost:5173/?source=live` | The same view following the reference backend that the dev server mounts at `/api/v1` |
 | `http://localhost:5173/embed-demo.html` | A stand-in host page that embeds the view through the SDK |
 
@@ -118,7 +155,9 @@ Open the live URL in two tabs and both show the same yard, because the simulatio
 | Double-click anything else | Zoom in on it |
 | Click open ground, `Esc` | Clear the selection. With nothing selected inside a building, `Esc` steps back out |
 | Arrow button on a truck or forklift card, `F` | Follow it, in the yard and inside a building; moving the view stops it |
-| `1`–`5`, `0` | Jump to the first to fifth site of the deployment, or to the network overview |
+| `1`–`9`, `0` | Jump to the first to ninth site of the deployment, or to the network overview |
+| `R` | Show the past, or come back to now |
+| `W` | Try a what-if |
 | `H`, home button | Home view of the active site; inside a building, the hall as you stepped in, keeping the selection |
 | `I`, door button, "Step inside" on the site card | Step inside the active site's building, and back out to the yard |
 | `T`, play button | Start or stop the tour. Any other key, click or wheel movement also stops it |
@@ -148,12 +187,16 @@ the source follows a backend that implements three endpoints:
 | `POST /api/v1/commands` | An operator command; the answer says whether it was accepted, the change arrives on the stream |
 
 The backend reports business state only (which truck is at which dock, how many pallets are done, whether a
-bay is closed). It never sends coordinates; the client animates vehicles until the picture matches.
+bay is closed); the client animates vehicles until the picture matches. A backend that knows where its vehicles are may
+report their positions, and they are drawn there.
 
 ```bash
 npm run api      # reference API alone on http://localhost:8787/api/v1
 npm run serve    # reference API plus the built app: http://localhost:8787/?source=live
 ```
+
+For a model, the standalone server runs a gateway: `npm run api -- --twin plant.json`. See
+[docs/MODELS.md](docs/MODELS.md#connect-it-to-real-systems).
 
 To follow another backend, set `"source": "live"` and `"apiBase"` in the deployment config, or
 `VITE_WORLD_SOURCE=live` and `VITE_API_BASE=https://host/api/v1` at build time, or add `?source=live` to the
@@ -204,7 +247,7 @@ Save it beside `index.html`; `public/waretrack.config.example.json` is a startin
 `public/waretrack.config.schema.json` describes every field.
 
 - **Features.** `topbar`, `search`, `notifications`, `account`, `kpi`, `detail`, `controls`, `minimap`,
-  `tracker`, `operations`, `timeline`, `interior`, `tour`, `capture` and `actions` can each be switched off.
+  `tracker`, `operations`, `timeline`, `interior`, `tour`, `capture`, `replay`, `whatIf` and `actions` can each be switched off.
   `?ui=compact` and `?ui=none` are presets that leave only a few on.
 - **Read-only.** With `actions` off, the action buttons are hidden and every command, from a button, the
   host API or a tool, answers `{ ok: false, reason: 'forbidden' }` without being sent. This is a setting of
@@ -216,6 +259,9 @@ Save it beside `index.html`; `public/waretrack.config.example.json` is a startin
 - **Fewer sites.** `"sites": { "WH-04": { "enabled": false } }` removes a site from the deployment: its
   block becomes ordinary city and nothing lists, counts, draws or accepts it. The remaining sites keep their
   ids, and so do their docks, forklifts and pallets.
+- **More sites.** An entry with a `building` lays out a site of the deployment's own
+  ([docs/INTEGRATION.md](docs/INTEGRATION.md#sites)).
+- **Another business.** `"domain": "model", "model": "./plant.json"` shows a model file.
 - **More fields.** `quality` pins or frees the rendering tier ([docs/PERFORMANCE.md](docs/PERFORMANCE.md));
   `catalog`, `languages`, `messages` and `alerts` add carriers, products, languages, wording and alert
   thresholds ([docs/EXTENDING.md](docs/EXTENDING.md)).
@@ -275,8 +321,9 @@ No assistant ships with WareTrack. Two things make adding one a small job.
 
 **Tools in the view.** `tools()` returns the host API as tool definitions (a name, a description, a JSON
 Schema, and an `effect` of `read`, `view` or `operation`), and `callTool(name, input)` runs one and answers in
-a form that can go straight back to a model. There are twelve: `get_state`, `find`, `select`,
-`clear_selection`, `go_to_site`, `show_network`, `enter_building`, `exit_building`, and the four operations
+a form that can go straight back to a model. For the warehouse there are fifteen: `get_state`, `find`, `select`,
+`clear_selection`, `go_to_site`, `show_network`, `enter_building`, `exit_building`, `show_past`, `back_to_now`,
+`what_if`, and the four operations
 `set_dock_closed`, `set_truck_held`, `depart_truck_now` and `set_forklift_resting`. A host should ask a person
 before running a tool whose effect is `operation`. A read-only view leaves the operations out of the list,
 and a deployment can add tools of its own.
@@ -291,7 +338,8 @@ claude mcp add waretrack -- node /absolute/path/to/dist-mcp/mcp.js
 ```
 
 Its tools are `get_yard_overview`, `list_trucks`, `find_free_docks` and the same four operations;
-`--read-only` leaves the operations out, and `--api` points it at another backend.
+`--read-only` leaves the operations out, and `--api` points it at another backend. Pointed at a model's gateway
+(`--api http://localhost:8787/api/v2/factory`) it offers `get_overview`, `list_things` and `operate` instead.
 
 A sketch of an assistant loop, the tool tables and the MCP details are in
 [docs/INTEGRATION.md](docs/INTEGRATION.md#tools-for-an-assistant).
@@ -319,7 +367,8 @@ The standalone server takes `--port` (or `PORT`, default 8787), `--host` (or `WA
 `127.0.0.1`, so only this machine can reach it; `0.0.0.0` lets other machines in), `--allowed-hosts` (or
 `ALLOWED_HOSTS`, names it answers to besides `localhost` and IP addresses, such as its public name behind a
 proxy),
-`--static` (or `STATIC_DIR`),
+`--static` (or `STATIC_DIR`), `--twin` (or `WARETRACK_TWINS`: a model, a model file or a gateway's settings),
+`--data` (or `WARETRACK_DATA`: where a gateway keeps its reports),
 `--frame-ancestors` (or `FRAME_ANCESTORS`, a CSP source list naming who may frame the app; not sent by
 default) and `CORS_ORIGIN` (default `*`: pages anywhere may read the API; or a list of origins, which may
 also send commands). Commands from a page on another origin are refused unless that origin is listed. The
@@ -330,40 +379,37 @@ MCP server takes `--api` (or `WARETRACK_API`, default `http://localhost:8787/api
 
 ```
 src/
-  app/            configuration (config.ts: defaults, build, deployment config, URL), extension points
-                  (extensions.ts), the reduced-motion preference (motion.ts) and the view-in-URL codec
-  backend/        reference backend logic: the simulation published as contract messages
-  components/
-    ui/           panels: top bar and search, KPI cards, detail panel, operations panel and dock timeline,
-                  notifications, camera controls, minimap, shipment tracker, toasts, frame-rate readout,
-                  the shortcuts card, and SceneGuard.tsx, which stands in when the scene cannot be drawn
-    warehouse/    detail cards per entity type
-  data/           client master data: sites and their yard layouts, carriers, products
-  embed/          the host API: its types (api.ts), its implementation over window.WareTrack and
-                  postMessage (bridge.ts), and its tools (tools.ts)
-  hooks/          tour mode and interface scaling
+  twin/           the core of a modelled twin, in plain TypeScript with nothing of the view in it: the formula language,
+                  the model file and its checks, state, reports and commands, mapping of foreign JSON, recording,
+                  rules, trends, what-if
+  domain/         the interface between the shell and a business (`Domain`), and which one is active
+  domains/
+    warehouse/    the warehouse, written in code: its sites and layouts (data/), world and simulation (sim/), contract
+                  (protocol/), reference backend (backend/), scene and halls (scene/), cards and lists (panels/)
+    model/        any business described by a model file: scene, cards and lists drawn from the file; the built-in
+                  models are in models/
+  app/            configuration (config.ts), extension points (extensions.ts), layout rules, the view-in-URL codec
+  components/ui/  the shell's panels: top bar and search, KPI cards, detail panel, operations panel, notifications, camera
+                  controls, minimap, replay bar, what-if card, phone sheet, and what stands in for a failed scene
+  embed/          the host API: its types (api.ts), its implementation over window.WareTrack and postMessage
+                  (bridge.ts), and its tools (tools.ts, toolSpec.ts)
+  hooks/          tour mode, interface scaling, layout
   i18n/           t() and the Chinese dictionary
-  protocol/       the backend contract (contract.ts: snapshot, stream messages, commands, Feed) and the
-                  operation tools shared by the view and the MCP server (tools.ts)
-  scene/          3D: canvas and frame loop, camera rig, procedural kit and models, buildings, materials
-                  and decals, overlays, rendering tiers and their governor (quality.ts)
-    interior/     the true-scale hall: floor plan and scene
-  sim/            the world: state, simulation, sources and feeds, commands, alerts, bay history, search
-                  (search.ts), wording
-  store/          Zustand store for interface state
-  types/          domain types
+  scene/          the shell's 3D: canvas and frame loop, camera, building kit, materials, name plates, rendering tiers
+  store/          interface state and replay
 sdk/              the embedding SDK: embed(), WareTrackClient, the <ware-track> element
-tsconfig.sdk.json the build of the SDK's type declarations
-server/           HTTP face of the contract (routes, the Vite dev plugin, the standalone Node server and its
-                  static-file resolution) and the MCP server (mcpCore.ts, mcp.ts)
-public/           files served as they are: icons, the example deployment config and its JSON Schema
+server/           the reference API, the gateway of modelled twins (twin.ts, twins.ts, journal.ts), the standalone
+                  server, and the MCP server (mcp*.ts)
+public/           files served as they are: icons, the example deployment config, the JSON Schemas of config and model
 embed-demo.html   a stand-in host page that embeds the view through the SDK
-docs/             architecture, integration, extending, performance, future work, OpenAPI description, screenshots
+e2e/              the checks in real browsers
+docs/             the documents below, the OpenAPI description, screenshots
 ```
 
 | Document | What it covers |
 | --- | --- |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the pieces fit together |
+| [docs/MODELS.md](docs/MODELS.md) | Describing another business in a file, and connecting it to real systems |
 | [docs/INTEGRATION.md](docs/INTEGRATION.md) | The backend contract, configuration, embedding, tools, the MCP server |
 | [docs/EXTENDING.md](docs/EXTENDING.md) | What a deployment can add without changing the source, and what it cannot |
 | [docs/PERFORMANCE.md](docs/PERFORMANCE.md) | What a frame costs, the rendering tiers, what was measured and how to measure |
@@ -375,18 +421,17 @@ docs/             architecture, integration, extending, performance, future work
 Version 0.1.9; see [CHANGELOG.md](CHANGELOG.md). The view works end to end in demo mode and against the
 reference backend. What it is not, yet:
 
-- The reference backend is a simulation. It has no authentication, no persistence and no real data.
-- The build knows five sites. A deployment can rename them and switch some off, but it cannot add, move or
-  re-lay-out one: their geometry (doors, bays, chargers) and building styles are code in
-  `src/data/sites.ts` and `src/scene/buildings.ts`, and the contract does not carry them. Pallets in the yard
-  and sea containers are seeded locally, not reported by a backend.
+- Nothing in it is real. The warehouse, the factory and the microgrid are invented, and no real plant, warehouse or
+  system has been connected yet. The gateway has been tested against stand-ins only.
+- The reference backend is a simulation without persistence. Neither it nor the gateway authenticates anyone.
+- A what-if runs the demo's own rules forward. Its figures are not calibrated against a real operation.
+- A warehouse site is one of four kinds of building on one block of an invented city, not a real floor plan. Pallets in
+  the yard and sea containers are seeded locally, not reported by a backend.
 - Indoors, which truck a forklift serves and whether it is charging come from the live world. The path it
   drives between that truck's door and the racking is played out by the view and is illustrative.
-- In live mode the dock timeline's history starts when the view connects. The demo back-fills a plausible
-  morning.
-- The client assumes one simulated minute per five real seconds between clock messages
-  (`SECONDS_PER_SIM_MINUTE` in `src/sim/world.ts`).
-- There is no history replay and no authentication or roles. The user shown in the top bar is a label from
+- In the warehouse's live mode, the dock timeline and what can be replayed start when the view connects. The demo
+  back-fills a plausible morning.
+- There is no authentication and there are no roles. The user shown in the top bar is a label from
   the configuration, and read-only mode is a setting of the view, not a permission.
 - The phone layout has been checked in a desktop browser's phone and tablet emulation (312 to 1023 px
   wide, upright and on its side), not yet on a real phone or tablet; the browser's own bars and the
@@ -394,7 +439,7 @@ reference backend. What it is not, yet:
 - There is exactly one world per page, so one view per iframe. Two views on one host page are two iframes.
 - The MCP server is covered by unit tests and has been driven over stdio against the reference backend. It
   has not yet been tried inside Claude Desktop, Claude Code or Codex.
-- The Docker image and the CI workflow have not been run yet.
+- The Docker image has not been run yet.
 - Frame time has been measured on one machine with integrated graphics, once, before the building meshes
   were merged and the rendering tiers were added; it has not been re-measured since, and nothing has been
   measured on other hardware. The figures and how to measure on your own machine (`?stats`, `__wt.bench()`)

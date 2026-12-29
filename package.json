@@ -2,7 +2,7 @@
   "name": "waretrack",
   "private": true,
   "version": "0.1.9",
-  "description": "Isometric 3D warehouse operations view: a live yard of trucks, forklifts and stock, driven by a demo simulation or a logistics backend.",
+  "description": "A 3D operations view for the browser: a digital twin platform driven by a model file and a gateway, with a warehouse built in.",
   "license": "MIT",
   "type": "module",
   "engines": {

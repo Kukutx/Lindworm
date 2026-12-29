@@ -2,7 +2,7 @@
 
 This document says what a frame of the scene costs, what the view does to keep that cost in bounds, what has
 been measured and what has not, and how to measure on your own machine. The code is in
-`src/scene/quality.ts`, `src/scene/WarehouseScene.tsx`, `src/scene/buildings.ts` and `src/scene/capture.ts`.
+`src/scene/quality.ts`, `src/scene/Scene.tsx`, `src/domains/warehouse/scene/buildings.ts` and `src/scene/capture.ts`.
 
 ## What dominates a frame
 
@@ -84,7 +84,7 @@ The tier in force is shown in the `?stats` readout.
 ## Fewer draw calls
 
 A site building is assembled from a hundred or so boxes, panels and trims. `mergeStatic` in
-`src/scene/buildings.ts` bakes them together when the building is built: every mesh that shares a material,
+`src/domains/warehouse/scene/buildings.ts` bakes them together when the building is built: every mesh that shares a material,
 shadow flags, render order and set of vertex attributes becomes one geometry. The roller doors, which move,
 are left as they are.
 

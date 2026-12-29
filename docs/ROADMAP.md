@@ -1,7 +1,7 @@
 # Future work
 
 Known defects, open questions and ideas that are not done yet, by area. The ones that affect most users come first
-in each area. Every item was checked against the code of 0.1.9 on 2026-12-11; items marked "to check" could not be
+in each area. Items marked "to check" could not be
 settled from the code and need a look on screen before work starts. What WareTrack does not do by design is listed
 under "Status" in the [README](../README.md).
 
@@ -57,10 +57,10 @@ reader sees, then where the code is and when it was found.
   close the card on Back. (`src/App.tsx`, `history.replaceState`; found 2026-12-10)
 - A low-stock alert in the bell opens the site's card but does not point at the product that is low: the row is
   neither highlighted nor scrolled to, and on a short window it may be below the rows in view. Alerts about a truck,
-  a bay or a forklift open that item. (`src/sim/alerts.ts`, the alert refers to the site;
+  a bay or a forklift open that item. (`src/domains/warehouse/sim/alerts.ts`, the alert refers to the site;
   `src/components/ui/Notifications.tsx`; found 2026-12-10)
 - Inside a hall, parked forklifts are small targets, about 15 px at the default zoom, by mouse or finger, and
-  chargers cannot be picked there at all (only from a forklift's card). (`src/scene/interior/InteriorScene.tsx`:
+  chargers cannot be picked there at all (only from a forklift's card). (`src/domains/warehouse/scene/interior/InteriorScene.tsx`:
   the forklift's own meshes are the target, chargers are part of the hall's merged shell; found 2026-12-10)
 - On a desktop the mouse wheel zooms about the middle of the map the panels leave free, wherever the cursor is;
   map apps zoom toward the cursor, which lets a reader zoom into what they point at. (`zoomBy` in
@@ -76,13 +76,13 @@ reader sees, then where the code is and when it was found.
   2026-12-11)
 - To check: on a phone, a free truck bay may not be pickable by tapping its painted box in the yard (picking it
   from the Docks list works; every bay has an invisible pick area). Tap a free bay at WH-02 in a 390 × 844 touch
-  emulation and with a mouse. (`src/scene/Warehouse.tsx`; found 2026-12-10)
+  emulation and with a mouse. (`src/domains/warehouse/scene/Warehouse.tsx`; found 2026-12-10)
 
 ## Words and numbers
 
 - In Chinese, bay names stay English ("Bay 1", "Bay 2") in the lists, cards, timeline and messages, while
   everything around them is Chinese. The names are data from the site definitions, as door labels are; a
-  translated label would need the contract or the site data to carry one. (`src/data/sites.ts`; found 2026-12-10)
+  translated label would need the contract or the site data to carry one. (`src/domains/warehouse/data/sites.ts`; found 2026-12-10)
 - A deployment that rewords an English count and later puts the original wording back does not get the built-in
   singular back ("1 units"); listing the `|one` form again restores it. (`registerLanguage` in
   `src/i18n/index.ts`; found 2026-12-11)

@@ -25,10 +25,8 @@ for (const [model, type] of [
     await expect(page.locator('[data-kpi] > *')).toHaveCount(3)
 
     await test.step('a row of a list opens its card', async () => {
-      if (phone) {
-        await press(page.locator('[data-sheet-handle]'), info)
-        await press(page.locator(`#sheet-tab-${type}`), info)
-      } else await press(page.locator(`#ops-tab-${type}`), info)
+      // The address has chosen the tab; on a phone a tap on it opens the sheet.
+      await press(page.locator(phone ? `#sheet-tab-${type}` : `#ops-tab-${type}`), info)
       await audit(page, info, `${model}, the list`, found)
       const row = page.locator(`[data-pick^="${type}:"]`).first()
       const id = (await row.getAttribute('data-pick'))!.slice(type.length + 1)
