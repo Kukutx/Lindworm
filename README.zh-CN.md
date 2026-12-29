@@ -2,6 +2,8 @@
 
 [English](README.md)
 
+**[打开在线演示](https://kukutx.github.io/WareTrack/)** · [同一视图嵌在另一个产品的页面里](https://kukutx.github.io/WareTrack/embed-demo.html)
+
 WareTrack 是一个仓储作业的 3D 视图：五个站点连成一片连续的场区，卡车、叉车、装卸泊位和库存随背后的业务状态
 实时变化。它既可以跑内置的演示仿真，也可以通过一份很小的 HTTP 协议跟随物流后端。它被打包成一个模块：可以按
 部署进行配置，通过 SDK 嵌入别的产品，由宿主 API 驱动，也可以作为一组工具交给 AI 助手使用。技术栈是 React 19、

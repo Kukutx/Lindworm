@@ -2,6 +2,8 @@
 
 [简体中文](README.zh-CN.md)
 
+**[Open the live demo](https://kukutx.github.io/WareTrack/)** · [The same view inside another product's page](https://kukutx.github.io/WareTrack/embed-demo.html)
+
 WareTrack is a 3D view of warehouse operations: five sites in one continuous yard, with trucks, forklifts,
 dock bays and stock that move as the state behind them changes. It runs on a built-in demo simulation or
 follows a logistics backend over a small HTTP contract. It is packaged as a module: it can be configured per
