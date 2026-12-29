@@ -36,6 +36,15 @@ export async function loadMeshes(model: TwinModel, base: string): Promise<void> 
   )
 }
 
+/** Lists each triangle's corners the other way round. */
+function turnOver(geometry: THREE.BufferGeometry) {
+  for (const { array } of Object.values(geometry.attributes)) {
+    for (let i = 3; i < array.length; i += 9) {
+      for (let k = i; k < i + 3; k++) [array[k], array[k + 3]] = [array[k + 3], array[k]]
+    }
+  }
+}
+
 /** Reads a glTF file into one geometry: its foot's middle at the origin, its longest side 1. */
 export async function readMesh(data: ArrayBuffer): Promise<THREE.BufferGeometry> {
   const [{ GLTFLoader }, { mergeGeometries }] = await Promise.all([import('three/examples/jsm/loaders/GLTFLoader.js'), import('three/examples/jsm/utils/BufferGeometryUtils.js')])
@@ -71,7 +80,10 @@ export async function readMesh(data: ArrayBuffer): Promise<THREE.BufferGeometry>
       out.setAttribute(name, new THREE.BufferAttribute(to, 3))
     }
     out.setAttribute('color', new THREE.BufferAttribute(colors, 3))
-    parts.push(out.applyMatrix4(mesh.matrixWorld))
+    out.applyMatrix4(mesh.matrixWorld)
+    // A body that is another's mirror image has its triangles the wrong way round, and would be seen from inside.
+    if (mesh.matrixWorld.determinant() < 0) turnOver(out)
+    parts.push(out)
     flat.dispose()
   })
   if (!parts.length) throw new Error('there is nothing solid in it')

@@ -80,6 +80,15 @@ describe('a body from a file', () => {
     said.mockRestore()
   })
 
+  it('that is a mirror image is still seen from outside', async () => {
+    // The way the triangle faces, by the order of its corners.
+    const facing = async (scale: number[]) => {
+      const p = (await readMesh(glb(1, { nodes: [{ mesh: 0, scale }] }))).attributes.position
+      return Math.sign((p.getX(1) - p.getX(0)) * (p.getY(2) - p.getY(0)) - (p.getY(1) - p.getY(0)) * (p.getX(2) - p.getX(0)))
+    }
+    expect([await facing([1, 1, 1]), await facing([-1, 1, 1]), await facing([-1, -1, 1])]).toEqual([1, 1, 1])
+  })
+
   it('that has nothing solid in it, or is no such file, is refused', async () => {
     await expect(readMesh(glb(1, { nodes: [{}] }))).rejects.toThrow(/nothing solid/)
     await expect(readMesh(new TextEncoder().encode('hello there, not a model').buffer)).rejects.toThrow()

@@ -184,8 +184,12 @@ export function carryOut(state: TwinState, command: unknown): CommandOutcome {
   const { set, say } = commands[name]
   if (inputProblem(commands[name], inputs) !== null) return { ok: false, reason: 'invalid' }
   const given = (inputs ?? {}) as Record<string, Value>
-  assign(entity, programOf(set), state.scope(entity, undefined, 0, given))
-  state.touch()
+  const scope = state.scope(entity, undefined, 0, given)
+  for (const step of programOf(set)) {
+    assign(entity, [step], scope)
+    // The next one may add up what this one changed, whether or not anyone has asked for that sum before.
+    state.touch()
+  }
   if (say) state.log({ text: say, type: entity.type, entity: id, tone: 'blue', params: paramsOf(state, entity, say, given) })
   return { ok: true }
 }

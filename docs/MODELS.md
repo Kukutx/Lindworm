@@ -207,6 +207,7 @@ expected, and the value is `input.name` in the command's own `set` and `say`:
 
 An input is a `number` (unless said otherwise), a `text`, a `flag` or a `choice`; `initial` is a formula for what the form
 starts with. All of them have to be given and within their limits, or the command is refused before it goes anywhere.
+What `set` lists is worked out in that order, and each sees what those before it changed, in sums too.
 
 ## Formulas
 

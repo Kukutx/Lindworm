@@ -57,7 +57,8 @@ interface Spot {
   id: number
   key: string
   parent: Spot | null
-  kids: Map<string, Spot>
+  /** Null for one that is a number and no more. */
+  kids: Map<string, Spot> | null
   /** Has had a value that `SCALE` cannot hold: kept as a double from then on, so that frames go on sharing their lists. */
   fine: boolean
 }
@@ -77,14 +78,15 @@ const NONE = new Uint32Array(0)
 
 type Frame = { at: number; state: Json } | { at: number; packed: Packed }
 
-/** Every place a number has stood at. */
+/** Every place a number has stood at in the frames that are kept, and for a while after (`Recorder.tidy`). */
 class Spots {
-  readonly root: Spot = { id: 0, key: '', parent: null, kids: new Map(), fine: false }
+  readonly root: Spot = { id: 0, key: '', parent: null, kids: null, fine: false }
   readonly list: Spot[] = [this.root]
   under(parent: Spot, key: string): Spot {
-    let spot = parent.kids.get(key)
+    const kids = (parent.kids ??= new Map())
+    let spot = kids.get(key)
     if (!spot) {
-      parent.kids.set(key, (spot = { id: this.list.length, key, parent, kids: new Map(), fine: false }))
+      kids.set(key, (spot = { id: this.list.length, key, parent, kids: null, fine: false }))
       this.list.push(spot)
     }
     return spot
@@ -157,6 +159,10 @@ const same = (a: ArrayLike<number>, b: ArrayLike<number>) => {
 }
 const listOf = (ids: number[], before: Uint32Array | undefined) => (before && same(ids, before) ? before : ids.length ? Uint32Array.from(ids) : NONE)
 
+/** About how many bytes a spot takes, and how many there may be before anyone looks which are still used. */
+const SPOT = 120
+const FEW_SPOTS = 1000
+
 /** About how many bytes a value takes as objects. */
 function weigh(value: Json | Patch | undefined): number {
   if (typeof value !== 'object' || value === null) return 16
@@ -225,6 +231,8 @@ export class Recorder {
   private keyEvery: number
   private frames: Frame[] = []
   private spots = new Spots()
+  /** How many spots there may be before it is looked which are still used. */
+  private many = FEW_SPOTS
   /** About how many bytes each frame takes, and all of them. */
   private sizes: number[] = []
   private taken = 0
@@ -251,7 +259,7 @@ export class Recorder {
   }
   /** About how many bytes it takes. */
   get bytes() {
-    return this.taken
+    return this.taken + this.spots.list.length * SPOT
   }
   /** The first and the last moment kept; null while nothing is. */
   get span(): { from: number; to: number } | null {
@@ -261,6 +269,7 @@ export class Recorder {
   clear() {
     this.frames = []
     this.spots = new Spots()
+    this.many = FEW_SPOTS
     this.sizes = []
     this.taken = 0
     this.last = null
@@ -292,6 +301,37 @@ export class Recorder {
     } else this.add({ at, packed: (this.lists = this.spots.pack(this.last, state, before)) }, before)
     this.last = state
     this.trim(at - this.keep)
+    if (this.spots.list.length > this.many) this.tidy()
+  }
+
+  /**
+   * Forgets the spots no frame has a number at any more: where things come and go under new names there would be ever more
+   * of them. Done each time there are twice as many as were used the last time, so it costs next to nothing.
+   */
+  private tidy() {
+    const old = this.spots
+    const spots = new Spots()
+    const moved = new Map<Spot, Spot>([[old.root, spots.root]])
+    const move = (spot: Spot): Spot => {
+      let to = moved.get(spot)
+      if (!to) {
+        moved.set(spot, (to = spots.under(move(spot.parent!), spot.key)))
+        to.fine = spot.fine
+      }
+      return to
+    }
+    // Frames go on sharing their lists. Each is made anew and not changed: one may be on its way to a file.
+    const lists = new Map<Uint32Array, Uint32Array>([[NONE, NONE]])
+    const listed = (list: Uint32Array) => {
+      let to = lists.get(list)
+      if (!to) lists.set(list, (to = list.map((id) => move(old.list[id]).id)))
+      return to
+    }
+    const packed = (p: Packed): Packed => ({ ...p, at4: listed(p.at4), at8: listed(p.at8) })
+    this.frames = this.frames.map((frame) => ('state' in frame ? frame : { at: frame.at, packed: packed(frame.packed) }))
+    if (this.lists) this.lists = packed(this.lists)
+    this.spots = spots
+    this.many = Math.max(FEW_SPOTS, spots.list.length * 2)
   }
 
   private add(frame: Frame, before: Packed | null) {
@@ -308,7 +348,7 @@ export class Recorder {
     const over = this.frames.length - this.most
     for (let i = 1, passed = 0; i < this.frames.length; i++) {
       passed += this.sizes[i - 1]
-      if (!(this.frames[i].at <= before || i <= over || this.taken - freed > this.room)) break
+      if (!(this.frames[i].at <= before || i <= over || this.bytes - freed > this.room)) break
       if (!('state' in this.frames[i])) continue
       cut = i
       freed = passed
@@ -404,7 +444,7 @@ export class Recorder {
       if (!Array.isArray(file.spots)) throw damaged()
       for (const spot of file.spots as unknown[]) {
         const [parent, key] = Array.isArray(spot) ? spot : []
-        if (!Number.isInteger(parent) || !spots.list[parent] || typeof key !== 'string' || spots.list[parent].kids.has(key)) throw damaged()
+        if (!Number.isInteger(parent) || !spots.list[parent] || typeof key !== 'string' || spots.list[parent].kids?.has(key)) throw damaged()
         spots.under(spots.list[parent], key)
       }
     }

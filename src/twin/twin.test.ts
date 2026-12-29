@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { compile } from './expression'
 import { minutesUntil, trendOf } from './forecast'
 import { mapMessage } from './mapping'
 import { readModel, type TwinModel } from './model'
@@ -274,6 +275,20 @@ describe('what a model says would happen', () => {
     wrong.types.tank.commands = { set: { label: 'Fill to', inputs: { to: { label: 'Level', min: 9, max: 1 } }, set: { level: 'input.two' } } }
     expect(readModel(wrong).problems.join()).toMatch(/set\.level.*two/)
     expect(readModel(wrong).problems.length).toBeGreaterThanOrEqual(2)
+  })
+
+  it('adds up what a command has just set, whether or not the sum was asked for before', () => {
+    const after = (look: boolean) => {
+      const state = made((m) => {
+        m.types.tank.commands = { set: { label: 'Fill', set: { level: '10', fill: "sum('tank.level')" } } }
+        m.types.tank.properties!.fill = { label: 'All', initial: 0 }
+      })
+      const tank = state.entities.get('T-1')!
+      if (look) expect(compile("sum('tank.level')")(state.scope(tank))).toBe(50)
+      expect(carryOut(state, { type: 'command', entity: 'T-1', command: 'set' })).toEqual({ ok: true })
+      return tank.properties.fill
+    }
+    expect([after(false), after(true)]).toEqual([10, 10])
   })
 
   it('what has a route goes along it, waits where it stops, and comes round', () => {

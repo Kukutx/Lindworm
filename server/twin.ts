@@ -76,7 +76,7 @@ export function fillHeaders(headers: Record<string, string> = {}, env: Record<st
       name,
       value.replace(/\$([A-Z][A-Z0-9_]*)/g, (_, key: string) => {
         const found = env[key]
-        if (found === undefined) throw new Error(`the header "${name}" needs ${key}, which the environment does not have`)
+        if (found === undefined) throw new Error(`"${name}" needs ${key}, which the environment does not have`)
         return found
       }),
     ]),

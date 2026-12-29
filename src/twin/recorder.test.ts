@@ -74,13 +74,35 @@ describe('a recording', () => {
 
   it('holds no more than it has room for, however large the state', () => {
     const big = (n: number): Json => Object.fromEntries(Array.from({ length: 200 }, (_, i) => [`thing-${i}`, { a: n + i, b: (n * i) / 7 }]))
-    const r = new Recorder({ every: 1, keep: 1e6, keyEvery: 10, room: 100_000 })
+    const r = new Recorder({ every: 1, keep: 1e6, keyEvery: 10, room: 200_000 })
     for (let n = 0; n < 400; n++) r.take(n, big(n))
-    expect(r.bytes).toBeLessThanOrEqual(100_000)
+    expect(r.bytes).toBeLessThanOrEqual(200_000)
     expect(r.span!.to).toBe(399)
     expect(r.span!.from).toBeGreaterThan(300)
     const { from, to } = r.span!
     for (let n = from; n <= to; n++) expect(r.at(n)!.state).toEqual(big(n))
+  })
+
+  it('forgets the places of things that have gone', () => {
+    const passing = (n: number): Json => Object.fromEntries(Array.from({ length: 5 }, (_, i) => [`T-${n - (n % 2) + i * 2}`, { a: n, b: n / 3 }]))
+    const r = new Recorder({ every: 1, keep: 20, keyEvery: 5 })
+    let most = 0
+    const parts: string[] = []
+    let half: Iterator<string> | undefined
+    for (let n = 0; n < 6000; n++) {
+      r.take(n, passing(n))
+      most = Math.max(most, r.bytes)
+      // One that is on its way to a file meanwhile is as it was.
+      if (n === 3000) half = r.write('plant')[Symbol.iterator]()
+    }
+    for (let part = half!.next(); !part.done; part = half!.next()) parts.push(part.value)
+    expect(most).toBeLessThan(500_000)
+    expect(r.save('plant').spots.length).toBeLessThan(2000)
+    const { from, to } = r.span!
+    for (let n = from; n <= to; n++) expect(r.at(n)!.state).toEqual(passing(n))
+    const then = Recorder.open(JSON.parse(parts.join('')), 'plant')
+    expect(then.span!.to).toBe(3000)
+    for (let n = then.span!.from; n <= 3000; n++) expect(then.at(n)!.state).toEqual(passing(n))
   })
 
   it('keeps every kind of figure to the digit', () => {

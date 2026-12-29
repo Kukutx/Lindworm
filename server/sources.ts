@@ -109,7 +109,10 @@ const websocket: SourceKind = {
     ...problem(headers !== undefined, 'headers: a WebSocket has none; say who you are in "hello"'),
   ],
   open({ url, hello }, { fill }) {
-    const first = hello === undefined ? [] : [hello].flat().map((line) => fill({ hello: typeof line === 'string' ? line : JSON.stringify(line) }).hello)
+    // Filled in before it is made JSON of: a key may have a quote in it.
+    const filled = (value: unknown): unknown =>
+      typeof value === 'string' ? fill({ hello: value }).hello : Array.isArray(value) ? value.map(filled) : typeof value === 'object' && value !== null ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, filled(v)])) : value
+    const first = hello === undefined ? [] : [hello].flat().map(filled).map((line) => (typeof line === 'string' ? line : JSON.stringify(line)))
     let socket: WebSocket | undefined
     let again: ReturnType<typeof setTimeout> | undefined
     let wait = AGAIN_MS.first
