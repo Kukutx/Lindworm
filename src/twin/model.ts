@@ -1,5 +1,5 @@
 import { compile, formulasIn, readPath, referencesOf, type Value } from './expression'
-import { settled } from './outline'
+import { settled, stripOf } from './outline'
 
 /**
  * A twin described as data: what kinds of things there are, what is known of each, how they look, what may be done to
@@ -742,7 +742,7 @@ export function readModel(value: unknown): ReadModel {
     else for (const [i, hole] of (e.holes ?? []).entries()) corners(`${where}.holes[${i}]`, hole)
     if (e.line !== undefined) {
       if (!Array.isArray(e.line) || e.line.length < 2) say(`${where}.line`, 'needs at least two points')
-      else e.line.forEach((p, i) => numbers(`${where}.line[${i}]`, p, 2))
+      else if (e.line.map((p, i) => numbers(`${where}.line[${i}]`, p, 2)).every(Boolean) && stripOf(e.line, 1).length === 0) say(`${where}.line`, 'needs at least two points that are not the same')
     }
     for (const key of ['width', 'height'] as const) if (e[key] !== undefined && !(typeof e[key] === 'number' && e[key] > 0)) say(`${where}.${key}`, 'has to be more than nothing')
     if (e.route !== undefined && !(isObject(model.routes) && Object.hasOwn(model.routes, e.route))) say(`${where}.route`, `no route "${e.route}"`)

@@ -29,6 +29,7 @@ interface Kept {
   /** How high it stands of its own height, and what it is going to; 0 while it is not drawn. */
   now: number
   want: number
+  visible: boolean
   color: THREE.Color | null
 }
 
@@ -102,7 +103,7 @@ export class Plans {
       const kept = solids.map((g, i): Kept => {
         mesh.addInstance(mesh.addGeometry(g))
         g.dispose()
-        return { entity: list[i], x: NaN, y: 0, z: 0, heading: 0, now: 1, want: 1, color: null }
+        return { entity: list[i], x: NaN, y: 0, z: 0, heading: 0, now: 1, want: 1, visible: true, color: null }
       })
       mesh.castShadow = mesh.receiveShadow = !part.glass
       // They stand side by side: sorting thousands of them each frame costs more than it saves.
@@ -144,11 +145,13 @@ export class Plans {
         const floor = floorAt(twin, e.place, e.floor)
         const [ox, oz] = originOf(twin, e.place)
         const y = floor === null ? NaN : floor + e.y
+        const visible = !Number.isNaN(y) && (k.now > 0 || k.want > 0)
+        // Said apart from where it stands: a part that comes or goes at once has not moved.
+        if (visible !== k.visible) mesh.setVisibleAt(i, (k.visible = visible))
         const grown = k.want - k.now
         if (!fresh && grown === 0 && Object.is(k.y, y) && k.x === ox + e.x && k.z === oz + e.z && k.heading === e.heading) continue
         k.now = Math.abs(grown) < 1e-4 ? k.want : k.now + grown * ease
         Object.assign(k, { x: ox + e.x, y, z: oz + e.z, heading: e.heading })
-        mesh.setVisibleAt(i, !Number.isNaN(y) && k.now > 0)
         _q.setFromAxisAngle(_up, e.heading * RAD)
         _p.set(px, py, pz).applyQuaternion(_q)
         mesh.setMatrixAt(i, _m.compose(_p.set(k.x + _p.x, (y || 0) + _p.y, k.z + _p.z), _q, _s.set(1, Math.max(k.now, 1e-4), 1)))

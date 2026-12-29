@@ -66,7 +66,9 @@ try {
   else {
     const properties = Object.fromEntries((given.get('property') ?? []).map((p): [string, string] => [p.slice(0, p.indexOf('=')), p.slice(p.indexOf('=') + 1)]))
     const type = one('type') ?? fail('--type: which type of the model they are')
-    process.stdout.write(`${JSON.stringify({ entities: entitiesOf(drawn, { type, place: one('place'), floor: one('floor'), id: one('id'), properties, height: either('height'), width: either('width'), within }) })}\n`)
+    const entities = entitiesOf(drawn, { type, place: one('place'), floor: one('floor'), id: one('id'), properties, height: either('height'), width: either('width'), within })
+    process.stdout.write(`${JSON.stringify({ entities })}\n`)
+    if (entities.length < drawn.length) left.push(`too small to draw (${drawn.length - entities.length})`)
   }
   const kinds = { points: drawn.filter((d) => d.points.length === 1).length, lines: drawn.filter((d) => d.points.length > 1 && !d.closed).length, outlines: drawn.filter((d) => d.closed).length }
   console.error(`${kinds.outlines} outlines, ${kinds.lines} lines and ${kinds.points} points${left.length ? `; left out: ${left.join(', ')}` : ''}`)

@@ -18,7 +18,12 @@ function outlineAt(twin: Twin, e: Entity) {
   const [w, , d] = twin.state.sizeOf(e)
   const { outline = [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]], holes = [] } = twin.state.outlineOf(e) ?? {}
   const [sin, cos] = [Math.sin((e.heading * Math.PI) / 180), Math.cos((e.heading * Math.PI) / 180)]
-  return [outline, ...holes].map((ring) => `M${ring.map(([x, z]) => `${(ox + e.x + x * cos + z * sin).toFixed(1)} ${(oz + e.z - x * sin + z * cos).toFixed(1)}`).join('L')}Z`).join('')
+  // Outlines run one way round and holes the other: what lies over another of its kind then adds to it, and only holes are empty.
+  const wound = (ring: readonly (readonly [number, number])[], way: 1 | -1) => {
+    const area = ring.reduce((sum, [ax, az], i) => sum + ax * ring[(i + 1) % ring.length][1] - az * ring[(i + 1) % ring.length][0], 0)
+    return area * way < 0 ? [...ring].reverse() : ring
+  }
+  return [wound(outline, 1), ...holes.map((hole) => wound(hole, -1))].map((ring) => `M${ring.map(([x, z]) => `${(ox + e.x + x * cos + z * sin).toFixed(1)} ${(oz + e.z - x * sin + z * cos).toFixed(1)}`).join('L')}Z`).join('')
 }
 
 /** The corner map of a model: its places with what is built in them, and a mark for each thing on the move. */
@@ -66,7 +71,7 @@ export function mapOf(twin: Twin): MiniMapSpec {
           </g>
         ))}
         {plans.map(({ type, colors }, i) => (
-          <path key={i} d={shapesOf(type)} fill={colors[colors.length >> 1]} fillRule="evenodd" />
+          <path key={i} d={shapesOf(type)} fill={colors[colors.length >> 1]} />
         ))}
       </>
     ),

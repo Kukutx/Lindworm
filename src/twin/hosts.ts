@@ -1,5 +1,5 @@
 import type { TwinModel } from './model'
-import { inside } from './outline'
+import { covers } from './outline'
 import type { Entity, TwinState } from './state'
 
 /**
@@ -44,12 +44,12 @@ function spotAt(state: TwinState, host: Entity, guest: Entity, n: number): reado
   const rows = Math.max(1, Math.floor(d / (gd + GAP)))
   const nth = (i: number): readonly [number, number, number] => [((i % columns) + 0.5) * (w / columns) - w / 2, 0, (Math.floor(i / columns) + 0.5) * (d / rows) - d / 2]
   const over = n - (spots?.length ?? 0)
-  const outline = state.outlineOf(host)?.outline
+  const { outline, holes } = state.outlineOf(host) ?? {}
   if (outline) {
     let left = over
     for (let i = 0; i < Math.min(columns * rows, 2000); i++) {
       const spot = nth(i)
-      if (inside(outline, spot[0], spot[2]) && left-- === 0) return spot
+      if (covers({ outline, holes }, spot[0], spot[2]) && left-- === 0) return spot
     }
   }
   // More than there is room for stand where the first ones do.

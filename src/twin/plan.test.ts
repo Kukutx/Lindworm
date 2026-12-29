@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readModel, type TwinModel } from './model'
-import { boxOf, inside, simplified, stripOf, type Point } from './outline'
-import { entitiesOf, readDxf, readGeoJson, structuresOf } from './plan'
+import { boxOf, covers, inside, simplified, stripOf, type Point } from './outline'
+import { entitiesOf, readDxf, readGeoJson, structuresOf, type Drawn } from './plan'
 import { TwinState } from './state'
 
 const area = (ring: readonly Point[]) => Math.abs(ring.reduce((sum, [x, z], i) => sum + x * ring[(i + 1) % ring.length][1] - ring[(i + 1) % ring.length][0] * z, 0)) / 2
@@ -19,6 +19,8 @@ describe('outlines', () => {
     const ell: Point[] = [[0, 0], [10, 0], [10, 4], [4, 4], [4, 10], [0, 10]]
     expect([inside(ell, 2, 8), inside(ell, 8, 2), inside(ell, 8, 8), inside(ell, -1, 2)]).toEqual([true, true, false, false])
     expect(simplified([[0, 0], [5, 0.05], [10, 0], [10, 10]] as Point[], 0.1)).toEqual([[0, 0], [10, 0], [10, 10]])
+    // Out and back again: far from the stretch that would be left, though on its line.
+    expect(simplified([[0, 0], [100, 0], [1, 0]] as Point[], 0.5)).toHaveLength(3)
   })
 })
 
@@ -32,16 +34,21 @@ describe('a thing with a shape of its own', () => {
     expect(m!.entities[0]).toMatchObject({ at: [25, 25, 0], size: [30, 4, 10], outline: [[-15, -5], [15, -5], [15, 5], [-15, 5]] })
     const turned = model({ at: [0, 0, 90], line: [[0, 0], [20, 0]], width: 6 }).model!.entities[0]
     expect(turned.size).toEqual([20, 1, 6])
+    // As wide as its type is deep, where it does not say.
+    expect(model({ line: [[0, 0], [20, 0]] }).model!.entities[0].size).toEqual([20, 1, 10])
     expect(turned.at).toEqual([expect.closeTo(0), expect.closeTo(-10), 90])
   })
 
   it('has those that stand in it within it', () => {
-    const { model: m } = model({ outline: [[0, 0], [20, 0], [20, 4], [4, 4], [4, 20], [0, 20]] })
+    const hole: Point[] = [[8, 0.5], [16, 0.5], [16, 3.5], [8, 3.5]]
+    const { model: m } = model({ outline: [[0, 0], [20, 0], [20, 4], [4, 4], [4, 20], [0, 20]], holes: [hole] })
     const state = new TwinState({ ...m!, entities: [...m!.entities, ...Array.from({ length: 12 }, (_, i) => ({ id: `C${i}`, type: 'cow', properties: { at: 'F' } }))] } as TwinModel)
     return import('./hosts').then(({ settle }) => {
       settle(state, Infinity)
       const f = state.entities.get('F')!
-      for (const c of state.ofType('cow')) expect(inside(state.outlineOf(f)!.outline!, c.x - f.x, c.z - f.z), c.id).toBe(true)
+      const { outline, holes } = state.outlineOf(f)!
+      for (const c of state.ofType('cow')) expect(covers({ outline: outline!, holes }, c.x - f.x, c.z - f.z), c.id).toBe(true)
+      expect(covers({ outline: outline!, holes }, 2, -8)).toBe(false)
     })
   })
 
@@ -49,6 +56,7 @@ describe('a thing with a shape of its own', () => {
     const says = (entity: object, parts?: object[]) => model(entity, parts).problems
     expect(says({ at: [0, 0], outline: [[0, 0], [1, 1]] })).toEqual(['entities[0].outline: needs at least three corners'])
     expect(says({ outline: [[0, 0], [1, 1], [2, 0]], line: [[0, 0], [1, 1]] })).toEqual(['entities[0].line: a thing has an outline or a line, not both'])
+    expect(says({ line: [[5, 5], [5, 5]] })).toEqual(['entities[0].line: needs at least two points that are not the same'])
     expect(says({ line: [[0, 0], [1, 1]], width: 0 })).toEqual(['entities[0].width: has to be more than nothing'])
     expect(says({ at: [0, 0] }, [{ shape: 'plan', size: [1], turn: [0, 1, 0] }])).toEqual(['types.field.parts[0].turn: is not for the shape "plan"'])
   })
@@ -87,6 +95,14 @@ describe('a map', () => {
     expect(entitiesOf(readGeoJson(map).drawn, { type: 'field', id: 'F-{n}' })[1].id).toBe('F-2')
     const { problems } = readModel({ id: 'm', title: 'M', places: [{ id: 'A', name: 'A', origin: [0, 0], size: [9, 9] }], types: { field: { label: 'Field', size: [1, 1, 1], properties: { crop: { label: 'Crop', kind: 'text' } } } }, entities })
     expect(problems).toEqual([])
+  })
+
+  it('gives each its own id whatever they are called, and leaves out what is too small to draw', () => {
+    const at = (name: string, points: Point[]): Drawn => ({ layer: '', name, points, closed: false, properties: {} })
+    const line: Point[] = [[0, 0], [5, 0]]
+    const ids = entitiesOf([at('A', line), at('A', line), at('A-2', line), at('B', [[1, 1], [1.001, 1]]), at('B', line)], { type: 'field' }).map((e) => e.id)
+    expect(ids).toEqual(['A', 'A-2', 'A-2-2', 'B'])
+    expect(structuresOf([at('B', [[1, 1], [1.001, 1]]), at('A', line)])).toHaveLength(1)
   })
 
   it('in metres of a national grid, or no map at all, is refused', () => {

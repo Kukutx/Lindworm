@@ -220,17 +220,18 @@ export interface EntityOptions {
 
 const cm = (n: number) => Math.round(n * 100) / 100 || 0
 const tidy = (points: readonly Point[], within: number): Point[] => simplified(points, within).map(([x, z]) => [cm(x), cm(z)])
+const distinct = (points: readonly (readonly [number, number])[]) => new Set(points.map(String)).size
 /** What an id may not have in it. */
 const clean = (id: string) => id.replace(/[{}"'<>]/g, '').trim().slice(0, 80)
 
-/** A plan's shapes as things of one type. */
+/** A plan's shapes as things of one type, but for those too small to draw. */
 export function entitiesOf(drawn: readonly Drawn[], { type, place, floor, id, properties = {}, height, width, within = 0 }: EntityOptions): EntityModel[] {
-  const seen = new Map<string, number>()
-  return drawn.map((d, i) => {
+  const taken = new Set<string>()
+  return drawn.flatMap((d, i): EntityModel[] => {
     const known: Record<string, Value> = { ...d.properties, name: d.name ?? d.properties.name ?? null, layer: d.layer, n: i + 1 }
     const named = clean(id !== undefined ? id.replace(/\{(\w+)\}/g, (_, key: string) => String(known[key] ?? '')) : (d.name ?? '')) || `${type}-${i + 1}`
-    const times = (seen.get(named) ?? 0) + 1
-    seen.set(named, times)
+    let own = named
+    for (let n = 2; taken.has(own); n++) own = `${named}-${n}`
     const metres = (of: number | string | undefined) => {
       const n = typeof of === 'string' ? Number(d.properties[of]) : of
       return n !== undefined && n > 0 && Number.isFinite(n) ? cm(n) : undefined
@@ -243,22 +244,25 @@ export function entitiesOf(drawn: readonly Drawn[], { type, place, floor, id, pr
         : d.closed
           ? { outline: tidy(d.points, within), ...(d.holes ? { holes: d.holes.map((hole) => tidy(hole, within)) } : {}) }
           : { line: tidy(d.points, within), ...(wide === undefined ? {} : { width: wide }) }
-    return {
-      id: times === 1 ? named : `${named}-${times}`,
+    // Smaller than a centimetre, or on one line: nothing of it could be drawn.
+    if ((shape.line && distinct(shape.line) < 2) || (shape.outline && distinct(shape.outline) < 3)) return []
+    taken.add(own)
+    return [{
+      id: own,
       type,
       ...(place === undefined ? {} : { place }),
       ...(floor === undefined ? {} : { floor }),
       ...shape,
       ...(tall === undefined || d.points.length === 1 ? {} : { height: tall }),
       ...(values.length ? { properties: Object.fromEntries(values) } : {}),
-    }
+    }]
   })
 }
 
 /** A plan's outlines and lines as what stands in a place and never changes: walls, buildings, basins. */
 export const structuresOf = (drawn: readonly Drawn[], { height = 3, width = 0.2, within = 0, color }: { height?: number; width?: number; within?: number; color?: string } = {}): PartModel[] =>
   drawn
-    .filter((d) => d.points.length > 1)
+    .filter((d) => distinct(d.points.map(([x, z]) => [cm(x), cm(z)] as const)) > (d.closed ? 2 : 1))
     .map((d) => ({
       shape: 'prism',
       size: [height],

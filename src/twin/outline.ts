@@ -46,6 +46,9 @@ export function inside(outline: readonly (readonly [number, number])[], x: numbe
   return within
 }
 
+/** Whether a point lies within an outline and in none of its holes. */
+export const covers = ({ outline, holes = [] }: { outline: readonly (readonly [number, number])[]; holes?: readonly (readonly (readonly [number, number])[])[] }, x: number, z: number) => inside(outline, x, z) && !holes.some((hole) => inside(hole, x, z))
+
 /** A line with the corners left out that lie less than `within` off it (Ramer, Douglas and Peucker). */
 export function simplified<P extends readonly [number, number]>(line: readonly P[], within: number): P[] {
   if (line.length < 3 || within <= 0) return [...line]
@@ -55,11 +58,14 @@ export function simplified<P extends readonly [number, number]>(line: readonly P
   for (let span = spans.pop(); span; span = spans.pop()) {
     const [from, to] = span
     const [[ax, az], [bx, bz]] = [line[from], line[to]]
-    const long = Math.hypot(bx - ax, bz - az)
+    const [dx, dz] = [bx - ax, bz - az]
+    const square = dx * dx + dz * dz
     let [far, at] = [within, -1]
     for (let i = from + 1; i < to; i++) {
       const [x, z] = line[i]
-      const off = long < 1e-9 ? Math.hypot(x - ax, z - az) : Math.abs((bx - ax) * (az - z) - (ax - x) * (bz - az)) / long
+      // From the stretch itself, not the line it lies on: a line may turn back beyond either end.
+      const t = square < 1e-18 ? 0 : Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / square))
+      const off = Math.hypot(x - ax - t * dx, z - az - t * dz)
       if (off > far) [far, at] = [off, i]
     }
     if (at < 0) continue
@@ -77,7 +83,7 @@ const RAD = Math.PI / 180
  */
 export function settled(e: EntityModel, type: readonly [number, number, number]): EntityModel {
   if (!e.outline && !e.line) return e.height === undefined ? e : { ...e, size: [e.size?.[0] ?? type[0], e.height, e.size?.[2] ?? type[2]] }
-  const corners = e.outline ?? stripOf(e.line!, e.width ?? 4)
+  const corners = e.outline ?? stripOf(e.line!, e.width ?? type[2])
   const { middle, size } = boxOf(corners)
   const [x, z, heading = 0] = e.at ?? [0, 0]
   const [sin, cos] = [Math.sin(heading * RAD), Math.cos(heading * RAD)]
