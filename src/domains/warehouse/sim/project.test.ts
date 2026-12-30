@@ -37,6 +37,21 @@ describe('a frame of the yard', () => {
     expect(capture()).toEqual(after)
   })
 
+  it('holds whose turn it is among the forklifts, whenever it is taken', () => {
+    let turns = 0
+    for (let i = 0; i < 12; i++) {
+      run(37)
+      const kept = JSON.stringify(capture())
+      turns += Object.keys((JSON.parse(kept) as { turns: { crossings: object } }).turns.crossings).length
+      run(60)
+      const after = capture()
+      restore(JSON.parse(kept))
+      run(60)
+      expect(capture()).toEqual(after)
+    }
+    expect(turns).toBeGreaterThan(0)
+  })
+
   it('from before trucks had a plan says nothing of one', () => {
     const old = capture() as unknown as { trucks: Record<string, unknown>[] }
     for (const t of old.trucks) for (const key of ['planned', 'arrived', 'delayReason']) delete t[key]

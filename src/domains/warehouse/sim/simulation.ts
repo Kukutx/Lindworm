@@ -3,6 +3,7 @@ import { LAYOUTS, SITES, TRUCK } from '../data/sites'
 import type { Dock, Fix, Forklift, PalletLook, SiteId, Truck } from '../types'
 import { angDiff, approach, sampleLeg } from './path'
 import { seatTruck, takePending, tasksKnown } from './remote'
+import { crossings, waits } from './turns'
 import {
   SECONDS_PER_SIM_MINUTE,
   arrivalLegs,
@@ -312,7 +313,6 @@ const TURN = 1.9
 const BODY = { side: 0.58, ahead: 1.08 }
 /** How long one waits for another that does not move away, in seconds: then it goes on, so that a wait always ends. */
 const PATIENCE = 12
-const waits = new Map<Forklift, { for: Forklift | null; since: number }>()
 const onItsWay = (f: Forklift) => f.state === 'toWork' || f.state === 'toCharger'
 
 /**
@@ -341,18 +341,6 @@ function heldUp(f: Forklift, hx: number, hz: number, dt: number): boolean {
   return mine.for !== null
 }
 
-/**
- * The ground before a bay, between its door and its truck: the forklift at work there crosses the lane again and again, and
- * turns on it. So it is either at work in there or others pass through, never both; those that pass go first once it stands
- * at the door or in the truck.
- */
-interface Crossing {
-  work: Forklift | null
-  through: Set<Forklift>
-  /** Who waits to pass, since when, when they last said so, and how far from the wall they would. */
-  asked: Map<Forklift, { since: number; at: number; out: number }>
-}
-const crossings = new Map<string, Crossing>()
 /** How far to either side of a bay's middle a forklift is in the way of the one at work there. */
 const CROSSING = 2.75
 const crossingOf = (dock: Dock) => {
@@ -672,16 +660,9 @@ function dispatch() {
   }
 }
 
-/** When the world was last taken a step on: at another moment it is another world, put back from a frame or begun anew. */
-let stepped = -1
 export function stepWorld(dtRaw: number) {
   const dt = Math.min(dtRaw, 0.1)
-  if (world.elapsed !== stepped) {
-    crossings.clear()
-    waits.clear()
-  }
   world.elapsed += dt
-  stepped = world.elapsed
   // a backend's clock arrives in messages; between them it just keeps ticking
   if (remote()) world.clock += dt * clockwork.pace
   else world.clock = 9 * 60 + 40 + world.elapsed / SECONDS_PER_SIM_MINUTE

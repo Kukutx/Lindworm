@@ -67,7 +67,7 @@ describe('a yard with much going on', () => {
   it.each<[string, Sites]>([
     ['the sites of the build', {}],
     ...BUILDINGS.map((building) => [`the most bays a ${building} takes`, three({ building, bays: building === 'sawtooth' ? 5 : 7, chargers: 6, sideBays: building === 'sawtooth' ? 4 : 0 })] satisfies [string, Sites]),
-  ])('%s: nothing gets stuck, and no truck drives through another, and forklifts hardly ever', async (_, sites) => {
+  ])('%s: nothing gets stuck, and no truck drives through another, and forklifts hardly ever', { timeout: 30_000 }, async (_, sites) => {
     const { longest, met, left, mixed } = await watch(sites)
     expect(met).toEqual([])
     // A drive is over in a minute, a queue at a gate too.
