@@ -1,10 +1,10 @@
-import { AnimatePresence, motion } from 'framer-motion'
 import { Map as MapIcon, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { domain, type MiniMapSpec } from '../../domain'
 import { t } from '../../i18n'
 import { cam, flyTo } from '../../scene/camera'
 import { useLang, useStore } from '../../store/useStore'
+import { AnimatePresence, motion } from './motion'
 
 const W = 196
 /** The most the map is drawn high, whatever the shape of the world it shows. */

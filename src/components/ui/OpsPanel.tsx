@@ -1,4 +1,3 @@
-import { motion } from 'framer-motion'
 import { useRef } from 'react'
 import { domain } from '../../domain'
 import { markRunsOn } from '../../hooks/markRunsOn'
@@ -9,6 +8,7 @@ import { useStore } from '../../store/useStore'
 import { cx } from './cx'
 import { DockGlyph } from './icons'
 import { TabStrip } from './TabStrip'
+import { motion } from './motion'
 
 /** Bottom-right: the domain's lists for the active site, or for every site in the network overview. */
 export function OpsPanel() {

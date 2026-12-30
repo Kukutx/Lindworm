@@ -1,4 +1,3 @@
-import { motion } from 'framer-motion'
 import { DatabaseBackup, Download, FolderOpen, History, Pause, Play, X } from 'lucide-react'
 import { useRef, type ReactNode } from 'react'
 import { besideSideCss, sideStripRight } from '../../app/layout'
@@ -10,6 +9,7 @@ import { openHistory, openRecording, recordingFile, seek, stopReplay } from '../
 import { useLang, useStore, type SimSpeed } from '../../store/useStore'
 import { domain } from '../../domain'
 import { cx } from './cx'
+import { motion } from './motion'
 
 const RATES: SimSpeed[] = [1, 2, 4]
 const MARK: Record<string, string> = { green: 'bg-ok', blue: 'bg-brand', amber: 'bg-warn', red: 'bg-bad' }
