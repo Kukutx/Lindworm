@@ -1,0 +1,346 @@
+{
+  "$schema": "../../public/lindworm.model.schema.json",
+  "version": 1,
+  "id": "wyvern",
+  "title": "Home Climate",
+  "about": "a flat whose rooms are measured by Wyvern env-nodes: temperature, humidity, dew point and air pressure. The plan is an example; the readings are what the nodes report",
+  "places": [
+    {
+      "id": "HOME",
+      "name": "Home",
+      "kind": "Flat",
+      "accent": "#2f5cea",
+      "origin": [0, 0],
+      "size": [18, 12.5],
+      "measure": { "value": "(count('node', 'ok') + count('outdoor', 'ok')) / (count('node') + count('outdoor')) * 100", "label": "of the nodes reporting" },
+      "line": "{avg('node.temperature') | 1} °C · {avg('node.humidity') | 0}%",
+      "structures": [
+        { "size": [10.15, 1.05, 0.15], "at": [0, 0.12, -4], "color": "#cfd6ea" },
+        { "size": [10.15, 1.05, 0.15], "at": [0, 0.12, 4], "color": "#cfd6ea" },
+        { "size": [0.15, 1.05, 8], "at": [-5, 0.12, 0], "color": "#cfd6ea" },
+        { "size": [0.15, 1.05, 8], "at": [5, 0.12, 0], "color": "#cfd6ea" },
+        { "size": [3.6, 1.05, 0.1], "at": [-3.2, 0.12, 0], "color": "#cfd6ea" },
+        { "size": [2.2, 1.05, 0.1], "at": [0.6, 0.12, 0], "color": "#cfd6ea" },
+        { "size": [2, 1.05, 0.1], "at": [4, 0.12, 0], "color": "#cfd6ea" },
+        { "size": [0.1, 1.05, 2.8], "at": [1, 0.12, 2.6], "color": "#cfd6ea" },
+        { "size": [0.1, 1.05, 2.8], "at": [0, 0.12, -2.6], "color": "#cfd6ea" },
+        { "size": [0.1, 1.05, 2.8], "at": [2.5, 0.12, -2.6], "color": "#cfd6ea" },
+        { "size": [2.2, 0.42, 0.9], "at": [-3.6, 0.17, 3.2], "color": "#8fb0fa", "round": 0.04 },
+        { "size": [2.2, 0.75, 0.2], "at": [-3.6, 0.17, 3.55], "color": "#8fb0fa", "round": 0.04 },
+        { "size": [1.1, 0.32, 0.6], "at": [-3.6, 0.17, 1.7], "color": "#d8bd94", "round": 0.04 },
+        { "size": [2.8, 0.85, 0.6], "at": [3.4, 0.17, 3.55], "color": "#f3f5fb", "round": 0.04 },
+        { "size": [1, 0.72, 1], "at": [4.2, 0.17, 1.2], "color": "#d8bd94", "round": 0.04 },
+        { "size": [1.7, 0.42, 2], "at": [-3.6, 0.17, -2.9], "color": "#f3f5fb", "round": 0.04 },
+        { "size": [1.6, 0.5, 1.3], "at": [-3.6, 0.17, -2.55], "color": "#c9d6f7", "round": 0.04 },
+        { "size": [1.7, 0.85, 0.1], "at": [-3.6, 0.17, -3.9], "color": "#d8bd94", "round": 0.04 },
+        { "size": [0.7, 0.5, 0.8], "at": [0.65, 0.17, -3.5], "color": "#f3f5fb", "round": 0.04 },
+        { "size": [0.8, 0.85, 0.5], "at": [1.9, 0.17, -3.4], "color": "#f3f5fb", "round": 0.04 },
+        { "size": [1.6, 0.72, 0.7], "at": [3.9, 0.17, -3.4], "color": "#d8bd94", "round": 0.04 },
+        { "size": [0.5, 0.45, 0.5], "at": [3.9, 0.17, -2.6], "color": "#5c6b94", "round": 0.04 }
+      ]
+    }
+  ],
+  "types": {
+    "node": {
+      "label": "Node",
+      "plural": "Nodes",
+      "icon": "temperature",
+      "size": [0.5, 1.3, 0.5],
+      "zoom": 60,
+      "parts": [
+        {
+          "shape": "cylinder",
+          "size": [1.7, 0.02],
+          "at": [0, 0.055, 0],
+          "shade": { "value": "temperature", "from": 14, "to": 30, "colors": ["#4d8fe0", "#a9cdf2", "#f1e7c4", "#f2b074", "#d9542f"], "label": "Temperature", "unit": "°C" }
+        },
+        { "shape": "cylinder", "size": [0.05, 0.85], "color": "#8fa0cc" },
+        { "shape": "cylinder", "size": [0.3, 0.03], "color": "#8fa0cc" },
+        { "size": [0.34, 0.26, 0.16], "at": [0, 0.85, 0], "color": "#f3f5fb", "round": 0.03 },
+        { "shape": "sphere", "size": [0.09], "at": [0, 1.13, 0], "status": true }
+      ],
+      "properties": {
+        "name": { "label": "Name", "kind": "text", "hidden": true },
+        "room": { "label": "Room", "kind": "ref" },
+        "online": { "label": "Online", "kind": "flag" },
+        "temperature": { "label": "Temperature", "unit": "°C", "decimals": 1, "min": 10, "max": 35, "chart": true },
+        "humidity": { "label": "Humidity", "unit": "%", "decimals": 0, "min": 0, "max": 100, "chart": true },
+        "dew_point": { "label": "Dew point", "unit": "°C", "decimals": 1, "chart": true },
+        "pressure": { "label": "Air pressure", "unit": "hPa", "decimals": 0, "chart": true },
+        "signal": { "label": "Wi-Fi signal", "unit": "dBm", "decimals": 0 },
+        "version": { "label": "Firmware", "kind": "text" },
+        "wall": { "label": "Wall factor", "decimals": 2, "initial": 0.7, "hidden": true }
+      },
+      "status": {
+        "value": "online == false ? 'offline' : temperature == null ? 'mute' : 'ok'",
+        "states": {
+          "ok": { "label": "Reporting", "tone": "green", "say": "{name} is reporting" },
+          "mute": { "label": "No reading", "tone": "amber" },
+          "offline": { "label": "Offline", "tone": "red", "say": "{name} is offline" }
+        }
+      },
+      "title": "name",
+      "line": "{temperature | 1} °C · {humidity | 0}%",
+      "list": { "columns": ["humidity", "temperature"] },
+      "stands": "room",
+      "silent": "online == false ? 0 : 3",
+      "commands": { "identify": { "label": "Blink its light", "when": "online", "set": {} } }
+    },
+    "outdoor": {
+      "label": "Outdoor node",
+      "plural": "Outdoor nodes",
+      "icon": "temperature",
+      "size": [0.5, 1.3, 0.5],
+      "zoom": 60,
+      "parts": [
+        {
+          "shape": "cylinder",
+          "size": [1.7, 0.02],
+          "at": [0, 0.055, 0],
+          "shade": { "value": "temperature", "from": -5, "to": 35, "colors": ["#4d8fe0", "#a9cdf2", "#f1e7c4", "#f2b074", "#d9542f"], "label": "Temperature", "unit": "°C" }
+        },
+        { "shape": "cylinder", "size": [0.05, 0.85], "color": "#8fa0cc" },
+        { "shape": "cylinder", "size": [0.3, 0.03], "color": "#8fa0cc" },
+        { "size": [0.34, 0.26, 0.16], "at": [0, 0.85, 0], "color": "#dfe9d8", "round": 0.03 },
+        { "shape": "sphere", "size": [0.09], "at": [0, 1.13, 0], "status": true }
+      ],
+      "properties": {
+        "name": { "label": "Name", "kind": "text", "hidden": true },
+        "room": { "label": "Room", "kind": "ref" },
+        "online": { "label": "Online", "kind": "flag" },
+        "temperature": { "label": "Temperature", "unit": "°C", "decimals": 1, "min": -15, "max": 40, "chart": true },
+        "humidity": { "label": "Humidity", "unit": "%", "decimals": 0, "min": 0, "max": 100, "chart": true },
+        "dew_point": { "label": "Dew point", "unit": "°C", "decimals": 1, "chart": true },
+        "pressure": { "label": "Air pressure", "unit": "hPa", "decimals": 0, "chart": true },
+        "signal": { "label": "Wi-Fi signal", "unit": "dBm", "decimals": 0 },
+        "version": { "label": "Firmware", "kind": "text" }
+      },
+      "status": {
+        "value": "online == false ? 'offline' : temperature == null ? 'mute' : 'ok'",
+        "states": {
+          "ok": { "label": "Reporting", "tone": "green", "say": "{name} is reporting" },
+          "mute": { "label": "No reading", "tone": "amber" },
+          "offline": { "label": "Offline", "tone": "red", "say": "{name} is offline" }
+        }
+      },
+      "title": "name",
+      "line": "{temperature | 1} °C · {humidity | 0}%",
+      "list": { "columns": ["humidity", "temperature"] },
+      "stands": "room",
+      "silent": "online == false ? 0 : 3",
+      "commands": { "identify": { "label": "Blink its light", "when": "online", "set": {} } }
+    },
+    "room": {
+      "label": "Room",
+      "plural": "Rooms",
+      "icon": "door",
+      "size": [4, 0.06, 4],
+      "list": false,
+      "spots": [[0, 0], [0.9, 0], [-0.9, 0], [0, 1.1], [0, -1.1]],
+      "parts": [{ "shape": "plan", "size": [0.05], "color": "#eef1f8" }],
+      "properties": { "name": { "label": "Name", "kind": "text", "hidden": true } },
+      "title": "name"
+    }
+  },
+  "entities": [
+    { "id": "living-room", "type": "room", "place": "HOME", "y": 0.12, "outline": [[-5, 0], [1, 0], [1, 4], [-5, 4]], "properties": { "name": "Living room" } },
+    { "id": "kitchen", "type": "room", "place": "HOME", "y": 0.12, "outline": [[1, 0], [5, 0], [5, 4], [1, 4]], "properties": { "name": "Kitchen" } },
+    { "id": "bedroom", "type": "room", "place": "HOME", "y": 0.12, "outline": [[-5, -4], [0, -4], [0, 0], [-5, 0]], "properties": { "name": "Bedroom" } },
+    { "id": "bathroom", "type": "room", "place": "HOME", "y": 0.12, "outline": [[0, -4], [2.5, -4], [2.5, 0], [0, 0]], "properties": { "name": "Bathroom" } },
+    { "id": "study", "type": "room", "place": "HOME", "y": 0.12, "outline": [[2.5, -4], [5, -4], [5, 0], [2.5, 0]], "properties": { "name": "Study" } },
+    { "id": "balcony", "type": "room", "place": "HOME", "y": 0.12, "outline": [[-5, 4.1], [1, 4.1], [1, 5.6], [-5, 5.6]], "properties": { "name": "Balcony" } },
+    {
+      "id": "unplaced",
+      "type": "room",
+      "place": "HOME",
+      "y": 0.12,
+      "outline": [[6.2, -2.5], [8.4, -2.5], [8.4, 2.5], [6.2, 2.5]],
+      "properties": { "name": "Not placed yet" }
+    }
+  ],
+  "kpis": [
+    {
+      "key": "temperature",
+      "label": "Indoor temperature",
+      "short": "Temperature",
+      "icon": "temperature",
+      "value": "avg('node.temperature')",
+      "unit": "°C",
+      "decimals": 1
+    },
+    { "key": "humidity", "label": "Indoor humidity", "short": "Humidity", "icon": "droplets", "value": "avg('node.humidity')", "unit": "%", "decimals": 0 },
+    {
+      "key": "reporting",
+      "label": "Nodes reporting",
+      "short": "Nodes",
+      "icon": "gauge",
+      "value": "count('node', 'ok') + count('outdoor', 'ok')",
+      "sub": "of {count('node') + count('outdoor')}",
+      "better": "more"
+    }
+  ],
+  "rules": [
+    { "id": "offline", "when": "online == false", "for": 1, "severity": "warning", "text": "{name} is offline: check its power and the Wi-Fi", "type": "node" },
+    { "id": "outdoor-offline", "when": "online == false", "for": 1, "severity": "warning", "text": "{name} is offline: check its power and the Wi-Fi", "type": "outdoor" },
+    {
+      "id": "mute",
+      "when": "online && temperature == null",
+      "for": 2,
+      "severity": "warning",
+      "text": "{name} has no reading: check the wires to its sensor",
+      "type": "node"
+    },
+    {
+      "id": "outdoor-mute",
+      "when": "online && temperature == null",
+      "for": 2,
+      "severity": "warning",
+      "text": "{name} has no reading: check the wires to its sensor",
+      "type": "outdoor"
+    },
+    {
+      "id": "mould",
+      "type": "node",
+      "when": "count('outdoor', 'ok') > 0 && dew_point != null && 100 * exp(17.62 * dew_point / (243.12 + dew_point) - 17.62 * (avg('outdoor.temperature') + wall * (temperature - avg('outdoor.temperature'))) / (243.12 + (avg('outdoor.temperature') + wall * (temperature - avg('outdoor.temperature'))))) > 80",
+      "until": "dew_point != null && 100 * exp(17.62 * dew_point / (243.12 + dew_point) - 17.62 * (avg('outdoor.temperature') + wall * (temperature - avg('outdoor.temperature'))) / (243.12 + (avg('outdoor.temperature') + wall * (temperature - avg('outdoor.temperature'))))) < 75",
+      "for": 360,
+      "severity": "warning",
+      "text": "{name}: mould can grow on cold outside walls. Air and heat more"
+    },
+    {
+      "id": "air",
+      "type": "node",
+      "when": "humidity > 60 && count('outdoor', 'ok') > 0 && avg('outdoor.dew_point') < dew_point - 2",
+      "until": "humidity != null && (humidity < 55 || avg('outdoor.dew_point') > dew_point - 1)",
+      "for": 15,
+      "severity": "info",
+      "text": "{name} is damp ({humidity | 0}%) and it is drier outside: open the window"
+    },
+    {
+      "id": "damp",
+      "type": "node",
+      "when": "humidity > 65 && count('outdoor', 'ok') > 0 && avg('outdoor.dew_point') >= dew_point - 1",
+      "until": "humidity != null && humidity < 60",
+      "for": 60,
+      "severity": "info",
+      "text": "{name} is damp ({humidity | 0}%), and airing does not help now: it is no drier outside"
+    },
+    {
+      "id": "dry",
+      "type": "node",
+      "when": "humidity != null && humidity < 30",
+      "until": "humidity > 35",
+      "for": 120,
+      "severity": "info",
+      "text": "{name} is dry: {humidity | 0}%"
+    },
+    {
+      "id": "signal",
+      "when": "signal != null && signal < -80",
+      "until": "signal > -75",
+      "for": 30,
+      "severity": "info",
+      "text": "{name} has weak Wi-Fi ({signal | 0} dBm): move it or the router",
+      "type": "node"
+    },
+    {
+      "id": "outdoor-signal",
+      "when": "signal != null && signal < -80",
+      "until": "signal > -75",
+      "for": 30,
+      "severity": "info",
+      "text": "{name} has weak Wi-Fi ({signal | 0} dBm): move it or the router",
+      "type": "outdoor"
+    }
+  ],
+  "messages": {
+    "zh": {
+      "Home Climate": "家庭环境",
+      "Home": "家",
+      "Flat": "公寓",
+      "of the nodes reporting": "的节点在上报",
+      "Node": "节点",
+      "Nodes": "节点",
+      "Outdoor node": "室外节点",
+      "Outdoor nodes": "室外节点",
+      "Name": "名称",
+      "Room": "房间",
+      "Rooms": "房间",
+      "Online": "在线",
+      "Temperature": "温度",
+      "Humidity": "湿度",
+      "Dew point": "露点",
+      "Air pressure": "气压",
+      "Wi-Fi signal": "Wi-Fi 信号",
+      "Firmware": "固件版本",
+      "Reporting": "正常上报",
+      "No reading": "无读数",
+      "Offline": "离线",
+      "{name} is reporting": "{name}开始上报",
+      "{name} is offline": "{name}离线",
+      "Blink its light": "让指示灯闪烁",
+      "{name} is offline: check its power and the Wi-Fi": "{name}离线：检查供电和 Wi-Fi",
+      "{name} has no reading: check the wires to its sensor": "{name}没有读数：检查传感器接线",
+      "{name}: mould can grow on cold outside walls. Air and heat more": "{name}：外墙低温处可能长霉，需要多通风、多采暖",
+      "{name} is damp ({humidity | 0}%) and it is drier outside: open the window": "{name}偏潮（{humidity | 0}），室外更干燥，适合开窗",
+      "{name} is damp ({humidity | 0}%), and airing does not help now: it is no drier outside": "{name}偏潮（{humidity | 0}），室外并不更干，现在开窗没有帮助",
+      "{name} is dry: {humidity | 0}%": "{name}偏干：{humidity | 0}",
+      "{name} has weak Wi-Fi ({signal | 0} dBm): move it or the router": "{name}的 Wi-Fi 信号弱（{signal | 0} dBm），需要挪动节点或路由器",
+      "Living room": "客厅",
+      "Kitchen": "厨房",
+      "Bedroom": "卧室",
+      "Bathroom": "卫生间",
+      "Study": "书房",
+      "Balcony": "阳台",
+      "Not placed yet": "待安放",
+      "Indoor temperature": "室内温度",
+      "Indoor humidity": "室内湿度",
+      "Nodes reporting": "上报中的节点",
+      "of {count('node') + count('outdoor')}": "共 {count('node') + count('outdoor')} 个"
+    },
+    "it": {
+      "Home Climate": "Clima di casa",
+      "Home": "Casa",
+      "Flat": "Appartamento",
+      "of the nodes reporting": "dei nodi attivi",
+      "Node": "Nodo",
+      "Nodes": "Nodi",
+      "Outdoor node": "Nodo esterno",
+      "Outdoor nodes": "Nodi esterni",
+      "Name": "Nome",
+      "Room": "Stanza",
+      "Rooms": "Stanze",
+      "Online": "Online",
+      "Temperature": "Temperatura",
+      "Humidity": "Umidità",
+      "Dew point": "Punto di rugiada",
+      "Air pressure": "Pressione",
+      "Wi-Fi signal": "Segnale Wi-Fi",
+      "Firmware": "Firmware",
+      "Reporting": "Attivo",
+      "No reading": "Nessuna lettura",
+      "Offline": "Offline",
+      "{name} is reporting": "{name}: letture in arrivo",
+      "{name} is offline": "{name}: offline",
+      "Blink its light": "Fai lampeggiare il LED",
+      "{name} is offline: check its power and the Wi-Fi": "{name} è offline: controlla l'alimentazione e il Wi-Fi",
+      "{name} has no reading: check the wires to its sensor": "{name} non dà letture: controlla i collegamenti del sensore",
+      "{name}: mould can grow on cold outside walls. Air and heat more": "{name}: rischio muffa sulle pareti esterne fredde. Aerare e riscaldare di più",
+      "{name} is damp ({humidity | 0}%) and it is drier outside: open the window": "{name}: umidità alta ({humidity | 0}), fuori l'aria è più secca: conviene aprire la finestra",
+      "{name} is damp ({humidity | 0}%), and airing does not help now: it is no drier outside": "{name}: umidità alta ({humidity | 0}), ma fuori l'aria non è più secca: ora aprire la finestra non serve",
+      "{name} is dry: {humidity | 0}%": "{name}: aria secca, {humidity | 0}",
+      "{name} has weak Wi-Fi ({signal | 0} dBm): move it or the router": "{name}: segnale Wi-Fi debole ({signal | 0} dBm), conviene spostare il nodo o il router",
+      "Living room": "Soggiorno",
+      "Kitchen": "Cucina",
+      "Bedroom": "Camera",
+      "Bathroom": "Bagno",
+      "Study": "Studio",
+      "Balcony": "Balcone",
+      "Not placed yet": "Da collocare",
+      "Indoor temperature": "Temperatura interna",
+      "Indoor humidity": "Umidità interna",
+      "Nodes reporting": "Nodi attivi",
+      "of {count('node') + count('outdoor')}": "su {count('node') + count('outdoor')}"
+    }
+  }
+}

@@ -72,4 +72,11 @@ export function eventText(twin: Twin, event: TwinEvent) {
   return event.params ? text.replace(/\{([^{}]+)\}/g, (_, key: string) => (Object.hasOwn(event.params!, key) ? say(twin, event.params![key]) : '—')) : text
 }
 
+/** What a thing goes by: the property its type names for that, else its id. */
+export function nameOf(twin: Twin, entity: Entity): string {
+  const { title } = twin.model.types[entity.type]
+  const own = title === undefined ? null : entity.properties[title]
+  return typeof own === 'string' && own.trim() ? say(twin, own) : entity.id
+}
+
 export const refOf = (entity: Entity): Ref => ({ kind: entity.type, id: entity.id })

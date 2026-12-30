@@ -662,11 +662,12 @@ than its own size allows (`Domain.zoomOf`); `Domain.outlineOf` gives the marker 
 `server/twin.ts` is what stands between systems that know how things are and the views that show them. For one model it:
 
 - takes in reports that are posted to `/telemetry`, as patches or in the sender's own JSON with a mapping;
-- opens the sources in `connectors` (an HTTP API asked every so often, a WebSocket, an MQTT broker, or a kind a plugin brings) and
+- opens the sources in `connectors` (an HTTP API asked every so often, a WebSocket, an MQTT broker, devices that describe themselves on one, or a kind a plugin brings) and
   maps what they say;
 - keeps the state these add up to, sends what changes to the views, and keeps a record for `/history`;
 - writes what it took in to files (`server/journal.ts`) when it has a data folder, and reads them again at start;
-- hands commands, with what they were told, to the system that carries them out (`commands.url`), whose answer is the answer;
+- hands commands, with what they were told, to the system that carries them out (`commands.url`), whose answer is the answer, or
+  through a source to a device (`commands.via`), whose next report is;
 - answers a program without a view: `/overview` and `/things` give figures already worked out.
 
 With nothing connected, the model's own formulas run it, and `/health` and `/overview` say `simulated: true`.
@@ -677,6 +678,7 @@ knows what it runs in:
 | --- | --- |
 | `twin.ts` | The gateway of one model |
 | `sources.ts` | The kinds of sources: each speaks one protocol and says when it is up, down or has a message |
+| `discovery.ts` | Devices that describe themselves over MQTT, in Home Assistant's form: what they can tell and be told. Knows nothing of the connection |
 | `api.ts` | The routes of one backend, the warehouse's or a gateway's: `fetch(request, path, caller)` gives a `Response` |
 | `http.ts` | Hosts, origins, headers and which backend an address belongs to |
 | `portable.ts` | All of the above and the core as one module for any runtime (`npm run build:core`) |
@@ -761,6 +763,8 @@ module registry and import them afresh. What the files cover:
 | `src/domains/warehouse/sim/project.test.ts` | The yard's what-if: the baseline is what the demo does, each lever has its effect, the page's world untouched |
 | `src/domains/model/scene/shapes.test.ts` | Floor plans that stand up, their holes; glTF bodies fitted, coloured, refused, a box in the place of a missing one |
 | `server/twin.test.ts` | The gateway: telemetry, mappings, sources (HTTP, WebSocket, an MQTT broker, one of a deployment's own), refusals, commands passed on, the record, a restart, the token |
+| `server/discovery.test.ts` | Devices that describe themselves, by what the firmware of a Wyvern node really publishes (`server/fixtures/`); commands to them, and none carried out late |
+| `server/examples.test.ts` | The settings and models in `examples/`; the flat with Wyvern nodes: who stands where, and what its rules say |
 | `server/portable.test.ts` | The portable core: every module it leads to names no runtime, and a gateway answers a plain `Request` |
 | `server/node.test.ts` | Node's side of the server: bodies and their limit, compression, a reader that goes away or falls behind |
 | `server/models.test.ts` | The examples in `docs/MODELS.md` are read and run |

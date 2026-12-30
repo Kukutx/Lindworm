@@ -21,6 +21,7 @@ playwright-report
 .vscode
 .idea
 docs
+examples
 *.md
 LICENSE
 Dockerfile
@@ -29,6 +30,7 @@ Dockerfile
 # Local settings and logs must not leak into an image.
 .env
 .env.*
+**/.env
 *.local
 *.log
 .DS_Store

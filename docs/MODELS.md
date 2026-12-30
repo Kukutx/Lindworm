@@ -163,12 +163,13 @@ A type has:
 | `parts` | Its body: boxes, cylinders, cones, spheres, floor plans that stand up (`prism`) and glTF files (`mesh`); see [Shapes](#shapes). A part can take the colour of the state (`status`), turn (`spin`), fill (`level`), move (`slide`), tilt (`lean`) or be there only at times (`when`), each by a formula. It can take its colour from a figure (`shade`), and be drawn only while its thing is picked (`picked`): what a camera sees, how far a crane reaches |
 | `properties` | What is known of it: number, text, flag, or a reference to another thing. `min` and `max` draw a bar, `chart` draws its recent past, `forecast` says when it will reach a value at its present pace |
 | `status` | A formula that gives the name of one of its `states`, each with a label and a tone |
+| `title` | The property that says what one is called, shown where its id would be: for things whose id is a serial number |
 | `line`, `list`, `zoom` | The second line of its name pill, the columns of its list (or `false` for no list), how close the camera goes |
 | `commands` | What an operator can do: when it is allowed, what it has to be told (`inputs`), and what it sets in the demo; see [Commands](#commands) |
 | `simulate` | The demo's part: what becomes of each property in a step |
 | `speed` | Metres a minute along its route, or to where it stands |
 | `stands`, `spots`, `leaves` | Which of its properties names the thing it stands at; where others stand at it; when it goes for good. See [What comes, stays and goes](#what-comes-stays-and-goes) |
-| `silent` | Minutes without a report after which its state reads “No data” and an alert says how long nothing has been heard of it |
+| `silent` | Minutes without a report after which its state reads “No data” and an alert says how long nothing has been heard of it. A formula where one may be silent with good reason: `online == false ? 0 : 3` |
 
 A model holds at most 5,000 things. Things of one type are drawn together, one draw call per part and not per thing.
 
@@ -431,7 +432,7 @@ times:
 | --- | --- |
 | `connectors` | The systems it takes its reports from; see [Sources](#sources) |
 | `mappings` | Mappings by name, for systems that send their own JSON: `POST /telemetry?mapping=name` |
-| `commands` | Where an operator's command is posted, as `{ model, entity, type, command, inputs }`. Its HTTP status is the answer. Without it every command is refused, because nothing could carry it out |
+| `commands` | Where an operator's command goes. With a `url` it is posted there, as `{ model, entity, type, command, inputs }`, and the HTTP status is the answer; with `via` it goes through a connector, see [Commands to devices](#commands-to-devices). Without it every command is refused, because nothing could carry it out |
 | `history` | Minutes between two moments kept, and minutes they reach back (a day by default); `room`, the most memory they may take in MB (256 by default), past which the oldest go |
 | `simulate` | Whether the model's own formulas run it. On by default only when nothing is connected; `/health` and the log say so |
 
@@ -444,6 +445,7 @@ times:
 | `http` (when none is said) | Asks an address for JSON every so many seconds | `every` (10), `headers` |
 | `websocket` | Listens to a WebSocket, and connects again when it closes | `hello`: what it says first, one message or a list |
 | `mqtt` | Listens to topics of an MQTT broker | `topics`, `username`, `password`, `clientId`, `qos` |
+| `homeassistant` | Finds the devices on an MQTT broker that describe themselves; see [Devices that describe themselves](#devices-that-describe-themselves) | `prefix` (`homeassistant`), `username`, `password`, `clientId` |
 
 ```json
 {
@@ -459,6 +461,71 @@ times:
 
 An MQTT message that is an object is read as it is, any other as its `value`; `$topic.1` is the topic's second level,
 counted from 0. Payloads are JSON or text: Sparkplug B's binary form is not read.
+
+#### Devices that describe themselves
+
+Many small devices say by themselves what they measure and what they can be told, in the form
+[Home Assistant](https://www.home-assistant.io/integrations/mqtt/#mqtt-discovery) defined for it: ESPHome, Zigbee2MQTT, Tasmota and
+[Wyvern](https://github.com/Kukutx/Wyvern)'s nodes among them. A connector of the kind `homeassistant` reads that. Home
+Assistant itself is not needed, and may listen to the same broker. A new device is in the twin as soon as it is switched on:
+
+```json
+{
+  "kind": "homeassistant",
+  "name": "Home broker",
+  "url": "mqtt://broker.local:1883",
+  "username": "lindworm",
+  "password": "$MQTT_PASSWORD",
+  "mapping": {
+    "only": { "model": ["Wyvern env-node", "TH01"] },
+    "id": "id",
+    "gone": "removed",
+    "type": "node",
+    "place": "HOME",
+    "properties": {
+      "online": "online",
+      "temperature": "values.temperature",
+      "room": { "path": "slug", "names": { "kitchen": "kitchen", "*": "unplaced" } }
+    }
+  }
+}
+```
+
+The mapping is given one message for each device whenever something is heard of it:
+
+| | |
+| --- | --- |
+| `id`, `name`, `slug` | What it calls itself; `slug` is the name in small letters with dashes, in any script |
+| `model`, `manufacturer`, `version`, `area` | Where it says so |
+| `online` | Whether it is there. The broker says so when one is cut off without a word |
+| `values` | Its figures by their names in small letters with underscores: `dew_point`. By what they measure (`temperature`) where they have no name. All are `null` while it is offline |
+| `removed` | `true` once all it described has been taken back |
+
+What the broker has kept of a device is not used before it is known whether the device is there. Of the templates devices send
+with their descriptions, paths and simple filters are read (`{{ value_json.t | float | round(1) }}`); a figure that needs more
+is left out, and the log names it. This has been run with the firmware of Wyvern's nodes; the others have not been tried yet.
+
+#### Commands to devices
+
+A command can go through the connector the readings come from. `send` says what each of the model's commands goes to there:
+
+```json
+{
+  "commands": {
+    "via": "Home broker",
+    "send": {
+      "identify": { "to": "identify" },
+      "heat": { "to": "target_temperature", "value": "input.to" }
+    }
+  }
+}
+```
+
+- `to` is, for the kind `homeassistant`, one of the device's components, by the same name as its figure: a button, or a switch,
+  light, fan, number, select or text, which are given a `value`. For the kind `mqtt` it is a topic, `{id}` in it being the thing's.
+- `value` is a formula, of the thing's properties and `input.name`. What the device did not say it takes is refused.
+- That it was sent means that the broker has it. What the device made of it is in its next report. One that cannot be handed
+  over within four seconds is dropped and refused: it never arrives later, when nobody expects it any more.
 
 **A protocol of another kind**, such as OPC UA or Modbus, is a module of your own, named with `--plugin ./opcua.mjs` (or
 `LINDWORM_PLUGINS`). It exports `sources`, by the name used as `kind`:
@@ -477,12 +544,14 @@ export const sources = {
 ```
 
 The mapping, the record, the reconnecting state in `/health` and everything after it are the gateway's.
-`server/sources.ts` has the types and the three kinds above as examples.
+`server/sources.ts` has the types and the kinds above as examples. One with `sends: true` whose sources have a `send` takes commands too.
 
 **A mapping** says where in a foreign message each thing's id, position and figures are. Paths go down with dots.
 `items` leads to the list (an object's values count as one, its keys as `$key`); `type`, `place` and `floor` are fixed or read
 from a path; `pose` gives the paths of `x` and `z` and turns their unit into metres (`scale`, `offset`, `flipZ`); a
-property can be scaled, shifted or translated from codes (`names`). `src/twin/mapping.ts` has every field.
+property can be scaled, shifted or translated from codes (`names`, where `*` stands for any other). `only` picks messages by
+what they say, on a broker that carries more than one kind; `gone` is the path of what is true once a thing has left.
+`src/twin/mapping.ts` has every field.
 
 - **Positions on the earth.** `"pose": { "lat": "gps.lat", "lon": "gps.lon", "heading": "gps.course", "origin": [45.4642, 9.19], "north": 0 }`
   turns degrees (WGS 84) into metres from the place's origin. `north` is the compass direction the plan's far side looks in.
@@ -521,7 +590,7 @@ machine it runs on.
 **Another backend.** The gateway is a convenience. Any server that answers `GET snapshot`, `GET stream` (server-sent
 events) and `POST commands` as in `src/twin/protocol.ts` can feed a view directly; `GET history` is optional.
 A snapshot names under `gone` what the model lists and is no longer there: what it simply leaves out is shown with no
-data.
+data. `watch` may say for how long the rules have been seeing something; without it a view begins to count when it opens.
 
 **What-if.** A projection runs the model's formulas forward from the present state, twice, with and without the
 changes. It is as good as the formulas are. Behind a gateway, readings nobody has reported are taken from the model's
@@ -532,7 +601,7 @@ starting values, and the card names what the figures rest on.
 `npm run build:core` writes `dist-core/lindworm-core.js`: the model reader, the formulas, the state, the simulation, the
 recorder and the whole gateway as one module, with its type declarations. It uses the web's standard `Request`, `Response`
 and `fetch` and nothing of Node, so it runs in Node, Deno, Bun or a worker. `mqtt` is the one package it may ask for, and
-only when a source is of that kind.
+only when a source is of that kind or of `homeassistant`.
 
 ```js
 import { createApi, createGateway, createHandler, parseCors, readModel } from './lindworm-core.js'

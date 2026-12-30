@@ -1,0 +1,43 @@
+# A broker for the nodes and Lindworm following it: see README.md.
+name: lindworm-wyvern
+services:
+  broker:
+    image: eclipse-mosquitto:2
+    restart: unless-stopped
+    environment: &login
+      MQTT_USER: ${MQTT_USER:-wyvern}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:?copy .env.example to .env and choose a password}
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        umask 077
+        rm -f /tmp/passwords
+        mosquitto_passwd -b -c /tmp/passwords "$$MQTT_USER" "$$MQTT_PASSWORD"
+        chown mosquitto:mosquitto /tmp/passwords
+        exec mosquitto -c /mosquitto/config/mosquitto.conf
+    ports: ["1883:1883"]
+    volumes:
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - broker:/mosquitto/data
+
+  lindworm:
+    build: ../..
+    restart: unless-stopped
+    depends_on: [broker]
+    environment:
+      <<: *login
+      # Its clock is the machine's own; the times it says are of this place.
+      TZ: ${TZ:-Europe/Rome}
+      LINDWORM_TWINS: /models/gateway.json
+      LINDWORM_DATA: /data
+    # This computer only: it has no sign-in of its own (SECURITY.md).
+    ports: ["127.0.0.1:8787:8787"]
+    volumes:
+      - .:/models:ro
+      - ./home.json:/app/dist/home.json:ro
+      - ./lindworm.config.json:/app/dist/lindworm.config.json:ro
+      - lindworm:/data
+
+volumes:
+  broker:
+  lindworm:

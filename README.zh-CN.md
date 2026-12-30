@@ -52,7 +52,7 @@ React 19、TypeScript、React Three Fiber、three.js、Tailwind CSS v4、Zustand
 | --- | --- | --- |
 | 由什么描述 | `src/domains/warehouse` 里的代码 | 一个 JSON 文件：[docs/MODELS.md](docs/MODELS.md)（英文） |
 | 站点 | 内置五个，配置文件里可以再加 | 写在文件里 |
-| 如何跟随后端 | [自己的协议](docs/INTEGRATION.md#part-a-backend-contract)，第 1 版 | 网关接收上报、轮询现有 API，或订阅 WebSocket 和 MQTT（[docs/MODELS.md](docs/MODELS.md#connect-it-to-real-systems)），或直接实现第 2 版协议 |
+| 如何跟随后端 | [自己的协议](docs/INTEGRATION.md#part-a-backend-contract)，第 1 版 | 网关接收上报、轮询现有 API，或订阅 WebSocket 和 MQTT，并能自动发现会描述自己的设备（[docs/MODELS.md](docs/MODELS.md#connect-it-to-real-systems)），或直接实现第 2 版协议 |
 | 试一试 | `/` | `/?domain=factory`、`/?domain=microgrid`、`/?domain=hospital`、`/?domain=city`、`/?domain=home` |
 
 需要自己的场景或卡片的业务，可以另写一个代码领域；外壳只通过一个接口访问所有领域，即 `src/domain/types.ts` 里的
@@ -383,6 +383,7 @@ server/           参考 API、模型孪生的网关（twin.ts、twins.ts、jour
 public/           原样提供的文件：图标、部署配置示例、配置与模型的 JSON Schema
 embed-demo.html   一个模拟的宿主页面，通过 SDK 嵌入视图
 e2e/              在真实浏览器里运行的检查
+examples/         可以直接拿来用的真实设备孪生，含运行所需的全部文件：用 Wyvern 传感器节点测量的家
 docs/             下列文档、OpenAPI 描述、截图
 ```
 
@@ -400,8 +401,9 @@ docs/             下列文档、OpenAPI 描述、截图
 
 版本 0.1.9，见 [CHANGELOG.md](CHANGELOG.md)。演示模式和对接参考后端两种方式都已完整可用。目前还做不到的：
 
-- 里面没有任何真实内容。仓库、工厂、微电网、医院、城区和住宅都是虚构的，还没有接过真实的工厂、仓库或业务系统；网关只对着替身测试过，
-  其中包括一个收发虚构消息的 MQTT 服务器。
+- 里面没有任何真实内容。仓库、工厂、微电网、医院、城区和住宅都是虚构的，还没有接过真实的工厂、仓库或业务系统；网关只对着替身测试过。
+  最接近真实设备的是 [examples/wyvern](examples/wyvern/README.zh-CN.md)：[Wyvern](https://github.com/Kukutx/Wyvern) 传感器节点的
+  固件在电脑上运行，读数是编的，经过真实的 MQTT 服务器上报。
 - 参考后端是一个仿真，没有持久化。它和网关都不做身份认证。
 - 假设推演用的是演示自己的规则，数字没有对照真实作业校准过。
 - 仓储站点是虚构城市里占一个街区的四种建筑之一，不是真实的平面图。场区里的托盘和海运集装箱由本地生成，并非后端

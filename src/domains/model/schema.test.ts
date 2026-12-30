@@ -73,6 +73,12 @@ describe('the schema an editor checks a model file with', () => {
     expect(misfits((await MODELS[name]()).default, schema)).toEqual([])
   })
 
+  it('accepts the models of the examples', () => {
+    const examples = import.meta.glob<unknown>('../../../examples/*/home.json', { import: 'default', eager: true })
+    expect(Object.keys(examples).length).toBeGreaterThan(0)
+    for (const [file, model] of Object.entries(examples)) expect(misfits(model, schema), file).toEqual([])
+  })
+
   it('refuses a slip', () => {
     const model = { id: 'a', title: 'A', places: [{ id: 'P', name: 'P', origin: [0, 0], size: [1] }], types: { pump: { label: 'Pump', size: [1, 1, 1], colour: 'red' } }, entities: [{ id: 'x' }] }
     expect(misfits(model, schema)).toEqual(['/places/0/size: too few', '/types/pump: there is no "colour"', '/entities/0: has no "type"'])

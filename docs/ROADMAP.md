@@ -12,6 +12,10 @@ reader sees, then where the code is and when it was found.
 
 - OPC UA and Modbus need a plugin (`--plugin`) or a bridge that posts to `/telemetry`; MQTT messages in Sparkplug B's
   binary form are not read. None of these has been needed yet. (`server/sources.ts`)
+- Of devices that describe themselves over MQTT, covers, locks, thermostats and the like are read as far as their state topic goes and
+  cannot be told anything yet; brightness and colour of a light neither. None has been needed yet. (`server/discovery.ts`)
+- A message the broker had kept is taken for news when a gateway of the kind `mqtt` connects, however old it is: `silent` counts
+  from then. The kind `homeassistant` goes by what the device or the broker says of it being there. (`server/sources.ts`)
 - Nothing calibrates a model: the numbers in its formulas are as whoever wrote them set them. A gateway keeps a record,
   so a fit of a formula's constants to it, with the error it leaves, could be worked out and shown beside a what-if.
   (`src/twin/simulate.ts`, `server/journal.ts`)

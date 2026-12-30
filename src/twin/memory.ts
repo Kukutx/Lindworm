@@ -1,6 +1,7 @@
 import { talliesOf } from './expression'
 import { Series, type Reading } from './forecast'
 import type { KpiModel, TwinModel } from './model'
+import type { TwinSnapshot } from './protocol'
 import type { Json } from './recorder'
 import { Watch, type Finding } from './rules'
 import type { Entity, TwinState } from './state'
@@ -67,6 +68,15 @@ export class Memory {
         if (typeof value === 'number' && left-- > 0) series.take(`${e.id}.${key}`, at, value)
       }
     }
+  }
+  /** What a gateway's own watch had seen, and for how long, by the clock of this state. */
+  adopt(watch: NonNullable<TwinSnapshot['watch']>, state: TwinState) {
+    this.watch.write(Object.fromEntries(Object.entries(watch).map(([id, { minutes, told }]) => [id, { since: state.clock - minutes, told }])))
+    this.look(state)
+  }
+  /** The same, to be handed on. */
+  watched(state: TwinState): NonNullable<TwinSnapshot['watch']> {
+    return Object.fromEntries(Object.entries(this.watch.read()).map(([id, { since, told }]) => [id, { minutes: Math.max(0, state.clock - since), told }]))
   }
   private look(state: TwinState) {
     this.looked = state.clock

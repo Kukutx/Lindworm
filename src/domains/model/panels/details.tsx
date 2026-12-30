@@ -21,7 +21,7 @@ import type { PropertyModel, TypeModel } from '../../../twin/model'
 import type { Entity } from '../../../twin/state'
 import type { Twin } from '../twin'
 import { Commands } from './commands'
-import { doing, figure, kpiOf, kpiText, placeName, say, statusOf, valueText } from '../words'
+import { doing, figure, kpiOf, kpiText, nameOf, placeName, say, statusOf, valueText } from '../words'
 import { accentOf, lineOf, listed, measureOf, placeStatus, share, stateOf, tabsOf, thingsIn } from './reading'
 
 /** Minutes a chart on a card looks back, and minutes a trend is drawn from. */
@@ -57,7 +57,7 @@ function Property({ twin, entity, type, name, p }: { twin: Twin; entity: Entity;
   const text = valueText(twin, p, value)
   if (p.kind === 'ref') {
     const to = twin.state.entities.get(String(value))
-    return <Row label={label}>{to ? <Link to={{ kind: to.type, id: to.id }}>{to.id}</Link> : text}</Row>
+    return <Row label={label}>{to ? <Link to={{ kind: to.type, id: to.id }}>{nameOf(twin, to)}</Link> : text}</Row>
   }
   if (typeof value === 'number' && (p.chart || p.forecast)) {
     return (
@@ -86,13 +86,14 @@ export function EntityCard({ twin, entity }: { twin: Twin; entity: Entity }) {
   const label = say(twin, type.label)
   return (
     <>
-      <Header thumb={`type:${entity.type}`} eyebrow={entity.place === null ? label : `${label} · ${placeName(twin, entity.place)}`} title={entity.id} sub={silent === null ? doing(twin, entity) : t('No report for {n} min', { n: Math.round(silent) })} follow={type.speed !== undefined || type.stands !== undefined} />
+      <Header thumb={`type:${entity.type}`} eyebrow={entity.place === null ? label : `${label} · ${placeName(twin, entity.place)}`} title={nameOf(twin, entity)} sub={silent === null ? doing(twin, entity) : t('No report for {n} min', { n: Math.round(silent) })} follow={type.speed !== undefined || type.stands !== undefined} />
       <StatusLine status={statusOf(twin, entity)}>{entity.place === null ? '' : placeName(twin, entity.place)}</StatusLine>
       <Concerns of={{ kind: entity.type, id: entity.id }} />
       {shown.map(([name, p]) => (
         <Property key={name} twin={twin} entity={entity} type={type} name={name} p={p} />
       ))}
       <Guests twin={twin} entity={entity} />
+      {type.title !== undefined && <Row label={t('Id')}>{entity.id}</Row>}
       {twin.live && <Row label={t('Last report')}>{ago(twin.sinceReport(entity))}</Row>}
       <Commands key={entity.id} twin={twin} entity={entity} />
     </>
@@ -111,7 +112,7 @@ function Guests({ twin, entity }: { twin: Twin; entity: Entity }) {
       <span className="flex flex-wrap justify-end gap-x-[8px] gap-y-[3px]">
         {guests.slice(0, NAMED).map((e) => (
           <Link key={e.id} to={{ kind: e.type, id: e.id }}>
-            {e.id}
+            {nameOf(twin, e)}
           </Link>
         ))}
         {guests.length > NAMED && <span>{t('{n} more', { n: guests.length - NAMED })}</span>}

@@ -8,7 +8,7 @@ import { useStore } from '../../../store/useStore'
 import type { TypeModel } from '../../../twin/model'
 import type { Entity } from '../../../twin/state'
 import type { Twin } from '../twin'
-import { placeName, refOf, say, statusOf, valueText } from '../words'
+import { nameOf, placeName, refOf, say, statusOf, valueText } from '../words'
 import { columnsOf, share, stateOf, thingsIn } from './reading'
 
 /** Most rows a list draws: past it, those that need someone come first and the search finds the rest. */
@@ -40,7 +40,7 @@ export function ModelList({ twin, tab, sites }: { twin: Twin; tab: string; sites
         <Line
           key={e.id}
           to={refOf(e)}
-          head={e.id}
+          head={nameOf(twin, e)}
           sub={several && e.place !== null ? placeName(twin, e.place) : undefined}
           status={statusOf(twin, e)}
           stack={stack}

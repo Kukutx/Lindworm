@@ -219,6 +219,8 @@ export interface TypeModel {
   parts?: PartModel[]
   properties?: Record<string, PropertyModel>
   status?: StatusModel
+  /** The property that says what one is called: shown where its id would be. For things whose id is a serial number. */
+  title?: string
   /** The second line of its name pill. The status's words, without one. */
   line?: string
   /** Whether it has a list of its own, and the properties the list shows. */
@@ -239,8 +241,8 @@ export interface TypeModel {
   spots?: ([number, number] | [number, number, number])[]
   /** The demo's part: once this holds, it is gone. */
   leaves?: string
-  /** Minutes without a report from the backend after which one counts as silent. */
-  silent?: number
+  /** Minutes without a report from the backend after which one counts as silent; a formula, where it may be so with good reason. Never, at 0. */
+  silent?: number | string
 }
 
 /** Things that come while the demo runs: patients, orders, lorries. */
@@ -392,7 +394,7 @@ export const KEYS = {
   floor: 'id name y size at structures zones',
   view: 'focus zoom turn floor',
   zone: 'label at size color',
-  type: 'label plural icon size parts properties status line list zoom commands simulate speed stands spots leaves silent',
+  type: 'label plural icon size parts properties status title line list zoom commands simulate speed stands spots leaves silent',
   property: 'label kind unit decimals min max initial names chart forecast hidden',
   command: 'label inputs when set say',
   input: 'label kind unit min max step initial options',
@@ -697,6 +699,7 @@ export function readModel(value: unknown): ReadModel {
         words(`${where}.status.states.${key}.say`, s.say, false, name)
       })
     }
+    if (type.title !== undefined && !Object.hasOwn(properties, String(type.title))) say(`${where}.title`, `no property "${String(type.title)}"`)
     words(`${where}.line`, type.line, false, name)
     if (isObject(type.list)) for (const key of (type.list.columns as unknown[]) ?? []) if (!Object.hasOwn(properties, String(key))) say(`${where}.list.columns`, `no property "${String(key)}"`)
     entries(`${where}.commands`, type.commands, (key, c) => {
@@ -725,7 +728,8 @@ export function readModel(value: unknown): ReadModel {
       if (!Array.isArray(type.spots) || !type.spots.length) say(`${where}.spots`, 'expected a list of positions')
       else type.spots.forEach((s, i) => numbers(`${where}.spots[${i}]`, s, 2, 3))
     }
-    if (type.silent !== undefined && !(typeof type.silent === 'number' && type.silent > 0)) say(`${where}.silent`, 'expected minutes')
+    if (typeof type.silent === 'string') formula(`${where}.silent`, type.silent, name)
+    else if (type.silent !== undefined && !(typeof type.silent === 'number' && type.silent > 0)) say(`${where}.silent`, 'expected minutes, or a formula that gives them')
   })
   if (!isObject(model.types)) say('types', 'expected an object')
   const types = isObject(model.types) ? model.types : {}

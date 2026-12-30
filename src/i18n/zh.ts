@@ -451,6 +451,7 @@ export const zh: Record<string, string> = {
   'in {n} h': '{n} 小时后',
   '{what} {when} at the current rate': '按当前速度，{when}{what}',
   'No report for {n} min': '{n} 分钟没有上报',
+  Id: '编号',
   'Last report': '最近上报',
   '{n} s ago': '{n} 秒前',
   '{n} min ago': '{n} 分钟前',

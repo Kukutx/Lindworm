@@ -2,7 +2,7 @@ import { carryOut, advance, canRun, paramsOf, prime } from '../src/twin/simulate
 import { settle } from '../src/twin/hosts'
 import { Memory } from '../src/twin/memory'
 import { mapMessage, type Mapping } from '../src/twin/mapping'
-import { fill } from '../src/twin/expression'
+import { compile, fill, type Formula } from '../src/twin/expression'
 import { commandWords, type KpiModel, type TwinModel } from '../src/twin/model'
 import { isEvent, isGone, reportProblem, TWIN_API_VERSION, type EntityPatch, type Report, type TwinEventReport, type TwinCommand, type TwinMessage, type TwinSnapshot } from '../src/twin/protocol'
 import { Recorder } from '../src/twin/recorder'
@@ -25,8 +25,11 @@ export interface TwinSettings {
   mappings?: Record<string, Mapping>
   /** Let the model's formulas run it. On where nothing is connected and the model can. */
   simulate?: boolean
-  /** Where commands go to be carried out: the command is posted there, and its status is the answer. */
-  commands?: { url: string; headers?: Record<string, string> }
+  /**
+   * Where commands go to be carried out: posted to an address, whose status is the answer, or sent through the
+   * connector named in `via`, each of the model's commands as `send` says.
+   */
+  commands?: { url: string; headers?: Record<string, string> } | { via: string; send: Record<string, SendAs> }
   history?: {
     /** Minutes between two moments kept, and how many minutes back they reach. */
     every?: number
@@ -34,6 +37,13 @@ export interface TwinSettings {
     /** Megabytes they may take in memory, 256 unless said: past it the oldest go first. */
     room?: number
   }
+}
+
+/** A command in the words of a connector: what it goes to there, and the formula of the value it is given. */
+export interface SendAs {
+  to: string
+  /** As in the command's own `set`: of the thing's properties and `input.name`. */
+  value?: string
 }
 
 /** What was taken in, to be read again after a restart. */
@@ -137,10 +147,10 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
   const opened: Source[] = connectors.map((c) => {
     const { kind = 'http' } = c
     if (!Object.hasOwn(kinds, kind)) throw new Error(`there is no kind of connector "${kind}" (${Object.keys(kinds).join(', ')})`)
-    return kinds[kind].open(c, { fill: (values) => fillHeaders(values, env) })
+    return kinds[kind].open(c, { fill: (values) => fillHeaders(values, env), log: (line) => log(`[lindworm] ${line}`) })
   })
-  const commandHeaders = commands && fillHeaders(commands.headers, env)
   const state = new TwinState(model, !simulated)
+  const carry = commands && ('via' in commands ? through(commands) : posted(commands))
   const recorder = new Recorder({ every: history?.every ?? HISTORY.every, keep: history?.keep ?? HISTORY.keep, most: MOST_FRAMES, ...(history?.room ? { room: history.room * 1024 * 1024 } : {}) })
   const memory = new Memory(model, history?.keep ?? HISTORY.keep)
   const rate = model.clock?.rate ?? 1
@@ -165,6 +175,41 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
     gone.push(id)
     sent.delete(id)
     heard.delete(id)
+  }
+
+  /** Posts commands to an address. */
+  function posted({ url, headers }: { url: string; headers?: Record<string, string> }) {
+    const filled = fillHeaders(headers, env)
+    return async ({ entity, command, inputs }: TwinCommand): Promise<{ ok: true } | { ok: false; reason: string }> => {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...filled },
+        // One that leads elsewhere would come back as a page that says nothing of whether it was carried out.
+        redirect: 'manual',
+        body: JSON.stringify({ model: model.id, entity, command, ...(inputs ? { inputs } : {}), type: state.entities.get(entity)!.type }),
+        signal: AbortSignal.timeout(PATIENCE_MS),
+      })
+      if (res.ok) return { ok: true }
+      if (res.status < 400 || res.status >= 500) throw new Error(`it answered ${res.status}`)
+      return { ok: false, reason: ({ 400: 'invalid', 401: 'forbidden', 403: 'forbidden', 404: 'not_found' } as Record<number, string>)[res.status] ?? 'invalid_state' }
+    }
+  }
+  /** Sends them through one of the connectors. That it has them says nothing yet of what became of them: that is in the reports. */
+  function through({ via, send }: { via: string; send: Record<string, SendAs> }) {
+    const i = connectors.findIndex((c) => c.name === via)
+    const source: Source | undefined = opened[i]
+    if (!source?.send) throw new Error(`commands go through "${via}", which is ${source ? 'of a kind that sends none' : 'no connector here'}`)
+    const unknown = Object.keys(send).filter((name) => !Object.values(model.types).some((t) => Object.hasOwn(t.commands ?? {}, name)))
+    if (unknown.length) throw new Error(`the model has no command "${unknown.join('", "')}" to send`)
+    const prefix = connectors[i].mapping.prefix ?? ''
+    const known = new Map<string, { to: string; value: Formula | null }>(Object.entries(send).map(([name, { to, value }]) => [name, { to, value: value === undefined ? null : compile(value) }]))
+    return async ({ entity, command, inputs = {} }: TwinCommand): Promise<{ ok: true } | { ok: false; reason: string }> => {
+      const as = known.get(command)
+      if (!as) return { ok: false, reason: 'forbidden' }
+      if (!entity.startsWith(prefix)) return { ok: false, reason: 'not_found' }
+      const value = as.value ? as.value(state.scope(state.entities.get(entity)!, undefined, 0, inputs)) : null
+      return source.send!({ id: entity.slice(prefix.length), to: as.to, value })
+    }
   }
 
   const record = () => {
@@ -280,8 +325,8 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
     }
     const changed = Object.entries(properties).filter(([name, v]) => before.properties[name] !== v)
     // A simulated thing that stays as it is would seem to have gone silent.
-    const { silent } = model.types[e.type]
-    const due = simulated && silent !== undefined && t - before.at > (silent * 60_000) / 3
+    const silent = simulated ? state.patience(e) : 0
+    const due = silent > 0 && t - before.at > (silent * 60_000) / 3
     if (!changed.length && before.pose === key && before.place === e.place && before.floor === e.floor && !heard.has(e.id) && !due) return null
     const patch: EntityPatch = { id: e.id }
     if (changed.length) patch.properties = Object.fromEntries(changed) as EntityPatch['properties']
@@ -393,6 +438,7 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
       ...(model.entities.every((e) => state.entities.has(e.id)) ? {} : { gone: model.entities.filter((e) => !state.entities.has(e.id)).map((e) => e.id) }),
       // Those still to go out are left for the stream, or they would be there twice.
       events: state.events.filter((e) => e.id <= lastEvent).map(eventOf),
+      watch: memory.watched(state),
     }),
 
     poll() {
@@ -422,20 +468,9 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
       const tried = carryOut(state.supposed(), command)
       if (!tried.ok) return tried
       // Only what carries commands out can say that one was.
-      if (!commands) return { ok: false, reason: 'forbidden' }
-      const { entity, command: name, inputs } = command as TwinCommand
+      if (!carry) return { ok: false, reason: 'forbidden' }
       try {
-        const res = await fetch(commands.url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', ...commandHeaders },
-          // One that leads elsewhere would come back as a page that says nothing of whether it was carried out.
-          redirect: 'manual',
-          body: JSON.stringify({ model: model.id, entity, command: name, ...(inputs ? { inputs } : {}), type: state.entities.get(entity)!.type }),
-          signal: AbortSignal.timeout(PATIENCE_MS),
-        })
-        if (res.ok) return { ok: true }
-        if (res.status < 400 || res.status >= 500) throw new Error(`it answered ${res.status}`)
-        return { ok: false, reason: ({ 400: 'invalid', 401: 'forbidden', 403: 'forbidden', 404: 'not_found' } as Record<number, string>)[res.status] ?? 'invalid_state' }
+        return await carry(command as TwinCommand)
       } catch (error) {
         log(`[lindworm] a command could not be passed on: ${(error as Error).message}`)
         return { ok: false, reason: 'unavailable' }

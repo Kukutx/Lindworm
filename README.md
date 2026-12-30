@@ -57,7 +57,7 @@ model file are there.
 | --- | --- | --- |
 | Described by | Code in `src/domains/warehouse` | A JSON file: [docs/MODELS.md](docs/MODELS.md) |
 | Sites | Five built in; more from the config file | In the file |
-| Follows a backend by | [Its contract](docs/INTEGRATION.md#part-a-backend-contract), version 1 | A gateway that takes in reports, asks existing APIs or listens to WebSockets and MQTT ([docs/MODELS.md](docs/MODELS.md#connect-it-to-real-systems)), or contract version 2 directly |
+| Follows a backend by | [Its contract](docs/INTEGRATION.md#part-a-backend-contract), version 1 | A gateway that takes in reports, asks existing APIs or listens to WebSockets and MQTT, and finds devices that describe themselves ([docs/MODELS.md](docs/MODELS.md#connect-it-to-real-systems)), or contract version 2 directly |
 | Try it | `/` | `/?domain=factory`, `/?domain=microgrid`, `/?domain=hospital`, `/?domain=city`, `/?domain=home` |
 
 A business that needs a scene or cards of its own is a third kind of domain in code; the shell reaches every domain
@@ -204,7 +204,8 @@ npm run serve    # reference API plus the built app: http://localhost:8787/?sour
 ```
 
 For a model, the standalone server runs a gateway: `npm run api -- --twin plant.json`. See
-[docs/MODELS.md](docs/MODELS.md#connect-it-to-real-systems).
+[docs/MODELS.md](docs/MODELS.md#connect-it-to-real-systems), and [examples/wyvern](examples/wyvern) for one with a broker
+and sensors, started with one command.
 
 To follow another backend, set `"source": "live"` and `"apiBase"` in the deployment config, or
 `VITE_WORLD_SOURCE=live` and `VITE_API_BASE=https://host/api/v1` at build time, or add `?source=live` to the
@@ -416,6 +417,7 @@ server/           the reference API, the gateway of modelled twins (twin.ts, twi
 public/           files served as they are: icons, the example deployment config, the JSON Schemas of config and model
 embed-demo.html   a stand-in host page that embeds the view through the SDK
 e2e/              the checks in real browsers
+examples/         a twin of real devices to start from, with all it takes to run it: a home with Wyvern sensor nodes
 docs/             the documents below, the OpenAPI description, screenshots
 ```
 
@@ -435,8 +437,9 @@ Version 0.1.9; see [CHANGELOG.md](CHANGELOG.md). The view works end to end in de
 reference backend. What it is not, yet:
 
 - Nothing in it is real. The warehouse, the factory, the microgrid, the hospital, the city and the home are invented, and no real plant, warehouse or
-  system has been connected yet. The gateway has been tested against stand-ins only, an MQTT broker
-  with invented messages among them.
+  system has been connected yet. The gateway has been tested against stand-ins only. The nearest to a real device is
+  [examples/wyvern](examples/wyvern): the firmware of a [Wyvern](https://github.com/Kukutx/Wyvern) sensor node, run on a computer
+  with invented readings, behind a real MQTT broker.
 - The reference backend is a simulation without persistence. Neither it nor the gateway authenticates anyone.
 - A what-if runs the demo's own rules forward. Its figures are not calibrated against a real operation.
 - A warehouse site is one of four kinds of building on one block of an invented city, not a real floor plan. Pallets in

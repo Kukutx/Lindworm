@@ -20,7 +20,7 @@ describe('the examples of docs/MODELS.md', () => {
   })
   it("the gateway's settings are ones it takes", () => {
     expect(settingsProblems(examples.find((e) => 'connectors' in e)!)).toEqual([])
-    expect(settingsProblems({ connectors: [examples.find((e) => e.kind === 'mqtt')] })).toEqual([])
+    for (const e of examples.filter((e) => 'kind' in e)) expect(settingsProblems({ connectors: [e], ...(e.kind === 'homeassistant' ? { commands: examples.find((c) => 'via' in ((c.commands ?? {}) as object))!.commands } : {}) }), String(e.kind)).toEqual([])
   })
   it('the parts and the command fit into a model', () => {
     const properties = { on: { label: 'On', kind: 'flag', initial: true }, most: { label: 'Most', initial: 100 } }

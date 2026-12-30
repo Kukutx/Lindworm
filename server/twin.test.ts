@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type Server } from 'node:http'
-import { createServer as createTcp, type AddressInfo } from 'node:net'
+import type { AddressInfo } from 'node:net'
 import { appendFileSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -11,6 +11,7 @@ import { createHandler, parseCors, serverOptions } from './http.ts'
 import { listener } from './node.ts'
 import { fileJournal } from './journal'
 import type { SourceEvents, SourceKind } from './sources'
+import { testBroker } from './testBroker'
 import { createGateway, fillHeaders, type GatewayOptions, type JournalEntry } from './twin'
 import { MODELS } from '../src/domains/model/builtIn'
 import { readTwin, settingsProblems } from './twins'
@@ -287,31 +288,13 @@ describe('a gateway to other systems', () => {
   })
 
   it('hears the topics of an MQTT broker', async () => {
-    const { generate, parser } = await import('mqtt-packet')
-    const asked: { username?: string; password?: string; topics: string[] } = { topics: [] }
-    let say = (_topic: string, _payload: string) => {}
-    const broker = createTcp((socket) => {
-      const reader = parser()
-      reader.on('packet', (p) => {
-        if (p.cmd === 'connect') {
-          Object.assign(asked, { username: p.username, password: p.password?.toString() })
-          socket.write(generate({ cmd: 'connack', returnCode: 0, sessionPresent: false }))
-        } else if (p.cmd === 'subscribe') {
-          asked.topics = p.subscriptions.map((s) => s.topic)
-          socket.write(generate({ cmd: 'suback', messageId: p.messageId, granted: [0] }))
-          say = (topic, payload) => void socket.write(generate({ cmd: 'publish', topic, payload, qos: 0, dup: false, retain: false }))
-        }
-      })
-      socket.on('data', (data) => void reader.parse(data as Buffer))
-      socket.on('error', () => {})
-    })
-    await new Promise<void>((done) => broker.listen(0, '127.0.0.1', done))
-    open.push(() => broker.close())
-    const { gateway } = made({ env: { P: 'pw' }, connectors: [{ kind: 'mqtt', name: 'broker', url: `mqtt://127.0.0.1:${(broker.address() as AddressInfo).port}`, topics: ['plant/+/level'], username: 'u', password: '$P', mapping: { id: '$topic.1', properties: { level: 'value' } } }] })
+    const broker = await testBroker()
+    open.push(broker.close)
+    const { gateway } = made({ env: { P: 'pw' }, connectors: [{ kind: 'mqtt', name: 'broker', url: broker.url, topics: ['plant/+/level'], username: 'u', password: '$P', mapping: { id: '$topic.1', properties: { level: 'value' } } }] })
     await vi.waitFor(() => expect(gateway.health()).toMatchObject({ connectors: [{ name: 'broker', ok: true }] }))
-    expect(asked).toEqual({ username: 'u', password: 'pw', topics: ['plant/+/level'] })
-    say('plant/T1/level', '61.5')
-    say('plant/T2/level', '{"value":62}')
+    expect(broker.asked).toEqual({ username: 'u', password: 'pw', topics: ['plant/+/level'] })
+    broker.say('plant/T1/level', '61.5')
+    broker.say('plant/T2/level', '{"value":62}')
     await vi.waitFor(() => expect(gateway.snapshot().entities.map((e) => e.properties!.level)).toEqual([61.5, 62]))
   })
 
@@ -417,7 +400,7 @@ describe('what to serve', () => {
     expect(of({ kind: 'websocket', url: 'wss://b.example/live', hello: { subscribe: 'all' } })).toEqual([])
     expect(of({ kind: 'mqtt', url: 'http://b.example', qos: 3 }).join()).toMatch(/url.*topics.*qos/)
     expect(of({ kind: 'websocket', url: 'wss://b.example', headers: {}, every: 3 }).join()).toMatch(/headers|every/)
-    expect(of({ kind: 'opcua', url: 'opc.tcp://plc' }).join()).toMatch(/kind: expected http, websocket, mqtt/)
+    expect(of({ kind: 'opcua', url: 'opc.tcp://plc' }).join()).toMatch(/kind: expected http, websocket, mqtt, homeassistant/)
     expect(of({ kind: 'opcua', url: 'opc.tcp://plc', node: 'x' }, { opcua: { settings: ['node'], problems: () => [], open: () => ({ start() {}, stop() {} }) } })).toEqual([])
   })
 
