@@ -153,6 +153,12 @@ export function createHostApi(): { api: HostApi; emit: <K extends keyof BridgeEv
   }
 }
 
+let host: ReturnType<typeof createHostApi> | undefined
+const theHost = () => (host ??= createHostApi())
+
+/** The page's one host API, for the parts of it a deployment adds (`app/sections.ts`): what they listen to is announced to them too. */
+export const hostApi = () => theHost().api
+
 /** Methods a framing page may call. `on` is replaced by events posted to the parent. */
 const REMOTE: ReadonlySet<string> = new Set(['getState', 'select', 'goToSite', 'showNetwork', 'setLanguage', 'setTheme', 'setLens', 'enterSite', 'exitSite', 'showFloor', 'hide', 'setTour', 'startReplay', 'stopReplay', 'levers', 'project', 'command', 'tools', 'callTool'])
 
@@ -165,7 +171,7 @@ export const trusted = (origin: string, own: string, allowed: readonly string[])
  * Returns the function that takes it all down again.
  */
 export function installBridge(): () => void {
-  const { api, emit } = createHostApi()
+  const { api, emit } = theHost()
   window.Lindworm = api
 
   const parent = window.parent !== window ? window.parent : null

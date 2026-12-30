@@ -50,12 +50,10 @@ In this order. The first two cost little and may change what comes after them.
    showing how sure a forecast is all need such a record, and are guesswork before it.
 4. **Places larger than one disc.** Tiles that come and go with the view, then CityJSON or 3D Tiles, then terrain, in that order: tiles
    help every town, the formats only those that have such a model. Shadows need the ground's slope once there is terrain.
-5. **Let a deployment add a panel** without changing the source, as it can add tools, rules and languages today
-   ([what cannot be extended yet](EXTENDING.md#what-cannot-be-extended-without-changing-the-source-yet)).
-6. **Divide the largest files** when a change touches them anyway: `src/scene/camera.ts`, `src/twin/model.ts` and
+5. **Divide the largest files** when a change touches them anyway: `src/scene/camera.ts`, `src/twin/model.ts` and
    `src/store/useStore.ts` have 900 to 1,100 lines each. Not as a project of its own: they are tested, and moving them helps no reader of the view.
-7. **WebGPU**, once React Three Fiber 10 and drei are out of beta. The scene has no shader code of its own.
-8. **More protocols** (OPC UA, Modbus, Sparkplug B) when somebody has such a machine. Each is a source kind in a plugin, so none blocks anything.
+6. **WebGPU**, once React Three Fiber 10 and drei are out of beta. The scene has no shader code of its own.
+7. **More protocols** (OPC UA, Modbus, Sparkplug B) when somebody has such a machine. Each is a source kind in a plugin, so none blocks anything.
 
 ## Settled, and why
 

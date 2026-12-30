@@ -3,6 +3,7 @@ import type { ToolSpec } from '../embed/toolSpec'
 import { addTool, type ToolHandler } from '../embed/tools'
 import { isLang, registerLanguage } from '../i18n'
 import type { AppConfig } from './config'
+import { addSection, type CardSection } from './sections'
 import { startupState } from './startup'
 
 /**
@@ -10,7 +11,7 @@ import { startupState } from './startup'
  *
  * Data — carriers, products, languages, alert thresholds — comes from the
  * deployment's config file. Behaviour — a new alert rule, a new tool for an
- * assistant — needs code, so a deployment loads a script before the app that
+ * assistant, a section on the cards — needs code, so a deployment loads a script before the app that
  * pushes a function onto `window.LINDWORM_EXTENSIONS`:
  *
  *   <script>
@@ -33,6 +34,8 @@ export interface ExtensionApi {
   addLanguage(code: string, options: { label?: string; locale?: string; messages?: Record<string, string> }): void
   /** A tool an assistant can call, listed with the built-in ones by `tools()`. */
   addTool(spec: ToolSpec, run: ToolHandler): void
+  /** A section of the deployment's own on the cards, with lines it answers or something it draws. */
+  addSection(section: CardSection): void
 }
 
 /**
@@ -41,7 +44,7 @@ export interface ExtensionApi {
  */
 export type Extension<Api extends object = object> = (api: ExtensionApi & Api) => void
 
-export const extensionApi = (): ExtensionApi => ({ ...domain().extensionApi, domain: domain().id, addLanguage: registerLanguage, addTool })
+export const extensionApi = (): ExtensionApi => ({ ...domain().extensionApi, domain: domain().id, addLanguage: registerLanguage, addTool, addSection })
 
 /** Applies what the config file says about languages and wording. */
 export function applyConfigExtensions(config: Pick<AppConfig, 'languages' | 'messages'>) {

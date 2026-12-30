@@ -78,7 +78,7 @@ React 19、TypeScript、React Three Fiber、three.js、Tailwind CSS v4、Zustand
 单独关掉；关掉 `actions` 后视图就是只读的。URL 只能关闭功能，不能打开功能。
 
 **扩展。** 在同一份配置文件里，部署可以布置自己的仓储站点，加入自己的承运商和产品、更多语言、改写文案、
-调整告警阈值；再配一小段脚本，还可以加入告警规则和供 AI 助手使用的工具。不改源码能扩展什么、不能扩展
+调整告警阈值；再配一小段脚本，还可以加入告警规则、供 AI 助手使用的工具，以及卡片里自己的段落。不改源码能扩展什么、不能扩展
 什么，见 [docs/EXTENDING.md](docs/EXTENDING.md)（英文）。
 
 下面对每一项做简要说明，完整内容见 [docs/INTEGRATION.md](docs/INTEGRATION.md)（英文）。
