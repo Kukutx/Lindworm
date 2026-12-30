@@ -566,7 +566,7 @@
       "Selling": "In immissione",
       "Balanced": "In equilibrio",
       "{power >= 0 ? 'Buying' : 'Selling'} {abs(power) | 0} kW": "{power >= 0 ? 'Prelievo' : 'Immissione'} {abs(power) | 0} kW",
-      "Own renewable share": "Quota rinnovabile propria",
+      "Own renewable share": "Rinnovabili proprie",
       "Renewable": "Rinnovabile",
       "Demand": "Domanda",
       "{total('charger.power') | 0} kW for vehicles": "{total('charger.power') | 0} kW per i veicoli",
