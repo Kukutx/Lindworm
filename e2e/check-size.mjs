@@ -2,7 +2,7 @@
 // What a visitor has to download, held to a limit: npm run check:size, after a build. A file that outgrows its limit fails, and
 // whoever needs the room raises the limit in the same change, so that it is seen.
 // Usage: node e2e/check-size.mjs [outDir]
-import { readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { argv } from 'node:process'
 import { pathToFileURL } from 'node:url'
@@ -14,8 +14,8 @@ export const LIMITS = {
   start: 455,
   /** Each script fetched later, such as a business with its scene. 58 measured. */
   later: 62,
-  /** A town's file. 620 measured. */
-  town: 660,
+  /** A town's file, or that of one of its squares. 220 measured. */
+  town: 250,
 }
 
 /** @param {string} dir a build */
@@ -25,12 +25,8 @@ export function measure(dir) {
   const named = [...page.matchAll(/(?:src|href)="\/?(assets\/[^"]+\.(?:js|css))"/g)].map((m) => m[1])
   if (!named.some((f) => f.endsWith('.js'))) throw new Error(`${dir}/index.html names no script: is it a build?`)
   const scripts = readdirSync(join(dir, 'assets')).filter((f) => f.endsWith('.js')).map((f) => `assets/${f}`)
-  let towns = /** @type {string[]} */ ([])
-  try {
-    towns = readdirSync(join(dir, 'towns')).map((f) => `towns/${f}`)
-  } catch {
-    // A build need not have any.
-  }
+  // A build need not have any.
+  const towns = existsSync(join(dir, 'towns')) ? readdirSync(join(dir, 'towns'), { recursive: true, encoding: 'utf8' }).filter((f) => /\.\w+$/.test(f)).map((f) => `towns/${f.replaceAll('\\', '/')}`) : []
   const list = (/** @type {string[]} */ files) => files.map((file) => ({ file, kB: kB(file) })).sort((a, b) => b.kB - a.kB)
   return { start: list(named), later: list(scripts.filter((f) => !named.includes(f))), town: list(towns) }
 }

@@ -50,9 +50,15 @@ export function middle(): [number, number] {
   return [cam.gx - x, cam.gz - z]
 }
 
+/** What was asked for where it is not known yet what stands: done once it is (`runSun`). */
+const later: { point: readonly [number, number] | null; map: [number, number] | null } = { point: null, map: null }
+
 /** Counts the hours of sun at a place on the plan: on the ground there, or on the roof over it. */
-export function lookAt([x, z]: readonly [number, number]) {
-  const shade = place().shade()
+export function lookAt(at: readonly [number, number]) {
+  const shade = place().shade(at)
+  later.point = shade === 'soon' ? at : null
+  if (shade === 'soon') return
+  const [x, z] = at
   const roof = Math.max(0, ...(shade?.over(x, z) ?? []).map((i) => shade!.blocks[i].height))
   useSun.setState({ point: [x, roof + 0.1, z] })
 }
@@ -75,8 +81,9 @@ export function setDate(date: string) {
 
 /** Draws the hours of sun on the ground around the middle of the view, or where a building is tried out; or no more. */
 export function drawMap(at: [number, number] | null) {
-  const shade = place().shade()
-  if (!at || !shade) return useSun.setState({ map: null, drawn: 0 })
+  const shade = at && place().shade(at)
+  later.map = shade === 'soon' ? at : null
+  if (!at || !shade || shade === 'soon') return useSun.setState({ map: null, drawn: 0 })
   useSun.setState({ map: new SunMap(shade, dayOf(useSun.getState().date), at), drawn: 0 })
 }
 
@@ -119,6 +126,8 @@ let worked = 0
 /** Goes on with what there is to do, a frame's worth of it. */
 export function runSun(dt: number) {
   if (!useStore.getState().sunStudy) return
+  if (later.point) lookAt(later.point)
+  if (later.map) drawMap(later.map)
   const { playing, minutes, map, trial, drawn } = useSun.getState()
   if (playing) {
     // From dawn to dusk and round again: the night has nothing to show.
@@ -140,8 +149,10 @@ export function runSun(dt: number) {
 // Another world has another place on the earth, or none.
 onDomain(() => {
   known = null
+  later.point = later.map = null
   useSun.setState({ playing: false, point: null, trial: null, map: null })
 })
 useStore.subscribe((now, was) => {
   if (now.sunStudy && !was.sunStudy) openSun()
+  if (!now.sunStudy) later.point = later.map = null
 })

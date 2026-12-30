@@ -3,7 +3,7 @@ import type { ComponentType, ReactNode } from 'react'
 import type { Object3D } from 'three'
 import type { JsonSchema, ToolSpec } from '../embed/toolSpec'
 import type { Json } from '../twin/recorder'
-import type { Shade } from '../twin/shade'
+import type { Block, Hit as Met, Shade } from '../twin/shade'
 import type { AppConfig } from '../app/config'
 
 /**
@@ -199,8 +199,10 @@ export interface SunPlace {
   north?: number
   /** The IANA name of its time zone. */
   zone?: string
-  /** What stands in the sun's way; null while it is not known, or where it never will be. */
-  shade(): Shade | null
+  /** What stands in the way of the sun to a point on the plan, the same while nothing there changes; 'soon' while that is on its way, null while nothing is known or where it never will be. */
+  shade(at: readonly [number, number]): Shade | 'soon' | null
+  /** What a line first meets, `beside` what stands here too. */
+  meet(from: readonly [number, number, number], way: readonly [number, number, number], beside?: readonly Block[]): Met | null
   /** What the shadows rest on, said beside them. */
   basis?(): string
 }

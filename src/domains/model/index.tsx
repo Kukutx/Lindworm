@@ -32,6 +32,7 @@ import { Plans } from './scene/plans'
 import { floorAt } from './storeys'
 import { AT_REST, bodyOf, stand } from './scene/shapes'
 import { boxOf } from '../../twin/outline'
+import { placeIn } from '../../twin/cityTiles'
 import { Around, BUILDING, buildingName, heightText } from './surroundings'
 import { clockOf, Twin } from './twin'
 import { doing, eventText, kpiOf, line, lineKnown, nameOf, placeName, say, statusOf, valueText } from './words'
@@ -212,7 +213,7 @@ export function modelDomain(model: TwinModel): Domain {
     const cut = key.indexOf(':')
     const [kind, arg] = [key.slice(0, cut), key.slice(cut + 1)]
     const building = around.building({ kind, id: arg })
-    if (building) return { object: pictureOf(building, Number(arg), model.surroundings), azimuth: HOME_AZIMUTH, elevation: 0.6 }
+    if (building) return { object: pictureOf(building, placeIn(arg)[1], model.surroundings), azimuth: HOME_AZIMUTH, elevation: 0.6 }
     const type = kind === 'type' ? state.typeOf(arg) : undefined
     if (type) {
       const body = bodyOf(type)
@@ -354,10 +355,10 @@ export function modelDomain(model: TwinModel): Domain {
         }
       : undefined,
     credits: () => [
-      ...(around.now?.town.credit ? [{ text: around.now.town.credit, link: around.now.town.link }] : []),
+      ...(around.now?.credit ? [{ text: around.now.credit, link: around.now.link }] : []),
       ...(config.live ? [] : (model.feeds ?? []).flatMap(({ credit, link }) => (credit ? [{ text: say(twin, credit), link }] : []))).filter(({ text }, i, all) => all.findIndex((c) => c.text === text) === i),
     ],
-    sun: model.geo && { ...model.geo, shade: () => around.now?.shade ?? null, basis: () => around.basis() },
+    sun: model.geo && { ...model.geo, shade: (at) => around.shade(at), meet: (from, way, beside) => around.meet(from, way, beside), basis: () => around.basis() },
     portrait,
     palette: () => places.map((id) => accentOf(twin, id)),
 
@@ -366,7 +367,7 @@ export function modelDomain(model: TwinModel): Domain {
       return {
         model: { id: model.id, title: model.title, ...(model.about ? { about: model.about } : {}) },
         sites: model.places.map((p) => ({ id: p.id, name: placeName(twin, p.id), kind: p.kind, ...(p.floors ? { floors: p.floors.map((f) => ({ id: f.id, name: say(twin, f.name) })) } : {}), alerts: found.filter((a) => a.siteId === p.id && a.severity !== 'info').length, ...Object.fromEntries((model.kpis ?? []).filter((k) => twin.placesWith(k).includes(p.id)).map((k) => [k.key, tidy(kpiOf(twin, k, [p.id]).value)])) })),
-        ...(around.now ? { surroundings: { title: around.now.town.title, buildings: around.now.town.buildings.length, credit: around.now.town.credit } } : {}),
+        ...(around.now ? { surroundings: { title: around.now.title, buildings: around.now.count, credit: around.now.credit } } : {}),
         kpis: (model.kpis ?? []).map((k) => ({ key: k.key, label: say(twin, k.label), text: kpiOf(twin, k, null).text })),
         entities: things.slice(0, TOLD).map((e) => ({ id: e.id, type: e.type, site: e.place, ...(e.floor === null ? {} : { floor: e.floor }), status: state.statusOf(e), doing: doing(twin, e), values: Object.fromEntries(Object.entries(e.properties).map(([key, value]) => [key, typeof value === 'number' ? tidy(value) : value])) })),
         ...(things.length > TOLD ? { more: things.length - TOLD } : {}),

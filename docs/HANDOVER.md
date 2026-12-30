@@ -48,8 +48,9 @@ In this order. The first two cost little and may change what comes after them.
    deploys it can say which version they have or go back to one.
 3. **Connect one real source for some weeks** (a Wyvern node is the cheapest). Fitting the formulas, learning what is normal and
    showing how sure a forecast is all need such a record, and are guesswork before it.
-4. **Places larger than one disc.** Tiles that come and go with the view, then CityJSON or 3D Tiles, then terrain, in that order: tiles
-   help every town, the formats only those that have such a model. Shadows need the ground's slope once there is terrain.
+4. **Places larger than one disc.** A town in squares that come and go with the view is there (`npm run town -- --tile`), tried with 157,000 buildings
+   made of nine copies of Bologna's middle. Next: the maps of a whole municipality, which somebody has to agree to download; then CityJSON or 3D Tiles, for those that have such
+   a model; then terrain, and with it shadows that know the ground's slope.
 5. **Divide the largest files** when a change touches them anyway: `src/scene/camera.ts`, `src/twin/model.ts` and
    `src/store/useStore.ts` have 900 to 1,100 lines each. Not as a project of its own: they are tested, and moving them helps no reader of the view.
 6. **WebGPU**, once React Three Fiber 10 and drei are out of beta. The scene has no shader code of its own.

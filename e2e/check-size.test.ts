@@ -27,6 +27,15 @@ test('what the page names counts together, and each part fetched later by itself
   expect(tooLarge(build({ ...files, 'hall-e.js': 25 }, named), limits)).toEqual(['assets/hall-e.js is 25 kB, over 20'])
 })
 
+test('each file of a town counts, those of its squares too', () => {
+  build({ 'index-a.js': 1 }, ['index-a.js'])
+  const root = roots.at(-1)!
+  mkdirSync(join(root, 'towns', 'here'), { recursive: true })
+  writeFileSync(join(root, 'towns', 'here.json'), randomBytes(5000))
+  writeFileSync(join(root, 'towns', 'here', 's0_0.json'), randomBytes(15_000))
+  expect(tooLarge(measure(root), limits)).toEqual(['towns/here/s0_0.json is 15 kB, over 10'])
+})
+
 test('a folder that is no build is no pass', () => {
   expect(() => build({ 'index-a.js': 1 }, [])).toThrow('names no script')
 })

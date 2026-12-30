@@ -169,10 +169,13 @@ const small = 'inline-flex h-[26px] items-center gap-[6px] rounded-[8px] bg-bran
 function PointHours({ day, minutes }: { day: Daily; minutes: number }) {
   const point = useSun((s) => s.point)
   const trial = useSun((s) => s.trial)
-  const shade = domain().sun!.shade()
+  const known = domain().sun!.shade(point ? [point[0], point[2]] : middle())
+  const shade = known === 'soon' ? null : known
   const before = useMemo(() => (shade && point ? litAt(shade, point, day) : null), [shade, point, day])
   const after = useMemo(() => (shade && point && before && trial ? litAt(shade, point, day, [blockOf(trial)]) : before), [shade, point, day, before, trial])
-  if (!shade) return null
+  if (!known) return null
+  if (point && known === 'soon')
+    return <Section title={t('Hours of sun at the point')} value={<span role="status" className="text-mute">{t('Working it out')}</span>} />
   if (!point || !before || !after)
     return (
       <Section title={t('Hours of sun at a point')}>
@@ -276,7 +279,7 @@ function Ground() {
   const trying = useSun((s) => s.trial !== null)
   useSun((s) => s.drawn)
   const id = useId()
-  if (!domain().sun!.shade()) return null
+  if (!domain().sun!.shade(map?.middle ?? middle())) return null
   const most = map ? [...map.hours].reduce((a, h) => (h > a ? h : a), 0) : 0
   return (
     <Section

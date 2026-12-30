@@ -15,7 +15,6 @@ const STOREY = 3.2
 /** The card of a building of the town around: what the map says of it, and how sure that is. */
 export function BuildingCard({ around, id }: { around: Around; id: string }) {
   const building = around.building({ kind: BUILDING, id })!
-  const { town } = around.now!
   const { height, foot, known, outline, holes, kind } = building
   const ground = areaOf(outline) - holes.reduce((sum, hole) => sum + areaOf(hole), 0)
   const storeys = Math.max(1, Math.round((height - foot) / STOREY))
@@ -27,7 +26,7 @@ export function BuildingCard({ around, id }: { around: Around; id: string }) {
   }
   return (
     <>
-      <Header thumb={`${BUILDING}:${id}`} eyebrow={town.title} title={buildingName(building)} sub={heightText(building)} />
+      <Header thumb={`${BUILDING}:${id}`} eyebrow={around.now!.title} title={buildingName(building)} sub={heightText(building)} />
       <StatusLine status={known === 'measured' ? { label: t('Height measured'), tone: 'green' } : known === 'storeys' ? { label: t('Height from its storeys'), tone: 'blue' } : { label: t('Height guessed'), tone: 'grey' }}>{known === 'guessed' ? t('The map data does not say how high it is') : ''}</StatusLine>
       <Row label={t('Height')}>{heightText(building)}</Row>
       {kind === 'house' && <Row label={t('Storeys, about')}>{fmtInt(storeys)}</Row>}

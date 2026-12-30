@@ -1,6 +1,7 @@
-import { readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { readGeoJson, type Drawn } from '../src/twin/plan.ts'
-import { heightsKnown, makeTown } from '../src/twin/town.ts'
+import { cutTown, fileOf } from '../src/twin/cityTiles.ts'
+import { heightsKnown, makeTown, type TownFile } from '../src/twin/town.ts'
 
 /**
  * A town around a model, made of open maps (docs/MODELS.md, "A town around it"):
@@ -24,7 +25,11 @@ const HELP = `npm run -s town -- --origin LAT,LON --buildings file.geojson --out
   --north DEGREES      the compass direction the plan's far side looks in
   --title, --credit, --licence   what it is called, who drew the maps, and the SPDX name of their licence
   --link ADDRESS       where they say on what terms the maps may be used
-  --out FILE`
+  --tile METRES        cut into squares of this size, for a town too large to be loaded whole: --out is then the file that
+                       names them, and they go in a folder of its name beside it
+  --out FILE
+
+npm run -s town -- --cut town.json --tile METRES --out FILE   cuts one that is made already`
 
 const fail = (why: string): never => {
   console.error(why)
@@ -49,6 +54,47 @@ const number = (key: string) => {
   return Number.isFinite(Number(text)) ? Number(text) : fail(`--${key}: "${text}" is no number`)
 }
 const need = (key: string) => one(key) ?? fail(`--${key} is needed\n\n${HELP}`)
+
+// A row to a line: a change to it can be read as one.
+const lines = (list: readonly unknown[] = []) => `[\n${list.map((row) => JSON.stringify(row)).join(',\n')}\n]`
+/** Writes a town as one file, or cut into squares. */
+function write(town: TownFile) {
+  const out = need('out')
+  const plain = ({ buildings, ways, grounds, ...head }: TownFile) => `${JSON.stringify(head).slice(0, -1)},\n"buildings":${lines(buildings)},\n"ways":${lines(ways)},\n"grounds":${lines(grounds)}}\n`
+  const known = heightsKnown(town)
+  const said = `${town.buildings.length} buildings (height measured ${known.measured}, from storeys ${known.storeys}, guessed ${known.guessed}), ${town.ways?.length} ways, ${town.grounds?.length} grounds, ${(town.trees?.length ?? 0) / 2} trees`
+  const side = number('tile')
+  if (side === undefined) {
+    const text = plain(town)
+    writeFileSync(out, text)
+    return console.error(`${said}; ${Math.round(text.length / 1024)} KB`)
+  }
+  if (!out.endsWith('.json')) fail('--out: a town in squares is a .json file, with a folder of its name beside it')
+  const folder = out.slice(0, -'.json'.length)
+  const { city, squares } = cutTown(town, side)
+  mkdirSync(folder, { recursive: true })
+  let most = 0
+  for (const [key, square] of squares) {
+    const text = plain(square)
+    most = Math.max(most, text.length)
+    writeFileSync(fileOf(out, key), text)
+  }
+  const { far, named, squares: list, ...head } = city
+  const text = `${JSON.stringify(head).slice(0, -1)},\n"squares":${JSON.stringify(list)},\n"named":{"ids":${JSON.stringify(named.ids)},"names":${JSON.stringify(named.names)},"buildings":${lines(named.buildings)}},\n"far":{"unit":${far.unit},"buildings":${lines(far.buildings)},\n"ways":${lines(far.ways)},\n"grounds":${lines(far.grounds)}}}\n`
+  writeFileSync(out, text)
+  console.error(`${said}; ${squares.size} squares of ${side} m, the largest ${Math.round(most / 1024)} KB; from afar ${far.buildings.length} buildings, ${Math.round(text.length / 1024)} KB`)
+}
+if (one('cut')) {
+  try {
+    const town = JSON.parse(readFileSync(need('cut'), 'utf8')) as TownFile
+    if (town.form !== 1) fail(`--cut: ${one('cut')} is no town in one piece`)
+    number('tile') ?? fail('--tile is needed with --cut')
+    write(town)
+  } catch (error) {
+    fail(`--cut: ${error instanceof Error ? error.message : String(error)}`)
+  }
+  process.exit(0)
+}
 const at = need('origin').split(',').map(Number)
 if (at.length !== 2 || !at.every(Number.isFinite)) fail('--origin: expected latitude and longitude with a comma between them')
 const origin: [number, number] = [at[0], at[1]]
@@ -78,10 +124,4 @@ const town = makeTown(
   { buildings, names: read('names'), parts: read('parts'), ways: read('ways'), grounds: read('grounds'), trees: read('trees').filter((d) => (d.properties.class ?? d.properties.natural ?? 'tree') === 'tree') },
   { title: one('title') ?? '', credit: one('credit') ?? '', link: one('link'), licence: one('licence'), origin, north, radius: number('radius'), height: number('height') },
 )
-// A row to a line: a change to it can be read as one.
-const { buildings: rows, ways, grounds, ...head } = town
-const lines = (list: readonly unknown[] = []) => `[\n${list.map((row) => JSON.stringify(row)).join(',\n')}\n]`
-const text = `${JSON.stringify(head).slice(0, -1)},\n"buildings":${lines(rows)},\n"ways":${lines(ways)},\n"grounds":${lines(grounds)}}\n`
-writeFileSync(need('out'), text)
-const known = heightsKnown(town)
-console.error(`${rows.length} buildings (height measured ${known.measured}, from storeys ${known.storeys}, guessed ${known.guessed}), ${ways?.length} ways, ${grounds?.length} grounds, ${(town.trees?.length ?? 0) / 2} trees; ${Math.round(text.length / 1024)} KB`)
+write(town)

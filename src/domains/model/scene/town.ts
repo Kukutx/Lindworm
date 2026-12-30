@@ -3,12 +3,17 @@ import { reducedMotion } from '../../../app/motion'
 import { sky } from '../../../scene/sky'
 import type { SurroundingsModel } from '../../../twin/model'
 import { boxOf, simplified, stripOf, type Point } from '../../../twin/outline'
+import type { Piece } from '../surroundings'
+import type { City } from '../../../twin/cityTiles'
 import { areaOf, type Town, type TownBuilding, type TownGround, type TownWay } from '../../../twin/town'
 
 /**
  * A town drawn: its ground, ways, buildings and trees in squares of their own, so that only what is in view is drawn,
  * each square one mesh for what stands and one for what lies flat. The numbers are packed small, and the squares are
  * made one after another from the middle outwards, each rising as it comes, so that the page never waits for them.
+ *
+ * A town that comes in squares of its own is first drawn as it looks from afar, and each square takes the place of its
+ * part of that once it is there and made, and gives it back as it goes.
  */
 
 /** Side of a square, in metres. */
@@ -301,6 +306,17 @@ function roof(to: Faces, b: TownBuilding, outline: Point[], holes: Point[][], co
   return flat()
 }
 
+/** One as it looks from afar: a block of its colours, whose windows and roof nobody could tell. */
+function bulk(to: Faces, b: TownBuilding, seed: number, walls: Rgb[], roofs: Rgb[]) {
+  const outline = wound(b.outline)
+  const holes = b.holes.map((h) => wound(h, true))
+  const slender = b.height > 24 && b.height > 2.2 * Math.sqrt(areaOf(b.outline))
+  // Windows take some of a wall's light.
+  const wall = tinted(b.kind === 'monument' || slender ? rgbOf(STONE) : walls[Math.floor(chance(seed) * walls.length)], 0.98)
+  to.level(outline, holes, b.height, slender ? wall : b.kind === 'hall' ? HALL : roofs[Math.floor(chance(seed + 0.25) * roofs.length)])
+  for (const ring of [outline, ...holes]) ring.forEach((p, i) => to.wall(p, ring[(i + 1) % ring.length], b.foot, b.height, wall, null))
+}
+
 function building(to: Faces, b: TownBuilding, seed: number, walls: Rgb[], roofs: Rgb[]) {
   const outline = wound(b.outline)
   const holes = b.holes.map((h) => wound(h, true))
@@ -351,62 +367,124 @@ function treeShape() {
 /*  All of it                                                         */
 /* ---------------------------------------------------------------- */
 interface Square {
+  /** The part of the town it is of (`Piece`), and whether it is that as it looks from afar. */
+  of: string
+  afar: boolean
   middle: Point
+  town: Town
   buildings: number[]
   grounds: TownGround[]
   ways: TownWay[]
   trees: Point[]
 }
 
+/** Every part of a town in squares of so many metres, with what stands or begins in each. */
+function squaresOf(of: string, town: Town): Square[] {
+  const squares = new Map<string, Square>()
+  const squareOf = ([x, z]: Point) => {
+    const [i, k] = [Math.floor(x / SQUARE), Math.floor(z / SQUARE)]
+    const key = `${i}/${k}`
+    let square = squares.get(key)
+    if (!square) squares.set(key, (square = { of, afar: false, middle: [(i + 0.5) * SQUARE, (k + 0.5) * SQUARE], town, buildings: [], grounds: [], ways: [], trees: [] }))
+    return square
+  }
+  town.buildings.forEach(({ outline }, i) => squareOf(boxOf(outline).middle).buildings.push(i))
+  for (const ground of town.grounds) squareOf(boxOf(ground.outline).middle).grounds.push(ground)
+  for (const way of town.ways) squareOf(boxOf(way.points).middle).ways.push(way)
+  for (const tree of town.trees) squareOf(tree).trees.push(tree)
+  return [...squares.values()]
+}
+
 export class TownView {
   readonly group = new THREE.Group()
   /** Squares still to be made, the last first. */
-  private left: Square[]
+  private left: Square[] = []
   private rising: { object: THREE.Object3D; scale: number; at: number }[] = []
-  private readonly town: Town
+  /** What is drawn of each part, as it is and as it looks from afar. */
+  private readonly near = new Map<string, THREE.Group>()
+  private readonly afar = new Map<string, THREE.Group>()
   private readonly walls: Rgb[]
   private readonly roofs: Rgb[]
   private readonly tree = treeShape()
+  private readonly from: Point
   private night = -1
 
-  constructor(town: Town, { walls = WALLS, roofs = ROOFS }: Partial<SurroundingsModel> = {}, from: Point = [0, 0]) {
-    this.town = town
+  constructor({ walls = WALLS, roofs = ROOFS }: Partial<SurroundingsModel> = {}, from: Point = [0, 0]) {
     this.walls = walls.map(rgbOf)
     this.roofs = roofs.map(rgbOf)
+    this.from = from
     this.group.name = 'town'
-    const squares = new Map<string, Square>()
-    const squareOf = ([x, z]: Point) => {
-      const [i, k] = [Math.floor(x / SQUARE), Math.floor(z / SQUARE)]
-      const key = `${i}/${k}`
-      let square = squares.get(key)
-      if (!square) squares.set(key, (square = { middle: [(i + 0.5) * SQUARE, (k + 0.5) * SQUARE], buildings: [], grounds: [], ways: [], trees: [] }))
-      return square
-    }
-    town.buildings.forEach(({ outline }, i) => squareOf(boxOf(outline).middle).buildings.push(i))
-    for (const ground of town.grounds) squareOf(boxOf(ground.outline).middle).grounds.push(ground)
-    for (const way of town.ways) squareOf(boxOf(way.points).middle).ways.push(way)
-    for (const tree of town.trees) squareOf(tree).trees.push(tree)
+  }
+
+  private queue(squares: Square[], from: Readonly<Point>) {
     const far = ({ middle }: Square) => Math.hypot(middle[0] - from[0], middle[1] - from[1])
-    this.left = [...squares.values()].sort((a, b) => far(b) - far(a))
+    // What it looks like from afar is there before any part of it is there with all there is to it.
+    this.left = [...this.left, ...squares].sort((a, b) => Number(a.afar) - Number(b.afar) || far(b) - far(a))
+  }
+
+  /** Draws a town as it looks from afar, each of its squares by itself. */
+  show(city: City) {
+    this.queue([...city.squares.values()].map(({ key, middle, far: town }) => ({ of: key, afar: true, middle, town, buildings: town.buildings.map((_, i) => i), grounds: town.grounds, ways: town.ways, trees: [] })), this.from)
+  }
+
+  /** Draws the parts of the town that are there, and no others: those nearest to a point first. */
+  keep(pieces: ReadonlyMap<string, Piece>, from: Readonly<Point> = this.from) {
+    for (const [key, group] of this.near) {
+      if (pieces.has(key)) continue
+      this.near.delete(key)
+      this.left = this.left.filter((square) => square.afar || square.of !== key)
+      this.drop(group)
+      const instead = this.afar.get(key)
+      if (instead) instead.visible = true
+    }
+    const fresh: Square[] = []
+    for (const [key, { town, middle }] of pieces) {
+      if (this.near.has(key)) continue
+      const group = new THREE.Group()
+      this.near.set(key, group)
+      this.group.add(group)
+      if (middle) {
+        // The whole of a square at once: the moment it is there, the view from afar goes.
+        fresh.push({ of: key, afar: false, middle, town, buildings: town.buildings.map((_, i) => i), grounds: town.grounds, ways: town.ways, trees: town.trees })
+      } else fresh.push(...squaresOf(key, town))
+    }
+    if (fresh.length) this.queue(fresh, from)
+  }
+
+  private drop(group: THREE.Object3D) {
+    group.removeFromParent()
+    group.traverse((o) => {
+      if (o instanceof THREE.InstancedMesh) o.dispose()
+      // The shape of a tree is every square's.
+      if (o instanceof THREE.Mesh && o.geometry !== this.tree) o.geometry.dispose()
+    })
+    this.rising = this.rising.filter(({ object }) => object.parent !== group)
   }
 
   get done() {
     return !this.left.length && !this.rising.length
   }
 
-  private add(object: THREE.Object3D, rises: boolean) {
-    this.group.add(object)
+  private add(to: THREE.Group, object: THREE.Object3D, rises: boolean) {
+    to.add(object)
     if (!rises) return
     const scale = object.scale.y
     object.scale.y = scale * 1e-3
     this.rising.push({ object, scale, at: 0 })
   }
 
-  private build({ middle, buildings, grounds, ways, trees }: Square) {
+  private build({ of, afar, middle, town, buildings, grounds, ways, trees }: Square) {
     materials ??= made()
-    const still = reducedMotion()
+    let group = (afar ? this.afar : this.near).get(of)
+    if (!group) {
+      this.afar.set(of, (group = new THREE.Group()))
+      this.group.add(group)
+    }
+    const instead = afar ? undefined : this.afar.get(of)
+    // What takes the place of something stands as high as that did.
+    const still = reducedMotion() || !!instead
     const solid = new Faces(middle)
-    for (const i of buildings) building(solid, this.town.buildings[i], i + 1, this.walls, this.roofs)
+    for (const i of buildings) (afar ? bulk : building)(solid, town.buildings[i], i + 1, this.walls, this.roofs)
     const lying = new Faces(middle)
     for (const { kind, outline, holes } of grounds) lying.level(outline, holes, FLAT[kind][1], rgbOf(FLAT[kind][0]))
     for (const { kind, points, width } of ways) {
@@ -423,7 +501,7 @@ export class TownView {
       mesh.castShadow = faces === solid
       mesh.receiveShadow = true
       mesh.raycast = () => {}
-      this.add(mesh, faces === solid && !still)
+      this.add(group, mesh, faces === solid && !still)
     }
     if (trees.length) {
       const mesh = new THREE.InstancedMesh(this.tree, materials.tree, trees.length)
@@ -440,19 +518,19 @@ export class TownView {
       mesh.castShadow = mesh.receiveShadow = true
       mesh.raycast = () => {}
       mesh.computeBoundingSphere()
-      this.add(mesh, !still)
+      this.add(group, mesh, !still)
     }
+    if (instead) instead.visible = false
   }
 
   private chosen: THREE.Mesh | null = null
   /** Shows one of its buildings in the colour of a pick, or none. */
-  choose(index: number | null) {
+  choose(b: TownBuilding | undefined) {
     if (this.chosen) {
       this.group.remove(this.chosen)
       this.chosen.geometry.dispose()
       this.chosen = null
     }
-    const b = index === null ? undefined : this.town.buildings[index]
     if (!b) return
     const [middle, outline] = [boxOf(b.outline).middle, wound(b.outline)]
     const faces = new Faces(middle)
@@ -468,7 +546,8 @@ export class TownView {
 
   update(dt: number) {
     const until = performance.now() + BUDGET
-    while (this.left.length && performance.now() < until) this.build(this.left.pop()!)
+    // A square does not take the place of its view from afar while that still rises.
+    while (this.left.length && performance.now() < until && (this.left.at(-1)!.afar || !this.afar.size || !this.rising.length)) this.build(this.left.pop()!)
     if (this.rising.length) {
       for (const it of this.rising) {
         it.at = Math.min(1, it.at + dt / RISE)
@@ -483,10 +562,8 @@ export class TownView {
   }
 
   dispose() {
-    this.group.traverse((o) => {
-      if (o instanceof THREE.InstancedMesh) o.dispose()
-      if (o instanceof THREE.Mesh) o.geometry.dispose()
-    })
+    this.drop(this.group)
+    this.tree.dispose()
     this.left = []
     this.rising = []
   }

@@ -149,7 +149,7 @@ an hour ahead about 1.1 s, starting the worker included. Both run in a worker, s
 **Many outlines.** On the same machine, a town of 4,900 blocks, each of its own outline and coloured by a figure that changes,
 is one draw call in every browser and takes less than 1 ms of script a frame.
 
-**A real town.** The middle of Bologna (17,464 blocks, 1.7 MB, 0.6 MB compressed), script time on a 4-core Linux container in Node 22, the
+**A real town.** The middle of Bologna (17,464 blocks), when it was one file of 1.7 MB, 0.6 MB compressed: script time on a 4-core Linux container in Node 22, the
 last of three runs in a row and the first:
 
 | What | Warm | First time |
@@ -161,6 +161,11 @@ last of three runs in a row and the first:
 
 The hours are worked out in slices between frames, and there is a coarse picture after the first of them. The opening view takes about 125
 draw calls and 0.9 million triangles.
+
+**A town in squares.** Cut into 52 squares of 500 m the same town shows after a file of 0.22 MB compressed instead of 0.6 MB, and the opening view then fetches the 30
+squares it shows. Nine copies of it side by side, 157,176 buildings in 448 squares, begin with a file of the same 0.22 MB. In Chrome on a laptop
+(Windows, 1440 × 900) that town took 18 ms a frame in the middle of 90 frames, looked at as a whole, from the opening view and near by after panning across it, which is the pace of
+that window with an empty scene too, and the page's memory stayed between 100 and 150 MB. Those are single runs.
 
 **The download.** 439 kB compressed before anything shows: three.js 160, the other libraries 172, the app 93, styles 14. A business
 adds its own part, the warehouse 58, a model 43 and its file 8 to 16. `npm run check:size` holds these to a limit. Of three.js the scenes

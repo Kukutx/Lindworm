@@ -10,7 +10,7 @@ const shade = new Shade([{ outline: [[-5, -5], [5, -5], [5, 5], [-5, 5]], height
 const before = domain()
 
 beforeEach(() => {
-  setDomain({ ...before, sun: { at: [44.49, 11.34], north: 0, zone: 'Europe/Rome', shade: () => shade } } as Domain)
+  setDomain({ ...before, sun: { at: [44.49, 11.34], north: 0, zone: 'Europe/Rome', shade: () => shade, meet: (from, way, beside) => shade.cast(from, way, Infinity, beside) } } as Domain)
   useStore.getState().setSunStudy(true)
 })
 afterEach(() => {

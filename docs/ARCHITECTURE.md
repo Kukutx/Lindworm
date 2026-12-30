@@ -642,6 +642,7 @@ model's, so a projection is as good as those rules are; nothing calibrates them 
 | `outline.ts` | A thing's own form: the strip round a line, the box round an outline, whether a point is inside |
 | `plan.ts` | Reads a map (GeoJSON) or a drawing (DXF) into the entities or structures of a model, once; `server/plan.ts` is its command |
 | `town.ts` | The town around a model: packed into a small file by `server/town.ts` and read back, with what is at a point and what is called what |
+| `cityTiles.ts` | A town cut into squares: a file with the town as it looks from afar, one for each square, and which squares a view shows |
 | `sun.ts`, `shade.ts`, `sunlight.ts` | Where the sun stands; what throws a shadow on a point, by a ray through a grid of blocks; hours of sun at a point, and on the ground as a picture made of each look's shadows |
 | `publicFeed.ts` | A `Feed` that asks a model's `feeds` by itself and reads the answers by their mappings |
 | `rules.ts` | What the model's rules find, for as long as it lasts, and what is tied to it |
@@ -671,7 +672,11 @@ than its own size allows (`Domain.zoomOf`); `Domain.outlineOf` gives the marker 
 
 **A town and the sun.** `src/domains/model/surroundings.ts` fetches the town file once the view is up; without it the model is still
 there. Its buildings, streets and grounds are a few merged meshes, not things: a pick asks the town what is at the point, and the card is
-made from the answer. `Domain.sun` says where on the earth a place lies and what stands there, and that alone makes the shell offer the
+made from the answer. A town in squares is first drawn as it looks from afar. Four times a second the scene says what of the ground is in view, and
+the squares there are fetched, the nearest first and four at a time; each takes the place of its far part in the frame in which it is made
+(`src/domains/model/scene/town.ts`), and gives it back once a dozen others were looked at since. Zoomed out so far that a house is two pixels wide, none is fetched.
+A building of a town in squares is called by its square and its number there (`-3_0/17`), which holds until the file is made anew. The sun study waits for the
+squares about its point (`shade` answers `'soon'`), and what stands farther off throws its shadow as it looks from afar. `Domain.sun` says where on the earth a place lies and what stands there, and that alone makes the shell offer the
 study of the sun (`src/store/sunStudy.ts`, `src/scene/SunStudy.tsx`, `src/components/ui/SunCard.tsx`). The picture of the hours of sun is worked out in slices
 between frames, coarse first: the hours of a few looks at the sun across the day, then more in between.
 

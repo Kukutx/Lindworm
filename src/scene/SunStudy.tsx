@@ -37,7 +37,7 @@ function Catch() {
     catcher.raycast = ({ ray }, hits) => {
       const { origin, direction } = ray
       const { trial } = useSun.getState()
-      const found = domain().sun?.shade()?.cast(origin.toArray(), direction.toArray(), Infinity, trial ? [blockOf(trial)] : [])
+      const found = domain().sun?.meet(origin.toArray(), direction.toArray(), trial ? [blockOf(trial)] : [])
       const ground = direction.y < 0 ? -origin.y / direction.y : null
       const t = found?.t ?? ground
       if (t === null) return
