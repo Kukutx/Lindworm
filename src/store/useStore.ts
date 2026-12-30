@@ -227,6 +227,26 @@ function frameAt(x: number, z: number, zoom?: number, az?: number, want: () => H
   cam.gz += dz
 }
 
+/** Where what is picked stands, in the hall or in the yard; none, where it is not to be seen. */
+function spotOf(selection: Ref | null, inside: string | null) {
+  const spot = !selection ? undefined : inside ? indoorSpots.get(spotKey(selection)) : domain().poseOf(selection, pose) ? { x: pose.x, z: pose.z } : undefined
+  return spot && { x: (inside ? INDOOR.x : 0) + spot.x, z: (inside ? INDOOR.z : 0) + spot.z }
+}
+
+/** The pick the reader has moved the view right off, to look elsewhere with its card still open; and the window that was in. */
+let leftBehind: string | null = null
+let lookedAt = ''
+/** Notes whether what is picked is in view, a few times a second: once the window has changed it is too late to say. */
+export function notePick() {
+  const size = `${window.innerWidth}x${window.innerHeight}`
+  const { selection, inside, sheet } = useStore.getState()
+  if (size === lookedAt) {
+    const at = spotOf(selection, inside)
+    leftBehind = at && selection && !inRoom(at.x, at.z, sheet, pillAbove(heightOf(selection))) ? spotKey(selection) : null
+  }
+  lookedAt = size
+}
+
 /** The network's view as last framed, and whether the page's fonts were still coming in when its plates were measured. */
 let fitted: { x: number; z: number; zoom: number; az: number; early: boolean } | null = null
 
@@ -791,15 +811,15 @@ export const useStore = create<UIState>((set, get) => ({
     // now stand; a hall or a site's home still as it was framed whole, whatever the sheet did since, whole again for
     // the room it has now (a phone turned, which also moves its sheet between the foot and the side); a view the
     // reader moved, off a pick too, keeps the point in the middle of the room. Kept or framed whole, a view that would
-    // leave the pick out of the room it has now (a phone turned shows more of the ground about that point) frames it.
+    // leave the pick out of the room it has now (a phone turned shows more of the ground about that point) frames it, unless
+    // the reader had left it behind before.
     const whole = waiting
     const zoom = whole ? askedZoom : undefined
     waiting = false
     askedZoom = undefined
     // A hall framed smaller for a smaller window may be zoomed out as far again.
     if (inside && cam.bounds) cam.bounds.zoomMin = Math.min(cam.bounds.zoomMin, frameHall(inside).zoom * 0.6)
-    const spot = !selection ? undefined : inside ? indoorSpots.get(spotKey(selection)) : domain().poseOf(selection, pose) ? { x: pose.x, z: pose.z } : undefined
-    const at = spot && { x: (inside ? INDOOR.x : 0) + spot.x, z: (inside ? INDOOR.z : 0) + spot.z }
+    const at = spotOf(selection, inside)
     if (cam.follow) {
       settle()
       if (zoom !== undefined) cam.gzoom = zoom
@@ -814,7 +834,7 @@ export const useStore = create<UIState>((set, get) => ({
         frameAt(f.x, f.z, f.zoom, f.az)
         markWhole()
       } else flyHome(activeSite)
-      if (at && selection && !inRoom(at.x, at.z, get().sheet, pillAbove(heightOf(selection)))) framePick(at.x, at.z)
+      if (at && selection && leftBehind !== spotKey(selection) && !inRoom(at.x, at.z, get().sheet, pillAbove(heightOf(selection)))) framePick(at.x, at.z)
     }
     if (whole) Object.assign(cam, { x: cam.gx, z: cam.gz, zoom: cam.gzoom, az: cam.gaz })
   },

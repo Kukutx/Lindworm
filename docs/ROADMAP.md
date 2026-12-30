@@ -71,11 +71,6 @@ reader sees, then where the code is and when it was found. In what order to take
 
 - Inside a hall, parked forklifts are small targets for a mouse, about 15 px at the default zoom; a finger's tap has
   some reach. (`src/domains/warehouse/scene/interior/InteriorScene.tsx`; found 2026-12-10)
-- A reader who drags the view right off a picked item, to look elsewhere with its card still open, is taken back
-  to the pick when the phone is turned or the window resized: a turn keeps the reader's place only while the pick
-  stays in view, as 0.1.8 framed the pick on every turn. Noting whether the pick was in view before the turn (when
-  a drag ends, or against the previous window size) would keep the place in that case too. (`reframe()` in
-  `src/store/useStore.ts`; found 2026-12-11)
 - On a desktop, whether a pick stays in view after a resize is judged against the room beside the card, without
   the panels inside it (the open network map, a hall's banner, the KPI column on narrow windows), so a pick that
   ends up under the open map counts as in view and stays hidden. (`inRoom()` in `src/scene/camera.ts`; low; found

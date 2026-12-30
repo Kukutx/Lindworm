@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { domain } from '../domain'
 import { reducedMotion } from '../app/motion'
 import { noRoom } from '../app/layout'
-import { trackFollow, useStore, viewWaits } from '../store/useStore'
+import { notePick, trackFollow, useStore, viewWaits } from '../store/useStore'
 import { ELEVATION, FOV, OVERVIEW_LEAVE, ZOOM_MAX, cam, frameScale, holdInHall, keepFinite, networkScale, siteInView, zoomMin } from './camera'
 import { registerCanvas, steer } from './interaction'
 import { TIERS } from './quality'
@@ -220,6 +220,7 @@ export function CameraRig() {
     if (siteClock.current > 0.25) {
       siteClock.current = 0
       const st = useStore.getState()
+      notePick()
       // Indoors there is only the one site to be at; a view waiting to be framed says nothing yet.
       if (cam.bounds || viewWaits()) return
       if (!cam.dragging && Math.abs(cam.gx - cam.x) + Math.abs(cam.gz - cam.z) > 6) return

@@ -156,6 +156,7 @@ from a model file. Nothing here is connected to a real site: out of the box ever
 
 ### Fixed
 
+- A phone turned, or a window resized, leaves the view where the reader took it when that is right off what is picked; it used to go back to the pick.
 - Forklifts let one another by before a bay and on their lanes, keep to one lane out and another back, and back in at their chargers. A dozen at work used to stand in
   one another for six to twenty minutes in half an hour, depending on the site; now for less than three.
 - While the browser gives the 3D view back after a graphics fault, the sites' labels no longer show through its notice.
