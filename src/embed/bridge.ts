@@ -4,6 +4,7 @@ import { startupState } from '../app/startup'
 import { domain, hasPlace, type Alert } from '../domain'
 import { isLang } from '../i18n'
 import { fmtClock } from '../i18n/format'
+import { busiest, countsBusy } from '../store/busy'
 import { floorShown, useStore } from '../store/useStore'
 import { seek, startReplay, stopReplay } from '../store/replay'
 import type { BridgeEvents, HostApi, StateSummary, ViewSummary } from './api'
@@ -140,6 +141,15 @@ export function createHostApi(): { api: HostApi; emit: <K extends keyof BridgeEv
       const { minutes: at, series } = await projector.run({ site, minutes, levers })
       return { basis: projector.basis(), minutes: at, series: series.map(({ key, label, unit, baseline, scenario }) => ({ key, label, ...(unit ? { unit } : {}), baseline, scenario })) }
     },
+    async busiest({ what = 'passes', kind = null, site = null } = {}) {
+      if (!countsBusy()) throw new Error('this view does not count where it has been busy')
+      if (what !== 'passes' && what !== 'minutes') throw new Error(`unknown measure: ${String(what)}`)
+      if (site !== null && !hasPlace(site)) throw new Error(`unknown site: ${String(site)}`)
+      if (kind !== null && !Object.hasOwn(domain().kinds, kind)) throw new Error(`unknown kind: ${String(kind)}`)
+      const found = await busiest(what, kind, site)
+      const round = (n: number) => Math.round(n * 10) / 10
+      return found && { from: fmtClock(found.from), to: fmtClock(found.to), what, kinds: found.kinds, spots: found.spots.map(({ value, place, near, x, z }) => ({ value: round(value), site: place, near: near && { ...near, name: domain().labelOf(near)?.[0] ?? near.id }, x: round(x), z: round(z) })) }
+    },
     command: sendCommand,
     // A read-only view does not offer what it would only refuse.
     tools: () => (has('actions') ? tools() : tools().filter((tool) => tool.effect !== 'operation')),
@@ -165,7 +175,7 @@ const theHost = () => (host ??= createHostApi())
 export const hostApi = () => theHost().api
 
 /** Methods a framing page may call. `on` is replaced by events posted to the parent. */
-const REMOTE: ReadonlySet<string> = new Set(['getState', 'select', 'goToSite', 'showNetwork', 'setLanguage', 'setTheme', 'setLens', 'enterSite', 'exitSite', 'showFloor', 'hide', 'setTour', 'startReplay', 'stopReplay', 'levers', 'project', 'command', 'tools', 'callTool'])
+const REMOTE: ReadonlySet<string> = new Set(['getState', 'select', 'goToSite', 'showNetwork', 'setLanguage', 'setTheme', 'setLens', 'enterSite', 'exitSite', 'showFloor', 'hide', 'setTour', 'startReplay', 'stopReplay', 'levers', 'project', 'busiest', 'command', 'tools', 'callTool'])
 
 /** True for the page's own origin and for the origins the build was told to trust. */
 export const trusted = (origin: string, own: string, allowed: readonly string[]) => origin === own || allowed.includes(origin)

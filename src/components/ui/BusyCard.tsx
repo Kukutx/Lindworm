@@ -6,7 +6,7 @@ import { fmtInt, fmtTime } from '../../i18n/format'
 import type { Measure } from '../../scene/busy'
 import { BUSY } from '../../scene/busyColors'
 import { cam, flyTo, holdAt } from '../../scene/camera'
-import { useBusy, useBusyView } from '../../store/busy'
+import { useBusy, useBusyView, type BusySpot } from '../../store/busy'
 import { useLang, useStore } from '../../store/useStore'
 import { cx } from './cx'
 import { IconButton, Segmented } from './primitives'
@@ -21,6 +21,9 @@ function look({ x, z }: { x: number; z: number }) {
   flyTo(x + beside, z + above, zoom)
 }
 
+/** Where a spot is, in the names the view has: its place, where all of them are looked at, and what stands there. */
+const whereIs = ({ place, near }: BusySpot, all: boolean) => [all && place !== null && domain().place(place).name, near && domain().labelOf(near)?.[0]].filter(Boolean).join(' · ')
+
 /**
  * Where it has been busy: how often something came by each spot of the ground, or for how long something was there, of all
  * that moves or of one kind. In the detail card's place; the picture on the ground is `BusyLayer`.
@@ -31,7 +34,7 @@ export function BusyCard() {
   const theme = useStore((s) => s.theme)
   const file = useStore((s) => s.replay?.file ?? null)
   const kinds = useMemo(() => ground?.kindsOf(what) ?? [], [ground, what])
-  const { most = 0, tops = [] } = useBusyView() ?? {}
+  const { most = 0, tops = [], all = false } = useBusyView() ?? {}
   const chip = (on: boolean) => cx('h-[26px] rounded-[8px] px-[9px] text-[11px] font-semibold whitespace-nowrap phone:h-[40px] phone:px-[12px] phone:text-[12.5px] touch:min-h-[40px]', on ? 'bg-brand-50 text-brand-ink' : 'bg-seg text-ink-2 hover:text-ink')
   return (
     <>
@@ -87,7 +90,7 @@ export function BusyCard() {
                   <button className="tnum -mx-[6px] flex h-[30px] w-[calc(100%+12px)] items-center gap-[9px] rounded-[8px] px-[6px] text-left text-[11.5px] text-ink-2 hover:bg-hover hover:text-ink phone:h-[44px] phone:text-[13px] touch:min-h-[40px]" title={t('Show on the ground')} onClick={() => look(p)}>
                     <span className="grid h-[19px] w-[19px] place-items-center rounded-full bg-brand text-[10.5px] font-bold text-white">{i + 1}</span>
                     <span className="whitespace-nowrap">{figure(what, Math.max(1, p.value))}</span>
-                    {p.place !== null && <span className="min-w-0 flex-1 truncate text-right text-mute">{domain().place(p.place).name}</span>}
+                    <span className="min-w-0 flex-1 truncate text-right text-mute">{whereIs(p, all)}</span>
                   </button>
                 </li>
               ))}

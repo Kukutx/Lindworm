@@ -196,6 +196,7 @@ export const warehouse: Domain = {
   liftOf: (ref) => (ref.kind === 'pallet' && findPallet(ref.id)?.pin ? PIN_TOP - 0.4 : 0),
   // A forklift is picked where it works; only a truck on its way is followed from the pick on.
   isMoving: (ref) => ref.kind === 'truck' && isMoving(ref as EntityRef),
+  landmarks: () => [...world.docks.map(({ id }) => ({ kind: 'dock', id })), ...world.chargers.map(({ id }) => ({ kind: 'charger', id }))],
   search: (query, limit, kind) => searchWorld(query, limit, kind as EntityKind | undefined),
   searchHint: () => ({ short: t('Search sites, trucks…'), long: t('Search sites, trucks, forklifts, pallets and shipments') }),
   onGone: (listener) => (world.onTruckGone = (id) => listener({ kind: 'truck', id })),

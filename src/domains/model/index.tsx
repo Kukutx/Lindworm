@@ -330,6 +330,7 @@ export function modelDomain(model: TwinModel): Domain {
       return entity ? [nameOf(twin, entity), statusOf(twin, entity).label] : null
     },
     isMoving: (ref) => !!find(ref)?.moving,
+    landmarks: () => [...state.entities.values()].filter((e) => e.place !== null && !moves(e.type)).map((e) => ({ kind: e.type, id: e.id })),
     search,
     searchHint: () => ({ short: t('Search'), long: t('Search by id, kind, site or any text') }),
     onGone: (listener) => (state.onGone = (entity) => listener({ kind: entity.type, id: entity.id })),

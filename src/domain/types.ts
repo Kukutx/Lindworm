@@ -390,6 +390,8 @@ export interface Domain {
   labelOf(ref: Ref): readonly [string, string] | null
   /** How much higher than its box its pill stands. */
   liftOf?(ref: Ref): number
+  /** What stands still and is known by a name, for saying where a spot on the ground is: the nearest of them. */
+  landmarks?(): readonly Ref[]
   /** Whether it is on the move, so that a pick follows it. */
   isMoving(ref: Ref): boolean
   search(query: string, limit?: number, kind?: string): Hit[]

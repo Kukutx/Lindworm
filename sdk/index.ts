@@ -1,4 +1,4 @@
-import type { BridgeEvents, HostApi, LeverInfo, Outcome, StateSummary } from '../src/embed/api'
+import type { BridgeEvents, Busiest, HostApi, LeverInfo, Outcome, StateSummary } from '../src/embed/api'
 import type { Command, CommandResult } from '../src/domains/warehouse/protocol/contract'
 import type { ToolResult, ToolSpec } from '../src/embed/toolSpec'
 
@@ -24,7 +24,7 @@ import type { ToolResult, ToolSpec } from '../src/embed/toolSpec'
  */
 export const PROTOCOL = 1
 
-export type { BridgeEvents, Command, CommandResult, LeverInfo, Outcome, StateSummary, ToolResult, ToolSpec }
+export type { BridgeEvents, Busiest, Command, CommandResult, LeverInfo, Outcome, StateSummary, ToolResult, ToolSpec }
 /** Tool definitions in the shape a model API takes: `toAnthropicTools(await yard.tools())`. */
 export { toAnthropicTools, toOpenAITools } from '../src/embed/toolSpec'
 export type EntityRef = NonNullable<BridgeEvents['selection']>
@@ -206,6 +206,7 @@ export class LindwormClient {
   stopReplay = () => this.call<null>('stopReplay')
   /** What can be changed in a what-if, and what follows from it: an estimate (`basis` says what it rests on). */
   levers = (site: string | null = null) => this.call<LeverInfo[]>('levers', site)
+  busiest = (request: Parameters<HostApi['busiest']>[0] = {}) => this.call<Busiest | null>('busiest', request)
   project = (request: Parameters<HostApi['project']>[0]) => this.call<Outcome>('project', request)
   /** An operator command. Resolves with whether it was accepted; the change itself follows in `getState`. */
   command = (command: Command) => this.call<CommandResult>('command', command)

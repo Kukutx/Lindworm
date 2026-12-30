@@ -84,6 +84,17 @@ export interface Outcome {
   series: { key: string; label: string; unit?: string; baseline: number[]; scenario: number[] }[]
 }
 
+/** Where it has been busy: the spots where the most went on between two times, HH:MM. */
+export interface Busiest {
+  from: string
+  to: string
+  /** What was counted: how often something came by, or for how many minutes something was there; and the kinds that count for it. */
+  what: 'passes' | 'minutes'
+  kinds: string[]
+  /** `near` is what stands there or next to it, `name` what the view calls that. */
+  spots: { value: number; site: string | null; near: (EntityRef & { name: string }) | null; x: number; z: number }[]
+}
+
 export interface BridgeEvents {
   ready: { version: number }
   selection: EntityRef | null
@@ -119,6 +130,11 @@ export interface HostApi<State extends object = StateSummary> {
   levers(site?: string | null): LeverInfo[]
   /** Runs the world forward from now, as it stands and as changed. An estimate: `basis` says what it rests on. */
   project(request: { site?: string | null; minutes: number; levers?: Record<string, number> }): Promise<Outcome>
+  /**
+   * Where it has been busy, of everything that moves or of one kind, at a site or at all of them: counted from what the view
+   * has watched, or from the recording on screen. Null while nothing is recorded.
+   */
+  busiest(request?: { what?: 'passes' | 'minutes'; kind?: string | null; site?: string | null }): Promise<Busiest | null>
   /** An operator action, exactly as the detail cards send it. */
   command(command: object): Promise<CommandAnswer>
   /** The API as tool definitions for a language model, and the way to run one (see `tools.ts`). */
