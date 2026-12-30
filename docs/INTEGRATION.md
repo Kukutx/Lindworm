@@ -943,7 +943,7 @@ interface StateSummary {
   replaying: { clock; from; to } | null  // set while the view shows its past
   clock: string          // local time at the sites, "HH:MM"
   clockMinutes: number   // the same in minutes since midnight
-  source: 'demo' | 'live'
+  source: 'demo' | 'live' | 'static'  // static: nothing reports and nothing is simulated
   link: string           // demo | connecting | live | offline
   language: string       // 'en', 'zh', 'it', or a language the deployment has added
   theme: 'light' | 'dark'

@@ -11,7 +11,7 @@ import { useUiScale } from '../../hooks/useUiScale'
 import { t } from '../../i18n'
 import { rotateBy, zoomBy } from '../../scene/camera'
 import { captureScene } from '../../scene/capture'
-import { toggleReplay } from '../../store/replay'
+import { keepsPast, toggleReplay } from '../../store/replay'
 import { deskMeasured, useLang, useStore } from '../../store/useStore'
 import { cx } from './cx'
 import { TOOL, TOUCH_BUTTON, phoneToolsFit, toolsThatFit, withoutKey } from './toolbar'
@@ -215,7 +215,7 @@ function DeskControls() {
           : []),
     ],
     [
-      ...(has('replay') ? [{ key: 'replay', title: replaying ? t('Back to now (R)') : t('Replay the past (R)'), keys: 'R', icon: <History size={15} strokeWidth={2.1} />, onClick: toggleReplay, active: replaying }] : []),
+      ...(keepsPast() ? [{ key: 'replay', title: replaying ? t('Back to now (R)') : t('Replay the past (R)'), keys: 'R', icon: <History size={15} strokeWidth={2.1} />, onClick: toggleReplay, active: replaying }] : []),
       ...(has('whatIf') && has('detail') && domain().projector
         ? [{ key: 'whatif', title: t('What if (W)'), keys: 'W', icon: <FlaskConical size={14} strokeWidth={2.1} />, onClick: () => useStore.getState().setWhatIf(!whatIf), active: whatIf, disabled: replaying }]
         : []),

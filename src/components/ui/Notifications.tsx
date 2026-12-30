@@ -115,7 +115,7 @@ export function Notifications({ phone = false }: { phone?: boolean }) {
                   )
                 })}
               </div>
-              <span className="pr-[4px] text-[10.5px] text-mute">{domain().runtime.live() ? t('live · all sites') : t('demo · all sites')}</span>
+              <span className="pr-[4px] text-[10.5px] text-mute">{domain().runtime.live() ? t('live · all sites') : domain().runtime.still?.() ? '' : t('demo · all sites')}</span>
             </div>
 
             <div

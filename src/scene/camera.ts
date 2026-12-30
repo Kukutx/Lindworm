@@ -409,6 +409,8 @@ interface Framed {
   turn?: number
   /** Framed whole for the room there is, rather than as a hand set it. */
   fits?: boolean
+  /** Never framed whole: a phone looks at the same middle of it. */
+  vast?: boolean
   bounds: { c: readonly number[]; s: readonly number[] }
 }
 
@@ -459,7 +461,9 @@ export function siteFrame(site: Framed, more: (lens: boolean) => number[][] = ()
   const az = HOME_AZIMUTH + (site.turn ?? 0)
   const w = window.innerWidth
   const h = window.innerHeight
-  const points = cornersOf(site.origin, site.bounds)
+  // Of what is too large to be seen whole, a patch about its focus that any room takes in at its own zoom.
+  const patch = 200 / site.zoom
+  const points = cornersOf(site.origin, site.vast ? { c: [site.focus[0], 0, site.focus[1]], s: [patch, 0, patch] } : site.bounds)
   if (!inPhoneLayout()) {
     if (site.fits) return deskFit(points, az, site.zoom * frameScale(w, h), storeys ? STOREYS : 0)
     const [ax, az0] = holdAt(cardHold(w, h), site.zoom, az)

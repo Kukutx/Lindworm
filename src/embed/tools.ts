@@ -1,5 +1,6 @@
 import { has } from '../app/config'
 import { domain, type Projector } from '../domain'
+import { keepsPast } from '../store/replay'
 import type { HostApi, Outcome } from './api'
 import { ToolInputError, checkInput, type ToolResult, type ToolSpec } from './toolSpec'
 
@@ -55,7 +56,7 @@ export function viewTools(): ToolSpec[] {
           },
         ] satisfies ToolSpec[])
       : []),
-    ...(has('replay')
+    ...(keepsPast()
       ? ([
           {
             name: 'show_past',

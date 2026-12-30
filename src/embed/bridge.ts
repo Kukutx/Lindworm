@@ -39,7 +39,7 @@ export function summarise(): StateSummary {
     domain: id,
     clock: fmtClock(runtime.clock()),
     clockMinutes: Math.round(runtime.clock() * 10) / 10,
-    source: runtime.live() ? 'live' : 'demo',
+    source: runtime.live() ? 'live' : runtime.still?.() ? 'static' : 'demo',
     startup: { ...startupState, skipped: [...startupState.skipped] },
     link: runtime.link(),
     replaying: s.replay && { clock: fmtClock(s.replay.at), from: fmtClock(s.replay.from), to: fmtClock(s.replay.to) },

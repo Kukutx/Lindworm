@@ -27,7 +27,7 @@ export interface ViewSummary {
   /** Local time at the sites, HH:MM, and the same in minutes since midnight. */
   clock: string
   clockMinutes: number
-  source: 'demo' | 'live'
+  source: 'demo' | 'live' | 'static'
   link: string
   /** Set while the view shows its past: the moment on screen, as `clock` above, and the stretch it can show, HH:MM. */
   replaying: { clock: string; from: string; to: string } | null

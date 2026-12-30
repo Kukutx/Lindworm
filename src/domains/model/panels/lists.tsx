@@ -1,5 +1,5 @@
 import { X } from 'lucide-react'
-import { Line, Progress } from '../../../components/ui/ListRow'
+import { Line, NamedLine, Progress } from '../../../components/ui/ListRow'
 import type { Tone } from '../../../domain'
 import { useSideSheet } from '../../../hooks/usePhone'
 import { t } from '../../../i18n'
@@ -36,19 +36,17 @@ export function ModelList({ twin, tab, sites }: { twin: Twin; tab: string; sites
   return (
     <>
       {narrowed}
-      {things.map((e) => (
-        <Line
-          key={e.id}
-          to={refOf(e)}
-          head={nameOf(twin, e)}
-          sub={several && e.place !== null ? placeName(twin, e.place) : undefined}
-          status={statusOf(twin, e)}
-          stack={stack}
-          tail={scaled && typeof e.properties[scaled] === 'number' ? <Progress value={share(type, scaled, e.properties[scaled])} text={text(e, scaled)} stack={stack} /> : null}
-        >
-          <span className="truncate text-ink">{words.map((key) => text(e, key)).join(' · ')}</span>
-        </Line>
-      ))}
+      {things.map((e) => {
+        const where = several && e.place !== null ? placeName(twin, e.place) : undefined
+        const says = words.map((key) => text(e, key))
+        const tail = scaled && typeof e.properties[scaled] === 'number' ? <Progress value={share(type, scaled, e.properties[scaled])} text={text(e, scaled)} stack={stack} /> : null
+        if (type.title) return <NamedLine key={e.id} to={refOf(e)} name={nameOf(twin, e)} text={[where, ...says].filter(Boolean).join(' · ')} status={type.status ? statusOf(twin, e) : null} tail={tail} />
+        return (
+          <Line key={e.id} to={refOf(e)} head={nameOf(twin, e)} sub={where} status={statusOf(twin, e)} stack={stack} tail={tail}>
+            <span className="truncate text-ink">{says.join(' · ')}</span>
+          </Line>
+        )
+      })}
       {over > 0 && <div className="grid h-[34px] place-items-center text-[11px] text-mute phone:text-[12px]">{t('{n} more: find one by its id in the search', { n: over })}</div>}
     </>
   )

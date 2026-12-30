@@ -7,12 +7,8 @@ import { cx } from './cx'
 import { Bar, Chip } from './primitives'
 import { pickKey } from './returnFocus'
 
-/**
- * One row. `stack` (beside a side sheet, about 300 px wide) stands the figure under the chip, so the row's text
- * keeps the room for a truck's id, its carrier's dot and where it is. `count`: the figure may be a load of pallets
- * ("18/18 pallets"), which takes a wider column than a battery's charge, out of the text's room.
- */
-export function Line({ to, head, sub, children, status, tail, stack = false, count = false }: { to: Ref; head: string; sub?: string; children: ReactNode; status: Status; tail: ReactNode; stack?: boolean; count?: boolean }) {
+/** What every row is: a button that picks its thing, marked while that is picked or pointed at in the scene. */
+function Row({ to, children }: { to: Ref; children: ReactNode }) {
   const select = useStore((s) => s.select)
   const setHover = useStore((s) => s.setHover)
   const selection = useStore((s) => s.selection)
@@ -27,6 +23,39 @@ export function Line({ to, head, sub, children, status, tail, stack = false, cou
       onPointerEnter={() => setHover(to)}
       onPointerLeave={() => setHover(null)}
     >
+      {children}
+      {/* A phone's rows are plainly tappable; the room goes to the text. */}
+      <ChevronRight size={14} strokeWidth={2.3} className="shrink-0 text-ink phone:hidden" />
+    </button>
+  )
+}
+
+/** A row for a thing with a name of its own, of any length: it takes the row's room, and what is told of it stands under it. */
+export function NamedLine({ to, name, text, status, tail }: { to: Ref; name: string; text: string; status: Status | null; tail: ReactNode }) {
+  return (
+    <Row to={to}>
+      <span className="min-w-0 flex-1 leading-none">
+        <span className="block truncate text-[11.5px] font-semibold text-ink phone:text-[12.5px]">{name}</span>
+        {text && <span className="tnum mt-[3px] block truncate text-[9.5px] text-mute phone:mt-[4px] phone:text-[10.5px]">{text}</span>}
+      </span>
+      {status && (
+        <Chip tone={status.tone} className="min-w-[70px] shrink-0 !px-[7px]">
+          {status.label}
+        </Chip>
+      )}
+      {tail}
+    </Row>
+  )
+}
+
+/**
+ * One row. `stack` (beside a side sheet, about 300 px wide) stands the figure under the chip, so the row's text
+ * keeps the room for a truck's id, its carrier's dot and where it is. `count`: the figure may be a load of pallets
+ * ("18/18 pallets"), which takes a wider column than a battery's charge, out of the text's room.
+ */
+export function Line({ to, head, sub, children, status, tail, stack = false, count = false }: { to: Ref; head: string; sub?: string; children: ReactNode; status: Status; tail: ReactNode; stack?: boolean; count?: boolean }) {
+  return (
+    <Row to={to}>
       <span className="w-[70px] shrink-0 leading-none phone:w-[66px]">
         <span className="tnum block truncate text-[11.5px] font-bold text-ink phone:text-[12.5px]">{head}</span>
         {sub && <span className="mt-[2px] block truncate text-[9.5px] text-mute phone:mt-[4px] phone:text-[10.5px]">{sub}</span>}
@@ -49,9 +78,7 @@ export function Line({ to, head, sub, children, status, tail, stack = false, cou
           <span className={cx('tnum shrink-0 text-[10.5px] text-ink-2 phone:w-[50px] phone:pl-[6px] phone:text-[11px]', count ? 'w-[72px] pl-[5px]' : 'w-[64px] pl-[8px]')}>{tail}</span>
         </>
       )}
-      {/* A phone's rows are plainly tappable; the room goes to the text. */}
-      <ChevronRight size={14} strokeWidth={2.3} className="shrink-0 text-ink phone:hidden" />
-    </button>
+    </Row>
   )
 }
 

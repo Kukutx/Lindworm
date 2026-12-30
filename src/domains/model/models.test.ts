@@ -16,7 +16,8 @@ function words(value: unknown, out = new Set<string>()): Set<string> {
   if (Array.isArray(value)) value.forEach((v) => words(v, out))
   else if (typeof value === 'object' && value !== null) {
     for (const [key, inner] of Object.entries(value)) {
-      if (key === 'messages') continue
+      // A type's title is the property that has it.
+      if (key === 'messages' || (key === 'title' && 'label' in value)) continue
       if (typeof inner === 'string' && ['label', 'plural', 'short', 'name', 'kind', 'title', 'say', 'text', 'line', 'sub'].includes(key) && !(key === 'kind' && ['flag', 'ref', 'text', 'number', 'choice'].includes(inner))) out.add(inner)
       else words(inner, out)
     }
@@ -51,7 +52,9 @@ describe.each(Object.keys(MODELS))('the model %s', (name) => {
 
   it.each(['zh', 'it'])('says everything in %s too', (lang) => {
     const own = model.messages![lang]
-    expect([...words(model)].filter((text) => !wordless(text) && !Object.hasOwn(own, text))).toEqual([])
+    // What stands in a real town is called what it is called there.
+    const names = new Set(model.surroundings ? [model.title, ...model.entities.map((e) => e.properties?.name)] : [])
+    expect([...words(model)].filter((text) => !names.has(text) && !wordless(text) && !Object.hasOwn(own, text))).toEqual([])
   })
 
   it('has a figure for every KPI, of the whole and of each place, and what it says of a place is of that place', () => {
@@ -140,6 +143,8 @@ describe.each(Object.keys(MODELS))('the model %s', (name) => {
   })
 
   it('answers a what-if, and an assumption left as it is changes nothing', async () => {
+    // Where nothing goes on there is nothing to run ahead.
+    if (shown.runtime.still!()) return expect(shown.projector).toBeUndefined()
     const { projector, places } = shown
     const [lever] = projector!.levers(null)
     const before = shown.recording!.capture()
@@ -153,6 +158,7 @@ describe.each(Object.keys(MODELS))('the model %s', (name) => {
   })
 
   it('carries out what its cards offer, through the one tool, and refuses the rest', async () => {
+    if (shown.runtime.still!()) return expect(await shown.runtime.command({ type: 'command', entity: model.entities[0].id, command: 'x' })).toMatchObject({ ok: false })
     const [type, { commands }] = Object.entries(model.types).find(([, t]) => t.commands)!
     const [id] = there(type)
     const answers = []

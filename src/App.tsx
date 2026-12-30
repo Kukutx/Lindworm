@@ -52,7 +52,7 @@ function useShortcuts() {
           break
         case ' ':
           // A backend's clock is not ours to stop; a replay's is.
-          if (domain().runtime.live() && !s.replay) return
+          if ((domain().runtime.live() || domain().runtime.still?.()) && !s.replay) return
           s.setSpeed(s.speed === 0 ? 1 : 0)
           break
         case 'm':

@@ -60,6 +60,8 @@ export interface Place {
   turn?: number
   /** No hand has framed it: its home view takes in the whole of `bounds` in the room the panels leave, no closer than `zoom`. */
   fits?: boolean
+  /** Too much to be seen whole, a town: its home view is what its `focus` and `zoom` say on a phone too. */
+  vast?: boolean
   /** Where its name plate is anchored (local). */
   labelAt: readonly [number, number, number]
   /** The box round it (local): centre and size. */
@@ -228,6 +230,8 @@ export type CommandAnswer = { ok: true } | { ok: false; reason: string }
 export interface Runtime {
   /** True when a backend owns time, so pause and fast-forward do not apply. */
   live(): boolean
+  /** Whether nothing of it changes by itself: no backend reports, and nothing is simulated. Its clock is the real one. */
+  still?(): boolean
   /** `demo`, or the state of the link to a backend. */
   link(): 'demo' | 'connecting' | 'live' | 'offline'
   /** Minutes since midnight. */

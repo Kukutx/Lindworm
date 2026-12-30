@@ -10,7 +10,6 @@ import { HOME_AZIMUTH } from '../../scene/camera'
 import { mats } from '../../scene/materials'
 import { httpFeed, readHistory } from '../../twin/httpFeed'
 import { publicFeed } from '../../twin/publicFeed'
-import { clockAt } from '../../twin/sun'
 import { kpiKey } from '../../twin/memory'
 import { commandWords, type TwinModel } from '../../twin/model'
 import { pathOf } from '../../twin/simulate'
@@ -34,7 +33,7 @@ import { floorAt } from './storeys'
 import { AT_REST, bodyOf, stand } from './scene/shapes'
 import { boxOf } from '../../twin/outline'
 import { Around, BUILDING, buildingName, heightText } from './surroundings'
-import { Twin } from './twin'
+import { clockOf, Twin } from './twin'
 import { doing, eventText, kpiOf, line, lineKnown, nameOf, placeName, say, statusOf, valueText } from './words'
 
 /** Over how many minutes a KPI's change is measured. */
@@ -54,12 +53,6 @@ export function modelDomain(model: TwinModel): Domain {
   const places = model.places.map((p) => p.id)
   const placeModel = (id: string) => model.places.find((p) => p.id === id)!
   const { network } = networkOf(model)
-  /** Minutes since midnight where it is; where the reader is, for a model that does not say. */
-  const wallClock = () => {
-    const { zone, at } = model.geo ?? {}
-    const now = Date.now()
-    return at && zone ? clockAt(now, zone, at).minutes + (now % 60_000) / 60_000 : new Date(now).getHours() * 60 + new Date(now).getMinutes()
-  }
   const base = config.apiBase || `/api/v2/${model.id}`
   const known = new Map(model.places.map((p) => [p.id, placeOf(p, p.name)]))
   /** Each storey as the camera takes it, by place and storey. */
@@ -239,9 +232,10 @@ export function modelDomain(model: TwinModel): Domain {
 
     runtime: {
       live: () => twin.live,
+      still: () => !twin.live && twin.still,
       link: () => twin.link,
       clock: () => state.clock,
-      start: () => twin.start(config.live ? httpFeed(base) : model.feeds?.length ? publicFeed(model.feeds, wallClock) : null),
+      start: () => twin.start(config.live ? httpFeed(base) : model.feeds?.length ? publicFeed(model.feeds, () => clockOf(model)) : null),
       step: (dt) => twin.step(dt),
       observe: () => twin.observe(),
       resync: () => twin.resync(),
