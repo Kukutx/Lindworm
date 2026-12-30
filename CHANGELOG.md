@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.10] - 2026-12-30
+
 Lindworm, called WareTrack until now, is no longer about warehouses alone. The program is now three layers: a core that any
 digital twin needs, a shell that knows no business, and domains. The warehouse is one domain; the other draws any business
 from a model file. Nothing here is connected to a real site: out of the box every view shows a simulation, and says so.
