@@ -74,8 +74,9 @@ export async function twinKit(base: string, { readOnly = false, fetcher = fetch,
       if (name === MAP.name) {
         const asked = checkInput(MAP, input) as Record<string, string>
         const map = await askBackend<TwinMap>(root, `/map?${new URLSearchParams(asked)}`, fetcher)
-        if (asked.thing !== undefined && !map.about) throw new Refusal(`There is no thing "${asked.thing}"; list_things has their ids.`)
-        return new Shown(inWords(map), map)
+        // One that is not there, or no longer, does not keep the rest from being shown.
+        const missing = asked.thing !== undefined && !map.about ? `There is no thing "${asked.thing}" to point out; list_things has their ids. ` : ''
+        return new Shown(missing + inWords(map), map)
       }
       if (name === OPERATE.name) {
         const { id, command, inputs } = checkInput(OPERATE, input)

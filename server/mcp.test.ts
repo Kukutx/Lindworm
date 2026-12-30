@@ -302,7 +302,7 @@ describe('MCP server of a modelled twin', () => {
     // A few words for the model, the shapes for the page.
     expect(content[0].text).toMatch(/^The map is shown, as of \d\d:\d\d of a simulated demo: 2 things in Hall\. Pointed out: T1 \(Tank\), Full\. Open alerts: T1 is full: 95%\.$/)
     expect(structuredContent).toMatchObject({ title: 'Plant', things: [{ id: 'T1', tone: 'red' }, { id: 'T2', tone: 'green' }], about: { id: 'T1', readings: [{ label: 'Level', text: '95%' }, { label: 'Open', text: 'yes' }] } })
-    expect((await ask('tools/call', { name: 'show_map', arguments: { thing: 'T9' } }, shows)).result).toMatchObject({ isError: true, content: [{ text: expect.stringContaining('no thing "T9"') }] })
+    expect((await ask('tools/call', { name: 'show_map', arguments: { thing: 'T9' } }, shows)).result).toMatchObject({ content: [{ text: expect.stringContaining('There is no thing "T9"') }], structuredContent: { things: [{ id: 'T1' }, { id: 'T2' }] } })
 
     // With a handshake it is said once.
     const before = async () => ((await server.handle(rpc(1, 'tools/list'))) as Reply).result.tools.length

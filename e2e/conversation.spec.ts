@@ -18,8 +18,9 @@ const POLICY = "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src
 // Chrome applies an emulated phone's pixel ratio twice to a frame in a sandbox, which would be a third as wide.
 test.use({ deviceScaleFactor: 1 })
 
-async function client(page: Page, model: string, args: object, context: object) {
-  const gateway = createGateway({ model: readModel(JSON.parse(readFileSync(`src/domains/model/models/${model}.json`, 'utf8'))).model! })
+const demo = (name: string) => createGateway({ model: readModel(JSON.parse(readFileSync(`src/domains/model/models/${name}.json`, 'utf8'))).model! })
+
+async function client(page: Page, gateway: ReturnType<typeof createGateway>, args: object, context: object) {
   const api = createApi(() => gateway)
   const fetcher = (async (url: string, init?: RequestInit) => (await api.fetch(new Request(url, init), new URL(url).pathname))!) as typeof fetch
   const html = await buildPage()
@@ -74,7 +75,7 @@ async function client(page: Page, model: string, args: object, context: object) 
 for (const theme of ['light', 'dark'])
   test(`the map in a conversation, ${theme}: draws, picks, keeps up, tells the assistant, with no WCAG A or AA violations`, async ({ page }, info) => {
     const found: Finding[] = []
-    const host = await client(page, 'factory', {}, { theme, locale: 'en-US', displayMode: 'inline', availableDisplayModes: ['inline'] })
+    const host = await client(page, demo('factory'), {}, { theme, locale: 'en-US', displayMode: 'inline', availableDisplayModes: ['inline'] })
     const map = page.frameLocator('iframe')
     await expect(map.locator('[data-thing="CEL-4"]')).toBeVisible()
     await expect(map.locator('text', { hasText: 'Machining Hall' })).toBeVisible()
@@ -101,7 +102,7 @@ for (const theme of ['light', 'dark'])
   })
 
 test('the map in a conversation opens a building at a storey, in the reader’s language', async ({ page }, info) => {
-  const host = await client(page, 'hospital', {}, { theme: 'light', locale: 'zh-CN' })
+  const host = await client(page, demo('hospital'), {}, { theme: 'light', locale: 'zh-CN' })
   const map = page.frameLocator('iframe')
   await expect(map.locator('text.name', { hasText: 'Emergency' })).toBeVisible()
   await expect(map.getByText('个在其他楼层')).toBeVisible()
@@ -113,5 +114,52 @@ test('the map in a conversation opens a building at a storey, in the reader’s 
     await map.getByLabel('查找').press('Enter')
     await expect(map.getByRole('heading', { name: /AMB-1/ })).toBeVisible()
   }
+  await host.close()
+})
+
+test('the map in a conversation goes to the storey of what it is to point out', async ({ page }) => {
+  const host = await client(page, demo('hospital'), { thing: 'BED-01' }, { locale: 'en-US' })
+  const map = page.frameLocator('iframe')
+  await expect(map.locator('.picked[data-thing="BED-01"]')).toBeVisible()
+  await expect(map.locator('text.name', { hasText: 'Wards' })).toBeVisible()
+  await host.close()
+})
+
+test('the map in a conversation of more than it can list shows one place in full, and goes on when things go', async ({ page }, info) => {
+  const { model, problems } = readModel({
+    id: 'port',
+    title: 'Port',
+    places: [{ id: 'A', name: 'Stacks', origin: [0, 0], size: [100, 100] }, { id: 'B', name: 'Quay', origin: [110, 0], size: [100, 100] }],
+    types: { box: { label: 'Box', size: [6, 3, 6], properties: { weight: { label: 'Weight', unit: 't' } } } },
+    entities: [],
+  })
+  expect(problems).toEqual([])
+  const gateway = createGateway({ model: model!, simulate: false })
+  const box = (id: string, place: string, x: number, weight: number) => ({ id, type: 'box', place, pose: { x, z: 0 }, properties: { weight } })
+  gateway.ingest([...Array.from({ length: 1000 }, (_, i) => box(`A${i}`, 'A', (i % 90) - 45, 1)), box('B1', 'B', -20, 7), box('B2', 'B', 20, 8)])
+  const host = await client(page, gateway, {}, { locale: 'en-US' })
+  const map = page.frameLocator('iframe')
+  await expect(map.getByText('2 more not drawn')).toBeVisible()
+  await expect(map.locator('[data-thing^="B"]')).toHaveCount(0)
+  await map.getByLabel('Show', { exact: true }).selectOption('Quay')
+  await expect(map.locator('[data-thing^="B"]')).toHaveCount(2)
+
+  await press(map.locator('[data-thing="B1"] .body'), info)
+  await expect(map.getByText('7 t')).toBeVisible()
+  // The keyboard stays where it is while the figures change under it.
+  const close = map.getByRole('button', { name: 'Close' })
+  await close.focus()
+  gateway.ingest([box('B1', 'B', -20, 9)])
+  await expect(map.getByText('9 t')).toBeVisible({ timeout: 12_000 })
+  await expect(close).toBeFocused()
+
+  gateway.ingest([{ type: 'gone', id: 'B1' }])
+  await expect(close).toBeHidden({ timeout: 12_000 })
+  gateway.ingest([box('B3', 'B', 0, 1)])
+  await expect(map.locator('[data-thing="B3"]')).toBeVisible({ timeout: 12_000 })
+  await expect(map.getByText('not updating')).toBeHidden()
+  // And back to all there is.
+  await map.getByLabel('Show', { exact: true }).selectOption('Everything')
+  await expect(map.locator('[data-thing="A5"]')).toBeAttached()
   await host.close()
 })
