@@ -2,7 +2,7 @@ import type { Value } from './expression'
 import { onPlane } from './mapping'
 import { boxOf, inside, type Point } from './outline'
 import type { Drawn, Plan } from './plan'
-import { unprojectOf } from './crs'
+import { degrees, unprojectOf, type Unproject } from './crs'
 
 /**
  * A city model in CityJSON (1.0 to 2.0, as one file or a line to each feature), as what a town is made of: the outline of
@@ -74,6 +74,18 @@ function over({ rings }: Surface): { area: number; height: number } {
 export function joined(surfaces: readonly (readonly Point[])[][]): Point[][][] {
   const key = ([x, y]: Point) => `${Math.round(x * 100)},${Math.round(y * 100)}`
   const at = new Map<string, Point>()
+  for (const p of surfaces.flat(2)) if (!at.has(key(p))) at.set(key(p), [p[0], p[1]])
+  /** An edge in the pieces the corners on it cut it into: a neighbour may have two where this one has a single long one. */
+  const pieces = (a: string, b: string): string[] => {
+    const [[ax, ay], [bx, by]] = [at.get(a)!, at.get(b)!]
+    const [dx, dy, long] = [bx - ax, by - ay, Math.hypot(bx - ax, by - ay)]
+    const on: [number, string][] = []
+    for (const [k, [x, y]] of at) {
+      const along = ((x - ax) * dx + (y - ay) * dy) / long
+      if (k !== a && k !== b && along > 0 && along < long && Math.abs((x - ax) * dy - (y - ay) * dx) / long < 0.01) on.push([along, k])
+    }
+    return [a, ...on.sort(([a], [b]) => a - b).map(([, k]) => k), b]
+  }
   /** Where one may go on from a corner, the inside on the left. */
   const from = new Map<string, Set<string>>()
   for (const rings of surfaces)
@@ -82,11 +94,14 @@ export function joined(surfaces: readonly (readonly Point[])[][]): Point[][][] {
       way.forEach((p, i) => {
         const [a, b] = [key(p), key(way[(i + 1) % way.length])]
         if (a === b) return
-        at.set(a, at.get(a) ?? [p[0], p[1]])
-        // The other way along it goes the neighbour: there is no edge between the two of them.
-        if (from.get(b)?.delete(a)) return
-        if (!from.has(a)) from.set(a, new Set())
-        from.get(a)!.add(b)
+        pieces(a, b).forEach((to, i, all) => {
+          if (!i) return
+          const last = all[i - 1]
+          // The other way along it goes the neighbour: there is no edge between the two of them.
+          if (from.get(to)?.delete(last)) return
+          if (!from.has(last)) from.set(last, new Set())
+          from.get(last)!.add(to)
+        })
       })
     })
   const rings: Point[][] = []
@@ -143,17 +158,21 @@ function formOf(surfaces: readonly Surface[]) {
     const [x, y, z] = facing(s.rings[0])
     return { ...s, up: z / (Math.hypot(x, y, z) || 1), ...over(s) }
   })
+  const said = flat.filter((s) => s.kind === 'RoofSurface' && s.area > 0.01)
   let ground = flat.filter((s) => s.kind === 'GroundSurface' && s.area > 0.01)
   if (!ground.length) {
-    // Nobody says which it is: what lies level, and lowest.
-    const level = flat.filter((s) => Math.abs(s.up) > 0.9 && s.area > 0.01)
+    // Nobody says which it is: what lies level, and lowest, and is no roof.
+    const level = flat.filter((s) => s.kind !== 'RoofSurface' && Math.abs(s.up) > 0.9 && s.area > 0.01)
     const lowest = Math.min(...level.map((s) => s.height))
     ground = level.filter((s) => s.height < lowest + 0.3)
   }
+  // There is only its roof: it stands under that, on the foot of its walls, or on a ground this form says nothing of.
+  const bare = !ground.length
+  if (bare) ground = said
   if (!ground.length) return null
-  const foot = Math.min(...ground.map((s) => s.height))
-  const said = flat.filter((s) => s.kind === 'RoofSurface' && s.area > 0.01)
-  const roof = said.length ? said : flat.filter((s) => !ground.includes(s) && Math.abs(s.up) > 0.1 && s.area > 0.01 && s.height > foot + 1 && !/Ceiling|Floor|Closure|Ground/.test(s.kind ?? ''))
+  const walls = bare ? flat.filter((s) => s.kind !== 'RoofSurface').flatMap((s) => s.rings.flat().map(([, , z]) => z)) : []
+  const foot = walls.length ? walls.reduce((a, b) => Math.min(a, b)) : Math.min(...ground.map((s) => s.height))
+  const roof = bare && !walls.length ? [] : said.length ? said : flat.filter((s) => !ground.includes(s) && Math.abs(s.up) > 0.1 && s.area > 0.01 && s.height > foot + 1 && !/Ceiling|Floor|Closure|Ground/.test(s.kind ?? ''))
   const area = roof.reduce((sum, s) => sum + s.area, 0)
   return { outlines: joined(ground.map((s) => s.rings.map((ring) => ring.map(([x, y]): Point => [x, y])))), foot, roof: area ? roof.reduce((sum, s) => sum + s.area * s.height, 0) / area : null }
 }
@@ -176,8 +195,25 @@ const lines = (text: string): Head[] => {
     return rows.map((row) => JSON.parse(row) as Head)
   }
 }
-/** Whether a file is a city model, by how it begins. */
-export const isCityJson = (text: string) => /^\s*\{[^]{0,2000}?"type"\s*:\s*"CityJSON"/.test(text) || /"type"\s*:\s*"CityJSON"/.test(text.slice(-200))
+/** Whether a file is a city model. */
+export function isCityJson(text: string): boolean {
+  if (!/"type"\s*:\s*"CityJSON"/.test(text)) return false
+  // Something in a drawing may be called that as well: what counts is the file, or its first line where each is one.
+  const all = text.trimStart()
+  for (const head of [all.slice(0, all.indexOf('\n')), all])
+    try {
+      return (JSON.parse(head) as Head).type === 'CityJSON'
+    } catch {
+      // Not the whole of it.
+    }
+  return false
+}
+
+/** Degrees as metres from a point, and back: whatever is measured of a building is in metres. */
+function metres([lon, lat]: Vec): { to(v: Vec): Vec; back: Unproject } {
+  const [down, across] = [(Math.PI / 180) * 6371000, (Math.PI / 180) * 6371000 * Math.cos((lat * Math.PI) / 180)]
+  return { to: ([x, y, z]) => [(x - lon) * across, (y - lat) * down, z], back: (x, y) => [lat + y / down, lon + x / across] }
+}
 
 /** The buildings of a city model, each with its `height` in metres and what the model says of it. */
 export function readCityJson(text: string, { origin, north = 0, at }: CityModelOptions = {}): Plan {
@@ -185,14 +221,19 @@ export function readCityJson(text: string, { origin, north = 0, at }: CityModelO
   if (head?.type !== 'CityJSON') throw new Error('this is no CityJSON: its "type" is not that')
   const { scale = [1, 1, 1], translate = [0, 0, 0] } = head.transform ?? {}
   const system = head.metadata?.referenceSystem ?? (head.metadata?.crs?.epsg ? `EPSG:${head.metadata.crs.epsg}` : '')
-  const unproject = at ? undefined : unprojectOf(system)
-  if (!at && !unproject) throw new Error(`its coordinates are in ${system ? `"${system}"` : 'a system it does not name'}, which is not known here: say where the origin lies in them`)
+  const named = at ? undefined : unprojectOf(system)
+  if (!at && !named) throw new Error(`its coordinates are in ${system ? `"${system}"` : 'a system it does not name'}, which is not known here: say where the origin lies in them`)
   const left = new Map<string, number>()
   const pass = (what: string) => void left.set(what, (left.get(what) ?? 0) + 1)
   const found: { name: string; outline: Point[][]; properties: Record<string, Value> }[] = []
 
+  const real = (v: Vec) => v.map((n, i) => n * scale[i] + translate[i]) as Vec
+  const first = [head, ...features].find(({ vertices }) => vertices?.length)?.vertices?.[0]
+  const local = named === degrees && first ? metres(real(first)) : null
+  const unproject = local?.back ?? named
+
   for (const { CityObjects: objects = {}, vertices: packed = [] } of [head, ...features]) {
-    const vertices = packed.map((v) => v.map((n, i) => n * scale[i] + translate[i]) as Vec)
+    const vertices = packed.map((v) => (local ? local.to(real(v)) : real(v)))
     const forms = new Map<string, NonNullable<ReturnType<typeof formOf>>>()
     for (const [id, object] of Object.entries(objects)) {
       if (object.type !== 'Building' && object.type !== 'BuildingPart') {

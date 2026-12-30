@@ -30,7 +30,8 @@ const dutch: Unproject = (x, y) => {
   const sum = (terms: number[][]) => terms.reduce((s, [p, q, k]) => s + k * dx ** p * dy ** q, 0) / 3600
   return [52.1551744 + sum(LAT), 5.38720621 + sum(LON)]
 }
-const degrees: Unproject = (lon, lat) => [lat, lon]
+/** Degrees as they are, longitude first. */
+export const degrees: Unproject = (lon, lat) => [lat, lon]
 
 /** By the number the EPSG register has for it, those that add a height above some sea level included. */
 function known(code: number): Unproject | undefined {

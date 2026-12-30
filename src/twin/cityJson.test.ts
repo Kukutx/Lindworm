@@ -108,6 +108,35 @@ describe('readCityJson', () => {
     expect(Math.hypot(...middle(readCityJson(m.text()).drawn[0]))).toBeLessThan(0.01)
   })
 
+  it('measures in metres what is written in degrees', () => {
+    const m = new Model()
+    m.objects.B1 = { type: 'Building', geometry: [m.solid(m.block([0, 0, 0], [10, 20, 8]))] }
+    // A block of 10 by 20 m in Bologna: about 0.0001 degrees each way.
+    const degree = [1 / (111_195 * Math.cos((44.49 * Math.PI) / 180)), 1 / 111_195]
+    const { drawn } = readCityJson(m.text({ transform: { scale: [degree[0] / 1000, degree[1] / 1000, 0.001], translate: [11.34, 44.49, 50] }, metadata: { referenceSystem: 'EPSG:4326' } }), { origin: [44.49, 11.34] })
+    expect(drawn[0].properties).toEqual({ height: 8 })
+    const [w, d] = size(drawn[0].points)
+    expect(w / 10).toBeCloseTo(1, 1)
+    expect(d / 20).toBeCloseTo(1, 1)
+    // It lies to the north and east of the origin, with its corner on it.
+    expect(Math.min(...drawn[0].points.map((p) => p[0]))).toBeCloseTo(0, 2)
+    expect(Math.max(...drawn[0].points.map((p) => p[1]))).toBeCloseTo(0, 2)
+  })
+
+  it('makes no ground of a roof where there is nothing else', () => {
+    const m = new Model()
+    const roof = (z: number, x = 0) => [m.ring([x, 0, z], [x + 10, 0, z], [x + 10, 20, z], [x, 20, z])]
+    const roofs = (...boundaries: number[][][]) => ({ type: 'MultiSurface', lod: '2', boundaries, semantics: { surfaces: [{ type: 'RoofSurface' }, { type: 'WallSurface' }], values: boundaries.map(() => 0) } })
+    m.objects.B1 = { type: 'Building', attributes: { measuredHeight: 24 }, geometry: [roofs(roof(24))] }
+    m.objects.B2 = { type: 'Building', attributes: { measuredHeight: 12 }, geometry: [roofs(roof(12, 40), roof(9, 50))] }
+    // With a wall down to the ground it says itself how high it is.
+    const walled = roofs(roof(15, 80), [m.ring([80, 0, 3], [90, 0, 3], [90, 0, 15], [80, 0, 15])])
+    walled.semantics.values = [0, 1]
+    m.objects.B3 = { type: 'Building', geometry: [walled] }
+    const { drawn } = readCityJson(m.text())
+    expect(drawn.map(({ properties, points }) => [properties?.height, Math.round(areaOf(points))])).toEqual([[24, 200], [12, 400], [12, 200]])
+  })
+
   it('becomes a town whose heights are measured', () => {
     const m = new Model()
     m.objects.B1 = { type: 'Building', attributes: { name: 'Hall' }, geometry: [m.solid(m.block([0, 0, 0], [10, 20, 8], 4))] }
@@ -120,6 +149,10 @@ describe('readCityJson', () => {
     expect(() => readCityJson(new Model().text())).toThrow(/no building/)
     expect(isCityJson('{"type":"FeatureCollection","features":[]}')).toBe(false)
     expect(isCityJson(new Model().text())).toBe(true)
+    // Wherever in the file it says so, and only where the file itself does.
+    const long = 'x'.repeat(5000)
+    expect(isCityJson(JSON.stringify({ metadata: { title: long }, type: 'CityJSON', vertices: [], extensions: long }, null, 2))).toBe(true)
+    expect(isCityJson(JSON.stringify({ type: 'FeatureCollection', features: [{ properties: { type: 'CityJSON' } }] }))).toBe(false)
   })
 })
 
@@ -131,6 +164,14 @@ describe('joined', () => {
     expect(areas(out)).toEqual([[100]])
     expect(out[0][0]).toHaveLength(4)
   })
+  it('joins pieces of which one has a long edge where its neighbours have short ones', () => {
+    const box = (x: number, y: number, w: number, d: number): Point[][] => [[[x, y], [x + w, y], [x + w, y + d], [x, y + d]]]
+    const out = joined([box(0, 0, 2, 4), box(2, 0, 2, 2), box(2, 2, 2, 2)])
+    expect(out).toHaveLength(1)
+    expect(out[0]).toHaveLength(1)
+    expect(areaOf(out[0][0])).toBeCloseTo(16)
+  })
+
   it('leaves a courtyard open that lies between pieces, or is cut out of one', () => {
     const round = [box(0, 0, 10, 10), box(10, 0, 10, 10), box(20, 0, 10, 10), box(20, 10, 10, 10), box(20, 20, 10, 10), box(10, 20, 10, 10), box(0, 20, 10, 10), box(0, 10, 10, 10)]
     expect(areas(joined(round.map((ring) => [ring])))).toEqual([[900, 100]])
