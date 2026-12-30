@@ -24,6 +24,8 @@ from a model file. Nothing here is connected to a real site: out of the box ever
 - **A gateway** (`npm run api -- --twin plant.json`) between existing systems and the views: it takes reports over
   HTTP, asks existing APIs every so often, reads their JSON by a mapping in a settings file, passes commands on, keeps a
   record and finds it again after a restart. Contract version 2 is the same for every model.
+- **Formulas that ask what is where:** `distance('truck')`, `nearest`, `near('truck', 5)`, `inside('person')` and `area('zone')`, by
+  the ground things take up. People too close to vehicles, how full an area is, which area something is in.
 - **Replay.** The last half hour of what the view has watched can be shown again, at up to four times its speed,
   saved to a file and opened later (`R`, the host API's `startReplay` and `stopReplay`, the tools `show_past` and
   `back_to_now`). Where a gateway keeps a record, the view can show that too.

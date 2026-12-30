@@ -77,6 +77,55 @@ describe('a gateway', () => {
     expect(gateway.snapshot().seq).toBe(again[1].seq)
   })
 
+  it('finds after a restart what lasted no longer than a few seconds', () => {
+    const { model: lamps } = readModel({ ...FILE, rules: [{ id: 'full', type: 'tank', when: 'level > 90', severity: 'warning', text: '{id} is full' }] })
+    const entries: JournalEntry[] = [10, 95].map((level, i) => ({ t: NOON + i * 1000, reports: [{ id: 'T1', properties: { level } }] }))
+    const { gateway } = made({ model: lamps as TwinModel, journal: { write: () => {}, read: () => entries } }, NOON + 2000)
+    expect(gateway.overview().alerts.map((a) => a.text)).toEqual(['T1 is full'])
+    expect(Object.keys(gateway.snapshot().watch!)).toEqual(['full:T1'])
+  })
+
+  it('sees at once what one thing does to another, and an area it was never told of', () => {
+    const hall = readModel({
+      id: 'hall',
+      title: 'Hall',
+      places: [{ id: 'A', name: 'Hall', origin: [0, 0], size: [40, 40] }],
+      types: {
+        person: {
+          label: 'Person',
+          size: [0.5, 1.8, 0.5],
+          status: { value: "distance('truck') < 2 ? 'close' : 'safe'", states: { safe: { label: 'Safe', tone: 'green' }, close: { label: 'Too close', tone: 'red', say: "{id} is {distance('truck') | 1} m from {nearest('truck')}" } } },
+        },
+        truck: { label: 'Truck', size: [1, 2, 3], speed: '100' },
+        crossing: { label: 'Crossing', size: [6, 0.1, 6] },
+      },
+      entities: [{ id: 'X', type: 'crossing', place: 'A', at: [0, 0] }],
+      rules: [
+        { id: 'close', type: 'person', when: "distance('truck') < 2", severity: 'critical', text: "{id} is too close to {nearest('truck')}" },
+        { id: 'taken', type: 'crossing', when: "inside('person') > 0", severity: 'info', text: 'Someone is on {id}' },
+      ],
+    }).model as TwinModel
+    const { gateway, pass } = made({ model: hall })
+    gateway.ingest([
+      { id: 'P', type: 'person', place: 'A', pose: { x: 0, z: 0 } },
+      { id: 'T', type: 'truck', place: 'A', pose: { x: 9, z: 0 } },
+    ])
+    pass(1 / 60)
+    expect(gateway.overview().alerts.map((a) => a.text)).toEqual(['Someone is on X'])
+    // The person stands still and says nothing: it is the truck that comes.
+    gateway.ingest({ id: 'T', pose: { x: 2, z: 0 } })
+    expect(gateway.overview().events).toMatchObject([{ text: 'P is 1.3 m from T', thing: 'P' }])
+    pass(1 / 60)
+    expect(gateway.overview().alerts.map((a) => a.text)).toEqual(['P is too close to T', 'Someone is on X'])
+    gateway.ingest({ id: 'T', pose: { x: 9, z: 0 } })
+    pass(1 / 60)
+    // The alert has gone with its cause; the line in the feed says that it was so.
+    expect(gateway.overview()).toMatchObject({ alerts: [{ rule: 'taken' }], events: [{ thing: 'P' }] })
+    // Both go on at once, the one to where the other was: they never met.
+    gateway.ingest([{ id: 'P', pose: { x: 9, z: 0 } }, { id: 'T', pose: { x: 18, z: 0 } }])
+    expect(gateway.overview().events).toHaveLength(1)
+  })
+
   it('passes on the storey a thing is on, and brings what stands at another thing to it', () => {
     const { model: tall } = readModel({
       ...FILE,

@@ -1,4 +1,4 @@
-import { compile, fill, num, readPath, talliesOf, truthy, type Formula, type Tally, type Value } from './expression'
+import { compile, fill, num, readPath, referencesOf, talliesOf, truthy, whereaboutsOf, type Formula, type Tally, type Value } from './expression'
 import { settle } from './hosts'
 import { inputProblem, type ArrivalModel, type RouteModel, type TwinModel, type TypeModel } from './model'
 import { turnTo, type Entity, type TwinState } from './state'
@@ -63,16 +63,61 @@ function assign(entity: Entity, program: [string, Formula][], scope: ReturnType<
   for (const step of program) entity.properties[step[0]] = step[1](scope)
 }
 
-/** What the formulas of a type's turn add up, its things' routes with them. */
-const asked = new WeakMap<TypeModel, Tally[]>()
-function talliesIn(model: TwinModel, type: TypeModel): Tally[] {
-  let list = asked.get(type)
-  if (!list) {
+/** What the formulas of a type's turn add up, and whose whereabouts they ask for, its things' routes with them. */
+const asked = new WeakMap<TypeModel, [Tally[], ReturnType<typeof whereaboutsOf>]>()
+function askedIn(model: TwinModel, type: TypeModel) {
+  let all = asked.get(type)
+  if (!all) {
     const stops = Object.values(model.routes ?? {}).flatMap((r) => r.stops ?? [])
-    const formulas = [...Object.values(type.simulate ?? {}), type.speed, type.status?.value, ...stops.flatMap((s) => [s.minutes, ...Object.values(s.set ?? {})])]
-    asked.set(type, (list = formulas.flatMap((f) => (typeof f === 'string' ? talliesOf(f) : []))))
+    const formulas = [...Object.values(type.simulate ?? {}), type.speed, type.status?.value, ...stops.flatMap((s) => [s.minutes, ...Object.values(s.set ?? {})])].filter((f) => typeof f === 'string')
+    asked.set(type, (all = [formulas.flatMap(talliesOf), formulas.flatMap(whereaboutsOf)]))
   }
-  return list
+  return all
+}
+
+/* ---------------------------------------------------------------- */
+/*  What the feed is told of the states things come to be in          */
+/* ---------------------------------------------------------------- */
+/** The types with a state that is said in the feed, and whether it depends on more than the thing's own figures. */
+const sayers = new WeakMap<TwinModel, Map<string, boolean>>()
+function sayersOf(model: TwinModel) {
+  let all = sayers.get(model)
+  if (!all) {
+    sayers.set(model, (all = new Map()))
+    for (const [name, { status }] of Object.entries(model.types)) {
+      if (!status || !Object.values(status.states).some((s) => s.say)) continue
+      const { names, members, calls } = referencesOf(status.value)
+      all.set(name, members.length > 0 || calls.length > 0 || names.has('moving') || names.has('clock'))
+    }
+  }
+  return all
+}
+
+/** Notes how things are, where that has not been done yet, so that what changes from here on can be told. */
+export function note(state: TwinState) {
+  if (state.stood) return
+  state.stood = new Map()
+  for (const type of sayersOf(state.model).keys()) tell(state, state.ofType(type))
+}
+/** Whether a type's state depends on others too: it is only told of once they have all been heard. */
+export const dependsOnOthers = (model: TwinModel, type: string) => sayersOf(model).get(type) === true
+/** Tells the feed which of these have come to be in a state its type has a line for. How one is when first seen is no news. */
+export function tell(state: TwinState, things: Iterable<Entity>) {
+  const stood = (state.stood ??= new Map())
+  for (const entity of things) {
+    if (!sayersOf(state.model).has(entity.type)) continue
+    const before = stood.get(entity.id)
+    const after = state.statusOf(entity)
+    if (after === (before ?? null)) continue
+    if (after === null) stood.delete(entity.id)
+    else stood.set(entity.id, after)
+    const now = after === null ? undefined : state.typeOf(entity.type)!.status!.states[after]
+    if (before !== undefined && now?.say) state.log({ text: now.say, type: entity.type, entity: entity.id, tone: now.tone === 'grey' ? 'blue' : now.tone, params: paramsOf(state, entity, now.say) })
+  }
+}
+/** The same of all whose state depends on others, or on the hour: it changes without anything being said of them. */
+export function tellRest(state: TwinState) {
+  for (const [type, depends] of sayersOf(state.model)) if (depends) tell(state, state.ofType(type))
 }
 
 /** Degrees a minute a thing turns at a corner: fast enough to be round it, slow enough to be seen turning. */
@@ -157,49 +202,50 @@ function arrive(state: TwinState, arrivals: readonly ArrivalModel[], dt: number)
       const entity = state.arrive(id.replace('{n}', String(next)), { type, place: where, floor, at })
       if (!entity) continue
       if (set) assign(entity, programOf(set), state.scope(entity, undefined, dt))
-      const now = state.typeOf(type)!.status?.states[state.statusOf(entity) ?? '']
-      if (now?.say) state.log({ text: now.say, type, entity: entity.id, tone: now.tone === 'grey' ? 'blue' : now.tone, params: paramsOf(state, entity, now.say) })
+      // Whatever state it comes in is news.
+      if (sayersOf(state.model).has(type)) state.stood!.set(entity.id, '')
+      tell(state, [entity])
     }
   }
 }
 
 function step(state: TwinState, dt: number) {
   const { model } = state
+  note(state)
   state.clock += dt
   if (model.arrivals) {
     state.touch()
     arrive(state, model.arrivals, dt)
   }
   for (const [name, type] of Object.entries(model.types)) {
-    const { simulate, speed, status, leaves } = type
+    const { simulate, speed, leaves } = type
     const things = state.ofType(name)
     if (!things.length || !(simulate || leaves !== undefined || speed !== undefined || things.some((e) => e.route))) continue
     // The types before it have changed, and what they come to with them.
     state.touch()
-    state.gather(talliesIn(model, type))
+    state.gather(...askedIn(model, type))
     const program = simulate ? programOf(simulate) : null
     const rate = speed === undefined ? null : compile(speed)
     const scope = state.scope(null, undefined, dt)
-    // Only what is said in the feed needs to be known of how each was before.
-    const told = status && Object.values(status.states).some((s) => s.say) ? status : null
+    // One whose state depends on others is looked at once they have all had their turn.
+    const last = sayersOf(model).get(name)
     for (const entity of things) {
-      const before = told ? state.statusOf(entity) : null
       if (program) assign(entity, program, scope.of(entity))
       const route = entity.route ? model.routes?.[entity.route] : undefined
       if (route) drive(state, entity, route, rate ? num(rate(scope.of(entity))) : 60, dt)
-      if (!told) continue
-      const after = state.statusOf(entity)
-      const now = after === null ? undefined : told.states[after]
-      if (after !== before && now?.say) state.log({ text: now.say, type: name, entity: entity.id, tone: now.tone === 'grey' ? 'blue' : now.tone, params: paramsOf(state, entity, now.say) })
+      if (last === false) tell(state, [entity])
     }
     if (leaves === undefined) continue
     // Who has gone counts for the next type already.
     state.touch()
     const goes = compile(leaves)
-    for (const entity of things.filter((e) => truthy(goes(scope.of(e))))) state.remove(entity.id)
+    const going = things.filter((e) => truthy(goes(scope.of(e))))
+    if (last) tell(state, going)
+    for (const entity of going) state.remove(entity.id)
   }
   state.touch()
   settle(state, dt)
+  tellRest(state)
 }
 
 /** The formulas of a template worked out now, so that a line in the feed goes on saying what it said. */
@@ -234,6 +280,8 @@ export function carryOut(state: TwinState, command: unknown): CommandOutcome {
     state.touch()
   }
   if (say) state.log({ text: say, type: entity.type, entity: id, tone: 'blue', params: paramsOf(state, entity, say, given) })
+  // What a command brings about is no news to whoever gave it.
+  state.stood = null
   return { ok: true }
 }
 

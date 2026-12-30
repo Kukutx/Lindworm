@@ -1,4 +1,4 @@
-import { compile, formulasIn, readPath, referencesOf, type Value } from './expression'
+import { compile, formulasIn, readPath, referencesOf, SPACE_FUNCTIONS, type Value } from './expression'
 import { settled, stripOf } from './outline'
 
 /**
@@ -496,7 +496,18 @@ export function readModel(value: unknown): ReadModel {
       }
       for (const [name] of members) if (name !== INPUT && !own(name)) say(where, about === null ? `"${name}" means nothing here` : `${about} has no property "${name}"`)
     }
-    for (const [name, first, second] of calls) {
+    for (const [name, first, args] of calls) {
+      const second = args[1]
+      if (Object.hasOwn(SPACE_FUNCTIONS, name)) {
+        const at = SPACE_FUNCTIONS[name]
+        const state = args[at]
+        if (about === null) say(where, `${name}('${first}') asks what is about one thing, and here it is asked of none`)
+        else if (!Object.hasOwn(types, first)) say(where, `no type "${first}"`)
+        else if (name === 'near' && args.length < 2) say(where, `near('${first}', …) needs how many metres`)
+        else if (args.length > at + 1) say(where, `${name}('${first}', …) is given too much`)
+        else if (state !== undefined && !Object.hasOwn((types[first] as unknown as TypeModel).status?.states ?? {}, state)) say(where, `${first} has no state "${state}"`)
+        continue
+      }
       if (name === 'lever') {
         if (!(Array.isArray(model.levers) && model.levers.some((l) => l?.key === first))) say(where, `no lever "${first}"`)
         continue

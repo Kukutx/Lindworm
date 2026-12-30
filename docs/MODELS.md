@@ -345,6 +345,7 @@ clamp(level + (inflow - outflow) * dt, 0, capacity)
 | Over what refers to a thing | `sum('sensor[room].heat')` asked of a room: the sensors whose `ref` property `room` names it, wherever they stand. All of the functions above take it |
 | The next one free | `next('bed', 'free')`: the id of a bed in that state, at the thing's own place first, or `null`. Within a step it gives each only once, so two patients never get the same bed |
 | A command's inputs | `input.name`, in that command's `set` and `say` |
+| What is where | `distance('truck')`, `nearest('truck')`, `near('truck', 5)`, `inside('person')`, `area('zone')`; see [What is where](#what-is-where) |
 | Chance | `rand()`, from 0 to 1; `chance(0.1)`, true about once in ten minutes, whatever the step |
 | What-if | `lever('demand')` |
 
@@ -357,6 +358,41 @@ What is missing counts as nothing in arithmetic: an unknown property is 0 in a s
 Comparisons with something unknown are false, except `==` and `!=`. **Write `on == false`, not `!on`,** for a flag that
 a real system reports: before the first report `on` is unknown, `!on` would hold, and a card would offer to start a
 machine nobody has heard from.
+
+### What is where
+
+A formula of a thing can ask what stands about it:
+
+| | |
+| --- | --- |
+| `distance('truck')` | Metres to the nearest truck, from edge to edge as each is turned: 0 where they touch, `null` where there is none |
+| `nearest('truck')` | The id of that one, or `null` |
+| `near('truck', 5)` | How many are within 5 m |
+| `inside('person')` | How many have their middle on its own ground: people in an area, vehicles on a road |
+| `area('zone')` | The id of the zone its own middle is on, the smallest where one lies in another, or `null` |
+
+All take one more argument, a state: `distance('truck', 'driving')`. They look at the same storey of the same place. A thing is
+never near itself, nor near what it stands at or what stands at it: a driver is not in the way of the truck. An area is a type like any other,
+drawn as flat as wanted, with the box or the [outline](#outlines-of-their-own) its things have.
+
+```json
+{
+  "person": {
+    "label": "Person", "size": [0.5, 1.8, 0.5],
+    "status": {
+      "value": "distance('truck', 'driving') < 2 ? 'close' : 'safe'",
+      "states": {
+        "safe": { "label": "Safe", "tone": "green" },
+        "close": { "label": "Too close", "tone": "red", "say": "{id} is {distance('truck') | 1} m from {nearest('truck')}" }
+      }
+    }
+  },
+  "crossing": { "label": "Crossing", "size": [6, 0.02, 4], "status": { "value": "inside('person') > 0 ? 'taken' : 'free'", "states": { "taken": { "label": "Taken", "tone": "amber" }, "free": { "label": "Free", "tone": "green" } } } }
+}
+```
+
+What `say` writes in the feed stays there; an alert of a rule lasts as long as its cause. Distances are as good as the positions
+reported: this shows and records what happened, and is no safety device.
 
 ## From a map or a drawing
 
@@ -580,7 +616,8 @@ read it and send commands; see [SECURITY.md](../SECURITY.md).
 **What is measured and what is not.** Behind a gateway, every property that the model's `simulate` or a command would
 change is a *reading*, and is unknown until something reports it. The view says "No data" or "—" and never shows the
 demo's starting value in its place. What is not a reading, such as a tank's capacity, is as the model says. A total
-covers what has been reported so far.
+covers what has been reported so far. A thing that has nothing to report, because every property has its figure in the model and it does not
+move (no `speed`, `stands`, `route` or `silent`), is as the model says from the start: a marked area counts who is in it at once.
 
 **Restarts.** With `--data` (or `LINDWORM_DATA`), reports are written to one file a day,
 `{model}-2026-01-31.jsonl`, and read again at start-up as far back as `history.keep` reaches. The gateway never

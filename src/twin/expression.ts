@@ -62,7 +62,9 @@ const PURE: Record<string, (...args: Value[]) => Value> = {
 }
 
 /** Functions a scope over a world answers (`state.ts`): checked for by name as a formula is read. */
-export const WORLD_FUNCTIONS = ['sum', 'avg', 'count', 'highest', 'lowest', 'total', 'rand', 'chance', 'lever', 'next'] as const
+export const WORLD_FUNCTIONS = ['sum', 'avg', 'count', 'highest', 'lowest', 'total', 'rand', 'chance', 'lever', 'next', 'nearest', 'distance', 'near', 'inside', 'area'] as const
+/** Those that ask where other things of a type are, each with which of its arguments may name a state of theirs. */
+export const SPACE_FUNCTIONS: Readonly<Record<string, number>> = { nearest: 1, distance: 1, near: 2, inside: 1, area: 1 }
 
 /** What a function over many things is asked of. */
 export interface Path {
@@ -189,8 +191,8 @@ export interface References {
   names: Set<string>
   /** `machine.output`: [the name, the property]. */
   members: [string, string][]
-  /** Calls on the world whose first argument is written out: [function, first argument, second one if written out too]. */
-  calls: [string, string, string?][]
+  /** Calls whose first argument is written out: the function, that argument, and each of them, undefined where it is not. */
+  calls: [name: string, first: string, args: (string | undefined)[]][]
 }
 
 function parse(source: string, seen?: References): Formula {
@@ -264,19 +266,23 @@ function parse(source: string, seen?: References): Formula {
     if (name === 'false') return () => false
     if (name === 'null') return () => null
     if (is('(')) {
-      const opened = ++i
+      i++
       const args: Formula[] = []
-      if (!is(')')) {
+      const written: (string | undefined)[] = []
+      const argument = () => {
+        const from = i
         args.push(choice())
+        written.push(i === from + 1 && list[from].kind === 'string' ? list[from].text : undefined)
+      }
+      if (!is(')')) {
+        argument()
         while (is(',')) {
           i++
-          args.push(choice())
+          argument()
         }
       }
       take(')')
-      const written = (k: number) => (list[opened + k * 2]?.kind === 'string' ? list[opened + k * 2].text : undefined)
-      const [first, second] = [written(0), args.length > 1 ? written(1) : undefined]
-      if (first !== undefined) seen?.calls.push([name, first, second])
+      if (written[0] !== undefined) seen?.calls.push([name, written[0], written])
       if (Object.hasOwn(PURE, name)) return calling(PURE[name], args)
       if (!(WORLD_FUNCTIONS as readonly string[]).includes(name)) throw new FormulaError(`there is no function "${name}"`, source, token.at)
       return (s) => s.call(name, args.map((a) => a(s))) ?? null
@@ -340,13 +346,20 @@ export function talliesOf(source: string): readonly Tally[] {
   if (!list) {
     list = referencesOf(source)
       .calls.filter(([name]) => TALLIES.includes(name))
-      .map(([name, text, state]) => {
+      .map(([name, text, args]) => {
         const path = readPath(text)
-        return { ...path, path: text, property: name === 'count' ? null : path.property, states: name === 'count' && state !== undefined, everywhere: name === 'total' || path.by !== null }
+        return { ...path, path: text, property: name === 'count' ? null : path.property, states: name === 'count' && args.length > 1, everywhere: name === 'total' || path.by !== null }
       })
     tallied.set(source, list)
   }
   return list
+}
+
+/** The types whose whereabouts a formula asks for, and whether it asks for those in a state. */
+export function whereaboutsOf(source: string): { type: string; states: boolean }[] {
+  return referencesOf(source)
+    .calls.filter(([name]) => Object.hasOwn(SPACE_FUNCTIONS, name))
+    .map(([name, type, args]) => ({ type, states: args.length > SPACE_FUNCTIONS[name] }))
 }
 
 /** The formulas in a template, to be read with the model. */
