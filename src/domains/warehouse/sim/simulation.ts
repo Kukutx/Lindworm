@@ -308,6 +308,117 @@ function stepTruck(t: Truck, dtRaw: number) {
 const FORK_SPEED = 1.75
 const TURN = 1.9
 
+/** Half a forklift's width, and how far its body reaches before and behind its middle, forks aside. */
+const BODY = { side: 0.58, ahead: 1.08 }
+/** How long one waits for another that does not move away, in seconds: then it goes on, so that a wait always ends. */
+const PATIENCE = 12
+const waits = new Map<Forklift, { for: Forklift | null; since: number }>()
+const onItsWay = (f: Forklift) => f.state === 'toWork' || f.state === 'toCharger'
+
+/**
+ * Whether another forklift on its way is in the way of this one, which is about to go in a direction. Of two that are in each
+ * other's way the one that stands already lets the other by.
+ */
+function heldUp(f: Forklift, hx: number, hz: number, dt: number): boolean {
+  const mine = waits.get(f) ?? { for: null, since: 0 }
+  waits.set(f, mine)
+  const inWay = (o: Forklift, x: number, z: number, room: number) => {
+    const [dx, dz] = [x - f.x, z - f.z]
+    const ahead = dx * hx + dz * hz
+    if (ahead < 0.2) return false
+    const along = Math.abs(Math.sin(o.heading) * hx + Math.cos(o.heading) * hz)
+    const across = Math.sqrt(Math.max(0, 1 - along * along))
+    return Math.abs(dx * hz - dz * hx) < BODY.side + BODY.side * along + BODY.ahead * across && ahead < BODY.ahead + BODY.ahead * along + BODY.side * across + room
+  }
+  const found = world.forklifts.find((o) => {
+    if (o === f || o.siteId !== f.siteId || !onItsWay(o) || Math.abs(o.x - f.x) + Math.abs(o.z - f.z) > 6) return false
+    const yields = waits.get(o)?.for === f
+    const soon = o.speed * 0.8
+    return inWay(o, o.x, o.z, yields ? 0.1 : 0.6) || (!yields && soon > 0.1 && inWay(o, o.x + Math.sin(o.heading) * soon, o.z + Math.cos(o.heading) * soon, 0.6))
+  })
+  mine.since = found ? mine.since + dt : 0
+  mine.for = found && mine.since < PATIENCE ? found : null
+  return mine.for !== null
+}
+
+/**
+ * The ground before a bay, between its door and its truck: the forklift at work there crosses the lane again and again, and
+ * turns on it. So it is either at work in there or others pass through, never both; those that pass go first once it stands
+ * at the door or in the truck.
+ */
+interface Crossing {
+  work: Forklift | null
+  through: Set<Forklift>
+  /** Who waits to pass, when they last said so, and how far from the wall they would. */
+  asked: Map<Forklift, { at: number; out: number }>
+}
+const crossings = new Map<string, Crossing>()
+/** How far to either side of a bay's middle a forklift is in the way of the one at work there. */
+const CROSSING = 2.75
+const crossingOf = (dock: Dock) => {
+  let c = crossings.get(dock.id)
+  if (!c) crossings.set(dock.id, (c = { work: null, through: new Set(), asked: new Map() }))
+  return c
+}
+/** How far something is from the wall a bay is in. */
+const outOf = (dock: Dock, x: number, z: number) => (x - dock.doorX) * Math.sin(dock.heading) + (z - dock.doorZ) * Math.cos(dock.heading)
+/** Whether one can pass at that distance from the wall while another stands at its end of the way there. */
+const passes = (out: number, stands: number) => Math.abs(out - stands) > BODY.side + BODY.ahead - 0.06
+const within = (dock: Dock, x: number, z: number) => {
+  const [nx, nz] = [Math.sin(dock.heading), Math.cos(dock.heading)]
+  const [dx, dz] = [x - dock.doorX, z - dock.doorZ]
+  const out = outOf(dock, x, z)
+  return Math.abs(dx * nz - dz * nx) < CROSSING && out > -1 && out < 9
+}
+
+/** Whether the forklift of a bay may go about its work there. */
+function mayWork(f: Forklift, dock: Dock): boolean {
+  const c = crossingOf(dock)
+  if (c.work === f) return true
+  c.through.delete(f)
+  for (const o of c.through) if (o.state === 'charging' || !within(dock, o.x, o.z)) c.through.delete(o)
+  for (const [o, { at }] of c.asked) if (o === f || world.elapsed - at > 0.3 || world.elapsed < at) c.asked.delete(o)
+  // One that could not pass it where it stands has to wait until it stands at the other end.
+  const stands = outOf(dock, f.x, f.z)
+  if (c.through.size || [...c.asked.values()].some(({ out }) => passes(out, stands))) return false
+  c.work = f
+  return true
+}
+const rests = (f: Forklift, dock: Dock) => {
+  const c = crossingOf(dock)
+  if (c.work === f) c.work = null
+}
+
+/** Whether one on its way may go on in a direction: not before a bay where another is at work. */
+function mayPass(f: Forklift, hx: number, hz: number): boolean {
+  const ahead = 0.35 + f.speed * 0.25
+  let free = true
+  for (const dock of world.docks) {
+    if (dock.siteId !== f.siteId) continue
+    const c = crossingOf(dock)
+    const inside = within(dock, f.x, f.z)
+    if (!inside && !within(dock, f.x + hx * ahead, f.z + hz * ahead)) {
+      if (c.work === f) c.work = null
+      c.through.delete(f)
+      c.asked.delete(f)
+      continue
+    }
+    if (c.work === f || c.through.has(f)) continue
+    // The one that works there may have been called away since.
+    if (c.work && (c.work.state === 'charging' || !within(dock, c.work.x, c.work.z))) c.work = null
+    const out = outOf(dock, f.x, f.z)
+    const there = c.work ? null : world.forklifts.find((o) => o !== f && o.truckId !== null && o.truckId === dock.truckId && !onItsWay(o))
+    if (!inside && (c.work || (there && !passes(out, outOf(dock, there.x, there.z))))) {
+      c.asked.set(f, { at: world.elapsed, out })
+      free = false
+    } else {
+      c.through.add(f)
+      c.asked.delete(f)
+    }
+  }
+  return free
+}
+
 /** Steers toward a point; returns true on arrival. */
 function driveTo(f: Forklift, tx: number, tz: number, dt: number): boolean {
   const dx = tx - f.x
@@ -331,12 +442,16 @@ function driveTo(f: Forklift, tx: number, tz: number, dt: number): boolean {
   }
   f.heading += Math.max(-TURN * dt, Math.min(TURN * dt, err))
   const aligned = Math.abs(err) < 0.3
-  const target = aligned ? Math.min(FORK_SPEED, 0.5 + d * 1.2) : 0
-  f.speed = approach(f.speed, target, 3 * dt)
+  const held = onItsWay(f) && (!mayPass(f, dx / d, dz / d) || heldUp(f, dx / d, dz / d, dt))
+  const target = aligned && !held ? Math.min(FORK_SPEED, 0.5 + d * 1.2) : 0
+  f.speed = approach(f.speed, target, (held ? 8 : 3) * dt)
   f.x += Math.sin(f.heading) * f.speed * dt
   f.z += Math.cos(f.heading) * f.speed * dt
   return false
 }
+
+/** Drives along the front of a building: onto the lane first, then on it. */
+const driveAlong = (f: Forklift, tx: number, lane: number, dt: number) => driveTo(f, Math.abs(f.z - lane) > 0.12 && Math.abs(tx - f.x) > 1.6 ? f.x + Math.sign(tx - f.x) * 1.5 : tx, lane, dt)
 
 function faceTo(f: Forklift, heading: number, dt: number): boolean {
   const err = angDiff(heading, f.heading)
@@ -350,17 +465,36 @@ function faceTo(f: Forklift, heading: number, dt: number): boolean {
 
 const lookFor = (t: Truck): PalletLook => PRODUCTS[pick(world.sites[t.siteId].inventory).product].look
 
-/** Where the lane along the front of a building runs: between the chargers and the pallets that wait in the yard. */
-const aisleOf = (siteId: SiteId) => LAYOUTS[siteId].zf + (LAYOUTS[siteId].platform ? 4.4 : 3.5)
-const BACK = 3.15
-/**
- * How far outside the lane out of the chargers the one back to them runs, so that the two ways do not meet: none on a
- * platform, or where pallets wait in the yard there.
- */
-function laneBack(siteId: SiteId): number {
-  const { platform, slots } = LAYOUTS[siteId]
-  return platform || slots.some(({ p }) => Math.abs(p[1] - aisleOf(siteId) - BACK) < 1.4) ? 0 : BACK
+interface Lanes {
+  /** Along the front of the building to the bays, and back from them: between the doors and the trailers, and past the trailers' ends. */
+  out: number
+  back: number
+  /** Clear of the forks of those on their chargers, and over which stretch that matters. */
+  clear: number
+  from: number
+  to: number
 }
+const lanes = new Map<SiteId, Lanes>()
+/** The lanes of a site, on the plan. One that sets down at a door and one that does at a trailer both leave the first of them free. */
+function lanesOf(siteId: SiteId): Lanes {
+  let found = lanes.get(siteId)
+  if (!found) {
+    const { zf, zBay, platform, slots, chargers, doors } = LAYOUTS[siteId]
+    const [x, z] = SITES[siteId].origin
+    const [out, xs] = [zf + Math.min(DOOR + BODY.ahead + BODY.side + 0.04, (DOOR + zBay - zf - TRUCK.rear - REAR) / 2), chargers.map((c) => c[0])]
+    const clear = Math.max(out, Math.max(...chargers.map((c) => c[1])) + 2.5 + 2.3 + BODY.side)
+    // Apart from the first, and clear of the edge of a platform and of the pallets that wait in the yard between the bays and the chargers.
+    const [first, last] = [Math.min(...xs, ...doors), Math.max(...xs, ...doors)]
+    const stored = slots.filter(({ p }) => p[0] > first && p[0] < last)
+    const back = [out + BACK, clear + 2 * BODY.side].find((z) => z >= clear + 2 * BODY.side - 0.06 && !stored.some(({ p }) => Math.abs(p[1] - z) < 1.2) && (!platform || z + BODY.side < zf + platform.depth + 0.1)) ?? clear
+    lanes.set(siteId, (found = { out: z + out, back: z + back, clear: z + clear, from: x + Math.min(...xs) - 1.6, to: x + Math.max(...xs) + 1.6 }))
+  }
+  return found
+}
+const BACK = 2.75
+/** How far from a door, and from the end of a trailer, the one at work there stands. */
+const DOOR = 2.25
+const REAR = 2
 
 function stepForklift(f: Forklift, dtRaw: number) {
   const follow = remote()
@@ -397,22 +531,23 @@ function stepForklift(f: Forklift, dtRaw: number) {
   // two or more pallets behind the reported count: work faster until level
   const dt = follow && truck && truck.done - truck.moved >= 2 ? dtRaw * 1.7 : follow ? dtRaw : dtRaw * pace.handling
 
-  const aisle = SITES[f.siteId].origin[1] + aisleOf(f.siteId)
+  const { out: aisle, back: lane, clear, from: left, to: right } = lanesOf(f.siteId)
   if (f.state === 'toCharger') {
     f.lift = approach(f.lift, 0, dt)
-    // Step out to the service aisle in front of the building, run along it,
-    // then turn in to the charger — never a straight line through a wall.
-    const far = Math.abs(f.x - f.homeX) > 1.2
-    const lane = aisle + laneBack(f.siteId)
-    let done = false
-    if (far && f.z < lane - 0.9) driveTo(f, f.x + (f.x > f.homeX ? 1.5 : -1.5), lane, dt)
-    else if (far) driveTo(f, f.homeX, lane, dt)
-    else done = driveTo(f, f.homeX, f.homeZ, dt)
-    if (done && faceTo(f, 0, dt)) {
+    if (f.x === f.homeX) {
+      // Before its charger it turns its back to it, and backs in between those that stand there.
+      if (!faceTo(f, 0, dt)) return
+      f.speed = f.z - f.homeZ > 0.02 && !heldUp(f, 0, -1, dt) ? 1.1 : 0
+      f.z = f.speed ? Math.max(f.homeZ, f.z - f.speed * dt) : f.z
+      if (f.z - f.homeZ > 0.02) return
+      f.z = f.homeZ
       f.state = 'charging'
       const charger = findCharger(f.chargerId)
       if (charger && !follow) charger.sessionsToday++
+      return
     }
+    // Step out to the lane in front of the building and run along it, never in a straight line through a wall.
+    driveAlong(f, f.homeX, lane, dt)
     return
   }
   if (!truck) return
@@ -421,28 +556,39 @@ function stepForklift(f: Forklift, dtRaw: number) {
   // n points out of the door, along the parked truck's nose.
   const nx = Math.sin(dock.heading)
   const nz = Math.cos(dock.heading)
-  const door = { x: dock.doorX + nx * 2.25, z: dock.doorZ + nz * 2.25, h: dock.heading + Math.PI }
-  const rear = { x: dock.x - nx * (TRUCK.rear + 2.0), z: dock.z - nz * (TRUCK.rear + 2.0), h: dock.heading }
+  const door = { x: dock.doorX + nx * DOOR, z: dock.doorZ + nz * DOOR, h: dock.heading + Math.PI }
+  const rear = { x: dock.x - nx * (TRUCK.rear + REAR), z: dock.z - nz * (TRUCK.rear + REAR), h: dock.heading }
   const from = truck.flow === 'outbound' ? door : rear
   const to = truck.flow === 'outbound' ? rear : door
 
+  if (f.state === 'pick' || f.state === 'drop') rests(f, dock)
+  // Nothing more has been reported done yet: it stands by where it is, at the door or in the truck.
+  const idle = follow && truck.moved >= truck.done && !f.carrying
+  if (idle && f.state === 'back' && crossingOf(dock).work !== f) {
+    f.speed = 0
+    return
+  }
+  if (f.state !== 'toWork' && f.state !== 'pick' && f.state !== 'drop' && !mayWork(f, dock)) {
+    f.speed = 0
+    return
+  }
+
   switch (f.state) {
     case 'toWork':
-      // Straight out from between the chargers, down the service aisle, then join the shuttle loop.
-      if (Math.abs(f.x - f.homeX) < 0.3 && f.z < aisle - 0.9) driveTo(f, f.homeX, aisle, dt)
+      // Straight out from between the chargers, along the front of the building, then join the shuttle loop.
+      if (Math.abs(f.x - f.homeX) < 0.3 && f.z < clear - 0.1) driveTo(f, f.homeX, clear, dt)
+      // past the forks of those that charge
+      else if (clear > aisle + 0.1 && f.x > left && f.x < right) driveAlong(f, dock.doorX > f.homeX ? right + 0.5 : left - 0.5, clear, dt)
       else if (dock.heading !== 0 && f.x < dock.doorX + 2) {
         // side dock: round the corner of the building first
-        driveTo(f, dock.doorX + 4.4, aisle, dt)
-      } else if (driveTo(f, dock.doorX + nx * 4.4, dock.heading !== 0 ? dock.doorZ + nz * 4.4 : aisle, dt)) f.state = 'toPick'
+        driveAlong(f, dock.doorX + 4, aisle, dt)
+      } else if (dock.heading !== 0 ? driveTo(f, dock.doorX + nx * 4, dock.doorZ + nz * 4, dt) : driveAlong(f, dock.doorX, aisle, dt)) f.state = 'toPick'
       break
     case 'toPick':
       f.lift = approach(f.lift, 0, dt * 1.4)
-      // nothing more has been reported done yet: stand by
-      if (follow && truck.moved >= truck.done) {
-        f.speed = 0
-        break
-      }
       if (driveTo(f, from.x, from.z, dt) && faceTo(f, from.h, dt)) {
+        rests(f, dock)
+        if (idle) break
         f.state = 'pick'
         f.timer = 2
       }
@@ -523,9 +669,16 @@ function dispatch() {
   }
 }
 
+/** When the world was last taken a step on: at another moment it is another world, put back from a frame or begun anew. */
+let stepped = -1
 export function stepWorld(dtRaw: number) {
   const dt = Math.min(dtRaw, 0.1)
+  if (world.elapsed !== stepped) {
+    crossings.clear()
+    waits.clear()
+  }
   world.elapsed += dt
+  stepped = world.elapsed
   // a backend's clock arrives in messages; between them it just keeps ticking
   if (remote()) world.clock += dt * clockwork.pace
   else world.clock = 9 * 60 + 40 + world.elapsed / SECONDS_PER_SIM_MINUTE

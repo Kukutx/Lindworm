@@ -102,9 +102,8 @@ reader sees, then where the code is and when it was found. In what order to take
 
 ## Scene and rendering
 
-- With many bays at work, forklifts drive through one another where the lane along the building crosses the way of one that
-  is loading, and on a cold store's platform; trucks wait for each other, forklifts do not. A way round, or a wait that
-  cannot block both, would be needed. (`stepForklift` in `src/domains/warehouse/sim/simulation.ts`; found 2026-12-29)
+- Forklifts wait for one another before a bay and on the lanes, but not everywhere: two that leave neighbouring chargers together, or that have waited
+  twelve seconds for each other, still drive through one another, for about a minute in half an hour of a dozen at work. (`heldUp` in `src/domains/warehouse/sim/simulation.ts`)
 - To check: inside a hall, the tail of a picked item's name pill disappears against the blue racking behind it.
   Screenshot inside WH-01 with a forklift picked in front of the racks, light theme, 1440 × 900. (found 2026-12-10)
 - To check: in the dark theme the amber status chips look muted and low in contrast, though they pass the WCAG

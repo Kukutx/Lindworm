@@ -127,8 +127,8 @@ export const LAYOUTS: Record<SiteId, SiteLayout> = {
       { p: [-17.4, 14.2], product: 'chair', pin: true },
       { p: [-15.0, 14.0], product: 'cardboard', rot: 0.08 },
       { p: [-16.2, 17.0], product: 'gloves' },
-      { p: [20.6, 13.0], product: 'gloves', rot: 0.04 },
-      { p: [20.8, 16.0], product: 'led', rot: -0.05 },
+      { p: [20.6, 14.2], product: 'gloves', rot: 0.04 },
+      { p: [20.8, 17.2], product: 'led', rot: -0.05 },
     ],
   },
   'WH-03': {
