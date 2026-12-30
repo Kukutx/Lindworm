@@ -77,6 +77,14 @@ describe('a gateway', () => {
     expect(gateway.snapshot().seq).toBe(again[1].seq)
   })
 
+  it('finds after a restart what lasted no longer than a few seconds', () => {
+    const { model: lamps } = readModel({ ...FILE, rules: [{ id: 'full', type: 'tank', when: 'level > 90', severity: 'warning', text: '{id} is full' }] })
+    const entries: JournalEntry[] = [10, 95].map((level, i) => ({ t: NOON + i * 1000, reports: [{ id: 'T1', properties: { level } }] }))
+    const { gateway } = made({ model: lamps as TwinModel, journal: { write: () => {}, read: () => entries } }, NOON + 2000)
+    expect(gateway.overview().alerts.map((a) => a.text)).toEqual(['T1 is full'])
+    expect(Object.keys(gateway.snapshot().watch!)).toEqual(['full:T1'])
+  })
+
   it('sees at once what one thing does to another, and an area it was never told of', () => {
     const hall = readModel({
       id: 'hall',
@@ -113,6 +121,9 @@ describe('a gateway', () => {
     pass(1 / 60)
     // The alert has gone with its cause; the line in the feed says that it was so.
     expect(gateway.overview()).toMatchObject({ alerts: [{ rule: 'taken' }], events: [{ thing: 'P' }] })
+    // Both go on at once, the one to where the other was: they never met.
+    gateway.ingest([{ id: 'P', pose: { x: 9, z: 0 } }, { id: 'T', pose: { x: 18, z: 0 } }])
+    expect(gateway.overview().events).toHaveLength(1)
   })
 
   it('passes on the storey a thing is on, and brings what stands at another thing to it', () => {

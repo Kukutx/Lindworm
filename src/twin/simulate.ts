@@ -99,6 +99,8 @@ export function note(state: TwinState) {
   state.stood = new Map()
   for (const type of sayersOf(state.model).keys()) tell(state, state.ofType(type))
 }
+/** Whether a type's state depends on others too: it is only told of once they have all been heard. */
+export const dependsOnOthers = (model: TwinModel, type: string) => sayersOf(model).get(type) === true
 /** Tells the feed which of these have come to be in a state its type has a line for. How one is when first seen is no news. */
 export function tell(state: TwinState, things: Iterable<Entity>) {
   const stood = (state.stood ??= new Map())

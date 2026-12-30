@@ -29,6 +29,15 @@ describe('the ground a thing takes up', () => {
     expect(new Ground([ring]).under(box('a', 10, 0), any)).toBeNull()
   })
 
+  it('is the smaller by how much of it there is, not by how far it goes', () => {
+    const zone = (id: string, outline: [number, number][]) => footprintOf(id, { x: 0, z: 0, heading: 0 }, [1, 1, 1], { outline })
+    const diamond = zone('diamond', [[-10, 0], [0, -10], [10, 0], [0, 10]])
+    const slice = zone('slice', [[-9.9, 0], [9.9, 0], [0, 9.9]])
+    expect(new Ground([diamond, slice]).under(box('me', 0, 2), any)).toBe('slice')
+    expect(new Ground([slice, diamond]).under(box('me', 0, 2), any)).toBe('slice')
+    expect(new Ground([slice, diamond]).under(box('me', 0, -2), any)).toBe('diamond')
+  })
+
   it('is found without looking at all of them, and the same as if one had', () => {
     let seed = 7
     const rand = () => (seed = (seed * 48271) % 2147483647) / 2147483647
@@ -146,6 +155,34 @@ describe('formulas that ask what is where', () => {
     state.arrive('P4', { type: 'person', place: 'H', floor: '0', at: [-3, -2] })
     advance(state, 1)
     expect(state.events.map((e) => e.entity)).toEqual(['Z', 'P1'])
+  })
+
+  it('ask of where things are once those on foot have gone their way', () => {
+    const { model, problems } = readModel({
+      id: 'w',
+      title: 'W',
+      places: [{ id: 'A', name: 'A', origin: [0, 0], size: [200, 40] }],
+      types: {
+        post: { label: 'Post', size: [1, 1, 1] },
+        walker: {
+          label: 'Walker',
+          size: [0.5, 1.8, 0.5],
+          stands: 'at',
+          speed: "100 + near('walker', 0)",
+          properties: { at: { label: 'At', kind: 'ref' } },
+          status: { value: "distance('walker') < 2 ? 'met' : 'alone'", states: { met: { label: 'Met', tone: 'red', say: '{id} met another' }, alone: { label: 'Alone', tone: 'green' } } },
+        },
+      },
+      entities: [{ id: 'P', type: 'post', place: 'A', at: [90, 0] }, ...[0, 10].map((x) => ({ id: `W${x}`, type: 'walker', place: 'A', at: [x, 0], properties: { at: null } }))],
+    })
+    if (!model) throw new Error(problems.join())
+    const state = new TwinState(model)
+    prime(state)
+    for (const id of ['W0', 'W10']) state.report({ id, properties: { at: 'P' } })
+    advance(state, 0.1)
+    expect(state.entities.get('W10')!.x - state.entities.get('W0')!.x).toBeCloseTo(10)
+    expect(state.value("distance('walker')", state.entities.get('W0')!)).toBeCloseTo(9.5)
+    expect(state.events).toEqual([])
   })
 
   it('go by what is known: an area is there from the start, a truck nobody has heard of is not', () => {

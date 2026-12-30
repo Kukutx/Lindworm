@@ -69,6 +69,16 @@ export function holds({ rings }: Footprint, x: number, z: number) {
   return true
 }
 
+/** How much ground it is, in square metres. */
+function extent({ rings }: Footprint) {
+  const one = (ring: Float64Array) => {
+    let twice = 0
+    for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) twice += ring[j] * ring[i + 1] - ring[i] * ring[j + 1]
+    return Math.abs(twice) / 2
+  }
+  return rings.reduce((sum, ring, i) => (i ? sum - one(ring) : one(ring)), 0)
+}
+
 /** From a spot to a stretch, squared. */
 function toStretch(x: number, z: number, ax: number, az: number, bx: number, bz: number) {
   const dx = bx - ax
@@ -222,11 +232,15 @@ export class Ground {
 
   /** The one whose ground its middle is on: the smallest of them, where one lies in another. */
   under(me: Footprint, fits: (id: string) => boolean): string | null {
-    let best: Footprint | undefined
+    let id: string | null = null
+    let least = Infinity
     this.about(me.x, me.z, this.widest, (other) => {
-      if (best && (other.reach > best.reach || (other.reach === best.reach && other.id > best.id))) return
-      if (fits(other.id) && holds(other, me.x, me.z)) best = other
+      if (!fits(other.id) || !holds(other, me.x, me.z)) return
+      const size = extent(other)
+      if (size > least || (size === least && id !== null && other.id > id)) return
+      least = size
+      id = other.id
     })
-    return best?.id ?? null
+    return id
   }
 }

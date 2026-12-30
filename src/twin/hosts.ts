@@ -99,6 +99,8 @@ export function settle(state: TwinState, minutes: number) {
     go(state, e, host, minutes)
   }
   for (const [type] of list) for (const e of state.ofType(type)) place(e)
+  // A speed may have asked what is where, and that is no longer so.
+  state.touch()
 }
 
 function go(state: TwinState, e: Entity, host: Entity, minutes: number) {

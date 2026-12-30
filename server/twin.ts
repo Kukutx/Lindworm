@@ -1,4 +1,4 @@
-import { carryOut, advance, canRun, prime, tell, tellRest } from '../src/twin/simulate'
+import { carryOut, advance, canRun, dependsOnOthers, prime, tell, tellRest } from '../src/twin/simulate'
 import { settle } from '../src/twin/hosts'
 import { Memory } from '../src/twin/memory'
 import { mapMessage, type Mapping } from '../src/twin/mapping'
@@ -74,6 +74,11 @@ const HISTORY = { every: 0.5, keep: 24 * 60 }
 /** Most moments kept in memory, whatever they cover. */
 const MOST_FRAMES = 20_000
 const DAY = 1440
+/**
+ * Minutes between two looks at the rules by the clock on the wall, which goes slowly: what lasts a few seconds would be over
+ * before the next. Less than the second between two steps, or every other one would be passed over.
+ */
+const WATCHED = 1 / 120
 /** Most of what is wrong with a report that is said back. */
 const MOST_SAID = 20
 
@@ -237,7 +242,9 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
           continue
         }
         heard.add(report.id)
-        tell(state, [state.entities.get(report.id)!])
+        const entity = state.entities.get(report.id)!
+        // Half of a batch is not how things are: two that change places have not met.
+        if (!dependsOnOthers(model, entity.type)) tell(state, [entity])
       }
     }
     tellRest(state)
@@ -402,13 +409,13 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
       first = false
       state.clock = clockAt(t)
       state.touch()
+      // The last hour as closely as it was watched; what is older only for its longer findings, or days of it would take minutes.
+      if (t > now() - 3_600_000) memory.pace = WATCHED
       take(reports, t)
       record()
     }
   }
-  // The clock on the wall goes slowly: what lasts a few seconds would be over before the rules were looked at again. Less than
-  // the second its steps are apart, or every other one would be passed over.
-  if (!simulated) memory.pace = 1 / 120
+  if (!simulated) memory.pace = WATCHED
   opened.forEach(listen)
   tick()
   // What is already so is not news: the first poll tells what happened after.
