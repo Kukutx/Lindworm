@@ -184,7 +184,8 @@ describe('the hall where people and forklifts are followed', () => {
     await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
     open.push(() => server.close())
     const dir = mkdtempSync(join(tmpdir(), 'lindworm-play-'))
-    open.push(() => rmSync(dir, { recursive: true, force: true }))
+    // A journal may still be writing its last line there, which puts a file back: then once more.
+    open.push(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 20 }))
     const rows = [moment(5, [1, 'person', 0, 2]), moment(5.2)]
     const env = { ...process.env, LINDWORM_TELEMETRY: `http://127.0.0.1:${(server.address() as AddressInfo).port}/t`, LINDWORM_INGEST_TOKEN: 'k' }
     for (const [name, text] of [['lines.jsonl', rows.map((r) => JSON.stringify(r)).join('\n')], ['list.json', JSON.stringify(rows)]]) {

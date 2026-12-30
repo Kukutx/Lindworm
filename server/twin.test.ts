@@ -54,7 +54,8 @@ afterEach(() => {
 })
 const temp = () => {
   const dir = mkdtempSync(join(tmpdir(), 'lindworm-twin-'))
-  open.push(() => rmSync(dir, { recursive: true, force: true }))
+  // A journal may still be writing its last line there, which puts a file back: then once more.
+  open.push(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 20 }))
   return dir
 }
 
