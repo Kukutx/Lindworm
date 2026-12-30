@@ -85,7 +85,7 @@ makes the view read-only. A URL can switch features off but never on.
 
 **Extension.** In the same config file a deployment can lay out warehouse sites of its own and add carriers,
 products, further languages, rewording and alert thresholds. With a small script it
-can add alert rules and assistant tools. What can
+can add alert rules, assistant tools and sections of its own on the cards. What can
 and cannot be extended without changing the source is in [docs/EXTENDING.md](docs/EXTENDING.md).
 
 Each of these is covered below in brief and in [docs/INTEGRATION.md](docs/INTEGRATION.md) in full.

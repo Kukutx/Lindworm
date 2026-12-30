@@ -9,7 +9,7 @@ There are two routes, and the difference between them is the difference between 
 | Route | For | How |
 | --- | --- | --- |
 | The config file | Data: the business shown, its sites, carriers, products, languages and wording, alert thresholds | Fields of `lindworm.config.json` (or `window.LINDWORM_CONFIG`) |
-| An extension script | Behaviour: alert rules and tools. It can also do everything the config file can | A function pushed onto `window.LINDWORM_EXTENSIONS` before the app loads |
+| An extension script | Behaviour: alert rules, tools and sections of your own on the cards. It can also do everything the config file can | A function pushed onto `window.LINDWORM_EXTENSIONS` before the app loads |
 
 Both are applied once, at start-up, in `boot()` in `src/main.tsx`: first the config file, then the scripts,
 and only then does the world start and anything get drawn. Nothing can be added later in the life of the
@@ -207,11 +207,13 @@ interface ExtensionApi {
   addLanguage(code: string, options: { label?: string; locale?: string; messages?: Record<string, string> }): void
   addAlertRule(rule: AlertRule): void
   addTool(spec: ToolSpec, run: ToolHandler): void
+  addSection(section: CardSection): void
   alertRules: typeof ALERT_RULES   // the thresholds above, to read or to change
 }
 ```
 
-`addCarrier`, `addProduct` and `addLanguage` do what the config fields do, with the same checks.
+`addCarrier`, `addProduct` and `addLanguage` do what the config fields do, with the same checks. Carriers, products
+and alert rules are the warehouse's; a model has its own in its file. The rest is there for every business.
 
 ### Loading a script
 
@@ -359,6 +361,69 @@ About `effect`:
   `callTool` answers `rejected: forbidden` for one called by name. So an added tool that changes something
   must say so in its `effect`; one marked `read` or `view` is run whatever it does.
 
+### A section on the cards
+
+What another system knows of a thing, such as its open work orders, its manual or a camera, can stand on the thing's own
+card, under what the view says of it and over its buttons. It is there on a desktop and on a phone.
+
+```js
+export default (lw) => {
+  // Lines: a label and its value, answered now or as a promise.
+  lw.addSection({
+    id: 'orders',
+    kinds: ['machine'],
+    title: 'Maintenance',
+    every: 60,
+    rows: async (ref) => {
+      const answer = await fetch(`/maintenance/orders?asset=${encodeURIComponent(ref.id)}`)
+      if (!answer.ok) throw new Error(`the maintenance system answered ${answer.status}`)
+      return (await answer.json()).map((order) => ({ label: order.number, value: order.due }))
+    },
+  })
+
+  // Or anything a page can draw, in an element of its own.
+  lw.addSection({
+    id: 'manual',
+    kinds: ['machine', 'site'],
+    draw: (element, ref) => {
+      const link = document.createElement('a')
+      link.href = `/manuals/${encodeURIComponent(ref.id)}.pdf`
+      link.textContent = `Manual of ${ref.id}`
+      element.append(link)
+    },
+  })
+}
+```
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `id` | yes | Its name. A section added under a name in use takes the other's place |
+| `kinds` | no | The kinds of thing it is for, as in `getState().selection.kind`; `site` for the places. Every kind if left out |
+| `title` | no | Its heading |
+| `rows(ref, api)` | one of the two | Answers with lines, `{ label, value, to? }`. `to` is `{ kind, id }` of a thing the value leads to |
+| `every` | no | Seconds from one asking of `rows` to the next while the card is open: 5 if left out, 1 at least |
+| `draw(element, ref, api)` | one of the two | Draws in `element`. A function it returns is called when the card goes |
+
+How it behaves:
+
+- `api` is the host API, the same as `window.Lindworm`: `api.getState()` for what the view knows, `api.select(…)` to go
+  somewhere, `api.on(…)` to listen.
+- `rows` is asked as the card opens and then again and again, never twice at a time, and not while the page is hidden.
+  With no lines to show the section is not there, heading included. What is not a line is passed over, and a
+  `to` that leads nowhere is shown as plain text.
+- Lines are shown as text, never as markup. What `draw` puts in its element is its own affair: text from another
+  system goes in with `textContent`, not `innerHTML`.
+- `draw` is called once for a card, and again when the reader changes the language or the theme. The colours of
+  the theme are CSS variables on the page, such as `--color-ink`, `--color-mute` and `--color-line`.
+  A link put straight into `element` looks like the card's own.
+- `title` and the labels are looked up in the current language's dictionary, so they can be translated by
+  registering them as keys.
+- One that throws, or whose promise fails, is left out of the card and reported on the console once. The next
+  asking of `rows` may bring it back.
+- A section without an `id`, without `rows` or `draw`, or for a kind there is not, is left out, with a
+  warning on the console.
+- The card of the whole network has no sections.
+
 ## What cannot be extended without changing the source yet
 
 - **A warehouse of another shape.** A deployment's own site is one of four kinds of building on one block of the
@@ -367,9 +432,9 @@ About `effect`:
 - **The warehouse's operator commands.** There are four, defined by the contract (`Command` in
   `src/domains/warehouse/protocol/contract.ts`) and carried out by the backend. An added tool can call them; it cannot define a
   fifth.
-- **Panels.** Every panel can be switched off with a feature switch. None can be added. A host that needs
-  its own panel draws it in its own page, beside or over the frame, and drives the view through the host
-  API.
+- **Panels of their own.** Every panel can be switched off with a feature switch, and a card can be given
+  [sections](#a-section-on-the-cards), but no panel can be added beside them. A host that needs one draws it in its
+  own page, beside or over the frame, and drives the view through the host API.
 - **One view per page.** There is one world per page. Several views means several iframes.
 - **English wording.** It can be translated into other languages, not replaced.
 - **Models and marks.** A product is drawn with one of three pallet models, and an added carrier gets the

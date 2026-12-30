@@ -341,3 +341,41 @@ test('a model of one’s own: an alert leads to what its cause has a hold on', a
   if (!phone) await expect(page.locator('[data-card-head]').first()).toContainText('V-2')
   expect(found, `axe found WCAG violations:\n${report(found)}`).toEqual([])
 })
+
+// What a deployment's script adds to the cards: lines it answers now or later, and something it draws.
+test('sections of a deployment’s own stand on the cards, over what an operator can do', async ({ page }, info) => {
+  test.setTimeout(90_000)
+  const found: Finding[] = []
+  await page.route('**/orders.js', (route) =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      body: `export default (lw) => {
+        let asked = 0
+        lw.addSection({ id: 'orders', kinds: ['machine'], title: 'Maintenance', every: 1, rows: async (ref) => [{ label: 'Work order', value: 'WO-' + ref.id + ' planned with the supplier for the week after the holidays' }, { label: 'Asked', value: ++asked > 1 ? 'again' : 'once' }, { label: 'Fed from', value: 'CMP-1', to: { kind: 'compressor', id: 'CMP-1' } }] })
+        lw.addSection({ id: 'drawn', kinds: ['machine', 'site'], title: 'Manual', draw: (el, ref) => { el.innerHTML = '<a href="#manual">Manual of ' + ref.id + '</a>'; return () => (window.gone = ref.id) } })
+        lw.addSection({ id: 'none', rows: () => null, title: 'Nothing to say' })
+      }`,
+    }),
+  )
+  await openApp(page, '/', { domain: 'factory', extensions: ['./orders.js'] })
+  await page.evaluate(() => (window as unknown as { Lindworm: Api }).Lindworm.select({ kind: 'machine', id: 'MIL-02' }))
+  if (isPhone(info)) {
+    const sheet = page.locator('[data-sheet-handle]')
+    if ((await sheet.getAttribute('aria-expanded')) !== 'true') await press(sheet, info)
+  }
+  const orders = page.locator('[data-section="orders"]')
+  await expect(orders).toContainText('WO-MIL-02')
+  await expect(orders).toContainText('again')
+  const manual = page.getByRole('link', { name: 'Manual of MIL-02' })
+  await manual.scrollIntoViewIfNeeded()
+  await expect(page.getByText('Nothing to say')).toHaveCount(0)
+  // The actions stay the card's last row, wherever it is scrolled to.
+  const foot = page.locator('.card-foot')
+  await expect.poll(async () => (await foot.boundingBox())!.y - (await manual.boundingBox())!.y).toBeGreaterThan(0)
+  await audit(page, info, 'a card with sections of its own', found)
+  await press(orders.getByRole('button', { name: 'CMP-1' }), info)
+  await expect.poll(async () => (await state(page)).view.selection).toEqual({ kind: 'compressor', id: 'CMP-1' })
+  await expect(manual).toHaveCount(0)
+  expect(await page.evaluate(() => (window as unknown as { gone?: string }).gone)).toBe('MIL-02')
+  expect(found, `axe found WCAG violations:\n${report(found)}`).toEqual([])
+})

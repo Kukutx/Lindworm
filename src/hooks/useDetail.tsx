@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { BusyCard } from '../components/ui/BusyCard'
+import { WithSections } from '../components/ui/Sections'
 import { SunCard } from '../components/ui/SunCard'
 import { WhatIfCard } from '../components/ui/WhatIfCard'
 import { SITE, domain } from '../domain'
@@ -24,6 +25,6 @@ export function useDetail(): { key: string; body: ReactNode; selected: boolean }
   if (busy) return { key: 'busy', body: <BusyCard />, selected: true }
   if (whatIf) return { key: 'what-if', body: <WhatIfCard />, selected: true }
   const body = selection && selection.kind !== SITE ? detail(selection) : null
-  if (selection && body) return { key: `${selection.kind}:${selection.id}`, body, selected: true }
-  return { key: overview ? 'network' : `site:${active}`, body: <PlaceDetail id={overview ? null : active} />, selected: false }
+  if (selection && body) return { key: `${selection.kind}:${selection.id}`, body: <WithSections of={selection}>{body}</WithSections>, selected: true }
+  return { key: overview ? 'network' : `site:${active}`, body: overview ? <PlaceDetail id={null} /> : <WithSections of={{ kind: SITE, id: active }}><PlaceDetail id={active} /></WithSections>, selected: false }
 }
