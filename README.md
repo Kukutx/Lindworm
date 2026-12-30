@@ -349,7 +349,8 @@ claude mcp add lindworm -- node /absolute/path/to/dist-mcp/mcp.js
 
 Its tools are `get_yard_overview`, `list_trucks`, `find_free_docks` and the same four operations;
 `--read-only` leaves the operations out, and `--api` points it at another backend. Pointed at a model's gateway
-(`--api http://localhost:8787/api/v2/factory`) it offers `get_overview`, `list_things` and `operate` instead.
+(`--api http://localhost:8787/api/v2/factory`) it offers `get_overview`, `list_things` and `operate` instead, and `show_map`, a live map
+in the conversation, to a client that supports MCP Apps.
 
 A sketch of an assistant loop, the tool tables and the MCP details are in
 [docs/INTEGRATION.md](docs/INTEGRATION.md#tools-for-an-assistant).
@@ -456,7 +457,7 @@ reference backend. What it is not, yet:
   on-screen keyboard are untested there.
 - There is exactly one world per page, so one view per iframe. Two views on one host page are two iframes.
 - The MCP server is covered by unit tests and has been driven over stdio against the reference backend. It
-  has not yet been tried inside Claude Desktop, Claude Code or Codex.
+  has not yet been used in a conversation in Claude Desktop, Claude Code or Codex.
 - Frame time has been measured on one machine with integrated graphics, once, before the building meshes
   were merged and the rendering tiers were added; it has not been re-measured since, and nothing has been
   measured on other hardware. The figures and how to measure on your own machine (`?stats`, `__wt.bench()`)

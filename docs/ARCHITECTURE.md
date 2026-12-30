@@ -670,7 +670,7 @@ than its own size allows (`Domain.zoomOf`); `Domain.outlineOf` gives the marker 
 - writes what it took in to files (`server/journal.ts`) when it has a data folder, and reads them again at start;
 - hands commands, with what they were told, to the system that carries them out (`commands.url`), whose answer is the answer, or
   through a source to a device (`commands.via`), whose next report is;
-- answers a program without a view: `/overview` and `/things` give figures already worked out.
+- answers a program without a view: `/overview` and `/things` give figures already worked out, `/map` (`server/map.ts`) the shapes to draw.
 
 With nothing connected, the model's own formulas run it, and `/health` and `/overview` say `simulated: true`.
 The gateway and its HTTP side are written against the web's standard `Request` and `Response`, and only the outermost layer
@@ -723,14 +723,18 @@ See [INTEGRATION.md](INTEGRATION.md#part-b-embedding).
 
 ## The MCP server
 
-`server/mcpCore.ts` implements the Model Context Protocol's tool methods (`initialize`, `ping`, `tools/list`,
-`tools/call`) as a function from one JSON-RPC message to one answer. It is handed a kit, the tools and what runs them,
+`server/mcpCore.ts` implements what a server of tools needs of the Model Context Protocol, in the revision without a handshake and in those
+with one, as a function from one JSON-RPC message to one answer. It is handed a kit, the tools and what runs them,
 so it knows no business and can be tested without a process or a network. There are two kits:
 
 - `server/mcpWarehouse.ts`: read tools that summarise a snapshot of contract version 1 (`summariseSnapshot` in
   `src/domains/warehouse/protocol/tools.ts`), and the same `OPERATION_TOOLS` the view offers.
-- `server/mcpTwin.ts`: `get_overview`, `list_things` and `operate` for whichever model a gateway serves, over its
-  `/overview`, `/things` and `/commands`.
+- `server/mcpTwin.ts`: `get_overview`, `list_things`, `show_map` and `operate` for whichever model a gateway serves, over its
+  `/overview`, `/things`, `/map` and `/commands`.
+
+`server/mapView/` is the page `show_map` is shown with, in a client that supports the MCP Apps extension: `draw.ts` turns the answer into SVG text
+and knows no document, `host.ts` speaks with the client by `postMessage`, `view.ts` joins the two, and `build.ts` makes one HTML document of
+them, which `vite.mcp.config.ts` puts into the bundle. It uses no library: a client reads the page anew for every conversation.
 
 `server/mcp.ts` picks the kit by the address in `--api` (one that ends in `/v2/{model}` is a gateway's), reads lines
 from stdin, writes answers to stdout and keeps everything else on stderr. `npm run build:mcp` bundles it into

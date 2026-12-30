@@ -9,9 +9,35 @@ export interface McpKit {
   title: string
   /** What an assistant is told before it starts. */
   instructions: string
-  tools: readonly (ToolSpec & { title: string; /** Cannot be undone. */ final?: boolean })[]
+  tools: readonly McpTool[]
   /** Runs a tool whose name and input have not been checked yet. Throws what should be said to the model. */
   call(name: string, input: unknown): Promise<unknown>
+  /** The pages its tools are shown with. */
+  pages?: readonly McpPage[]
+}
+export interface McpTool extends ToolSpec {
+  title: string
+  /** Cannot be undone. */
+  final?: boolean
+  /** The page that shows what it answers, by its address: the tool is offered only to a client that can show one. */
+  page?: string
+}
+/** A page a client shows within the conversation (the MCP Apps extension): one HTML document that loads nothing. */
+export interface McpPage {
+  uri: `ui://${string}`
+  name: string
+  description: string
+  html: string
+}
+
+/** What a tool with a page answers: a few words for the model, and what the page draws, which the model is not given. */
+export class Shown {
+  readonly text: string
+  readonly data: object
+  constructor(text: string, data: object) {
+    this.text = text
+    this.data = data
+  }
 }
 
 /** A command that was turned down, said to the model as an error it can act on. */
@@ -24,10 +50,29 @@ interface Request {
   method?: string
   params?: Record<string, unknown>
 }
-type Response = { jsonrpc: '2.0'; id: Id; result: unknown } | { jsonrpc: '2.0'; id: Id; error: { code: number; message: string } }
+type Response = { jsonrpc: '2.0'; id: Id; result: unknown } | { jsonrpc: '2.0'; id: Id; error: { code: number; message: string; data?: unknown } }
 
-/** Protocol revisions this server can speak, newest first. */
-const VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05']
+/**
+ * The revisions of the protocol this server speaks, newest first. Since 2026-07-28 there is no handshake: every request
+ * says which revision it is in and what its client can do. Before, a client said so once, with `initialize`. Which of
+ * the two a request is shows in the request itself, so both kinds of client are served, also side by side.
+ */
+const STATELESS = ['2026-07-28']
+const HANDSHAKE = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05']
+const META = 'io.modelcontextprotocol/'
+
+/** The extension that shows a tool's page in the conversation, and the one kind of page there is. */
+const APPS = 'io.modelcontextprotocol/ui'
+const PAGE_TYPE = 'text/html;profile=mcp-app'
+/** How long a client may go by a list it was given, in ms: a twin's tools change only as its gateway starts again. */
+const FRESH_MS = 60_000
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+/** Whether a client with these capabilities shows pages. */
+function showsPages(capabilities: unknown) {
+  const own = isObject(capabilities) && isObject(capabilities.extensions) ? capabilities.extensions[APPS] : undefined
+  return isObject(own) && Array.isArray(own.mimeTypes) && own.mimeTypes.includes(PAGE_TYPE)
+}
 
 const text = (value: unknown, isError = false) => ({ content: [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value, null, 1) }], ...(isError ? { isError: true } : {}) })
 const said = (error: unknown) => (error instanceof Error ? error.message : String(error))
@@ -41,11 +86,17 @@ export function serveMcp(kit: McpKit | (() => Promise<McpKit>), version = '0.0.0
       throw error
     }))
 
-  async function callTool(name: string, input: unknown) {
+  /** What the client of the handshake can do: it says so once, and it is the only one on its connection. */
+  let agreed: unknown = null
+
+  const offered = (own: McpKit, pages: boolean) => own.tools.filter((tool) => tool.page === undefined || pages)
+
+  async function callTool(name: string, input: unknown, pages: boolean) {
     try {
       const own = await load()
-      if (!own.tools.some((tool) => tool.name === name)) return text(`Unknown tool: ${name}`, true)
-      return text(await own.call(name, input))
+      if (!offered(own, pages).some((tool) => tool.name === name)) return text(`Unknown tool: ${name}`, true)
+      const answer = await own.call(name, input)
+      return answer instanceof Shown ? { ...text(answer.text), structuredContent: answer.data } : text(answer)
     } catch (error) {
       // A bad argument, a refusal or an unreachable backend is something the model can read and act on.
       return text(error instanceof ToolInputError || error instanceof Refusal ? error.message : `The backend could not be reached: ${said(error)}`, true)
@@ -56,47 +107,84 @@ export function serveMcp(kit: McpKit | (() => Promise<McpKit>), version = '0.0.0
   async function handle(message: unknown): Promise<Response | null> {
     const m = (message ?? {}) as Request
     const id = m.id ?? null
-    const reply = (result: unknown): Response => ({ jsonrpc: '2.0', id, result })
-    const fail = (code: number, msg: string): Response => ({ jsonrpc: '2.0', id, error: { code, message: msg } })
+    const fail = (code: number, msg: string, data?: unknown): Response => ({ jsonrpc: '2.0', id, error: { code, message: msg, ...(data === undefined ? {} : { data }) } })
     if (m.jsonrpc !== '2.0' || typeof m.method !== 'string') return m.id === undefined ? null : fail(-32600, 'Invalid request')
     // A message without an id is a notification: act on it if need be, never answer.
     if (m.id === undefined) return null
 
+    const meta = isObject(m.params?._meta) ? m.params._meta : {}
+    const asked = meta[`${META}protocolVersion`]
+    const stateless = m.method !== 'initialize' && (asked !== undefined || m.method === 'server/discover')
+    if (stateless) {
+      if (typeof asked !== 'string') return fail(-32602, `Every request needs ${META}protocolVersion in its _meta`)
+      if (!STATELESS.includes(asked)) return fail(-32022, 'Unsupported protocol version', { supported: [...STATELESS, ...HANDSHAKE], requested: asked })
+      if (!isObject(meta[`${META}clientCapabilities`])) return fail(-32602, `Every request needs ${META}clientCapabilities in its _meta`)
+    }
+    const pages = showsPages(stateless ? meta[`${META}clientCapabilities`] : agreed)
+    const about = (own: McpKit | null) => ({ name: 'lindworm', title: own?.title ?? 'Lindworm', version })
+    const reply = (result: object): Response => ({ jsonrpc: '2.0', id, result: stateless ? { ...result, resultType: 'complete', _meta: { [`${META}serverInfo`]: { name: 'lindworm', version } } } : result })
+    /** One a client may keep for a while: only where the handshake is gone does it hear for how long. */
+    const lasting = (result: object, ttlMs = FRESH_MS) => reply(stateless ? { ...result, ttlMs, cacheScope: 'private' } : result)
+    const capabilities = (own: McpKit | null) => ({ tools: {}, ...(own?.pages?.length ? { resources: {}, extensions: { [APPS]: {} } } : {}) })
+    const away = (error: unknown) => fail(-32603, `The backend could not be reached: ${said(error)}`)
+
     switch (m.method) {
+      case 'server/discover': {
+        const own = await load().catch(() => null)
+        // Without its backend it does not know yet what it offers, so that is not for keeping.
+        return lasting({ supportedVersions: [...STATELESS, ...HANDSHAKE], capabilities: capabilities(own), ...(own ? { instructions: own.instructions } : {}) }, own ? FRESH_MS : 0)
+      }
       case 'initialize': {
-        const asked = String(m.params?.protocolVersion ?? '')
+        const wanted = String(m.params?.protocolVersion ?? '')
+        agreed = m.params?.capabilities
         const own = await load().catch(() => null)
         return reply({
-          protocolVersion: VERSIONS.includes(asked) ? asked : VERSIONS[0],
-          capabilities: { tools: {} },
-          serverInfo: { name: 'lindworm', title: own?.title ?? 'Lindworm', version },
+          protocolVersion: HANDSHAKE.includes(wanted) ? wanted : HANDSHAKE[0],
+          capabilities: capabilities(own),
+          serverInfo: about(own),
           ...(own ? { instructions: own.instructions } : {}),
         })
       }
       case 'ping':
+        if (stateless) break
         return reply({})
       case 'tools/list':
         try {
-          return reply({
-            tools: (await load()).tools.map((tool) => ({
+          return lasting({
+            tools: offered(await load(), pages).map((tool) => ({
               name: tool.name,
               title: tool.title,
               description: tool.description,
               inputSchema: tool.input_schema,
-              annotations: { readOnlyHint: tool.effect === 'read', destructiveHint: !!tool.final, idempotentHint: !tool.final, openWorldHint: false },
+              annotations: { readOnlyHint: tool.effect !== 'operation', destructiveHint: !!tool.final, idempotentHint: !tool.final, openWorldHint: false },
+              ...(tool.page === undefined ? {} : { _meta: { ui: { resourceUri: tool.page } } }),
             })),
           })
         } catch (error) {
-          return fail(-32603, `The backend could not be reached: ${said(error)}`)
+          return away(error)
         }
       case 'tools/call': {
         const name = m.params?.name
         if (typeof name !== 'string') return fail(-32602, 'tools/call needs a tool name')
-        return reply(await callTool(name, m.params?.arguments))
+        return reply(await callTool(name, m.params?.arguments, pages))
       }
-      default:
-        return fail(-32601, `Method not found: ${m.method}`)
+      case 'resources/list':
+      case 'resources/templates/list':
+      case 'resources/read':
+        try {
+          const own = (await load()).pages ?? []
+          if (!own.length) break
+          if (m.method === 'resources/templates/list') return lasting({ resourceTemplates: [] })
+          if (m.method === 'resources/list') return lasting({ resources: own.map(({ uri, name, description }) => ({ uri, name, description, mimeType: PAGE_TYPE })) })
+          const page = own.find(({ uri }) => uri === m.params?.uri)
+          if (!page) return fail(stateless ? -32602 : -32002, 'Resource not found', { uri: m.params?.uri })
+          // Nothing declared: the client lets it load nothing, and it needs nothing.
+          return lasting({ contents: [{ uri: page.uri, mimeType: PAGE_TYPE, text: page.html, _meta: { ui: { prefersBorder: true } } }] })
+        } catch (error) {
+          return away(error)
+        }
     }
+    return fail(-32601, `Method not found: ${m.method}`)
   }
 
   return { handle }

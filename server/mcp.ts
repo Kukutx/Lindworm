@@ -1,4 +1,5 @@
 import { createInterface } from 'node:readline'
+import page from 'virtual:map-page'
 import { version } from '../package.json'
 import { serveMcp } from './mcpCore.ts'
 import { twinKit } from './mcpTwin.ts'
@@ -31,7 +32,7 @@ const flag = (name: string) => {
 const api = flag('api') || process.env.LINDWORM_API || 'http://localhost:8787/api/v1'
 const readOnly = process.argv.includes('--read-only') || process.env.LINDWORM_READ_ONLY === '1'
 
-const server = serveMcp(/\/v2\/[^/]+\/?$/.test(api) ? () => twinKit(api, { readOnly }) : warehouseKit(httpBackend(api), { readOnly }), version)
+const server = serveMcp(/\/v2\/[^/]+\/?$/.test(api) ? () => twinKit(api, { readOnly, page }) : warehouseKit(httpBackend(api), { readOnly }), version)
 console.error(`lindworm MCP server · backend ${api}${readOnly ? ' · read-only' : ''}`)
 
 const send = (message: unknown) => process.stdout.write(`${JSON.stringify(message)}\n`)

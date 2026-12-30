@@ -24,7 +24,7 @@
     "build:sdk": "vite build --config vite.sdk.config.ts && tsc -p tsconfig.sdk.json && node -e \"require('fs').copyFileSync('sdk/lindworm-embed.d.ts','dist/sdk/lindworm-embed.d.ts')\"",
     "build:api": "vite build --ssr server/standalone.ts --outDir dist-api --emptyOutDir",
     "build:core": "vite build --config vite.core.config.ts && tsc -p tsconfig.core.json",
-    "build:mcp": "vite build --ssr server/mcp.ts --outDir dist-mcp --emptyOutDir",
+    "build:mcp": "vite build --config vite.mcp.config.ts",
     "api": "npm run build:api && node dist-api/standalone.js",
     "serve": "npm run build && npm run build:api && node dist-api/standalone.js --static dist",
     "plan": "vite build --ssr server/plan.ts --outDir dist-plan --emptyOutDir --logLevel error && node dist-plan/plan.js",

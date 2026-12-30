@@ -14,10 +14,11 @@
  *                           (and, from this server only: 413 body too large · 415 body not JSON)
  *   GET  /api/v1/health     { ok, clients, seq }
  *
- * A gateway (`twin.ts`) has four more:
+ * A gateway (`twin.ts`) has five more:
  *
  *   GET  /overview    figures, counts, alerts and the latest events, worked out: for a program without a view
  *   GET  /things      what is known of each thing (`?type=`, `?place=`, `?status=`)
+ *   GET  /map         it from above, as shapes to draw (`?place=`; `?thing=` adds what is known of that one)
  *   POST /telemetry   reports of what is measured (`?mapping=` names the settings that read them) → { ok, taken, refused }
  *   GET  /history     what it has kept, as a recording the view can play
  *
@@ -39,6 +40,7 @@ export interface Backend {
   history?(): Iterable<string>
   overview?(): unknown
   things?(asked: { type?: string; place?: string; status?: string }): unknown
+  map?(asked: { place?: string; thing?: string }): unknown
   /** The number of the last message, where that is less work than a snapshot. */
   seq?(): number
   /** More for `/health`. */
@@ -198,7 +200,7 @@ function streamed(parts: Iterable<string>): ReadableStream<Uint8Array> {
   })
 }
 
-const ROUTES = ['GET /snapshot', 'GET /stream', 'GET /health', 'GET /history', 'GET /overview', 'GET /things', 'POST /commands', 'POST /telemetry', 'POST /debug/drop']
+const ROUTES = ['GET /snapshot', 'GET /stream', 'GET /health', 'GET /history', 'GET /overview', 'GET /things', 'GET /map', 'POST /commands', 'POST /telemetry', 'POST /debug/drop']
 
 /** `load` is called on the first request, so nothing runs until someone connects. */
 export function createApi(load: () => Promise<Backend> | Backend, options: ApiOptions = {}): Api {
@@ -273,6 +275,8 @@ export function createApi(load: () => Promise<Backend> | Backend, options: ApiOp
         const by = asked()
         return json(200, b.things({ type: by.get('type') ?? undefined, place: by.get('place') ?? undefined, status: by.get('status') ?? undefined }))
       }
+      case 'GET /map':
+        return b.map ? json(200, b.map({ place: asked().get('place') ?? undefined, thing: asked().get('thing') ?? undefined })) : null
       case 'POST /telemetry': {
         if (!b.ingest) return null
         if (!(await ingestAllowed(request.headers, from, options.ingestToken))) return refuse(401, 'unauthorized')

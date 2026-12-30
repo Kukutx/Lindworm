@@ -195,6 +195,8 @@ the application's own code. Do not build either from input you do not control.
   given by `--api` or `LINDWORM_API`.
 - With the default tools it can send operator commands: the warehouse's four, or those of a gateway's model. `--read-only` (or `LINDWORM_READ_ONLY=1`)
   removes them from this server; like the view's read-only mode, that is not access control on the backend.
+- The map it shows in a conversation (`server/mapView/`) is a page that declares no outside address, so the client's sandbox keeps it from
+  loading or sending anything. Names and readings are drawn as text, never as markup, and it sends no commands.
 - Run it locally, on the machine of the person using the assistant, against a backend that person is allowed
   to use, or behind the backend's own authentication. Do not expose it as a network service.
 
