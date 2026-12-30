@@ -1368,6 +1368,11 @@
           "minLength": 1,
           "description": "What is said."
         },
+        "say": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A line for the feed, written once when it is found: what is to be read after it is over."
+        },
         "affects": {
           "type": "array",
           "items": {

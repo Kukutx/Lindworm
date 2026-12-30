@@ -18,6 +18,11 @@ export interface Mapping {
   prefix?: string
   /** Path of what is true once it is there no longer: it is then taken out of the twin. */
   gone?: string
+  /**
+   * For a system that only tells of what is there, as one that follows people or vehicles does: seconds after which a
+   * thing its messages no longer name is taken out; 0, at once. What the model lists stays.
+   */
+  forget?: number
   /** The type every one of them has, or where it says so. In `names`, here and of a place, a floor or a property, `*` stands for any other. */
   type?: string | { path: string; names?: Record<string, string> }
   place?: string | { path: string; names?: Record<string, string> }
@@ -36,9 +41,15 @@ export interface Mapping {
    */
   tags?: { name: string; value: string; of: Record<string, TagMapping> }
 }
-export const MAPPING_KEYS: readonly string[] = ['items', 'only', 'id', 'prefix', 'gone', 'type', 'place', 'floor', 'pose', 'at', 'properties', 'property', 'tags']
+export const MAPPING_KEYS: readonly string[] = ['items', 'only', 'id', 'prefix', 'gone', 'forget', 'type', 'place', 'floor', 'pose', 'at', 'properties', 'property', 'tags']
 
-export interface PoseMapping {
+interface MotionMapping {
+  /** How fast it goes, where that is said; `scale` turns it into metres a minute. */
+  pace?: string | { path: string; scale?: number }
+  /** Metres a position may be off: a figure, or where each says so. */
+  within?: number | string
+}
+export interface PoseMapping extends MotionMapping {
   x: string
   z: string
   y?: string
@@ -48,7 +59,7 @@ export interface PoseMapping {
   flipZ?: boolean
 }
 /** A position on the earth, in degrees. */
-export interface GeoMapping {
+export interface GeoMapping extends MotionMapping {
   lat: string
   lon: string
   y?: string
@@ -140,19 +151,28 @@ export function onPlane([lat0, lon0]: [number, number], lat: number, lon: number
 
 function poseOf(item: unknown, how: PoseMapping | GeoMapping): PoseReport | undefined {
   const at = (path: string | undefined) => (path === undefined ? undefined : number(dig(item, path)))
+  const from = typeof how.pace === 'string' ? { path: how.pace } : how.pace
+  const [pace, within] = [at(from?.path), typeof how.within === 'number' ? how.within : at(how.within)]
+  const more: Pick<PoseReport, 'pace' | 'within'> = { ...(pace === undefined ? {} : { pace: Math.abs(pace * (from!.scale ?? 1)) }), ...(within === undefined || within < 0 ? {} : { within }) }
   if ('lat' in how) {
     const [lat, lon, y, heading] = [at(how.lat), at(how.lon), at(how.y), at(how.heading)]
     if (lat === undefined || lon === undefined) return undefined
     const [east, north] = onPlane(how.origin, lat, lon)
     const [sin, cos] = [Math.sin((how.north ?? 0) * RAD), Math.cos((how.north ?? 0) * RAD)]
     // On the plan x goes right and z towards the reader; a heading of 180 is up it.
-    return { x: east * cos - north * sin, z: -(north * cos + east * sin), ...(y === undefined ? {} : { y }), ...(heading === undefined ? {} : { heading: 180 - (heading - (how.north ?? 0)) }) }
+    return { x: east * cos - north * sin, z: -(north * cos + east * sin), ...(y === undefined ? {} : { y }), ...(heading === undefined ? {} : { heading: 180 - (heading - (how.north ?? 0)) }), ...more }
   }
   const { scale = 1, offset = [0, 0], flipZ } = how
+  // In the unit the position is in, where each says so.
+  if (typeof how.within === 'string' && more.within !== undefined) more.within *= scale
   const [x, z, y, heading] = [at(how.x), at(how.z), at(how.y), at(how.heading)]
   if (x === undefined || z === undefined) return undefined
-  return { x: x * scale + offset[0], z: z * scale * (flipZ ? -1 : 1) + offset[1], ...(y === undefined ? {} : { y: y * scale }), ...(heading === undefined ? {} : { heading }) }
+  return { x: x * scale + offset[0], z: z * scale * (flipZ ? -1 : 1) + offset[1], ...(y === undefined ? {} : { y: y * scale }), ...(heading === undefined ? {} : { heading }), ...more }
 }
+
+/** Whether a message is of the things its mapping reads: one that is not, such as an error, says nothing of what is there. */
+export const hasItems = (message: unknown, { items, id }: Mapping) =>
+  items !== undefined ? isObject(dig(message, items)) : Array.isArray(message) || (id !== undefined && (scalar(dig(message, id)) ?? '') !== '')
 
 /** The things a message tells of. One without an id is passed over; a figure that is not there is left as it was. */
 export function mapMessage(message: unknown, mapping: Mapping): Report[] {

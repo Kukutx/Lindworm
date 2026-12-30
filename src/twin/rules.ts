@@ -25,6 +25,8 @@ export class Watch {
   /** When each cause that lasts was first seen, and whether it has been told of. */
   private seen = new Map<string, { since: number; told: boolean }>()
   private rules: readonly RuleModel[]
+  /** What was told of for the first time when last looked at. */
+  fresh: Finding[] = []
   constructor(model: TwinModel) {
     this.rules = model.rules ?? []
   }
@@ -51,6 +53,7 @@ export class Watch {
 
   look(state: TwinState): Finding[] {
     const now = state.clock
+    this.fresh = []
     const out: Finding[] = []
     const lasting = new Set<string>()
     const ties = new Map<string, Map<string, Entity[]>>()
@@ -64,9 +67,12 @@ export class Watch {
         lasting.add(id)
         // A clock put back starts the wait again.
         const cause = was && was.since <= now ? was : { since: now, told: false }
+        const before = cause.told
         cause.told ||= now - cause.since >= (rule.for ?? 0)
         this.seen.set(id, cause)
-        if (cause.told) out.push({ id, rule, entity, since: cause.since, affects: (rule.affects ?? []).flatMap((path) => this.tied(state, entity, path, ties)) })
+        if (!cause.told) continue
+        out.push({ id, rule, entity, since: cause.since, affects: (rule.affects ?? []).flatMap((path) => this.tied(state, entity, path, ties)) })
+        if (!before) this.fresh.push(out[out.length - 1])
       }
     }
     for (const id of this.seen.keys()) if (!lasting.has(id)) this.seen.delete(id)

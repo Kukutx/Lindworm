@@ -78,9 +78,10 @@ export function settle(state: TwinState, minutes: number) {
       const host = hostOf(state, e)
       if (host && e.host === host.id && keep(host.id, e.spot)) continue
       e.there = false
+      // One that stands nowhere moves as its route or its reports have it.
+      if (!host && e.host !== null) Object.assign(e, { moving: false, pace: 0 })
       e.host = host?.id ?? null
       if (host) fresh.add(e)
-      else e.moving = false
     }
   }
   // Those that were there keep their spots, and who comes takes the first one free.
@@ -129,12 +130,14 @@ function go(state: TwinState, e: Entity, host: Entity, minutes: number) {
   const pace = e.there || !near || speed === undefined || minutes === Infinity ? Infinity : Math.max(0, Number(state.value(speed, e)) || 0) * minutes
   if (far > pace) {
     e.moving = pace > 0
+    e.pace = pace > 0 ? pace / minutes : 0
     e.x += (dx / far) * pace
     e.z += (dz / far) * pace
     e.heading = (Math.atan2(dx, dz) * 180) / Math.PI
     return
   }
   e.moving = !!e.there && host.moving
+  e.pace = e.moving ? host.pace : 0
   e.there = true
   e.x = x
   e.y = y

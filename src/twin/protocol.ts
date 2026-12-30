@@ -20,6 +20,10 @@ export interface PoseReport {
   z: number
   y?: number
   heading?: number
+  /** Metres a minute. Worked out from the positions where it is left out, and the heading with it. */
+  pace?: number
+  /** Metres the position may be off: 0.3 unless said. A way no longer than that is not taken for one. */
+  within?: number
 }
 
 export interface EntityPatch {
@@ -93,6 +97,7 @@ export function patchProblem(value: unknown): string | null {
   if (value.pose !== undefined) {
     if (!isObject(value.pose) || !finite(value.pose.x) || !finite(value.pose.z)) return '"pose" needs x and z in metres'
     for (const key of ['y', 'heading']) if (value.pose[key] !== undefined && !finite(value.pose[key])) return `"pose.${key}" is a number`
+    for (const key of ['pace', 'within']) if (value.pose[key] !== undefined && !(finite(value.pose[key]) && (value.pose[key] as number) >= 0)) return `"pose.${key}" is a number, 0 or more`
   }
   return null
 }

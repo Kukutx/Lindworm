@@ -1,9 +1,9 @@
 import { carryOut, advance, canRun, dependsOnOthers, prime, tell, tellRest } from '../src/twin/simulate'
 import { settle } from '../src/twin/hosts'
 import { Memory } from '../src/twin/memory'
-import { mapMessage, type Mapping } from '../src/twin/mapping'
+import { hasItems, mapMessage, type Mapping } from '../src/twin/mapping'
 import { compile, fill, type Formula } from '../src/twin/expression'
-import { commandWords, type KpiModel, type TwinModel } from '../src/twin/model'
+import { commandWords, MAX_ENTITIES, type KpiModel, type TwinModel } from '../src/twin/model'
 import { isEvent, isGone, reportProblem, TWIN_API_VERSION, type EntityPatch, type Report, type TwinEventReport, type TwinCommand, type TwinMessage, type TwinSnapshot } from '../src/twin/protocol'
 import { Recorder } from '../src/twin/recorder'
 import { TwinState, type Entity, type TwinEvent } from '../src/twin/state'
@@ -58,6 +58,8 @@ export interface JournalEntry {
   /** When, in ms since 1970. */
   t: number
   reports: Report[]
+  /** Whose they are, where that one has things forgotten (`Mapping.forget`). */
+  from?: string
 }
 
 export interface GatewayOptions extends TwinSettings {
@@ -175,8 +177,12 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
   const sent = new Map<string, { properties: Record<string, unknown>; pose: string; place: string | null; floor: string | null; at: number }>()
   /** Reported since the views were last told, changed or not: a sensor that says the same again is still there. */
   const heard = new Set<string>()
+  /** Who last told of what is forgotten once they no longer do, and when. */
+  const known = new Map<string, { from: string; t: number }>()
+  const listed = new Set(model.entities.map((e) => e.id))
   let gone: string[] = []
   state.onGone = ({ id }) => {
+    known.delete(id)
     gone.push(id)
     sent.delete(id)
     heard.delete(id)
@@ -226,7 +232,7 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
   /*  What comes in                                                   */
   /* -------------------------------------------------------------- */
   /** Takes reports that have been checked. Returns what is wrong with those the model has no room for. */
-  function take(reports: readonly Report[], t: number): string[] {
+  function take(reports: readonly Report[], t: number, from?: string): string[] {
     const refused: string[] = []
     for (const report of reports) {
       if (isEvent(report)) {
@@ -237,11 +243,18 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
         if (state.entities.has(report.id)) state.remove(report.id)
         else refused.push(`${report.id}: there is no such thing`)
       } else {
+        // A sender that gives each reading an id of its own would otherwise fill the memory.
+        if (!state.entities.has(report.id) && state.entities.size >= MAX_ENTITIES) {
+          refused.push(`${report.id}: there are ${MAX_ENTITIES} things already`)
+          continue
+        }
         if (!state.report(report, t)) {
           refused.push(report.type === undefined ? `${report.id}: the model does not list it, and the report does not say its type` : `${report.id}: the model has no type "${report.type}"`)
           continue
         }
         heard.add(report.id)
+        if (from !== undefined && !listed.has(report.id)) known.set(report.id, { from, t })
+        else known.delete(report.id)
         const entity = state.entities.get(report.id)!
         // Half of a batch is not how things are: two that change places have not met.
         if (!dependsOnOthers(model, entity.type)) tell(state, [entity])
@@ -251,7 +264,12 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
     return refused
   }
 
-  function accept(reports: readonly unknown[]): { taken: number; refused: string[] } {
+  /** What a sender told of and has not named for so many seconds. */
+  const lapsed = (from: string, seconds: number, t: number, named: ReadonlySet<unknown>): Report[] =>
+    [...known].flatMap(([id, last]) => (last.from === from && !named.has(id) && t - last.t >= seconds * 1000 ? [{ type: 'gone' as const, id }] : []))
+
+  /** `source`: who sent them and, where what it no longer names is forgotten, after how many seconds. */
+  function accept(reports: readonly unknown[], source?: { from: string; forget: number }): { taken: number; refused: string[] } {
     const refused: string[] = []
     const sound: Report[] = []
     for (const [i, report] of reports.entries()) {
@@ -260,16 +278,22 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
       else sound.push(report as Report)
     }
     const t = now()
-    if (sound.length) {
+    const away = source ? lapsed(source.from, source.forget, t, new Set(sound.map((r) => ('id' in r ? r.id : null)))) : []
+    let taken = 0
+    if (sound.length || away.length) {
       tick()
-      const not = take(sound, t)
+      // First those that are no longer there: a list that is full has room again.
+      const all = [...away, ...sound]
+      const not = take(all, t, source?.from)
       refused.push(...not)
-      journal?.write({ t, reports: sound })
+      journal?.write({ t, reports: all, ...(source ? { from: source.from } : {}) })
       record()
-      return { taken: sound.length - not.length, refused: refused.slice(0, MOST_SAID) }
+      taken = sound.length - not.length
     }
-    return { taken: 0, refused: refused.slice(0, MOST_SAID) }
+    return { taken, refused: refused.slice(0, MOST_SAID) }
   }
+  /** Who sent a message, as `accept` wants it: nobody, where nothing is forgotten or the message does not say what is there. */
+  const senderOf = (from: string, mapping: Mapping, message: unknown) => (mapping.forget !== undefined && hasItems(message, mapping) ? { from, forget: mapping.forget } : undefined)
 
   /** The clock on the wall, where the gateway is, unless the model's own runs. */
   function tick() {
@@ -285,15 +309,21 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
   const listen = (source: Source, i: number) => {
     const link = links[i]
     const { mapping } = connectors[i]
+    // By its name, which a restart finds again; two that share one are still two.
+    const from = `connector ${link.name}${links.findIndex((l) => l.name === link.name) < i ? ` ${i + 1}` : ''}`
     source.start({
       message(message) {
-        const { taken, refused } = accept(mapMessage(message, mapping))
+        const { taken, refused } = accept(mapMessage(message, mapping), senderOf(from, mapping, message))
         // Said of the first: a mapping that reads nothing is a slip, and one message without news is not.
         if (!taken && link.at === null) log(`[lindworm] ${link.name}: nothing in its answer fits the model${refused.length ? ` (${refused[0]})` : '; see "items" and "id" in its mapping'}`)
         link.at = now()
       },
       up() {
-        if (link.ok === false) log(`[lindworm] ${link.name}: answering again`)
+        if (link.ok === false) {
+          log(`[lindworm] ${link.name}: answering again`)
+          // While it was away nobody could have named them.
+          for (const last of known.values()) if (last.from === from) last.t = now()
+        }
         link.ok = true
       },
       down(why) {
@@ -308,7 +338,7 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
   /*  What goes out                                                   */
   /* -------------------------------------------------------------- */
   const propertiesOf = (e: Entity) => Object.fromEntries(Object.entries(e.properties).map(([key, v]) => [key, typeof v === 'number' ? tidy(v) : v]))
-  const poseOf = (e: Entity) => ({ x: tidy(e.x), z: tidy(e.z), y: tidy(e.y), heading: tidy(e.heading) })
+  const poseOf = (e: Entity) => ({ x: tidy(e.x), z: tidy(e.z), y: tidy(e.y), heading: tidy(e.heading), pace: Math.round(e.pace * 10) / 10 })
   const told = (e: Entity) => simulated || e.at !== null
   /** Said even where it is none: a view would otherwise keep the one its model file starts with. */
   const storeyed = model.places.some((p) => p.floors?.length)
@@ -404,16 +434,17 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
   // The state a restart finds itself in, and what is remembered of the time before it.
   if (journal && !simulated) {
     let first = true
-    for (const { t, reports } of journal.read()) {
+    for (const { t, reports, from } of journal.read()) {
       if (first) midnight = startOfDay(t)
       first = false
       state.clock = clockAt(t)
       state.touch()
       // The last hour as closely as it was watched; what is older only for its longer findings, or days of it would take minutes.
       if (t > now() - 3_600_000) memory.pace = WATCHED
-      take(reports, t)
+      take(reports, t, from)
       record()
     }
+    for (const last of known.values()) last.t = now()
   }
   if (!simulated) memory.pace = WATCHED
   opened.forEach(listen)
@@ -429,6 +460,7 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
       if (simulated) advance(state, dt * rate)
       else {
         tick()
+        state.rest(now())
         settle(state, dt / 60)
         tellRest(state)
       }
@@ -488,7 +520,9 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
       if (name === null) return accept(Array.isArray(body) ? body : [body])
       if (!Object.hasOwn(mappings, name)) return { taken: 0, refused: [`there is no mapping "${name}"`] }
       const reports = mapMessage(body, mappings[name])
-      return reports.length ? accept(reports) : { taken: 0, refused: [`the mapping "${name}" finds nothing in this`] }
+      const sender = senderOf(`mapping ${name}`, mappings[name], body)
+      // An empty list is news too, from one whose things are forgotten.
+      return reports.length || sender ? accept(reports, sender) : { taken: 0, refused: [`the mapping "${name}" finds nothing in this`] }
     },
 
     history: () => recorder.write(model.id, memory.past.read()),

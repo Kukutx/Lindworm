@@ -2,6 +2,7 @@ import { compile, num, readPath, SPACE_FUNCTIONS, talliesOf, truthy, type Scope,
 import { readingsOf, type EntityModel, type TwinModel, type TypeModel } from './model'
 import type { EntityPatch } from './protocol'
 import type { Json } from './recorder'
+import { Motions } from './motion'
 import { footprintOf, Ground } from './space'
 
 /** One thing of a twin, as it is now. Its position is in metres from its place's origin, its heading in degrees. */
@@ -28,6 +29,8 @@ export interface Entity {
   wait: number
   /** Whether it was moving when last looked at. */
   moving: boolean
+  /** How fast, in metres a minute. */
+  pace: number
   /** When a backend last spoke of it, in ms since 1970; null for what only the model says. */
   at: number | null
 }
@@ -45,8 +48,8 @@ export interface TwinEvent {
 
 const MAX_EVENTS = 40
 
-/** What recordings made before things had storeys, sizes and hosts do not say. */
-const BEFORE: Pick<Entity, 'floor' | 'size' | 'host' | 'spot' | 'there'> = { floor: null, size: null, host: null, spot: 0, there: false }
+/** What recordings made before things had storeys, sizes, hosts and a pace do not say. */
+const BEFORE: Pick<Entity, 'floor' | 'size' | 'host' | 'spot' | 'there' | 'pace'> = { floor: null, size: null, host: null, spot: 0, there: false, pace: 0 }
 
 /** What a property of many things comes to. Nothing reported has no part in it, or would be the lowest of all. */
 interface Sum {
@@ -158,7 +161,7 @@ function own(e: Entity, key: string): Value {
   const value = e.properties[key]
   // Its own keys are never a function; one that every object has (`constructor`) is.
   if (value !== undefined && typeof value !== 'function') return value
-  return key === 'id' ? e.id : key === 'moving' ? e.moving : key === 'place' ? e.place : null
+  return key === 'id' ? e.id : key === 'moving' ? e.moving : key === 'pace' ? e.pace : key === 'place' ? e.place : null
 }
 
 /**
@@ -171,6 +174,7 @@ export class TwinState {
   clock: number
   readonly entities = new Map<string, Entity>()
   private byType = new Map<string, Entity[]>()
+  private motions = new Motions()
   events: TwinEvent[] = []
   private lastEvent = 0
   /** Where chance has got to. */
@@ -214,6 +218,7 @@ export class TwinState {
     this.entities.clear()
     this.byType.clear()
     this.stood = null
+    this.motions.clear()
     this.events = []
     this.lastEvent = 0
     this.arrived = {}
@@ -261,7 +266,7 @@ export class TwinState {
     for (const [key, p] of Object.entries(type.properties ?? {})) properties[key] = p.initial ?? null
     Object.assign(properties, e.properties)
     if (this.measured) for (const key of readingsOf(this.model, e.type)) properties[key] = null
-    return { id: e.id, type: e.type, place: e.place ?? null, properties, x, y: e.y ?? 0, z, heading, floor: e.floor ?? null, size: e.size ?? null, host: null, spot: 0, there: false, route: e.route ?? null, along: e.along ?? 0, wait: 0, moving: false, at: null }
+    return { id: e.id, type: e.type, place: e.place ?? null, properties, x, y: e.y ?? 0, z, heading, floor: e.floor ?? null, size: e.size ?? null, host: null, spot: 0, there: false, route: e.route ?? null, along: e.along ?? 0, wait: 0, moving: false, pace: 0, at: null }
   }
 
   private add(entity: Entity) {
@@ -280,6 +285,7 @@ export class TwinState {
     const list = this.byType.get(entity.type)!
     list.splice(list.indexOf(entity), 1)
     this.stood?.delete(id)
+    this.motions.forget(id)
     this.roster++
     this.touch()
     this.onGone?.(entity)
@@ -303,21 +309,40 @@ export class TwinState {
       if (!type) return false
       entity = this.make({ id: patch.id, type: patch.type!, place: this.placeOf(patch.place) })
       this.add(entity)
-    } else if (patch.place !== undefined) entity.place = this.placeOf(patch.place) ?? null
+    }
+    const { place, floor } = entity
+    if (patch.place !== undefined) entity.place = this.placeOf(patch.place) ?? null
     if (patch.floor !== undefined) entity.floor = patch.floor
     // A storey of the place it has left is none of the one it is in.
     if (entity.floor !== null && !this.floorOf(entity)) entity.floor = null
+    // From one place or storey to another there is no way to measure, also where the position comes in a later report.
+    if (entity.place !== place || entity.floor !== floor) this.motions.forget(entity.id)
     const known = this.typeOf(entity.type)!.properties ?? {}
     for (const [key, value] of Object.entries(patch.properties ?? {})) {
       if (Object.hasOwn(known, key) && (value === null || typeof value === 'number' || typeof value === 'string' || typeof value === 'boolean')) entity.properties[key] = value
     }
     if (patch.pose) {
       const { x, z, y, heading } = patch.pose
-      if (Number.isFinite(x) && Number.isFinite(z)) Object.assign(entity, { x, z, ...(Number.isFinite(y) ? { y } : {}), ...(Number.isFinite(heading) ? { heading } : {}) })
+      if (Number.isFinite(x) && Number.isFinite(z)) {
+        const t = patch.at ?? now
+        const motion = t === null ? null : this.motions.take(entity.id, patch.pose, t, now ?? t)
+        const pace = Number.isFinite(patch.pose.pace) ? patch.pose.pace! : motion?.pace
+        if (pace !== undefined) Object.assign(entity, { pace, moving: pace > 0 })
+        const way = Number.isFinite(heading) ? heading : motion?.heading
+        Object.assign(entity, { x, z, ...(Number.isFinite(y) ? { y } : {}), ...(way === undefined ? {} : { heading: way }) })
+      }
     }
     entity.at = patch.at ?? now
     this.touch()
     return true
+  }
+  /** Has those stand that were moving when last heard of, too long ago to say that they still do. */
+  rest(now: number) {
+    for (const e of this.entities.values()) {
+      if (!e.moving || e.host !== null || !this.motions.quiet(e.id, now)) continue
+      Object.assign(e, { moving: false, pace: 0 })
+      this.touch()
+    }
   }
   private placeOf(id: string | null | undefined) {
     return this.model.places.some((p) => p.id === id) ? (id as string) : undefined
@@ -571,6 +596,7 @@ export class TwinState {
       e.heading += turnTo(was.heading, next.heading) * k
     }
     this.stood = null
+    this.motions.clear()
     this.touch()
   }
 

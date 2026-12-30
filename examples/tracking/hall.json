@@ -1,0 +1,148 @@
+{
+  "$schema": "../../public/lindworm.model.schema.json",
+  "version": 1,
+  "id": "tracking",
+  "title": "Hall Traffic",
+  "about": "people and forklifts in a hall, as a camera system that follows them reports: where each is, how close they come to one another, who is in which area. The areas are an example",
+  "places": [
+    {
+      "id": "HALL",
+      "name": "Hall",
+      "kind": "Warehouse",
+      "accent": "#2f5cea",
+      "origin": [0, 0],
+      "size": [116, 108],
+      "line": "{count('person')} people · {count('truck')} forklifts, {count('truck', 'driving')} driving",
+      "structures": [
+        {"size": [116, 3, 0.3], "at": [0, 0.1, -54], "color": "#cfd6ea"},
+        {"size": [0.3, 3, 108], "at": [-58, 0.1, 0], "color": "#cfd6ea"},
+        {"size": [0.3, 3, 108], "at": [58, 0.1, 0], "color": "#cfd6ea"}
+      ]
+    }
+  ],
+  "types": {
+    "person": {
+      "label": "Person",
+      "plural": "People",
+      "icon": "user",
+      "size": [0.5, 1.75, 0.5],
+      "parts": [{"shape": "cylinder", "size": [0.5, 1.35], "status": true}, {"shape": "sphere", "size": [0.34], "at": [0, 1.4, 0], "color": "#f0d3bd"}],
+      "properties": {"guessed": {"label": "Position guessed", "kind": "flag"}},
+      "status": {
+        "value": "area('truck') != null ? 'riding' : distance('truck', 'driving') < 2 ? 'close' : 'safe'",
+        "states": {"riding": {"label": "On a forklift", "tone": "blue"}, "safe": {"label": "Clear", "tone": "green"}, "close": {"label": "Too close", "tone": "red"}}
+      },
+      "line": "{pace / 60 | 1} m/s",
+      "silent": 0.2,
+      "list": {"columns": []}
+    },
+    "truck": {
+      "label": "Forklift",
+      "plural": "Forklifts",
+      "icon": "forklift",
+      "size": [1.2, 2.1, 2.8],
+      "parts": [
+        {"size": [1.2, 0.9, 1.9], "at": [0, 0.15, -0.35], "status": true, "round": 0.08},
+        {"size": [1, 0.9, 0.9], "at": [0, 1.05, -0.45], "color": "#414a63", "glass": true},
+        {"size": [0.9, 2.1, 0.12], "at": [0, 0, 0.68], "color": "#414a63"},
+        {"size": [0.12, 0.06, 0.9], "at": [-0.25, 0.08, 1], "color": "#6b7488"},
+        {"size": [0.12, 0.06, 0.9], "at": [0.25, 0.08, 1], "color": "#6b7488"}
+      ],
+      "properties": {"guessed": {"label": "Position guessed", "kind": "flag"}},
+      "status": {"value": "moving ? 'driving' : 'standing'", "states": {"driving": {"label": "Driving", "tone": "green"}, "standing": {"label": "Standing", "tone": "grey"}}},
+      "line": "{pace / 60 | 1} m/s",
+      "silent": 0.2,
+      "list": {"columns": []}
+    },
+    "area": {
+      "label": "Area",
+      "plural": "Areas",
+      "icon": "map",
+      "size": [10, 0.05, 10],
+      "title": "name",
+      "parts": [{"size": [10, 0.05, 10], "shade": {"value": "inside('person')", "from": 0, "to": 12, "label": "People in the area"}}],
+      "properties": {"name": {"label": "Name", "kind": "text"}, "most": {"label": "Most people at once", "initial": 20}},
+      "status": {
+        "value": "inside('person') > most ? 'full' : 'open'",
+        "states": {"open": {"label": "Open", "tone": "green"}, "full": {"label": "Too many people", "tone": "amber"}}
+      },
+      "line": "{inside('person')} people · {inside('truck')} forklifts",
+      "list": {"columns": []}
+    },
+    "walkway": {
+      "label": "Walkway",
+      "plural": "Walkways",
+      "size": [10, 0.06, 3],
+      "parts": [{"size": [10, 0.06, 3], "color": "#f3e3b0"}],
+      "line": "{inside('person')} people",
+      "list": false
+    }
+  },
+  "entities": [
+    {"id": "goods-in", "type": "area", "place": "HALL", "at": [-38, -41], "size": [36, 0.05, 22], "properties": {"name": "Goods in"}, "y": 0.12},
+    {"id": "racking", "type": "area", "place": "HALL", "at": [0, 0], "size": [112, 0.05, 44], "properties": {"name": "Racking"}, "y": 0.12},
+    {"id": "packing", "type": "area", "place": "HALL", "at": [20, -41], "size": [72, 0.05, 22], "properties": {"name": "Packing"}, "y": 0.12},
+    {"id": "dispatch", "type": "area", "place": "HALL", "at": [0, 41], "size": [112, 0.05, 22], "properties": {"name": "Dispatch"}, "y": 0.12},
+    {"id": "walk-north", "type": "walkway", "place": "HALL", "at": [0, -27], "size": [112, 0.06, 5], "y": 0.17},
+    {"id": "walk-south", "type": "walkway", "place": "HALL", "at": [0, 27], "size": [112, 0.06, 5], "y": 0.17},
+    {"id": "walk-west", "type": "walkway", "place": "HALL", "at": [-53, 0], "size": [5, 0.06, 49], "y": 0.17}
+  ],
+  "kpis": [
+    {"key": "people", "label": "People", "icon": "users", "value": "count('person')"},
+    {"key": "driving", "label": "Forklifts driving", "short": "Driving", "icon": "forklift", "value": "count('truck', 'driving')", "sub": "of {count('truck')}"},
+    {"key": "close", "label": "People too close", "short": "Too close", "icon": "cone", "value": "count('person', 'close')", "better": "less"}
+  ],
+  "rules": [
+    {
+      "id": "close",
+      "type": "person",
+      "when": "area('truck') == null && distance('truck', 'driving') < 2",
+      "until": "area('truck') != null || distance('truck', 'driving') == null || distance('truck', 'driving') > 3",
+      "severity": "critical",
+      "text": "{id} is {distance('truck') | 1} m from {nearest('truck')}, which is moving",
+      "say": "{nearest('truck', 'driving')} came within {distance('truck', 'driving') | 1} m of {id}"
+    },
+    {"id": "walkway", "type": "truck", "when": "moving && area('walkway') != null", "for": 0.05, "severity": "warning", "text": "{id} is driving along a walkway"},
+    {"id": "full", "type": "area", "when": "inside('person') > most", "for": 0.5, "severity": "warning", "text": "{name} holds {inside('person')} people, {most} at most"}
+  ],
+  "messages": {
+    "zh": {
+      "Hall Traffic": "厂房人车动态",
+      "Hall": "厂房",
+      "Warehouse": "仓库",
+      "{count('person')} people · {count('truck')} forklifts, {count('truck', 'driving')} driving": "{count('person')} 人 · {count('truck')} 辆叉车，{count('truck', 'driving')} 辆行驶中",
+      "Person": "人员",
+      "People": "人员",
+      "Position guessed": "位置为推测",
+      "Clear": "安全",
+      "Too close": "距离过近",
+      "On a forklift": "在叉车上",
+      "{nearest('truck', 'driving')} came within {distance('truck', 'driving') | 1} m of {id}": "叉车 {nearest('truck', 'driving')} 离 {id} 只有 {distance('truck', 'driving') | 1} 米",
+      "Forklift": "叉车",
+      "Forklifts": "叉车",
+      "Driving": "行驶中",
+      "Standing": "停着",
+      "Area": "区域",
+      "Areas": "区域",
+      "People in the area": "区域内人数",
+      "Name": "名称",
+      "Most people at once": "人数上限",
+      "Open": "正常",
+      "Too many people": "人数超限",
+      "{inside('person')} people · {inside('truck')} forklifts": "{inside('person')} 人 · {inside('truck')} 辆叉车",
+      "Walkway": "人行道",
+      "Walkways": "人行道",
+      "{inside('person')} people": "{inside('person')} 人",
+      "Goods in": "收货区",
+      "Racking": "货架区",
+      "Packing": "打包区",
+      "Dispatch": "发货区",
+      "Forklifts driving": "行驶中的叉车",
+      "of {count('truck')}": "共 {count('truck')} 辆",
+      "People too close": "距离过近的人",
+      "{id} is {distance('truck') | 1} m from {nearest('truck')}, which is moving": "{id} 离行驶中的 {nearest('truck')} 只有 {distance('truck') | 1} 米",
+      "{id} is driving along a walkway": "{id} 正行驶在人行道上",
+      "{name} holds {inside('person')} people, {most} at most": "{name}有 {inside('person')} 人，上限 {most} 人"
+    }
+  }
+}

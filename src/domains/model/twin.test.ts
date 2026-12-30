@@ -186,6 +186,25 @@ describe('a twin that follows a backend', () => {
     twin.stop()
   })
 
+  it('goes by what the backend says of how fast a thing goes, and leaves the feed to it', async () => {
+    const rules = [{ id: 'fast', type: 'cart', when: 'pace > 100', severity: 'warning', text: '{id} is fast', say: '{id} went fast' }]
+    const twin = new Twin(readModel({ ...FILE, rules }).model!)
+    const { feed, tell } = backend()
+    twin.start(feed)
+    await settle()
+    const cart = twin.state.entities.get('C1')!
+    tell({ type: 'entity', entity: { id: 'C1', pose: { x: -5, z: 0, heading: 90, pace: 120 } } })
+    for (let i = 0; i < 20; i++) (twin.step(0.1), twin.observe())
+    // It has come to where it was last reported, and still goes.
+    expect(cart).toMatchObject({ x: -5, moving: true, pace: 120 })
+    expect(twin.findings.map((f) => f.id)).toEqual(['fast:C1'])
+    expect(twin.state.events).toEqual([])
+    tell({ type: 'entity', entity: { id: 'C1', pose: { x: -5, z: 0, heading: 90, pace: 0 } } })
+    twin.step(0.1)
+    expect(cart).toMatchObject({ moving: false, pace: 0 })
+    twin.stop()
+  })
+
   it('says which things have gone silent, by the time they were last heard of', async () => {
     const status = { value: "temp > 8 ? 'warm' : 'fine'", states: { warm: { label: 'Warm', tone: 'red' }, fine: { label: 'Fine', tone: 'green' } } }
     const twin = new Twin(readModel({ ...FILE, types: { ...FILE.types, sensor: { ...FILE.types.sensor, status } } }).model!)

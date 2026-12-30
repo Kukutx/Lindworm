@@ -26,6 +26,9 @@ from a model file. Nothing here is connected to a real site: out of the box ever
   record and finds it again after a restart. Contract version 2 is the same for every model.
 - **Formulas that ask what is where:** `distance('truck')`, `nearest`, `near('truck', 5)`, `inside('person')` and `area('zone')`, by
   the ground things take up. People too close to vehicles, how full an area is, which area something is in.
+- **What is followed as it moves**, by cameras, tags or trackers: a gateway works out how fast it goes and which way it faces where only
+  positions are reported, and takes out what a system no longer names (`forget`). `pace` can be asked for in formulas, a rule can
+  leave a line in the feed (`say`), and `examples/tracking` is a hall of people and forklifts to start from.
 - **Replay.** The last half hour of what the view has watched can be shown again, at up to four times its speed,
   saved to a file and opened later (`R`, the host API's `startReplay` and `stopReplay`, the tools `show_past` and
   `back_to_now`). Where a gateway keeps a record, the view can show that too.

@@ -631,6 +631,7 @@ model's, so a projection is as good as those rules are; nothing calibrates them 
 | `simulate.ts` | The demo and the runs of a what-if: each type's `simulate` formulas, in steps no longer than the model's `clock.step`, and movement along routes. `tell` writes a line in the feed for a state that has one, here and in the gateway, also where another thing brought it about. A type sees itself as it was before its turn, so the order of its things makes no difference |
 | `hosts.ts` | What stands at another thing: where that puts it, on which storey, how it gets there, and which spot it keeps. The demo, a view following a gateway and the gateway itself all settle it the same way |
 | `space.ts` | The ground each thing takes up and what is near it, found by a grid; `TwinState.around` asks it for the formulas `distance`, `nearest`, `near`, `inside` and `area` |
+| `motion.ts` | How fast a reported thing moves and which way, by where it was, past what its position may be off |
 | `outline.ts` | A thing's own form: the strip round a line, the box round an outline, whether a point is inside |
 | `plan.ts` | Reads a map (GeoJSON) or a drawing (DXF) into the entities or structures of a model, once; `server/plan.ts` is its command |
 | `rules.ts` | What the model's rules find, for as long as it lasts, and what is tied to it |
@@ -750,6 +751,7 @@ module registry and import them afresh. What the files cover:
 | `src/twin/twin.test.ts` | Models and their problems, state and roll-ups, sums over what refers to a thing, the order of things, the clock's step, commands and their inputs, mappings, following, rules, forecasts, simulation, paired what-if runs |
 | `src/twin/hosts.test.ts` | What stands at another thing, arrivals and departures, one free thing for each who asks, storeys in reports and old recordings, the problems a file with these can have |
 | `src/twin/space.test.ts` | What is near what and in what: gaps from edge to edge, the grid against looking at every one, storeys, states, what a file can ask wrongly |
+| `src/twin/motion.test.ts` | Pace and heading worked out from positions: noise, late reports, silence, from one place to another |
 | `src/twin/plan.test.ts` | Outlines and lines of a thing's own, the strip round a line; maps and drawings read, their units, arcs and origins, what is left out and said |
 | `src/domains/examples.test.ts` | The other examples: what each link keeps, and where none are offered |
 | `src/domains/model/scene/oneMesh.test.ts`, `plans.test.ts` | Things of their own outline in one mesh: each hit, moved, turned, coloured and left out by itself, only what changed sent to the graphics card; parts that come and go with a formula or the pick |
@@ -766,7 +768,7 @@ module registry and import them afresh. What the files cover:
 | `src/domains/model/scene/shapes.test.ts` | Floor plans that stand up, their holes; glTF bodies fitted, coloured, refused, a box in the place of a missing one |
 | `server/twin.test.ts` | The gateway: telemetry, mappings, sources (HTTP, WebSocket, an MQTT broker, one of a deployment's own), refusals, commands passed on, the record, a restart, the token |
 | `server/discovery.test.ts` | Devices that describe themselves, by what the firmware of a Wyvern node really publishes (`server/fixtures/`); commands to them, and none carried out late |
-| `server/examples.test.ts` | The settings and models in `examples/`; the flat with Wyvern nodes: who stands where, and what its rules say |
+| `server/examples.test.ts` | The settings and models in `examples/`; the flat with Wyvern nodes: who stands where, and what its rules say; frames of a camera system, and the script that plays them |
 | `server/portable.test.ts` | The portable core: every module it leads to names no runtime, and a gateway answers a plain `Request` |
 | `server/node.test.ts` | Node's side of the server: bodies and their limit, compression, a reader that goes away or falls behind |
 | `server/models.test.ts` | The examples in `docs/MODELS.md` are read and run |
