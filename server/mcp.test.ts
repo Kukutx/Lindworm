@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Command } from '../src/domains/warehouse/protocol/contract.ts'
 import { readModel } from '../src/twin/model'
 import { createApi } from './api.ts'
-import { serveMcp } from './mcpCore.ts'
+import { serveMcp, signed } from './mcpCore.ts'
+import type { PeopleSettings } from './people.ts'
 import { twinKit } from './mcpTwin.ts'
 import { httpBackend, warehouseKit, type Backend } from './mcpWarehouse.ts'
 import { createGateway } from './twin.ts'
@@ -213,7 +214,7 @@ describe('backend over HTTP', () => {
 
 describe('MCP server of a modelled twin', () => {
   /** The gateway of a small plant behind the routes it is asked by. */
-  function plant(options: { simulate?: boolean; readOnly?: boolean; page?: string } = {}) {
+  function plant(options: { simulate?: boolean; readOnly?: boolean; page?: string; people?: PeopleSettings; token?: string; through?: (url: string, init?: RequestInit) => readonly [string, RequestInit?] } = {}) {
     const { model, problems } = readModel({
       id: 'plant',
       title: 'Plant',
@@ -234,12 +235,12 @@ describe('MCP server of a modelled twin', () => {
       rules: [{ id: 'full', type: 'tank', when: 'level > 90', severity: 'warning', text: '{id} is full: {level | 0}%' }],
     })
     expect(problems).toEqual([])
-    const gateway = createGateway({ model: model!, simulate: options.simulate ?? true })
+    const gateway = createGateway({ model: model!, simulate: options.simulate ?? true, people: options.people, log: () => {} })
     const api = createApi(() => gateway)
-    const fetcher = (async (url: string, init?: RequestInit) => {
+    const fetcher = signed(options.token, (async (url: string, init?: RequestInit) => {
       const { pathname } = new URL(url)
-      return (await api.fetch(new Request(url, init), pathname.replace('/api/v2/plant', '')))!
-    }) as typeof fetch
+      return (await api.fetch(new Request(...(options.through?.(url, init) ?? [url, init])), pathname.replace('/api/v2/plant', ''), { address: '127.0.0.1' }))!
+    }) as typeof fetch)
     const server = serveMcp(() => twinKit('http://plant.test/api/v2/plant/', { readOnly: options.readOnly, fetcher, page: options.page }))
     const call = async (name: string, args?: unknown) => {
       const { result } = (await server.handle(rpc(1, 'tools/call', { name, arguments: args }))) as Reply
@@ -248,6 +249,25 @@ describe('MCP server of a modelled twin', () => {
     gateway.step(0.1)
     return { gateway, server, call, close: () => api.close() }
   }
+
+  it('is offered only the commands of the caller a proxy takes it for', async () => {
+    // The proxy: it knows the token, and says whose it is.
+    const people = { header: 'X-User', may: { shut: ['assistant'] } }
+    const through = (url: string, init?: RequestInit) => {
+      const headers = new Headers(init?.headers)
+      if (headers.get('authorization') === 'Bearer t0ken') headers.set('X-User', 'assistant')
+      return [url, { ...init, headers }] as const
+    }
+    const offered = async (token?: string) => {
+      const { server, call, close } = plant({ people, through, token })
+      const { tools } = ((await server.handle(rpc(1, 'tools/list'))) as Reply).result
+      const answer = tools.some((t: { name: string }) => t.name === 'operate') ? await call('operate', { id: 'T1', command: 'shut' }) : null
+      close()
+      return answer
+    }
+    expect(await offered('t0ken')).toEqual({ text: 'Accepted. The change will show in list_things shortly.', isError: false })
+    expect(await offered()).toBeNull()
+  })
 
   it('describes its tools from what the gateway says there is', async () => {
     const { server, close } = plant()

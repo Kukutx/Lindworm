@@ -29,16 +29,21 @@
  * The POST routes refuse a request that a browser sends from a page on
  * another site (see `writeAllowed`).
  */
+import { personOf, type PeopleSettings, type Person } from './people.ts'
+
 export interface Backend {
   step(dt: number): void
-  snapshot(): { seq: number }
+  /** `who` asks, where the backend has `people`: null for nobody it knows. */
+  snapshot(who?: Person | null): { seq: number }
   poll(): unknown[]
-  command(c: unknown): Answer | Promise<Answer>
+  command(c: unknown, who?: Person | null): Answer | Promise<Answer>
+  /** How a request says who is asking, for a backend that wants to know. */
+  people?: PeopleSettings
   /** Takes in reports from outside: how many it took, and what is wrong with the others. */
   ingest?(body: unknown, mapping: string | null): { taken: number; refused: string[] }
   /** What it has kept, as the JSON of a recording's file, in parts. */
   history?(): Iterable<string>
-  overview?(): unknown
+  overview?(who?: Person | null): unknown
   things?(asked: { type?: string; place?: string; status?: string }): unknown
   map?(asked: { place?: string; thing?: string }): unknown
   /** The number of the last message, where that is less work than a snapshot. */
@@ -86,6 +91,11 @@ export interface ApiOptions {
   trustedOrigins?: readonly string[]
   /** What a program has to show (`Authorization: Bearer …`) to send telemetry; without one, only this machine may. */
   ingestToken?: string
+  /**
+   * What a proxy has to show (`X-Lindworm-Proxy: …`) to be believed when it says who is asking; without one, only a proxy on this
+   * machine is.
+   */
+  proxyToken?: string
 }
 
 export class BodyTooLarge extends Error {}
@@ -153,9 +163,12 @@ export function writeAllowed(sent: ConstructorParameters<typeof Headers>[0], tru
 const digest = async (text: string) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))
 
 /** Whether telemetry may come from here: from whoever has the token, or from this machine where there is none. */
-export async function ingestAllowed(headers: Headers, { address = '' }: Caller, token: string | undefined): Promise<boolean> {
-  if (!token) return /^(::1|(::ffff:)?127\.)/.test(address)
-  const [given, wanted] = await Promise.all([digest(headers.get('authorization') ?? ''), digest(`Bearer ${token}`)])
+export const ingestAllowed = (headers: Headers, from: Caller, token: string | undefined): Promise<boolean> => believed(from, headers.get('authorization'), token && `Bearer ${token}`)
+
+/** Whether a caller shows what it has to, or calls from this machine where there is nothing to show. */
+async function believed({ address = '' }: Caller, shown: string | null, secret: string | undefined): Promise<boolean> {
+  if (!secret) return /^(::1|(::ffff:)?127\.)/.test(address)
+  const [given, wanted] = await Promise.all([digest(shown ?? ''), digest(secret)])
   // Compared by their digests, which are as long as each other, in a time that says nothing of where they differ.
   let differs = 0
   for (let i = 0; i < wanted.length; i++) differs |= given[i] ^ wanted[i]
@@ -257,11 +270,23 @@ export function createApi(load: () => Promise<Backend> | Backend, options: ApiOp
     return new Response(body, { headers: { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' } })
   }
 
+  let warned = false
+  /** Who is asking: null for nobody known, undefined where the backend does not ask. */
+  async function whoAsks({ people }: Backend, { headers }: Request, from: Caller): Promise<Person | null | undefined> {
+    if (!people) return undefined
+    const person = personOf(headers, people)
+    if (!person || (await believed(from, headers.get('x-lindworm-proxy'), options.proxyToken))) return person
+    // Once: it is either a proxy not set up yet, or somebody trying.
+    if (!warned) console.warn(`[lindworm] a request says in ${people.header} who is asking and is not believed: ${options.proxyToken ? 'its X-Lindworm-Proxy is not LINDWORM_PROXY_TOKEN' : 'it comes from another machine, and LINDWORM_PROXY_TOKEN is not set'}`)
+    warned = true
+    return null
+  }
+
   async function answer(b: Backend, route: string, request: Request, from: Caller): Promise<Response | null> {
     const asked = () => new URL(request.url).searchParams
     switch (route) {
       case 'GET /snapshot':
-        return json(200, b.snapshot())
+        return json(200, b.snapshot(await whoAsks(b, request, from)))
       case 'GET /health':
         return json(200, { ok: true, clients: clients.size, seq: b.seq?.() ?? b.snapshot().seq, ...b.health?.() })
       case 'GET /stream':
@@ -269,7 +294,7 @@ export function createApi(load: () => Promise<Backend> | Backend, options: ApiOp
       case 'GET /history':
         return b.history ? new Response(streamed(b.history()), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }) : null
       case 'GET /overview':
-        return b.overview ? json(200, b.overview()) : null
+        return b.overview ? json(200, b.overview(await whoAsks(b, request, from))) : null
       case 'GET /things': {
         if (!b.things) return null
         const by = asked()
@@ -288,7 +313,7 @@ export function createApi(load: () => Promise<Backend> | Backend, options: ApiOp
       case 'POST /commands': {
         const command = await read(request, MAX_BODY)
         if ('no' in command) return command.no
-        const result = await b.command(command.value)
+        const result = await b.command(command.value, await whoAsks(b, request, from))
         return json(result.ok ? 200 : Object.hasOwn(STATUS, result.reason) ? STATUS[result.reason] : 400, result)
       }
       case 'POST /debug/drop': {

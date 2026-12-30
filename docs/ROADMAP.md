@@ -26,8 +26,8 @@ reader sees, then where the code is and when it was found. In what order to take
   (`src/domains/model/scene/meshes.ts`)
 - A view with one of a model's places switched off cannot show the gateway's own record, which is of all of them; it says
   that the recording is of another setup. Its own replay works. (`Memory.fits` in `src/twin/memory.ts`)
-- Neither the server nor the view knows who is looking: roles, and who may give which command, are left to a proxy and
-  to the systems behind. (SECURITY.md)
+- A gateway knows who may give which command, not who may see what: whoever its proxy lets through sees every place. The warehouse's
+  backend, which is a stand-in, knows neither. (`server/people.ts`)
 - The renderer is WebGL. React Three Fiber's WebGPU support is in the 10.0 beta and drei's in an alpha; the scene uses no
   shader code of its own, so the change waits only for those releases. See [PERFORMANCE.md](PERFORMANCE.md#what-was-looked-at-and-left).
 - City models in CityGML, CityJSON or 3D Tiles are not read, and the ground of a town is flat; shadows on a slope are off. (`server/town.ts`, `src/twin/shade.ts`)

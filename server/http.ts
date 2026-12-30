@@ -1,4 +1,5 @@
 import type { Api, Caller } from './api.ts'
+import { quoted } from './people.ts'
 
 /**
  * What the standalone server (`standalone.ts`) does with a request: the warehouse's API under `/api/v1`, that of each
@@ -126,18 +127,11 @@ export function parseHosts(value: string | undefined, warn: (message: string) =>
   return names
 }
 
-/** A host name as it can be shown: quoted, cut to 100 characters (and said so), and nothing but printable ASCII. */
-export function showHost(host: string): string {
-  // JSON escapes only the C0 controls; a terminal may also act on C1 controls and the like.
-  const quoted = JSON.stringify(host.slice(0, 100)).replace(/[^\x20-\x7e]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)
-  return host.length > 100 ? `${quoted} (the first 100 of its ${host.length} characters)` : quoted
-}
-
 /** Logs a refused host name, each once an hour and at most fifty an hour. */
 export function noteRefused(log: { names: Set<string>; since: number; full: boolean }, host: string, now = Date.now(), warn: (message: string) => void = console.warn) {
   // An hour on, or a clock set back, starts the log afresh.
   if (now < log.since || now - log.since >= 3_600_000) Object.assign(log, { since: now, full: false }).names.clear()
-  const name = showHost(host)
+  const name = quoted(host)
   if (log.names.has(name)) return
   if (log.names.size >= 50) {
     if (!log.full) warn('[lindworm] more host names were refused this hour; they are not logged until the hour is up')
@@ -173,7 +167,7 @@ export function createHandler({ api, twins = new Map(), files, cors, allowedHost
       noteRefused(refused, host)
       // An API caller gets the protocol's refusal, readable where CORS allows, instead of a page of text.
       if (asked) return said(403, { ok: false, reason: 'forbidden' }, { 'Cache-Control': 'no-store', ...corsHeaders(cors, headers.get('origin')) })
-      return plain(403, `This server does not answer to the host name ${showHost(host)}. To serve it under that name, add the name to ALLOWED_HOSTS (or --allowed-hosts).`, { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' })
+      return plain(403, `This server does not answer to the host name ${quoted(host)}. To serve it under that name, add the name to ALLOWED_HOSTS (or --allowed-hosts).`, { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' })
     }
 
     if (asked) {
@@ -224,6 +218,7 @@ export function serverOptions(argv: readonly string[], env: Record<string, strin
     plugins: (flags('plugin').length ? flags('plugin') : (env.LINDWORM_PLUGINS ?? '').split(',')).map((p) => p.trim()).filter(Boolean),
     dataDir: (flag('data') ?? env.LINDWORM_DATA) || null,
     ingestToken: env.LINDWORM_INGEST_TOKEN || undefined,
+    proxyToken: env.LINDWORM_PROXY_TOKEN || undefined,
     frameAncestors: flag('frame-ancestors') ?? env.FRAME_ANCESTORS,
     cors: parseCors(env.CORS_ORIGIN),
     // This machine's names and IP addresses, wherever it listens, unless told more. Published only on

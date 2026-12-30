@@ -9,6 +9,7 @@ import { isEvent, isGone, reportProblem, TWIN_API_VERSION, type EntityPatch, typ
 import { Recorder } from '../src/twin/recorder'
 import { TwinState, type Entity, type TwinEvent } from '../src/twin/state'
 import type { Backend } from './api'
+import { givenTo, mayGive, peopleProblems, quoted, type PeopleSettings, type Person } from './people'
 import { PATIENCE_MS, SOURCES, type Connector, type Source, type SourceKind } from './sources'
 
 /**
@@ -31,6 +32,8 @@ export interface TwinSettings {
    * connector named in `via`, each of the model's commands as `send` says.
    */
   commands?: { url: string; headers?: Record<string, string> } | { via: string; send: Record<string, SendAs> }
+  /** Who may give which command. Without it, whoever can reach the gateway may give every one. */
+  people?: PeopleSettings
   history?: {
     /** Minutes between two moments kept, and how many minutes back they reach. */
     every?: number
@@ -135,11 +138,11 @@ export interface Thing {
 }
 
 export interface Gateway extends Backend {
-  snapshot(): TwinSnapshot
+  snapshot(who?: Person | null): TwinSnapshot
   poll(): (TwinMessage & { seq: number })[]
   ingest(body: unknown, mapping?: string | null): { taken: number; refused: string[] }
   history(): Iterable<string>
-  overview(): TwinOverview
+  overview(who?: Person | null): TwinOverview
   things(asked: { type?: string; place?: string; status?: string }): Thing[]
   map(asked: MapAsked): TwinMap
   health(): Record<string, unknown>
@@ -149,9 +152,12 @@ export interface Gateway extends Backend {
   close(): Promise<void>
 }
 
-export function createGateway({ model, connectors = [], mappings = {}, simulate, commands, history, journal, sources = {}, env = {}, now = Date.now, log = console.warn }: GatewayOptions): Gateway {
+export function createGateway({ model, connectors = [], mappings = {}, simulate, commands, people, history, journal, sources = {}, env = {}, now = Date.now, log = console.warn }: GatewayOptions): Gateway {
   const simulated = simulate ?? (!connectors.length && !Object.keys(mappings).length && !commands && canRun(model))
   if (simulated && !canRun(model)) throw new Error(`the model "${model.id}" has no formulas to run it by`)
+  // A slip here would let somebody do what they may not, or nobody do anything.
+  const slips = people ? peopleProblems(people, model) : []
+  if (slips.length) throw new Error(slips.join('\n'))
   const kinds: Readonly<Record<string, SourceKind>> = { ...SOURCES, ...sources }
   const opened: Source[] = connectors.map((c) => {
     const { kind = 'http' } = c
@@ -193,13 +199,13 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
   /** Posts commands to an address. */
   function posted({ url, headers }: { url: string; headers?: Record<string, string> }) {
     const filled = fillHeaders(headers, env)
-    return async ({ entity, command, inputs }: TwinCommand): Promise<{ ok: true } | { ok: false; reason: string }> => {
+    return async ({ entity, command, inputs }: TwinCommand, who?: Person | null): Promise<{ ok: true } | { ok: false; reason: string }> => {
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...filled },
         // One that leads elsewhere would come back as a page that says nothing of whether it was carried out.
         redirect: 'manual',
-        body: JSON.stringify({ model: model.id, entity, command, ...(inputs ? { inputs } : {}), type: state.entities.get(entity)!.type }),
+        body: JSON.stringify({ model: model.id, entity, command, ...(inputs ? { inputs } : {}), type: state.entities.get(entity)!.type, ...(who ? { by: who.name } : {}) }),
         signal: AbortSignal.timeout(PATIENCE_MS),
       })
       if (res.ok) return { ok: true }
@@ -386,7 +392,7 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
     return { key, label, value: now === null ? null : tidy(Number(now) * (percent ? 100 : 1)), ...(shown ? { unit: shown } : {}) }
   }
 
-  function overview(): TwinOverview {
+  function overview(who?: Person | null): TwinOverview {
     const kpis = model.kpis ?? []
     return {
       model: { id: model.id, title: model.title, ...(model.about ? { about: model.about } : {}) },
@@ -403,6 +409,7 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
             if (now !== null) states[now] = (states[now] ?? 0) + 1
           }
           const shown = Object.entries(type.properties ?? {}).filter(([, p]) => !p.hidden)
+          const given = Object.entries(type.commands ?? {}).filter(([key]) => !people || mayGive(people, who ?? null, name, key))
           return [
             name,
             {
@@ -411,7 +418,7 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
               reported: all.filter(told).length,
               ...(type.status ? { states } : {}),
               properties: Object.fromEntries(shown.map(([key, p]) => [key, p.unit ? `${p.label} (${p.unit})` : p.label])),
-              ...(type.commands ? { commands: Object.fromEntries(Object.entries(type.commands).map(([key, c]) => [key, commandWords(c)])) } : {}),
+              ...(given.length ? { commands: Object.fromEntries(given.map(([key, c]) => [key, commandWords(c)])) } : {}),
             },
           ]
         }),
@@ -433,6 +440,22 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
       .map((e) => ({ id: e.id, type: e.type, place: e.place, status: state.statusOf(e), reported: e.at === null ? null : new Date(e.at).toISOString(), values: propertiesOf(e), position: { x: tidy(e.x), z: tidy(e.z) } }))
 
   const map: Gateway['map'] = (asked) => mapOf({ model, state, memory, told }, asked, { clock: hhmm(state.clock), simulated, alert: words })
+
+  /** Has a command carried out, whoever gives it. */
+  async function pass(command: unknown, who?: Person | null): Promise<{ ok: true } | { ok: false; reason: string }> {
+    if (simulated) return carryOut(state, command)
+    // Tried on a copy first, so that what the model rules out never reaches the machines.
+    const tried = carryOut(state.supposed(), command)
+    if (!tried.ok) return tried
+    // Only what carries commands out can say that one was.
+    if (!carry) return { ok: false, reason: 'forbidden' }
+    try {
+      return await carry(command as TwinCommand, who)
+    } catch (error) {
+      log(`[lindworm] a command could not be passed on: ${(error as Error).message}`)
+      return { ok: false, reason: 'unavailable' }
+    }
+  }
 
   prime(state)
   // The state a restart finds itself in, and what is remembered of the time before it.
@@ -471,7 +494,8 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
       record()
     },
 
-    snapshot: () => ({
+    people,
+    snapshot: (who) => ({
       version: TWIN_API_VERSION,
       seq,
       clock: state.clock % DAY,
@@ -481,6 +505,7 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
       // Those still to go out are left for the stream, or they would be there twice.
       events: state.events.filter((e) => e.id <= lastEvent).map(eventOf),
       watch: memory.watched(state),
+      ...(people ? { may: givenTo(people, who ?? null, model) } : {}),
     }),
 
     poll() {
@@ -504,19 +529,14 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
       return out.map((m) => ({ ...m, seq: ++seq }))
     },
 
-    async command(command) {
-      if (simulated) return carryOut(state, command)
-      // Tried on a copy first, so that what the model rules out never reaches the machines.
-      const tried = carryOut(state.supposed(), command)
-      if (!tried.ok) return tried
-      // Only what carries commands out can say that one was.
-      if (!carry) return { ok: false, reason: 'forbidden' }
-      try {
-        return await carry(command as TwinCommand)
-      } catch (error) {
-        log(`[lindworm] a command could not be passed on: ${(error as Error).message}`)
-        return { ok: false, reason: 'unavailable' }
-      }
+    async command(command, who) {
+      if (!people) return pass(command)
+      const { entity, command: name } = (command ?? {}) as Partial<TwinCommand>
+      const about = state.entities.get(entity as string)
+      const answer = !about || mayGive(people, who ?? null, about.type, String(name)) ? await pass(command, who) : { ok: false as const, reason: 'forbidden' }
+      // Who did what is asked afterwards, and what was refused as well.
+      log(`[lindworm] ${quoted(String(name))} for ${quoted(String(entity))} by ${who ? quoted(who.name) : 'nobody known'}: ${answer.ok ? 'accepted' : answer.reason}`)
+      return answer
     },
 
     ingest(body, name = null) {

@@ -46,16 +46,19 @@ import { readTwin } from './twins.ts'
  *   LINDWORM_INGEST_TOKEN
  *                         what a program has to show to send telemetry (`Authorization: Bearer …`). Without it
  *                         only programs on this machine may.
+ *   LINDWORM_PROXY_TOKEN
+ *                         what a proxy has to show (`X-Lindworm-Proxy: …`) to be believed when it says who is asking
+ *                         (`people` in a gateway's settings, docs/MODELS.md). Without it only one on this machine is.
  *   CORS_ORIGIN   who may read the API from a page on another origin: `*` (the
  *                 default, since this server holds no credentials and no real
  *                 data) or a list of origins. Commands from a page on another
  *                 origin are accepted only from origins named in the list.
  *
- * It does not know who is looking: whoever can reach it can read it and send commands. Put a proxy that signs people
- * in before it (SECURITY.md).
+ * It signs nobody in: whoever can reach it can read it and, unless a gateway's settings say who may, send commands. Put a
+ * proxy that signs people in before it (SECURITY.md).
  */
 const options = serverOptions(process.argv, process.env)
-const { port: PORT, host: HOST, frameAncestors: FRAME_ANCESTORS, cors, allowedHosts, ingestToken } = options
+const { port: PORT, host: HOST, frameAncestors: FRAME_ANCESTORS, cors, allowedHosts, ingestToken, proxyToken } = options
 const STATIC_DIR = options.staticDir ? resolve(options.staticDir) : null
 
 const api = createApi(createMockBackend, { trustedOrigins: cors.origins })
@@ -79,7 +82,7 @@ for (const which of options.twins) {
     const days = Math.ceil((settings.history?.keep ?? 1440) / 1440)
     const gateway = createGateway({ ...settings, model, sources, env: process.env, journal: options.dataDir ? fileJournal(resolve(options.dataDir), model.id, days) : undefined })
     gateways.push(gateway)
-    const own = createApi(() => gateway, { trustedOrigins: cors.origins, ingestToken })
+    const own = createApi(() => gateway, { trustedOrigins: cors.origins, ingestToken, proxyToken })
     twins.set(model.id, own)
     // Not only once someone looks: what is reported meanwhile is part of the record.
     await own.start()

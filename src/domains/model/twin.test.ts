@@ -65,6 +65,19 @@ beforeEach(() => {
 })
 
 describe('a twin that follows a backend', () => {
+  it('offers the commands the backend takes from whoever is looking, and all of them where it does not say', async () => {
+    const offered = async (may?: TwinSnapshot['may']) => {
+      const twin = new Twin(read())
+      twin.start(backend({ entities: [{ id: 'S1', properties: { temp: 5 } }], ...(may ? { may } : {}) }).feed)
+      await settle()
+      return twin.offers(twin.state.entities.get('S1')!, 'reset')
+    }
+    expect(await offered()).toBe(true)
+    expect(await offered({ sensor: ['reset'] })).toBe(true)
+    expect(await offered({ sensor: [] })).toBe(false)
+    expect(await offered({})).toBe(false)
+  })
+
   it('shows what it is told, and only that', async () => {
     const twin = new Twin(read())
     const { feed, tell, sent } = backend({ entities: [{ id: 'S1', properties: { temp: 5 } }] })

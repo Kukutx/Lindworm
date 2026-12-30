@@ -38,7 +38,8 @@ This is enough to look at a proposal together. It is no daylight report for a pe
 
 ## What is missing for a municipality's own use
 
-- **Who may do what.** There is no sign-in and there are no roles: both are a proxy's part today ([SECURITY.md](../SECURITY.md)).
+- **Who may see what.** A gateway knows who may give which command, by the name a sign-in proxy gives it
+  ([MODELS.md](MODELS.md#who-may-give-which-command)); whoever the proxy lets through sees everything.
 - **Calibration.** What-ifs run by the formulas in the model file. None is fitted to a city's records, so a traffic what-if says which
   way a figure moves and not by how much.
 - **City models in CityGML, CityJSON or 3D Tiles** are not read. A town is made of outlines and heights.

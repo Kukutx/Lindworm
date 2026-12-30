@@ -4,6 +4,7 @@ import { MODELS } from '../src/domains/model/builtIn'
 import { compile } from '../src/twin/expression'
 import { mappingProblems } from '../src/twin/mapping'
 import { readModel, type TwinModel } from '../src/twin/model'
+import { peopleProblems } from './people'
 import { SOURCES, type Connector, type SourceKind } from './sources'
 import type { TwinSettings } from './twin'
 
@@ -47,7 +48,7 @@ function sendProblems({ via, send, ...rest }: Record<string, unknown>, connector
   return out
 }
 
-const SETTINGS = ['$schema', 'model', 'connectors', 'mappings', 'simulate', 'commands', 'history']
+const SETTINGS = ['$schema', 'model', 'connectors', 'mappings', 'simulate', 'commands', 'people', 'history']
 
 /** What is wrong with a gateway's settings, each with where. */
 export function settingsProblems(s: Record<string, unknown>, more: Readonly<Record<string, SourceKind>> = {}): string[] {
@@ -76,6 +77,7 @@ export function settingsProblems(s: Record<string, unknown>, more: Readonly<Reco
   else for (const [name, m] of Object.entries((s.mappings ?? {}) as object)) mapping(`mappings.${name}`, m)
   if (isObject(s.commands) && 'via' in s.commands) out.push(...sendProblems(s.commands, Array.isArray(s.connectors) ? s.connectors.filter(isObject) : [], kinds))
   else if (s.commands !== undefined) url('commands.url', isObject(s.commands) ? s.commands.url : undefined)
+  if (s.people !== undefined) out.push(...peopleProblems(s.people))
   if (s.simulate !== undefined && typeof s.simulate !== 'boolean') out.push('simulate: expected true or false')
   return out
 }

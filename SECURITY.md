@@ -74,6 +74,13 @@ may hold real data, note also:
 
 - **Reading and commanding need no sign-in.** Whoever can reach the server can read a twin's state and record and send it
   commands. Put a proxy that signs people in before it, and keep `--host` at its default unless there is one.
+- **Who may give which command** is said by `people` in the gateway's settings
+  ([MODELS.md](docs/MODELS.md#who-may-give-which-command)), by the name the proxy gives in a header. The header is believed from this
+  machine only, or, once `LINDWORM_PROXY_TOKEN` is set, only with that token in `X-Lindworm-Proxy`; any program on this machine can
+  therefore name whom it likes while there is no token. Set one, too, where the gateway's port can be reached past the proxy. The
+  proxy must overwrite the headers on every request: one that only adds to them, or never sets the one for groups, lets a visitor
+  choose their own. Settings with a slip in them stop the server at its start. The log names who gave each command, and so holds
+  personal data.
 - **Reports** (`POST /telemetry`) are taken only from this machine, unless `LINDWORM_INGEST_TOKEN` is set; then every
   report has to carry it as `Authorization: Bearer …`, from this machine as well. Behind a proxy on the same machine
   every request comes from this machine, so set the token there. A page on another origin is refused whatever it sends.
@@ -92,7 +99,8 @@ may hold real data, note also:
 - **Commands** are posted to `commands.url` when there is one, with its headers, or published through the connector in
   `commands.via`, and are refused with `forbidden`
   when nothing is there to carry them out. The gateway checks that the model has the command, that it may be given now
-  and that its arguments are in range; whether this caller may give it is for the receiving system to say.
+  and that its arguments are in range, and whether this person may give it where `people` says so. The receiving system is told who
+  gave it (`by`) and has the last word.
 - **Files.** With `--data`, reports are written as they came to one file a day, unencrypted, and are never deleted by the
   gateway. How long to keep them is up to whoever runs it.
 - **Feeds.** A model's `feeds` have each viewer's browser ask the addresses named there, which thereby learn the viewer's IP address, as with any
@@ -195,7 +203,9 @@ the application's own code. Do not build either from input you do not control.
   offers.
 - It sends no credentials to the backend. It can reach whatever the machine it runs on can reach at the URL
   given by `--api` or `LINDWORM_API`.
-- With the default tools it can send operator commands: the warehouse's four, or those of a gateway's model. `--read-only` (or `LINDWORM_READ_ONLY=1`)
+- `LINDWORM_API_TOKEN` is sent with each request as `Authorization: Bearer …`, for a proxy that signs programs in. It is read from the
+  environment only, and goes to the address in `--api` and no other. Use `https` there on any network that is not your own.
+- With the default tools it can send operator commands: the warehouse's four, or those of a gateway's model that the caller may give. `--read-only` (or `LINDWORM_READ_ONLY=1`)
   removes them from this server; like the view's read-only mode, that is not access control on the backend.
 - The map it shows in a conversation (`server/mapView/`) is a page that declares no outside address, so the client's sandbox keeps it from
   loading or sending anything. Names and readings are drawn as text, never as markup, and it sends no commands.

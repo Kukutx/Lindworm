@@ -198,6 +198,16 @@ const hostOf = (url: string) => {
   }
 }
 
+/** `fetch` for a backend behind something that signs callers in: `token` goes with every request. */
+export const signed = (token: string | undefined, fetcher: typeof fetch = fetch): typeof fetch =>
+  !token
+    ? fetcher
+    : (url, init) => {
+        const headers = new Headers(init?.headers)
+        headers.set('Authorization', `Bearer ${token}`)
+        return fetcher(url, { ...init, headers })
+      }
+
 /** Asks a backend over HTTP; `what` names it in the message of an error. */
 export async function askBackend<T>(root: string, path: string, fetcher: typeof fetch): Promise<T> {
   const what = path.slice(1).split('?')[0]
