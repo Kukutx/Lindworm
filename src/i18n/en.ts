@@ -29,6 +29,8 @@ export const en: Record<string, string> = {
   'Loading {a}/{b} pallets|one': 'Loading {a}/{b} pallet',
   'Unloading {a}/{b} pallets|one': 'Unloading {a}/{b} pallet',
   '{n} pallets would stay behind|one': '{n} pallet would stay behind',
+  // A building tried in the sun study.
+  '{n} storeys|one': '{n} storey',
   // The activity feed and the alerts.
   '{n} alerts|one': '{n} alert',
   '{truck} left {dock} · {site} — {done} pallets loaded|one': '{truck} left {dock} · {site} — {done} pallet loaded',

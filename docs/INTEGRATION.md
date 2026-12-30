@@ -570,7 +570,7 @@ Every field is optional:
 | --- | --- | --- |
 | `brand.name` | string | Product name in the top bar and the page title. The logo mark and the lettering painted in the scene do not change |
 | `user` | `{ name, role? }` or `null` | Who the account chip in the top bar shows. `null` hides the chip. The default is a placeholder |
-| `language` | `en`, `zh`, or a code added under `languages` | Starting language. Used only if the reader has not already chosen one in this browser |
+| `language` | `en`, `zh`, `it`, or a code added under `languages` | Starting language. Used only if the reader has not already chosen one in this browser |
 | `theme` | `light`, `dark` | Starting theme, on the same condition |
 | `domain` | `warehouse`, `model`, or a built-in model's name | The business the view shows. The warehouse, without one |
 | `model` | name, address of a file, or the model itself | The model to show; see [MODELS.md](MODELS.md) |
@@ -741,7 +741,7 @@ never an error.
 | `inside` | a site's id | Open inside a building (the warehouse only) |
 | `floor` | the id of a storey, or `all` | Show one storey of a model's building, or the whole of it |
 | `hide` | types of the model, comma-separated | Leave these out of the scene and the corner map, for example `?hide=building,park`. They stay in the lists and in search, and picking one shows its type again (models only) |
-| `lang` | `en`, `zh`, or a language the deployment has added | Interface language |
+| `lang` | `en`, `zh`, `it`, or a language the deployment has added | Interface language |
 | `theme` | `light`, `dark` | Theme |
 | `tour` | present, `1` or `true` | Start the unattended tour |
 | `ui` | `full`, `compact`, `none` | Preset; see [Presets](#presets) |
@@ -816,7 +816,7 @@ height. Each option becomes a URL parameter of the view:
 | `floor` | storey id, or `all` | Show one storey of the site's building, or the whole of it |
 | `hide` | array of types | Leave types of a model out of the scene |
 | `select` | `{ kind, id }` | Open with something selected |
-| `lang` | `en`, `zh`, or a language the deployment has added | Language |
+| `lang` | `en`, `zh`, `it`, or a language the deployment has added | Language |
 | `theme` | `light`, `dark` | Theme |
 | `lens` | `perspective`, `isometric` | Camera lens |
 | `disable` | array of feature names | Features to switch off, for example `['kpi', 'actions']`. A host can only take features away |
@@ -886,7 +886,7 @@ view it is `window.Lindworm`, installed when the app mounts. From a framing page
 | `select(ref)` | `boolean` | Selects an entity and flies to it. `ref` is `{ kind, id }`; `null` clears the selection. Returns `false` if the entity does not exist. Selecting a site goes to that site |
 | `goToSite(id)` | `boolean` | Flies to a site's home view. `false` for an unknown id |
 | `showNetwork()` | nothing | Zooms out to the network overview |
-| `setLanguage(lang)` | nothing | `'en'`, `'zh'`, or a language the deployment has added. Anything else is ignored |
+| `setLanguage(lang)` | nothing | `'en'`, `'zh'`, `'it'`, or a language the deployment has added. Anything else is ignored |
 | `setTheme(theme)` | nothing | `'light'` or `'dark'`. Anything else is ignored |
 | `setLens(lens)` | nothing | `'perspective'` or `'isometric'`. Anything else is ignored |
 | `enterSite(id)` | `boolean` | Steps inside a site's building. `false` for an unknown id, and when the `interior` feature is off |
@@ -945,7 +945,7 @@ interface StateSummary {
   clockMinutes: number   // the same in minutes since midnight
   source: 'demo' | 'live'
   link: string           // demo | connecting | live | offline
-  language: string       // 'en', 'zh', or a language the deployment has added
+  language: string       // 'en', 'zh', 'it', or a language the deployment has added
   theme: 'light' | 'dark'
   view: { site: SiteId; network: boolean; inside: SiteId | null; floor?: string | null; hidden?: string[]; selection: EntityRef | null; graphics: 'ok' | 'lost' | 'failed' }
   sites: { id; name; kind; fillPercent; stock; capacity; docksBusy; docksInUse; docksTotal; trucksOnSite; trucksInbound; alerts }[]

@@ -44,7 +44,7 @@
     "language": {
       "type": "string",
       "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]+)*$",
-      "description": "Starting language: en, zh, or one added under languages. A reader who has already chosen one keeps theirs."
+      "description": "Starting language: en, zh, it, or one added under languages. A reader who has already chosen one keeps theirs."
     },
     "theme": {
       "enum": [

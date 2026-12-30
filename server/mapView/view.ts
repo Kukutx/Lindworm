@@ -1,7 +1,7 @@
 import type { TwinMap } from '../map.ts'
 import { draw, esc, heightFor, legendOf, shownIn } from './draw.ts'
 import { Host, type ToolAnswer } from './host.ts'
-import { wordsFor, type Words } from './words.ts'
+import { languageFor, wordsFor, type Words } from './words.ts'
 
 /**
  * The map of a twin as a client shows it in the conversation: it is handed what `show_map` answered, draws it, and asks
@@ -49,7 +49,7 @@ function dress() {
   if (theme) root.dataset.theme = theme
   for (const [key, value] of Object.entries(styles?.variables ?? {})) if (key.startsWith('--') && value) root.style.setProperty(key, value)
   words = wordsFor(locale)
-  root.lang = words === wordsFor('zh') ? 'zh' : 'en'
+  root.lang = languageFor(locale)
   root.toggleAttribute('data-fill', displayMode === 'fullscreen' || containerDimensions?.height !== undefined)
   if (map) build()
   else say(words.waiting)

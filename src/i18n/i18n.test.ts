@@ -4,6 +4,7 @@ import { PRODUCTS } from '../domains/warehouse/data/catalog'
 import { REGION, SITES } from '../domains/warehouse/data/sites'
 import { en } from './en'
 import { formatNumber, formatPercent, formatTime, registerLanguage, setLang, t } from './index'
+import { it as italian } from './it'
 import { zh } from './zh'
 import example from '../../public/lindworm.config.example.json?raw'
 
@@ -68,18 +69,39 @@ describe('translations', () => {
     expect(keys.has('Loading {truck} at {bay}')).toBe(true)
   })
 
-  it('has a Chinese entry for every string the interface uses', () => {
-    const missing = [...usedKeys()].filter(([key]) => !(key in zh)).map(([key, file]) => `${key}  (${file})`)
-    expect(missing).toEqual([])
+  const plain = (key: string) => key.replace(/\|\w+$/, '')
+  describe.each([
+    ['Chinese', zh],
+    ['Italian', italian],
+  ])('%s', (_, words) => {
+    it('has an entry for every string the interface uses', () => {
+      const missing = [...usedKeys()].filter(([key]) => !(key in words)).map(([key, file]) => `${key}  (${file})`)
+      expect(missing).toEqual([])
+    })
+
+    it('has an entry for every status and catalogue name', () => {
+      expect(dataKeys.filter((key) => !(key in words))).toEqual([])
+    })
+
+    it('keeps the placeholders of each string', () => {
+      // A form for one may leave its count out ("Un’estensione …"), never bring in a value nobody fills.
+      const broken = Object.entries(words).filter(([key, value]) => (key.includes('|') ? placeholders(value).some((p) => !placeholders(plain(key)).includes(p)) : placeholders(key).join() !== placeholders(value).join()))
+      expect(broken).toEqual([])
+    })
+
+    it('has no entry that nothing uses', () => {
+      const used = new Set([...usedKeys().keys(), ...dataKeys])
+      expect(Object.keys(words).filter((key) => !used.has(plain(key)))).toEqual([])
+    })
   })
 
-  it('has a Chinese entry for every status and catalogue name', () => {
-    expect(dataKeys.filter((key) => !(key in zh))).toEqual([])
+  it('gives Italian the singular of every count English has one for', () => {
+    expect(Object.keys(en).filter((key) => !(key in italian))).toEqual([])
+    expect(Object.keys(italian).filter((key) => key.includes('|') && !(key in en))).toEqual([])
   })
 
-  it('keeps the placeholders of each string', () => {
-    const broken = Object.entries(zh).filter(([key, value]) => placeholders(key).join() !== placeholders(value).join())
-    expect(broken).toEqual([])
+  it('sets Italian with its own apostrophes, quotation marks and ellipses', () => {
+    expect(Object.entries(italian).filter(([, value]) => /['"“”—]|\.\.\./.test(value))).toEqual([])
   })
 
   it('sets Chinese with full-width punctuation beside Chinese characters', () => {
@@ -94,11 +116,6 @@ describe('translations', () => {
     const han = '[\\u4e00-\\u9fff]'
     const tight = new RegExp(`${han}[A-Za-z0-9{}]|[A-Za-z0-9{}]${han}`)
     expect(Object.entries(zh).filter(([, value]) => tight.test(value))).toEqual([])
-  })
-
-  it('has no entry that nothing uses', () => {
-    const used = new Set([...usedKeys().keys(), ...dataKeys])
-    expect(Object.keys(zh).filter((key) => !used.has(key))).toEqual([])
   })
 
   it('gives English the singular of every count the interface shows', () => {
@@ -237,12 +254,11 @@ describe('translations', () => {
     expect(formatNumber(32.7, 1)).toBe('32,7')
     expect(formatPercent(96.4, 1)).toMatch(/^96,4\s%$/)
     expect(formatTime(9 * 60 + 5)).toBe('09:05')
-    registerLanguage('it', { label: 'IT', locale: 'it-IT' })
     setLang('it')
     expect(t('{n} kg', { n: 12000 })).toBe('12.000 kg')
     expect(formatNumber(0.5, 1)).toBe('0,5')
     // Text is left as it is, numbers inside it included.
-    expect(t('{n} units', { n: '1,200' })).toBe('1,200 units')
+    expect(t('{n} units', { n: '1,200' })).toBe('1,200 unità')
     // A locale that is not a tag at all gives English figures rather than none.
     registerLanguage('xx', { label: 'XX', locale: 'not a tag' })
     setLang('xx')

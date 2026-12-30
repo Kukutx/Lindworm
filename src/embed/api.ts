@@ -15,7 +15,7 @@ export type CommandAnswer = { ok: true } | { ok: false; reason: string }
  * that runs, so the SDK's type declarations can be generated from it without
  * dragging the application in.
  */
-export type Lang = 'en' | 'zh' | (string & {})
+export type Lang = 'en' | 'zh' | 'it' | (string & {})
 export type Theme = 'light' | 'dark'
 export type Projection = 'perspective' | 'isometric'
 

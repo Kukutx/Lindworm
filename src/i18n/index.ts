@@ -1,4 +1,5 @@
 import { en } from './en'
+import { it } from './it'
 import { zh } from './zh'
 
 /**
@@ -13,10 +14,10 @@ import { zh } from './zh'
  * come from a backend — site names, carrier names, people, bay labels — is
  * shown as it is.
  *
- * English and Chinese are built in. A deployment can add a language, or
+ * English, Chinese and Italian are built in. A deployment can add a language, or
  * reword a built-in one, without touching this code: see `registerLanguage`.
  */
-export type Lang = 'en' | 'zh' | (string & {})
+export type Lang = 'en' | 'zh' | 'it' | (string & {})
 
 export interface LanguageInfo {
   code: Lang
@@ -31,11 +32,13 @@ const KEY = 'lindworm.lang'
 const registry = new Map<Lang, LanguageInfo>([
   ['en', { code: 'en', label: 'EN', locale: 'en' }],
   ['zh', { code: 'zh', label: '中', locale: 'zh-CN' }],
+  ['it', { code: 'it', label: 'IT', locale: 'it-IT' }],
 ])
 /** The wording each language comes with, before a deployment adds to it. */
 const BUILT_IN = new Map<Lang, Readonly<Record<string, string>>>([
   ['en', en],
   ['zh', zh],
+  ['it', it],
 ])
 const dictionaries = new Map<Lang, Record<string, string>>([...BUILT_IN].map(([code, words]) => [code, { ...words }]))
 

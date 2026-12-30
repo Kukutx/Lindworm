@@ -49,9 +49,9 @@ describe.each(Object.keys(MODELS))('the model %s', (name) => {
     setDomain(before)
   })
 
-  it('says everything in Chinese too', () => {
-    const zh = model.messages!.zh
-    expect([...words(model)].filter((text) => !wordless(text) && !Object.hasOwn(zh, text))).toEqual([])
+  it.each(['zh', 'it'])('says everything in %s too', (lang) => {
+    const own = model.messages![lang]
+    expect([...words(model)].filter((text) => !wordless(text) && !Object.hasOwn(own, text))).toEqual([])
   })
 
   it('has a figure for every KPI, of the whole and of each place, and what it says of a place is of that place', () => {
@@ -64,7 +64,7 @@ describe.each(Object.keys(MODELS))('the model %s', (name) => {
     expect(where.every((sub) => sub.includes(shown.place(places[0]).name) || /\d sites/.test(sub))).toBe(true)
   })
 
-  it.each(['en', 'zh'] as const)('draws each place, each list and a card of each type in %s', (lang) => {
+  it.each(['en', 'zh', 'it'])('draws each place, each list and a card of each type in %s', (lang) => {
     setLang(lang)
     const { places, List, PlaceDetail, detail, tabs, search } = shown
     const drawn = [renderToString(createElement(PlaceDetail, { id: null }))]
