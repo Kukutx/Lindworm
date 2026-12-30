@@ -30,6 +30,7 @@ export function useReturnFocus(card: () => HTMLElement | null | undefined) {
     // The opener's own pick, to find it again where the list is drawn anew (a phone's sheet); the card may have
     // moved on through links meanwhile, so it is not the pick that was closed.
     let openerPick: string | null = null
+    let fromSearch = false
     // Read when the selection changes, before the card is drawn again.
     return useStore.subscribe((state, prev) => {
       if (state.selection === prev.selection) return
@@ -38,11 +39,13 @@ export function useReturnFocus(card: () => HTMLElement | null | undefined) {
       const step = openerStep(!!prev.selection, !!state.selection, inCard)
       if (step === 'take') {
         opener = focused && openerOf(focused)
+        fromSearch = !!focused?.closest('[data-search]')
         openerPick = focused?.closest<HTMLElement>('[data-pick]')?.dataset.pick ?? (state.selection ? pickKey(state.selection) : null)
       }
       if (step === 'keep' || step === 'take') return
       const back = opener
       const pick = openerPick
+      const searched = fromSearch
       opener = null
       openerPick = null
       if (step === 'drop' || !back || !focused?.matches(':focus-visible')) return
@@ -51,7 +54,9 @@ export function useReturnFocus(card: () => HTMLElement | null | undefined) {
       requestAnimationFrame(() => {
         const now = document.activeElement
         if (now && now !== document.body && now !== focused) return
-        const target = back.isConnected ? back : pick ? card()?.querySelector<HTMLElement>(`[data-pick="${CSS.escape(pick)}"]`) : null
+        const row = () => (pick ? card()?.querySelector<HTMLElement>(`[data-pick="${CSS.escape(pick)}"]`) : null)
+        // A phone's search field is gone once something is chosen in it: the button that opens it stands there again.
+        const target = back.isConnected ? back : searched ? document.querySelector<HTMLElement>('[data-opens-search]') : row()
         target?.focus()
       })
     })

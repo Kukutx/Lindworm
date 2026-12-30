@@ -63,9 +63,9 @@ export function TopBar() {
 }
 
 /** A square icon button in the phone's top bar, big enough for a finger. */
-function BarButton({ label, onClick, children, ref }: { label: string; onClick: () => void; children: ReactNode; ref?: Ref<HTMLButtonElement> }) {
+function BarButton({ label, onClick, children, ref, ...marks }: { label: string; onClick: () => void; children: ReactNode; ref?: Ref<HTMLButtonElement>; 'data-opens-search'?: boolean }) {
   return (
-    <button ref={ref} className="grid h-[44px] w-[44px] shrink-0 place-items-center rounded-[12px] text-ink-2 hover:bg-tile active:bg-tile" aria-label={label} title={label} onClick={onClick}>
+    <button ref={ref} {...marks} className="grid h-[44px] w-[44px] shrink-0 place-items-center rounded-[12px] text-ink-2 hover:bg-tile active:bg-tile" aria-label={label} title={label} onClick={onClick}>
       {children}
     </button>
   )
@@ -125,7 +125,7 @@ function PhoneBar() {
             <span className="sr-only">{config.brand.name}</span>
             <SiteSelector phone />
             {has('search') && (
-              <BarButton ref={searchButton} label={t('Search')} onClick={() => setSearching(true)}>
+              <BarButton ref={searchButton} data-opens-search label={t('Search')} onClick={() => setSearching(true)}>
                 <Search size={20} strokeWidth={2} />
               </BarButton>
             )}
@@ -392,6 +392,7 @@ function GlobalSearch({ phone = false, onClose }: { phone?: boolean; onClose?: (
     // On a phone the results are placed against the bar, not this field.
     <div
       ref={wrap}
+      data-search
       className={phone ? 'min-w-0 flex-1' : 'relative min-w-[150px] max-w-[405px] flex-1'}
       // The field and its results are one place: focus moving between them keeps the results open.
       onFocus={() => setFocus(true)}

@@ -7,6 +7,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- On a phone with a keyboard, closing a card that was opened from the search gives the focus back to the Search button instead of dropping it.
+
 ## [0.1.10] - 2026-12-30
 
 Lindworm, called WareTrack until now, is no longer about warehouses alone. The program is now three layers: a core that any
