@@ -65,10 +65,15 @@ export function InsideBanner() {
         </span>
       ) : (
         <>
-          <span className="grid h-[20px] shrink-0 place-items-center rounded-[6px] px-[6px] text-[9.5px] font-bold" style={{ background: site.accent, color: textOn(site.accent) }}>
+          {/* In a narrow window over two lines, as on a phone, the badge's room going to the name. */}
+          <span className="grid h-[20px] shrink-0 place-items-center rounded-[6px] px-[6px] text-[9.5px] font-bold max-[880px]:hidden" style={{ background: site.accent, color: textOn(site.accent) }}>
             {site.id}
           </span>
-          <span className="truncate text-[12px] font-semibold text-ink">{t('{site} · Inside', { site: site.name })}</span>
+          <span className="truncate text-[12px] font-semibold text-ink max-[880px]:hidden">{t('{site} · Inside', { site: site.name })}</span>
+          <span className="flex min-w-0 flex-col gap-[3px] leading-none min-[881px]:hidden">
+            <span className="text-[9.5px] font-semibold text-mute">{t('{site} · Inside', { site: site.id })}</span>
+            <span className="truncate text-[12px] leading-[1.15] font-semibold text-ink">{site.name}</span>
+          </span>
         </>
       )}
     </motion.div>

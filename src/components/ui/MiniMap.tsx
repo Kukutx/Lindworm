@@ -142,7 +142,8 @@ function Map({ map }: { map: MiniMapSpec }) {
                   visibility="hidden"
                 />
               ))}
-              {/* Each site's name in its back corner, behind the building; over the dots all the same, with a halo
+              <polygon ref={frame} fill="rgb(47 92 234 / 0.12)" stroke="#2f5cea" strokeWidth={2.2 * unit} strokeLinejoin="round" />
+              {/* Each site's name in its back corner, behind the building; over the dots and the outline all the same, with a halo
                   of the tile's colour. */}
               {domain().places.map((id) => {
                 const { origin, bounds } = domain().place(id)
@@ -153,7 +154,6 @@ function Map({ map }: { map: MiniMapSpec }) {
                   </text>
                 )
               })}
-              <polygon ref={frame} fill="rgb(47 92 234 / 0.12)" stroke="#2f5cea" strokeWidth={2.2 * unit} strokeLinejoin="round" />
             </svg>
           </motion.div>
         ) : (

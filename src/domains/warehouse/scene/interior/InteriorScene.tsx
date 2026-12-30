@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { PRODUCTS } from '../../data/catalog'
 import { t } from '../../../../i18n'
-import { dockStatus, dockTruck, fmtInt, forkliftStatus, labelOf, productName, truckStatus, type Tone } from '../../sim/view'
+import { bayName, dockStatus, dockTruck, fmtInt, forkliftStatus, labelOf, productName, truckStatus, type Tone } from '../../sim/view'
 import { world } from '../../sim/world'
 import { framePlaced, useStore, useTick } from '../../../../store/useStore'
 import type { Dock, EntityRef, Forklift as ForkliftData, PalletLook, ProductKey, SiteId, Truck } from '../../types'
@@ -279,7 +279,7 @@ function DoorUnit({ door, dock, setLabel }: { door: Door; dock: Dock; setLabel: 
     indoorSpots.set(key, truckSpot.current)
   })
 
-  const label = (): Label => ({ x: door.x, y: DOOR.height + 1.6, z: door.z, title: dock.label, sub: dockStatus(dock).label, key: spotKey({ kind: 'dock', id: dock.id }) })
+  const label = (): Label => ({ x: door.x, y: DOOR.height + 1.6, z: door.z, title: bayName(dock.label), sub: dockStatus(dock).label, key: spotKey({ kind: 'dock', id: dock.id }) })
   const pickDock = pointable(setLabel, label, () => ({ kind: 'dock', id: dock.id }))
   const pickTruck = pointable(
     setLabel,

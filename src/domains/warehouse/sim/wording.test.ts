@@ -32,6 +32,22 @@ describe('what the interface says', () => {
     expect(forkliftActivity(f)).not.toMatch(/bay|stood down/i)
   })
 
+  it("names a bay in the reader's language, unless it was given a name of its own", async () => {
+    const { i18n, bayName, eventText, alertText } = ctx
+    const { searchWorld } = await import('./search')
+    const { world } = ctx
+    const params = { dock: 'Out 2', site: 'WH-04', truck: 'TRK-2104' }
+    expect([bayName('Bay 2'), bayName('Dock A'), bayName('Bay 2 north')]).toEqual(['Bay 2', 'Dock A', 'Bay 2 north'])
+    i18n.setLang('zh')
+    expect([bayName('Bay 2'), bayName('In 3'), bayName('Out 1'), bayName('Dock A')]).toEqual(['车位 2', '入库 3', '出库 1', 'Dock A'])
+    expect(eventText({ code: 'truck.docked', params } as never)).toContain('出库 2')
+    expect(alertText({ code: 'dock.closed', params } as never)).toContain('出库 2')
+    // By the name on screen and by the one on the door.
+    for (const words of ['车位 2', 'bay 2']) expect(searchWorld(words, 7, 'dock').map((h) => h.code), words).toContain('车位 2')
+    i18n.setLang('it')
+    expect(ctx.truckSummary(world.trucks.find((t) => t.phase === 'working')!)).toContain('Baia')
+  })
+
   it('words low stock so that a plural product name reads right', () => {
     const { eventText, alertText } = ctx
     const params = { product: 'gloves', site: 'WH-02', units: 212 }

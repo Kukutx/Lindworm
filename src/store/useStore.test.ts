@@ -763,6 +763,43 @@ describe('framing what is picked, or in view, for the room the panels leave', ()
     near(middle(), placeOf(ref))
   })
 
+  it('a turned phone or a resized window leaves the view where the reader took it, right off the pick', async () => {
+    const { useStore, cam, world, middle, near, placeOf, panBy, frameScale } = await setUp(390, 844)
+    const { notePick } = await import('./useStore')
+    /** Time enough for the view to have been looked at in the window it is in. */
+    const wait = () => (notePick(), notePick())
+    const drag = (dx: number, dy: number) => {
+      Object.assign(cam, { x: cam.gx, z: cam.gz, zoom: cam.gzoom, az: cam.gaz, scale: frameScale(window.innerWidth, window.innerHeight) })
+      panBy(dx, dy)
+      wait()
+    }
+    const turn = (w: number, h: number) => {
+      vi.stubGlobal('window', { innerWidth: w, innerHeight: h })
+      // The view is drawn, and looked at, in the new window before it is framed for it.
+      notePick()
+      useStore.getState().reframe()
+      wait()
+    }
+    const [one, other] = world.forklifts.filter((f) => f.siteId === 'WH-02').map((f) => ({ kind: 'forklift' as const, id: f.id }))
+    useStore.getState().select(one)
+    useStore.getState().setSheet(true)
+    wait()
+    drag(-700, 0)
+    const elsewhere = middle()
+    for (const [w, h] of [[844, 390], [390, 844], [1440, 900], [1100, 800]] as const) {
+      turn(w, h)
+      near(middle(), elsewhere)
+    }
+    // Another picked, or this one gone back to, is framed as ever.
+    useStore.getState().select(other)
+    turn(1440, 900)
+    near(middle(), placeOf(other))
+    drag(-1500, 0)
+    useStore.getState().focusSelection()
+    turn(390, 844)
+    near(middle(), placeOf(other))
+  })
+
   it('a turned phone or a resized window frames a pick again after a twist or a zoom, which leave it where it is', async () => {
     const { useStore, cam, world, middle, near, placeOf, turnBy, zoomBy } = await setUp(390, 844)
     const forklift = world.forklifts.find((f) => f.siteId === 'WH-02')!

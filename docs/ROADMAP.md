@@ -39,9 +39,6 @@ reader sees, then where the code is and when it was found. In what order to take
 
 ## Layout and phone
 
-- Inside a hall on a narrow desktop window (760 to about 800 px wide), the "Back to the yard" banner beside the
-  operations panel shows only about 54 px of the site's name; the badge still names the site. A two-line label, as
-  on the phone, would show more. (`src/components/ui/InsideBanner.tsx`; found 2026-12-10)
 - The site pill in the top bar behaves differently by layout: on a desktop its main part goes to the site and only
   its arrow opens the list of sites; on a phone the whole pill opens the list. Making it the site switcher
   everywhere was proposed. (`src/components/ui/TopBar.tsx`; found 2026-12-10)
@@ -71,11 +68,6 @@ reader sees, then where the code is and when it was found. In what order to take
 
 - Inside a hall, parked forklifts are small targets for a mouse, about 15 px at the default zoom; a finger's tap has
   some reach. (`src/domains/warehouse/scene/interior/InteriorScene.tsx`; found 2026-12-10)
-- A reader who drags the view right off a picked item, to look elsewhere with its card still open, is taken back
-  to the pick when the phone is turned or the window resized: a turn keeps the reader's place only while the pick
-  stays in view, as 0.1.8 framed the pick on every turn. Noting whether the pick was in view before the turn (when
-  a drag ends, or against the previous window size) would keep the place in that case too. (`reframe()` in
-  `src/store/useStore.ts`; found 2026-12-11)
 - On a desktop, whether a pick stays in view after a resize is judged against the room beside the card, without
   the panels inside it (the open network map, a hall's banner, the KPI column on narrow windows), so a pick that
   ends up under the open map counts as in view and stays hidden. (`inRoom()` in `src/scene/camera.ts`; low; found
@@ -83,9 +75,6 @@ reader sees, then where the code is and when it was found. In what order to take
 
 ## Words and numbers
 
-- In Chinese, bay names stay English ("Bay 1", "Bay 2") in the lists, cards, timeline and messages, while
-  everything around them is Chinese. The names are data from the site definitions, as door labels are; a
-  translated label would need the contract or the site data to carry one. (`src/domains/warehouse/data/sites.ts`; found 2026-12-10)
 - A deployment that rewords an English count and later puts the original wording back does not get the built-in
   singular back ("1 units"); listing the `|one` form again restores it. (`registerLanguage` in
   `src/i18n/index.ts`; found 2026-12-11)
@@ -102,15 +91,8 @@ reader sees, then where the code is and when it was found. In what order to take
 
 ## Scene and rendering
 
-- With many bays at work, forklifts drive through one another where the lane along the building crosses the way of one that
-  is loading, and on a cold store's platform; trucks wait for each other, forklifts do not. A way round, or a wait that
-  cannot block both, would be needed. (`stepForklift` in `src/domains/warehouse/sim/simulation.ts`; found 2026-12-29)
-- To check: inside a hall, the tail of a picked item's name pill disappears against the blue racking behind it.
-  Screenshot inside WH-01 with a forklift picked in front of the racks, light theme, 1440 × 900. (found 2026-12-10)
-- To check: in the dark theme the amber status chips look muted and low in contrast, though they pass the WCAG
-  contrast check. Compare with a mature dashboard's chips. (found 2026-12-10)
-- To check: on the open network map the outline of the area in view crosses the "WH-01" label; it stays readable.
-  (`src/components/ui/MiniMap.tsx`, the outline is drawn after the labels; found 2026-12-10)
+- Forklifts wait for one another before a bay and on the lanes, but not everywhere: two that leave neighbouring chargers together, or that have waited
+  twelve seconds for each other, still drive through one another, for one to three minutes in half an hour of a dozen at work. (`heldUp` in `src/domains/warehouse/sim/simulation.ts`)
 - To check: a forklift standing at a rack face once showed a white patch where part of the hall's see-through shell
   lay inside the rack; not reproduced since. Watch WH-01 with a forklift picked at a rack face, zoom 4,
   perspective. (found 2026-12-10)

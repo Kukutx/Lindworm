@@ -264,8 +264,11 @@ export const zh: Record<string, string> = {
   'Charging at {charger}': '在 {charger} 充电',
   'Returning to {charger}': '正在返回 {charger}',
   'Awaiting task': '等待任务',
-  'Unloading {truck} at {bay}': '在 {bay} 为 {truck} 卸车',
-  'Loading {truck} at {bay}': '在 {bay} 为 {truck} 装车',
+  'Bay {n}': '车位 {n}',
+  'In {n}': '入库 {n}',
+  'Out {n}': '出库 {n}',
+  'Unloading {truck} at {bay}': '{bay}：{truck} 卸车',
+  'Loading {truck} at {bay}': '{bay}：{truck} 装车',
 
   // 托盘
   'Pallet · {category}': '托盘 · {category}',

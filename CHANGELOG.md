@@ -156,6 +156,12 @@ from a model file. Nothing here is connected to a real site: out of the box ever
 
 ### Fixed
 
+- Bays that nobody named are named in the reader's language ("车位 2", "Baia 2"), in lists, cards, messages and the search, which still finds "Bay 2".
+  Ids and the plates over the doors stay as they are. The names on the network map are over the outline of what is in view, no longer under it.
+- Inside a hall in a narrow window the banner that leads back out shows the site's name, over two lines, where it used to be cut to a few letters.
+- A phone turned, or a window resized, leaves the view where the reader took it when that is right off what is picked; it used to go back to the pick.
+- Forklifts let one another by before a bay and on their lanes, keep to one lane out and another back, and back in at their chargers. A dozen at work used to stand in
+  one another for six to twenty minutes in half an hour, depending on the site; now for less than three.
 - While the browser gives the 3D view back after a graphics fault, the sites' labels no longer show through its notice.
 - Esc and the other shortcuts work while a slider has the focus.
 - A model that draws with glTF files no longer has the page fetch its own script ahead a second time.

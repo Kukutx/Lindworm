@@ -5,6 +5,7 @@ import { seenSince } from './alerts'
 import { allVisits, type Visit } from './history'
 import { angDiff } from './path'
 import { allReadings, type Reading } from './trend'
+import { turns, type TurnsFrame } from './turns'
 import { UNPLANNED, arrivalLegs, departureLegs, findDock, sequence, siteById, world, type World } from './world'
 
 /**
@@ -38,6 +39,8 @@ export interface Frame {
   visits: Record<string, Visit[]>
   readings: Reading[]
   alerts: Record<string, number>
+  /** Which forklift waits for which; not in a recording from before they did. */
+  turns?: TurnsFrame
 }
 
 const routeOf = (t: Truck): Route => (t.legs.length === 0 ? '' : t.legs.length === 1 ? 'out' : 'in')
@@ -67,6 +70,7 @@ export function capture(): Json {
     visits: allVisits.read(),
     readings: allReadings.read(),
     alerts: seenSince.read(),
+    turns: turns.read(),
   }
   return frame as unknown as Json
 }
@@ -145,6 +149,7 @@ export function restore(state: Json, after: Json | null = null, k = 0) {
     glide(forklift, to, k)
     forklift.lift = between(was.lift, to.lift, k)
   })
+  turns.write(frame.turns, world.forklifts)
   world.events = frame.events.map((e) => (e.params?.carrier === 'waretrack' ? { ...e, params: { ...e.params, carrier: 'lindworm' } } : e))
   for (const id of Object.keys(world.shipments)) delete world.shipments[id]
   for (const [id, s] of Object.entries(frame.shipments)) world.shipments[id] = { ...s }

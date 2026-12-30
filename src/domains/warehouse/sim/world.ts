@@ -3,6 +3,7 @@ import { ALL_SITES, LAYOUTS, SITES, hasSite } from '../data/sites'
 import type { CarrierId, Charger, Container, Dock, EntityRef, Forklift, OpsEvent, Pallet, PathLeg, Shipment, SiteId, Truck, Vec2, Warehouse } from '../types'
 import type { DelayReason } from '../protocol/contract'
 import { buildLeg } from './path'
+import { turns } from './turns'
 
 /* ---------------------------------------------------------------- */
 /*  Deterministic randomness so every load opens on the same scene    */
@@ -323,6 +324,7 @@ const CONTAINER_SEEDS: Omit<Container, 'siteId'>[] = [
 ]
 
 export function initWorld() {
+  turns.clear()
   // A little history so the feed is not empty when the shift view opens.
   const past: [OpsEvent['code'], OpsEvent['params'] & { site: SiteId }, OpsEvent['tone'], EntityRef, number][] = [
     ['truck.docked', { truck: 'TRK-2148', dock: 'Bay 2', site: 'WH-03' }, 'green', { kind: 'truck', id: 'TRK-2148' }, 14],
