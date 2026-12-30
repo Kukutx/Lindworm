@@ -37,6 +37,11 @@ export const ALLOWED_MESSAGES: { text: RegExp; engines?: readonly Engine[]; once
     why: 'where the pixel ratio makes half pixels (390 x 1.75), three.js rounds the canvas down and its viewport up: one pixel at most, past the edge',
   },
   {
+    text: /^MouseEvent\.moz(Pressure|InputSource) is deprecated/,
+    engines: ['firefox'],
+    why: 'react-three-fiber copies every property of a pointer event it hands on, and Firefox notes that two of them are old names; nothing here reads them',
+  },
+  {
     text: /^ResizeObserver loop completed with undelivered notifications\.$/,
     engines: ['webkit'],
     why: "now and then as a panel changes size: the spec's guard against endless resize loops, which leaves the rest of a frame's resize notifications for the next frame; nothing is lost and nothing repeats",
