@@ -104,6 +104,17 @@ describe('a town cut into squares', () => {
     expect(city.count).toBe(15_000)
   })
 
+  it('keeps as many as there is room for where all are of one size, the longest of the ways first', () => {
+    const [buildings, ways, grounds] = [
+      Array.from({ length: 12_001 }, (_, i) => [90, 0, 0, 0, ring((i % 150) * 60, Math.floor(i / 150) * 60, 20)] as TownFile['buildings'][number]),
+      Array.from({ length: 5_001 }, (_, i) => [0, 80, [0, i * 20, i ? 3000 : 1000, 0]] as NonNullable<TownFile['ways']>[number]),
+      Array.from({ length: 2_001 }, (_, i) => [0, ring((i % 50) * 60, Math.floor(i / 50) * 60, 40)] as NonNullable<TownFile['grounds']>[number]),
+    ]
+    const { far } = cutTown({ ...TOWN, names: undefined, trees: [], buildings, ways, grounds }, 1000).city
+    expect([far.buildings.length, far.ways.length, far.grounds.length]).toEqual([12_000, 5_000, 2_000])
+    expect(far.ways.every(([, , line]) => line[2] === 300)).toBe(true)
+  })
+
   it('refuses what is no such file', () => {
     for (const [wrong, why] of [[{ side: 5 }, /"side"/], [{ squares: undefined }, /lacks/], [{ squares: [[0, 0, 1, 0, 0]] }, /do not agree/], [{ squares: [[0, 'x', 1, 0, 0]] }, /five whole numbers/], [{ named: { ...file.named, ids: [] } }, /"named"/]] as const) expect(() => readCity({ ...file, ...wrong } as never)).toThrow(why)
     expect(() => cutTown(TOWN, 20)).toThrow(/100 to 1000/)

@@ -61,8 +61,15 @@ export const SIDES = [100, 1000] as const
  * what is seen of it from there, and the file is as good as the same size for any.
  */
 const FAR = { unit: 1, off: 3, building: 150, court: 200, most: { buildings: 12000, ways: 5000, grounds: 2000 } }
-/** The size that no more than so many of them exceed, or `least` where that is more. */
-const sizeOfMost = (sizes: readonly number[], most: number, least: number) => (sizes.length <= most ? least : Math.max(least, [...sizes].sort((a, b) => b - a)[most]))
+/** Which of them are larger than `least`, and where that is more than `most`, the largest of those: of equal ones those longer, then the first. */
+const largest = (sizes: readonly number[], most: number, least: number, long?: readonly number[]) =>
+  new Set(
+    sizes
+      .map((_, i) => i)
+      .filter((i) => sizes[i] > least)
+      .sort((a, b) => sizes[b] - sizes[a] || (long ? long[b] - long[a] : 0))
+      .slice(0, most),
+  )
 
 /** Cuts a town into squares of so many metres. */
 export function cutTown(town: TownFile, side: number): { city: CityFile; squares: Map<string, TownFile> } {
@@ -94,10 +101,11 @@ export function cutTown(town: TownFile, side: number): { city: CityFile; squares
   }
   // What is tall is seen from there as well as what is wide: a tower stands out over a town on very little ground.
   const seen = ([height, , , , outline]: TownFile['buildings'][number]) => Math.max(box(points(outline)), (height * unit) ** 2 / 4)
-  const least = sizeOfMost(buildings.map(seen), FAR.most.buildings, FAR.building)
-  const leastGround = sizeOfMost(grounds.map((row) => box(points(row[1]))), FAR.most.grounds, FAR.court)
-  // The widest first: of a large town the main roads and railways, of a very large one the widest of those.
-  const leastWay = sizeOfMost(ways.filter((row) => WAYS[row[0]] !== 'walk').map((row) => row[1]), FAR.most.ways, 0)
+  const farBuildings = largest(buildings.map(seen), FAR.most.buildings, FAR.building)
+  const farGrounds = largest(grounds.map((row) => (GROUNDS[row[0]] === 'square' ? 0 : box(points(row[1])))), FAR.most.grounds, FAR.court)
+  // The widest first: of a large town the main roads and railways, of a very large one the widest of those, and the longest of as wide.
+  const lengths = ways.map((row) => points(row[2]).reduce((sum, [x, z], i, line) => (i ? sum + Math.hypot(x - line[i - 1][0], z - line[i - 1][1]) : 0), 0))
+  const farWays = largest(ways.map((row) => (WAYS[row[0]] === 'walk' ? 0 : row[1])), FAR.most.ways, 0, lengths)
   const named: CityFile['named'] = { ids: [], buildings: [], names: {} }
   buildings.forEach((row, i) => {
     const [height, foot, known, what, ...rings] = row
@@ -110,21 +118,21 @@ export function cutTown(town: TownFile, side: number): { city: CityFile; squares
       named.buildings.push(row)
     }
     square.buildings.push(row)
-    const far = seen(row) > least && afar(height) > 0 ? outlines(shapes) : null
+    const far = farBuildings.has(i) && afar(height) > 0 ? outlines(shapes) : null
     if (far) square.far.buildings.push([afar(height), afar(foot), known, what, ...far])
   })
-  for (const row of ways) {
+  for (const [i, row] of ways.entries()) {
     const line = points(row[2])
     const [, square] = at(boxOf(line).middle)
     square.ways.push(row)
-    if (WAYS[row[0]] !== 'walk' && row[1] > leastWay) square.far.ways.push([row[0], Math.max(1, afar(row[1])), packed(simplified(line, FAR.off), FAR.unit)])
+    if (farWays.has(i)) square.far.ways.push([row[0], Math.max(1, afar(row[1])), packed(simplified(line, FAR.off), FAR.unit)])
   }
-  for (const row of grounds) {
+  for (const [i, row] of grounds.entries()) {
     const [what, ...rings] = row
     const shapes = rings.map(points)
     const [, square] = at(boxOf(shapes[0]).middle)
     square.grounds.push(row)
-    const far = GROUNDS[what] === 'square' || box(shapes[0]) <= leastGround ? null : outlines(shapes)
+    const far = farGrounds.has(i) ? outlines(shapes) : null
     if (far) square.far.grounds.push([what, ...far])
   }
   for (const tree of points(trees)) at(tree)[1].trees.push(tree)

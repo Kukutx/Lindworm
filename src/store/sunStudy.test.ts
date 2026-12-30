@@ -62,6 +62,24 @@ describe('the sun study', () => {
     countAt([-6, 0, 0])
     expect(useSun.getState().point).toEqual([-6, 0.1, 0])
   })
+  it('waits for a map where a building is by now, not where it was let go of before', () => {
+    let there = false
+    setDomain({ ...domain(), sun: { ...domain().sun!, shade: () => (there ? shade : 'soon') } } as Domain)
+    useStore.getState().setSunStudy(false)
+    useStore.getState().setSunStudy(true)
+    drawMap([0, 0])
+    for (const x of [600, 1200]) {
+      setTrial({ x, z: 0, width: 20, depth: 10, height: 20, turn: 0 })
+      settleTrial()
+    }
+    there = true
+    runSun(1 / 60)
+    expect(useSun.getState().map!.middle).toEqual([1200, 0])
+    // With no map asked for, none is drawn for a building either.
+    drawMap(null)
+    settleTrial()
+    expect(useSun.getState()).toMatchObject({ map: null, soon: { map: null } })
+  })
   it('takes only a day there is', () => {
     setDate('2026-03-20')
     setDate('soon')

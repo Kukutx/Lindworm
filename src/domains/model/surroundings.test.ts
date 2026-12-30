@@ -246,6 +246,16 @@ describe('a town in squares', () => {
       await settled()
     }
     expect([...around.now!.pieces.keys()]).toEqual(Array.from({ length: 13 }, (_, i) => `${i + 7}_0`))
+    // All of them looked at, and then none, from far away: those over the few that are kept go, though none comes.
+    const told = vi.fn()
+    around.look([[0, 0], [4000, 0], [4000, 50], [0, 50]], [2000, 0], 20)
+    await vi.waitFor(() => expect(around.now!.pieces.size).toBe(20))
+    around.subscribe(told)
+    around.look([], [2000, 0], 0)
+    expect(around.now!.pieces.size).toBe(12)
+    expect(told).toHaveBeenCalledTimes(1)
+    around.look([], [2000, 0], 0)
+    expect(told).toHaveBeenCalledTimes(1)
   })
 })
 

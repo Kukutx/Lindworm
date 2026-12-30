@@ -111,8 +111,10 @@ export function setTrial(trial: Trial | null) {
 
 /** Has the map lie round the building that is tried out, once it has come to rest. */
 export function settleTrial() {
-  const { map, trial } = useSun.getState()
-  if (!map || !trial) return
+  const { map, trial, soon } = useSun.getState()
+  if (!trial) return
+  // One still waited for is asked for where the building is now.
+  if (!map) return soon.map ? drawMap([trial.x, trial.z]) : undefined
   const half = (map.size * map.cell) / 2
   if (Math.max(Math.abs(trial.x - map.middle[0]), Math.abs(trial.z - map.middle[1])) > half * 0.45) drawMap([trial.x, trial.z])
 }

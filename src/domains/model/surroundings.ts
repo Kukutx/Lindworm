@@ -114,12 +114,14 @@ export class Around {
     const city = this.now?.city
     if (!city) return
     this.seen = most > 0 ? squaresIn(city, shape, from).slice(0, most) : []
+    this.clear()
     this.fetchSquares()
   }
 
   /** Keeps the square of a building that is picked. */
   pick(ref: Ref | null) {
     this.picked = ref?.kind === BUILDING ? placeIn(ref.id)[0] : ''
+    this.clear()
     this.fetchSquares()
   }
 
@@ -175,20 +177,33 @@ export class Around {
     }
   }
 
-  /** One more square is there; those nobody has looked at for longest make way. */
+  /** One more square is there. */
   private take(piece: Piece) {
+    this.now = { ...this.now!, pieces: this.fewer([...this.now!.pieces, [piece.key, piece]], piece.key) }
+    this.tell()
+  }
+
+  /** Lets go of squares where fewer are looked at than before: seen from further away, the town is drawn as from afar. */
+  private clear() {
+    if (!this.now?.city) return
+    const pieces = this.fewer(this.now.pieces)
+    const less = pieces.size < this.now.pieces.size
+    this.now = { ...this.now, pieces }
+    if (less) this.tell()
+  }
+
+  /** Squares without those nobody has looked at for longest, `one` that has only just come apart. */
+  private fewer(all: Iterable<[string, Piece]>, one?: string): Map<string, Piece> {
     const wanted = this.wanted()
-    const pieces = new Map(this.now!.pieces)
+    const pieces = new Map(all)
     // The ones looked at go to the end of the row: the first in it are those left longest ago.
     for (const key of wanted) {
-      const one = pieces.get(key)
-      if (one && pieces.delete(key)) pieces.set(key, one)
+      const piece = pieces.get(key)
+      if (piece && pieces.delete(key)) pieces.set(key, piece)
     }
-    pieces.set(piece.key, piece)
-    const spare = [...pieces.keys()].filter((key) => !wanted.has(key) && key !== piece.key)
+    const spare = [...pieces.keys()].filter((key) => !wanted.has(key) && key !== one)
     for (const key of spare.slice(0, Math.max(0, spare.length - KEPT))) pieces.delete(key)
-    this.now = { ...this.now!, pieces }
-    this.tell()
+    return pieces
   }
 
   /* -------------------------------------------------------------- */
