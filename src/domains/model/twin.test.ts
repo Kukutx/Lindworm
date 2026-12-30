@@ -208,6 +208,16 @@ describe('a twin that follows a backend', () => {
     twin.stop()
   })
 
+  it('goes on from what the backend’s own rules have seen, and does not begin to count when it opens', async () => {
+    const rules = [{ id: 'warm', type: 'sensor', when: 'temp > 8', until: 'temp < 6', for: 360, severity: 'warning', text: '{id} is warm' }]
+    const twin = new Twin(readModel({ ...FILE, rules }).model!)
+    const { feed } = backend({ clock: 600, entities: [{ id: 'S1', properties: { temp: 9 } }, { id: 'S2', properties: { temp: 9 } }], watch: { 'warm:S1': { minutes: 400, told: true }, 'warm:S2': { minutes: 100, told: false } } })
+    twin.start(feed)
+    await settle()
+    expect(twin.findings.map((f) => [f.id, twin.state.clock - f.since])).toEqual([['warm:S1', 400]])
+    twin.stop()
+  })
+
   it('goes on past midnight, where the backend’s clock starts again', async () => {
     const twin = new Twin(read())
     const { feed, tell } = backend({ clock: 1439 })

@@ -458,7 +458,7 @@ describe('reports from a system of its own', () => {
   })
 
   it('are read by where on the earth it is, wherever that is', () => {
-    const pose = (lat: number, lon: number, north: number, origin: [number, number]) => mapMessage({ id: 1, lat, lon, dir: 90 }, { id: 'id', pose: { lat: 'lat', lon: 'lon', heading: 'dir', origin, north } })[0].pose!
+    const pose = (lat: number, lon: number, north: number, origin: [number, number]) => (mapMessage({ id: 1, lat, lon, dir: 90 }, { id: 'id', pose: { lat: 'lat', lon: 'lon', heading: 'dir', origin, north } })[0] as { pose?: { x: number; z: number; y?: number; heading?: number } }).pose!
     // A minute of latitude is a nautical mile, near enough: here 1852.2 m.
     expect(pose(45 + 1 / 60, 9, 0, [45, 9])).toMatchObject({ x: expect.closeTo(0, 6), z: expect.closeTo(-1852.2, 0), heading: 90 })
     const east = pose(45, 9.001, 0, [45, 9])

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { MODELS } from '../src/domains/model/builtIn'
+import { compile } from '../src/twin/expression'
 import { MAPPING_KEYS } from '../src/twin/mapping'
 import { readModel, type TwinModel } from '../src/twin/model'
 import { SOURCES, type Connector, type SourceKind } from './sources'
@@ -20,6 +21,30 @@ function readJson(file: string): unknown {
   } catch (error) {
     throw new Error(`${file} is not JSON: ${(error as Error).message}`)
   }
+}
+
+/** What is wrong with commands that go through a connector. */
+function sendProblems({ via, send, ...rest }: Record<string, unknown>, connectors: Record<string, unknown>[], kinds: Readonly<Record<string, SourceKind>>): string[] {
+  const out = Object.keys(rest).map((key) => `commands.${key}: there is no such setting beside "via"`)
+  const named = connectors.filter((c) => c.name === via)
+  const kind = String(named[0]?.kind ?? 'http')
+  if (typeof via !== 'string' || named.length !== 1) out.push(`commands.via: expected the name of one connector${named.length > 1 ? `, and ${named.length} are called "${String(via)}"` : ''}`)
+  else if (Object.hasOwn(kinds, kind) && !kinds[kind].sends) out.push(`commands.via: a connector of the kind ${kind} sends nothing`)
+  if (!isObject(send) || !Object.keys(send).length) out.push('commands.send: expected the model\'s commands by name, each with what it goes "to"')
+  else
+    for (const [name, as] of Object.entries(send)) {
+      if (!isObject(as) || typeof as.to !== 'string' || !as.to) {
+        out.push(`commands.send.${name}: expected what it goes "to"`)
+        continue
+      }
+      for (const key of Object.keys(as)) if (!['to', 'value'].includes(key)) out.push(`commands.send.${name}.${key}: there is no such setting`)
+      try {
+        if (as.value !== undefined) compile(String(as.value))
+      } catch (error) {
+        out.push(`commands.send.${name}.value: ${(error as Error).message}`)
+      }
+    }
+  return out
 }
 
 const SETTINGS = ['$schema', 'model', 'connectors', 'mappings', 'simulate', 'commands', 'history']
@@ -52,7 +77,8 @@ export function settingsProblems(s: Record<string, unknown>, more: Readonly<Reco
     }
   if (s.mappings !== undefined && !isObject(s.mappings)) out.push('mappings: expected mappings by name')
   else for (const [name, m] of Object.entries((s.mappings ?? {}) as object)) mapping(`mappings.${name}`, m)
-  if (s.commands !== undefined) url('commands.url', isObject(s.commands) ? s.commands.url : undefined)
+  if (isObject(s.commands) && 'via' in s.commands) out.push(...sendProblems(s.commands, Array.isArray(s.connectors) ? s.connectors.filter(isObject) : [], kinds))
+  else if (s.commands !== undefined) url('commands.url', isObject(s.commands) ? s.commands.url : undefined)
   if (s.simulate !== undefined && typeof s.simulate !== 'boolean') out.push('simulate: expected true or false')
   return out
 }

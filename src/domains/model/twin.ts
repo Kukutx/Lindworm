@@ -157,6 +157,7 @@ export class Twin {
     prime(state, state.relist([...gone, ...this.away.keys()]))
     state.events = []
     for (const e of [...snapshot.events].reverse()) this.tell(e)
+    if (snapshot.watch) this.memory.adopt(snapshot.watch, state)
   }
 
   private hear(message: TwinMessage) {
@@ -222,8 +223,8 @@ export class Twin {
 
   /** Minutes a thing has not been heard of, where that is longer than its type may be silent; null otherwise. */
   silentFor(entity: Entity): number | null {
-    const { silent } = this.model.types[entity.type]
-    if (!silent || this.link !== 'live') return null
+    const silent = this.link === 'live' ? this.state.patience(entity) : 0
+    if (!silent) return null
     const minutes = (Date.now() - Math.max(entity.at ?? 0, this.heardSince)) / 60_000
     return minutes > silent ? minutes : null
   }

@@ -50,6 +50,18 @@ from a model file. Nothing here is connected to a real site: out of the box ever
   card offers the commands of the thing that speaks for the whole of it (`desk`).
 - **Sources.** A gateway listens to WebSockets and MQTT brokers besides asking HTTP APIs, and `--plugin` adds other kinds.
   Mappings read latitude and longitude, messages that name one figure, and lists of tags.
+- **Devices that describe themselves.** A connector of the kind `homeassistant` finds the devices on an MQTT broker that announce
+  themselves the way Home Assistant defined (tried with Wyvern's nodes; ESPHome, Zigbee2MQTT and Tasmota
+  use the same form): a new one is in the twin once it is switched
+  on, and goes offline by the broker's word.
+- **Commands to devices.** `commands.via` sends the model's commands through an MQTT connector, to a device's own component or to
+  a topic. One that cannot be delivered at once is refused, not kept for later.
+- `examples/wyvern`: a flat whose rooms are measured by Wyvern sensor nodes, with the broker and the gateway in one `docker compose
+  up`. It says when a node or its sensor fails, when opening a window dries a room and when not, and when mould can grow.
+- In a mapping, `only` picks messages, `gone` says when a thing has left, and `*` among `names` stands for any other code. In a
+  model, `title` names the property shown in place of an id, and `silent` may be a formula.
+- A view that opens knows how long a gateway's rules have been watching something: an alert that has to last six hours is there at
+  once and not six hours later (`watch` in the snapshot).
 - **Shapes of your own.** A model draws floor plans that stand up, with holes, and bodies from glTF files.
 - **From a cause to its consequences.** An alert says what else it has a hold on, such as the shipment and the next truck of one
   that nobody is unloading, or the machines behind a compressor: in the bell, on the card, in `getState()` and for assistants.

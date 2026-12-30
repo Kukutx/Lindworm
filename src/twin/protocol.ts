@@ -59,6 +59,11 @@ export interface TwinSnapshot {
    */
   gone?: string[]
   events: TwinEventReport[]
+  /**
+   * What the model's rules have been watching, by rule and thing (`Finding.id`): for how many minutes, and whether it has been
+   * told of. A view that opens now would otherwise begin to count, and a cause that has to last for hours would be news then.
+   */
+  watch?: Record<string, { minutes: number; told: boolean }>
 }
 
 export interface TwinCommand {

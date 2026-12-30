@@ -1,0 +1,68 @@
+{
+  "model": "./home.json",
+  "connectors": [
+    {
+      "kind": "homeassistant",
+      "name": "broker",
+      "url": "mqtt://broker:1883",
+      "username": "$MQTT_USER",
+      "password": "$MQTT_PASSWORD",
+      "mapping": {
+        "only": { "model": "Wyvern env-node" },
+        "id": "id",
+        "gone": "removed",
+        "place": "HOME",
+        "type": {
+          "path": "slug",
+          "names": { "balcony": "outdoor", "outdoor": "outdoor", "outside": "outdoor", "阳台": "outdoor", "室外": "outdoor", "balcone": "outdoor", "esterno": "outdoor", "*": "node" }
+        },
+        "properties": {
+          "name": "name",
+          "room": {
+            "path": "slug",
+            "names": {
+              "living-room": "living-room",
+              "living": "living-room",
+              "lounge": "living-room",
+              "客厅": "living-room",
+              "soggiorno": "living-room",
+              "salotto": "living-room",
+              "kitchen": "kitchen",
+              "厨房": "kitchen",
+              "cucina": "kitchen",
+              "bedroom": "bedroom",
+              "卧室": "bedroom",
+              "camera": "bedroom",
+              "camera-da-letto": "bedroom",
+              "bathroom": "bathroom",
+              "卫生间": "bathroom",
+              "浴室": "bathroom",
+              "bagno": "bathroom",
+              "study": "study",
+              "office": "study",
+              "书房": "study",
+              "studio": "study",
+              "balcony": "balcony",
+              "outdoor": "balcony",
+              "outside": "balcony",
+              "阳台": "balcony",
+              "室外": "balcony",
+              "balcone": "balcony",
+              "esterno": "balcony",
+              "*": "unplaced"
+            }
+          },
+          "online": "online",
+          "temperature": "values.temperature",
+          "humidity": "values.humidity",
+          "dew_point": "values.dew_point",
+          "pressure": "values.pressure",
+          "signal": "values.wi_fi_signal",
+          "version": "version"
+        }
+      }
+    }
+  ],
+  "commands": { "via": "broker", "send": { "identify": { "to": "identify" } } },
+  "history": { "every": 1, "keep": 10080 }
+}

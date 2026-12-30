@@ -82,12 +82,15 @@ may hold real data, note also:
   the file holds none. Whoever can write the settings file decides which addresses the gateway calls, and with which of
   the environment's values: protect it as you would protect code. A redirect is not followed, so a key goes only to the
   address it was written for.
-- **Sources** of the kinds `websocket` and `mqtt` send their credentials as the settings say: use `wss:` and `mqtts:` on any
+- **Sources** of the kinds `websocket`, `mqtt` and `homeassistant` send their credentials as the settings say: use `wss:` and `mqtts:` on any
   network that is not your own. The certificate is checked, and there is no setting to leave that out. Whoever may publish to
-  the topics a gateway listens to can tell it anything about the things mapped there: that is for the broker's rights to settle.
+  the topics a gateway listens to can tell it anything about the things mapped there: that is for the broker's rights to settle. With `homeassistant`
+  the same goes for the topics commands are written to: a device's own description names them. Topics with a wildcard in them are
+  refused, and of the templates in a description only paths and a fixed list of filters are read: none is run.
 - **Plugins** (`--plugin`, `LINDWORM_PLUGINS`) are code and run with everything the server may do. Name only files
   you would run by hand.
-- **Commands** are posted to `commands.url` when there is one, with its headers, and are refused with `forbidden`
+- **Commands** are posted to `commands.url` when there is one, with its headers, or published through the connector in
+  `commands.via`, and are refused with `forbidden`
   when nothing is there to carry them out. The gateway checks that the model has the command, that it may be given now
   and that its arguments are in range; whether this caller may give it is for the receiving system to say.
 - **Files.** With `--data`, reports are written as they came to one file a day, unencrypted, and are never deleted by the

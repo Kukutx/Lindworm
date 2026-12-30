@@ -1,0 +1,7 @@
+{
+  "$schema": "../../public/lindworm.config.schema.json",
+  "domain": "model",
+  "model": "./home.json",
+  "source": "live",
+  "user": null
+}

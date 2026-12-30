@@ -890,6 +890,10 @@
             }
           }
         },
+        "title": {
+          "$ref": "#/$defs/name",
+          "description": "The property that says what one is called: shown where its id would be. For things whose id is a serial number."
+        },
         "line": {
           "type": "string",
           "minLength": 1,
@@ -967,8 +971,11 @@
           "description": "The demo's part: once this holds, it is gone."
         },
         "silent": {
-          "type": "number",
-          "description": "Minutes without a report from the backend after which one counts as silent.",
+          "description": "Minutes without a report from the backend after which one counts as silent; a formula, where it may be so with good reason. Never, at 0.",
+          "type": [
+            "number",
+            "string"
+          ],
           "exclusiveMinimum": 0
         }
       }

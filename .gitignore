@@ -41,3 +41,6 @@ playwright-report
 
 # A deployment's own settings; the example and the schema are what is kept here
 public/lindworm.config.json
+
+# Passwords of a deployment (examples/*/.env.example)
+.env

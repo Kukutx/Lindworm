@@ -426,6 +426,11 @@ export class TwinState {
   known(entity: Entity) {
     return !this.measured || entity.at !== null
   }
+  /** Minutes a thing may go without a report before it counts as silent; 0 where it always may. */
+  patience(entity: Entity): number {
+    const { silent } = this.typeOf(entity.type) ?? {}
+    return silent === undefined ? 0 : typeof silent === 'number' ? silent : Math.max(0, num(this.value(silent, entity)))
+  }
   /** Whether a formula has anything to go by, in some places or in all: a sum of what nobody has reported is not 0. */
   answers(formula: string, places: readonly string[] | null) {
     if (!this.measured) return true

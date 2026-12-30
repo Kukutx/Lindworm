@@ -29,7 +29,7 @@ import { Plans } from './scene/plans'
 import { floorAt } from './storeys'
 import { AT_REST, bodyOf, stand } from './scene/shapes'
 import { Twin } from './twin'
-import { doing, eventText, kpiOf, line, lineKnown, placeName, say, statusOf, valueText } from './words'
+import { doing, eventText, kpiOf, line, lineKnown, nameOf, placeName, say, statusOf, valueText } from './words'
 
 /** Over how many minutes a KPI's change is measured. */
 const CHANGE_OVER = 60
@@ -62,14 +62,14 @@ export function modelDomain(model: TwinModel): Domain {
     for (const { id, rule, entity, since, affects } of twin.findings) {
       // It may have left since it was found.
       if (!state.entities.has(entity.id)) continue
-      out.push({ id, code: rule.id, severity: rule.severity, ref: { kind: entity.type, id: entity.id }, siteId: entity.place, since, text: line(twin, rule.text, entity), affects: affects.filter((e) => state.entities.has(e.id)).map((e) => ({ ref: { kind: e.type, id: e.id }, text: `${e.id} · ${statusOf(twin, e).label}` })) })
+      out.push({ id, code: rule.id, severity: rule.severity, ref: { kind: entity.type, id: entity.id }, siteId: entity.place, since, text: line(twin, rule.text, entity), affects: affects.filter((e) => state.entities.has(e.id)).map((e) => ({ ref: { kind: e.type, id: e.id }, text: `${nameOf(twin, e)} · ${statusOf(twin, e).label}` })) })
     }
     if (twin.live) {
       for (const [type, { silent }] of Object.entries(model.types)) {
-        if (!silent) continue
+        if (silent === undefined) continue
         for (const e of state.ofType(type)) {
           const minutes = twin.silentFor(e)
-          if (minutes !== null) out.push({ id: `silent:${e.id}`, code: 'silent', severity: 'warning', ref: { kind: type, id: e.id }, siteId: e.place, since: state.clock - minutes, text: t('{id} has not reported for {n} min', { id: e.id, n: Math.round(minutes) }) })
+          if (minutes !== null) out.push({ id: `silent:${e.id}`, code: 'silent', severity: 'warning', ref: { kind: type, id: e.id }, siteId: e.place, since: state.clock - minutes, text: t('{id} has not reported for {n} min', { id: nameOf(twin, e), n: Math.round(minutes) }) })
         }
       }
     }
@@ -165,7 +165,7 @@ export function modelDomain(model: TwinModel): Domain {
     for (const e of state.entities.values()) {
       const type = model.types[e.type]
       const texts = Object.entries(type.properties ?? {}).flatMap(([key, p]) => (!p.hidden && typeof e.properties[key] === 'string' ? [valueText(twin, p, e.properties[key])] : []))
-      if (add({ kind: e.type, id: e.id }, e.id, [say(twin, type.label), e.place !== null && placeName(twin, e.place), ...texts].filter(Boolean).join(' · '))) return hits
+      if (add({ kind: e.type, id: e.id }, nameOf(twin, e), [type.title !== undefined && e.id, say(twin, type.label), e.place !== null && placeName(twin, e.place), ...texts].filter(Boolean).join(' · '))) return hits
     }
     return hits
   }
@@ -285,7 +285,7 @@ export function modelDomain(model: TwinModel): Domain {
     labelOf(ref) {
       if (ref.kind === SITE) return places.includes(ref.id) ? [ref.id, placeName(twin, ref.id)] : null
       const entity = find(ref)
-      return entity ? [entity.id, statusOf(twin, entity).label] : null
+      return entity ? [nameOf(twin, entity), statusOf(twin, entity).label] : null
     },
     isMoving: (ref) => !!find(ref)?.moving,
     search,

@@ -1,5 +1,5 @@
 import type { Value } from './expression'
-import type { EntityPatch, PoseReport } from './protocol'
+import type { EntityPatch, PoseReport, Report } from './protocol'
 
 /**
  * Reads the reports of a system that has never heard of Lindworm. A mapping says where in its JSON each thing's id,
@@ -11,10 +11,14 @@ import type { EntityPatch, PoseReport } from './protocol'
 export interface Mapping {
   /** Where the list of things is; the whole message, without it. An object's values count as a list, their keys as `$key`. */
   items?: string
+  /** Only messages, or things of the list, that say so: a path and the value, or values, it has to lead to. */
+  only?: Record<string, Value | Value[]>
   /** Path of the id. `prefix` goes before it. Not needed with `tags`. */
   id?: string
   prefix?: string
-  /** The type every one of them has, or where it says so. */
+  /** Path of what is true once it is there no longer: it is then taken out of the twin. */
+  gone?: string
+  /** The type every one of them has, or where it says so. In `names`, here and of a place, a floor or a property, `*` stands for any other. */
   type?: string | { path: string; names?: Record<string, string> }
   place?: string | { path: string; names?: Record<string, string> }
   /** The storey, where the place has them. */
@@ -32,7 +36,7 @@ export interface Mapping {
    */
   tags?: { name: string; value: string; of: Record<string, TagMapping> }
 }
-export const MAPPING_KEYS: readonly string[] = ['items', 'id', 'prefix', 'type', 'place', 'floor', 'pose', 'at', 'properties', 'property', 'tags']
+export const MAPPING_KEYS: readonly string[] = ['items', 'only', 'id', 'prefix', 'gone', 'type', 'place', 'floor', 'pose', 'at', 'properties', 'property', 'tags']
 
 export interface PoseMapping {
   x: string
@@ -100,17 +104,20 @@ function time(v: unknown): number | undefined {
   return Number.isFinite(ms) ? ms : undefined
 }
 
+/** What a code is called: by its own entry, else by that for any other. */
+const called = <T>(names: Record<string, T>, code: Value): T | undefined => (Object.hasOwn(names, String(code)) ? names[String(code)] : Object.hasOwn(names, '*') ? names['*'] : undefined)
+
 const named = (item: unknown, from: string | { path: string; names?: Record<string, string> } | undefined): string | undefined => {
   if (from === undefined || typeof from === 'string') return from
   const raw = scalar(dig(item, from.path))
   if (raw === undefined || raw === null) return undefined
-  return from.names ? (Object.hasOwn(from.names, String(raw)) ? from.names[String(raw)] : undefined) : String(raw)
+  return from.names ? called(from.names, raw) : String(raw)
 }
 
 /** A figure as the model has it: its codes put in the model's own, its units turned into the model's. Undefined: not one. */
 function reading(raw: Value | undefined, { scale, offset, names }: Pick<PropertyMapping, 'scale' | 'offset' | 'names'>): Value | undefined {
   if (raw === undefined) return undefined
-  if (names) return Object.hasOwn(names, String(raw)) ? names[String(raw)] : undefined
+  if (names) return called(names, raw)
   const n = scale === undefined && offset === undefined ? undefined : number(raw)
   return n === undefined ? raw : n * (scale ?? 1) + (offset ?? 0)
 }
@@ -148,11 +155,13 @@ function poseOf(item: unknown, how: PoseMapping | GeoMapping): PoseReport | unde
 }
 
 /** The things a message tells of. One without an id is passed over; a figure that is not there is left as it was. */
-export function mapMessage(message: unknown, mapping: Mapping): EntityPatch[] {
+export function mapMessage(message: unknown, mapping: Mapping): Report[] {
   const found = mapping.items === undefined ? message : dig(message, mapping.items)
   const items: unknown[] = Array.isArray(found) ? found : mapping.items !== undefined && isObject(found) ? Object.entries(found).map(([$key, v]) => (isObject(v) ? { $key, ...v } : { $key, value: v })) : [found]
-  const out: EntityPatch[] = []
+  const out: Report[] = []
+  const only = Object.entries(mapping.only ?? {}).map(([path, values]) => [path, [values].flat()] as const)
   for (const item of items) {
+    if (!only.every(([path, values]) => values.includes(scalar(dig(item, path)) as Value))) continue
     if (mapping.tags) {
       const { name, value, of } = mapping.tags
       const tag = String(scalar(dig(item, name)) ?? '')
@@ -166,6 +175,10 @@ export function mapMessage(message: unknown, mapping: Mapping): EntityPatch[] {
     const id = mapping.id === undefined ? undefined : scalar(dig(item, mapping.id))
     if (id === undefined || id === null || id === '') continue
     const patch: EntityPatch = { id: `${mapping.prefix ?? ''}${id}` }
+    if (mapping.gone !== undefined && dig(item, mapping.gone) === true) {
+      out.push({ type: 'gone', id: patch.id })
+      continue
+    }
     const type = named(item, mapping.type)
     if (type !== undefined) patch.type = type
     const place = named(item, mapping.place)
