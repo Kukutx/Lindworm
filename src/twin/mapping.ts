@@ -43,6 +43,15 @@ export interface Mapping {
 }
 export const MAPPING_KEYS: readonly string[] = ['items', 'only', 'id', 'prefix', 'gone', 'forget', 'type', 'place', 'floor', 'pose', 'at', 'properties', 'property', 'tags']
 
+/** What is wrong with a mapping, each with where. */
+export function mappingProblems(where: string, value: unknown): string[] {
+  if (!isObject(value) || Array.isArray(value) || !(typeof value.id === 'string' || isObject(value.tags))) return [`${where}: expected a mapping, with the path of the "id" at least, or "tags"`]
+  return [
+    ...Object.keys(value).flatMap((key) => (MAPPING_KEYS.includes(key) ? [] : [`${where}.${key}: there is no such setting`])),
+    ...(value.forget !== undefined && !(typeof value.forget === 'number' && value.forget >= 0) ? [`${where}.forget: expected seconds, 0 or more`] : []),
+  ]
+}
+
 interface MotionMapping {
   /** How fast it goes, where that is said; `scale` turns it into metres a minute. */
   pace?: string | { path: string; scale?: number }

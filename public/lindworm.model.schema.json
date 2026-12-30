@@ -43,6 +43,13 @@
     "surroundings": {
       "$ref": "#/$defs/surroundings"
     },
+    "feeds": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/feed"
+      },
+      "description": "Public interfaces a view asks by itself, where no backend serves the model: nothing of it is then simulated."
+    },
     "places": {
       "type": "array",
       "items": {
@@ -271,6 +278,41 @@
       },
       "required": [
         "at"
+      ]
+    },
+    "feed": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "type": "string",
+          "pattern": "^https://",
+          "description": "An address that answers with JSON and lets other pages read it (CORS)."
+        },
+        "every": {
+          "type": "number",
+          "minimum": 20,
+          "default": 120,
+          "description": "Seconds between two questions."
+        },
+        "credit": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Whose figures they are, shown beside them."
+        },
+        "link": {
+          "type": "string",
+          "pattern": "^https://",
+          "description": "Where they say on what terms the figures may be used."
+        },
+        "mapping": {
+          "type": "object",
+          "description": "Where in the answer each thing's id, position and figures are, as in a gateway's connectors (docs/MODELS.md)."
+        }
+      },
+      "required": [
+        "url",
+        "mapping"
       ]
     },
     "surroundings": {

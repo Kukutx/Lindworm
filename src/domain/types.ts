@@ -399,8 +399,8 @@ export interface Domain {
   Overlays?: ComponentType<{ selection: Ref | null; hover: Ref | null }>
   interior?: Interior
   storeys?: Storeys
-  /** Who drew what stands around it, to be named wherever it is shown. */
-  credit?(): { text: string; link?: string } | null
+  /** Whose maps and figures are on screen, where their terms ask for them to be named. */
+  credits?(): { text: string; link?: string }[]
   /** Where on the earth it lies, for a look at the sun and at what stands in its way; none, where nobody has said. */
   sun?: SunPlace
   portrait(key: string): Portrait | null

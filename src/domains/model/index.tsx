@@ -9,6 +9,8 @@ import { fmtChange, fmtInt, fmtPct } from '../../i18n/format'
 import { HOME_AZIMUTH } from '../../scene/camera'
 import { mats } from '../../scene/materials'
 import { httpFeed, readHistory } from '../../twin/httpFeed'
+import { publicFeed } from '../../twin/publicFeed'
+import { clockAt } from '../../twin/sun'
 import { kpiKey } from '../../twin/memory'
 import { commandWords, type TwinModel } from '../../twin/model'
 import { pathOf } from '../../twin/simulate'
@@ -52,6 +54,12 @@ export function modelDomain(model: TwinModel): Domain {
   const places = model.places.map((p) => p.id)
   const placeModel = (id: string) => model.places.find((p) => p.id === id)!
   const { network } = networkOf(model)
+  /** Minutes since midnight where it is; where the reader is, for a model that does not say. */
+  const wallClock = () => {
+    const { zone, at } = model.geo ?? {}
+    const now = Date.now()
+    return at && zone ? clockAt(now, zone, at).minutes + (now % 60_000) / 60_000 : new Date(now).getHours() * 60 + new Date(now).getMinutes()
+  }
   const base = config.apiBase || `/api/v2/${model.id}`
   const known = new Map(model.places.map((p) => [p.id, placeOf(p, p.name)]))
   /** Each storey as the camera takes it, by place and storey. */
@@ -233,13 +241,13 @@ export function modelDomain(model: TwinModel): Domain {
       live: () => twin.live,
       link: () => twin.link,
       clock: () => state.clock,
-      start: () => twin.start(config.live ? httpFeed(base) : null),
+      start: () => twin.start(config.live ? httpFeed(base) : model.feeds?.length ? publicFeed(model.feeds, wallClock) : null),
       step: (dt) => twin.step(dt),
       observe: () => twin.observe(),
       resync: () => twin.resync(),
       hold: (on) => twin.hold(on),
       command: (command) => twin.command(command),
-      history: () => (twin.live ? readHistory(base) : Promise.resolve(null)),
+      history: () => (config.live ? readHistory(base) : Promise.resolve(null)),
     },
     recording: { capture: () => twin.memory.capture(state), restore: (frame, next, k) => twin.memory.restore(state, frame, next, k), fits: (frame) => twin.memory.fits(frame), past: twin.memory.past, trace },
     projector: projectorOf(twin),
@@ -330,7 +338,10 @@ export function modelDomain(model: TwinModel): Domain {
           opens: (site) => placeModel(site).view?.floor ?? null,
         }
       : undefined,
-    credit: () => (around.now?.town.credit ? { text: around.now.town.credit, link: around.now.town.link } : null),
+    credits: () => [
+      ...(around.now?.town.credit ? [{ text: around.now.town.credit, link: around.now.town.link }] : []),
+      ...(config.live ? [] : (model.feeds ?? []).flatMap(({ credit, link }) => (credit ? [{ text: say(twin, credit), link }] : []))).filter(({ text }, i, all) => all.findIndex((c) => c.text === text) === i),
+    ],
     sun: model.geo && { ...model.geo, shade: () => around.now?.shade ?? null, basis: () => around.basis() },
     portrait,
     palette: () => places.map((id) => accentOf(twin, id)),

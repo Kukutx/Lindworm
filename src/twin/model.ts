@@ -1,4 +1,5 @@
 import { compile, formulasIn, readPath, referencesOf, SPACE_FUNCTIONS, type Value } from './expression'
+import { mappingProblems, type Mapping } from './mapping'
 import { settled, stripOf } from './outline'
 
 /**
@@ -30,6 +31,11 @@ export interface TwinModel {
   /** Where on the earth its plan lies: what the sun and a town around it go by. */
   geo?: GeoModel
   surroundings?: SurroundingsModel
+  /**
+   * Public interfaces a view asks by itself, where no backend serves the model: its figures are then real ones, and
+   * nothing of it is simulated.
+   */
+  feeds?: FeedModel[]
   places: PlaceModel[]
   types: Record<string, TypeModel>
   routes?: Record<string, RouteModel>
@@ -67,6 +73,19 @@ export interface SurroundingsModel {
   /** What walls and roofs are coloured with, one or another for each building. */
   walls?: string[]
   roofs?: string[]
+}
+
+/** An interface anybody may read, asked by the view itself (`publicFeed.ts`). */
+export interface FeedModel {
+  /** An https address that answers with JSON, and lets other pages read it (CORS). */
+  url: string
+  /** Seconds between two questions: 120 unless said, 20 at least. */
+  every?: number
+  /** Whose figures they are, shown beside them, and where they say on what terms they may be used. */
+  credit?: string
+  link?: string
+  /** Where in its answer each thing's id, position and figures are. */
+  mapping: Mapping
 }
 
 export type Tone = 'green' | 'blue' | 'amber' | 'grey' | 'red'
@@ -419,10 +438,11 @@ export const partsOf = (type: Pick<TypeModel, 'parts' | 'size'>): readonly PartM
 export const KEYS = {
   part: 'shape size outline holes file at turn color round status shade picked repeat spin level slide lean when glass',
   shade: 'value from to colors label unit',
-  model: '$schema version id title about clock geo surroundings places types routes flows entities arrivals kpis rules levers horizons messages',
+  model: '$schema version id title about clock geo surroundings feeds places types routes flows entities arrivals kpis rules levers horizons messages',
   clock: 'start rate step',
   geo: 'at north zone',
   surroundings: 'file walls roofs',
+  feed: 'url every credit link mapping',
   place: 'id name kind address accent origin size bare floors structures zones view measure line desk',
   floor: 'id name y size at structures zones',
   view: 'focus zoom turn floor',
@@ -690,6 +710,14 @@ export function readModel(value: unknown): ReadModel {
       else colors.forEach((c, i) => color(`surroundings.${key}[${i}]`, c))
     }
   }
+
+  list('feeds', model.feeds, (f, where) => {
+    known(where, f, KEYS.feed)
+    if (typeof f.url !== 'string' || URL.parse(f.url)?.protocol !== 'https:') say(`${where}.url`, 'expected an https address')
+    if (f.every !== undefined && !(typeof f.every === 'number' && f.every >= 20)) say(`${where}.every`, 'expected seconds, at least 20: these are other people\'s servers')
+    if (f.link !== undefined && !(typeof f.link === 'string' && f.link.startsWith('https://'))) say(`${where}.link`, 'expected an https address')
+    for (const problem of mappingProblems(`${where}.mapping`, f.mapping)) say(problem.slice(0, problem.indexOf(': ')), problem.slice(problem.indexOf(': ') + 2))
+  })
 
   const places = new Set<string>()
   const floors = new Map<string, Set<string>>()
