@@ -73,3 +73,16 @@ test('keyboard focus stays on what the keyboard used, as details and cards open 
     if (!phone) expect(await onMarked(page, 'row'), 'the focus is on the same row element').toBe(true)
   })
 })
+
+test('on a phone, a card opened from the search gives the focus back to the Search button', async ({ page }, info) => {
+  test.skip(!isPhone(info), 'the search field stays on a desktop')
+  await openApp(page)
+  await page.keyboard.press('/')
+  await page.keyboard.type('FL-01')
+  await page.keyboard.press('Enter')
+  const close = page.locator('#sheet-panel').getByRole('button', { name: 'Close', exact: true })
+  await expect(close).toBeVisible()
+  await close.focus()
+  await page.keyboard.press('Enter')
+  await expect.poll(() => focusedName(page), { message: 'the focus after closing the card' }).toContain('Search')
+})

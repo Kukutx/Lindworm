@@ -81,10 +81,6 @@ reader sees, then where the code is and when it was found. In what order to take
 
 ## Keyboard and focus
 
-- On a phone, after choosing a search result with the keyboard and then closing its card with the keyboard, the
-  focus does not go back to the Search button: the search field is gone, so the focus goes to the item's row in the
-  sheet's list if one is shown, otherwise to the page. (`src/components/ui/returnFocus.ts`,
-  `src/components/ui/TopBar.tsx`; found 2026-12-10)
 - To check: Shift+Tab back into a card whose head is pinned at the top may bring a control into view under the
   head; the scroll padding added in 0.1.9 covers the list's edges, not the pinned head. (`src/index.css`,
   `.thin-scroll`; found 2026-12-11)
