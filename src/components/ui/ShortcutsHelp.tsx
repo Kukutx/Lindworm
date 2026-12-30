@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react'
 import { has } from '../../app/config'
 import { domain } from '../../domain'
 import { t } from '../../i18n'
+import { keepsPast } from '../../store/replay'
 import { useLang, useStore } from '../../store/useStore'
 import { modalKey } from './modal'
 
@@ -48,9 +49,10 @@ export function ShortcutsHelp() {
     ...(has('interior') && domain().interior ? [[['I'], t('Step inside the building, or back out')] as [string[], string]] : []),
     ...(has('minimap') && domain().map ? [[['M'], t('Show or hide the map')] as [string[], string]] : []),
     ...(has('tour') ? [[['T'], t('Start or stop the tour')] as [string[], string]] : []),
-    ...(has('replay') ? [[['R'], t('Replay the past, or come back')] as [string[], string]] : []),
+    ...(keepsPast() ? [[['R'], t('Replay the past, or come back')] as [string[], string]] : []),
     ...(has('whatIf') && domain().projector ? [[['W'], t('Try a what-if')] as [string[], string]] : []),
-    ...(!domain().runtime.live() ? [[['Space'], t('Pause or resume')] as [string[], string]] : []),
+    ...(has('sun') && domain().sun ? [[['S'], t('Look at the sun and the shadows')] as [string[], string]] : []),
+    ...(!domain().runtime.live() && !domain().runtime.still?.() ? [[['Space'], t('Pause or resume')] as [string[], string]] : []),
     ...(has('search') ? [[['/'], t('Search')] as [string[], string]] : []),
     [['Esc'], t('Clear the selection')],
     [['?'], t('Show or hide this list')],

@@ -44,7 +44,7 @@
     "language": {
       "type": "string",
       "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]+)*$",
-      "description": "Starting language: en, zh, or one added under languages. A reader who has already chosen one keeps theirs."
+      "description": "Starting language: en, zh, it, or one added under languages. A reader who has already chosen one keeps theirs."
     },
     "theme": {
       "enum": [
@@ -143,6 +143,10 @@
         "whatIf": {
           "type": "boolean",
           "description": "Trying out changed assumptions on a projection from now."
+        },
+        "sun": {
+          "type": "boolean",
+          "description": "Looking at the sun and at the shadows, for a model that says where on the earth it is (geo)."
         },
         "capture": {
           "type": "boolean",

@@ -37,6 +37,19 @@
     "clock": {
       "$ref": "#/$defs/clock"
     },
+    "geo": {
+      "$ref": "#/$defs/geo"
+    },
+    "surroundings": {
+      "$ref": "#/$defs/surroundings"
+    },
+    "feeds": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/feed"
+      },
+      "description": "Public interfaces a view asks by itself, where no backend serves the model: nothing of it is then simulated."
+    },
     "places": {
       "type": "array",
       "items": {
@@ -191,6 +204,7 @@
         "camera",
         "door",
         "heart",
+        "hospital",
         "lock",
         "map",
         "router",
@@ -198,6 +212,8 @@
         "cart",
         "sprout",
         "nurse",
+        "parking",
+        "school",
         "cone",
         "train",
         "trees",
@@ -238,6 +254,100 @@
           "description": "The longest step its formulas are run in, in minutes. Shorter for what is over in seconds."
         }
       }
+    },
+    "geo": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Where on the earth its plan lies: what the sun and a town around it go by.",
+      "properties": {
+        "at": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "Latitude and longitude of the plan's origin, in degrees."
+        },
+        "north": {
+          "type": "number",
+          "default": 0,
+          "description": "The compass direction the far side of the plan looks in, in degrees."
+        },
+        "zone": {
+          "type": "string",
+          "description": "The IANA name of its time zone, such as Europe/Rome. By the sun, without one."
+        }
+      },
+      "required": [
+        "at"
+      ]
+    },
+    "feed": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "type": "string",
+          "pattern": "^https://",
+          "description": "An address that answers with JSON and lets other pages read it (CORS)."
+        },
+        "every": {
+          "type": "number",
+          "minimum": 20,
+          "default": 120,
+          "description": "Seconds between two questions."
+        },
+        "credit": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Whose figures they are, shown beside them."
+        },
+        "link": {
+          "type": "string",
+          "pattern": "^https://",
+          "description": "Where they say on what terms the figures may be used."
+        },
+        "mapping": {
+          "type": "object",
+          "description": "Where in the answer each thing's id, position and figures are, as in a gateway's connectors (docs/MODELS.md)."
+        }
+      },
+      "required": [
+        "url",
+        "mapping"
+      ]
+    },
+    "surroundings": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The town it stands in, from a file made with npm run town: drawn around its things, and none of them.",
+      "properties": {
+        "file": {
+          "type": "string",
+          "pattern": "^(?!\\w+:)[^\\s]+\\.json$",
+          "description": "The address of the town's file, beside the model's own."
+        },
+        "walls": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/color"
+          },
+          "minItems": 1,
+          "description": "What walls are coloured with, one or another for each building."
+        },
+        "roofs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/color"
+          },
+          "minItems": 1,
+          "description": "What roofs are coloured with, one or another for each building."
+        }
+      },
+      "required": [
+        "file"
+      ]
     },
     "place": {
       "type": "object",

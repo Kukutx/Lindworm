@@ -94,7 +94,7 @@ describe('what a deployment can add through its config file', () => {
         '',
       ),
     )
-    expect(i18n.languages().map((l) => l.code)).toEqual(['en', 'zh', 'ja'])
+    expect(i18n.languages().map((l) => l.code)).toEqual(['en', 'zh', 'it', 'ja'])
     expect(i18n.isLang('ja')).toBe(true)
     expect(i18n.isLang('fr')).toBe(false)
 
@@ -116,7 +116,7 @@ describe('what a deployment can add through its config file', () => {
     expect(i18n.t('Docks')).toBe('Bays')
     expect(i18n.t('Stock on hand')).toBe('Stock on hand')
     // Rewording does not create a language: French was given words but never registered.
-    expect(i18n.languages().map((l) => l.code)).toEqual(['en', 'zh', 'ja'])
+    expect(i18n.languages().map((l) => l.code)).toEqual(['en', 'zh', 'it', 'ja'])
   })
 
   it('alert thresholds change, and nonsense is ignored', async () => {

@@ -2,7 +2,7 @@
 
 [简体中文](README.zh-CN.md)
 
-**[Open the live demo](https://kukutx.github.io/Lindworm/)**: the warehouse, [a factory](https://kukutx.github.io/Lindworm/?domain=factory), [a campus microgrid](https://kukutx.github.io/Lindworm/?domain=microgrid), [a hospital](https://kukutx.github.io/Lindworm/?domain=hospital), [a city district](https://kukutx.github.io/Lindworm/?domain=city), [a home](https://kukutx.github.io/Lindworm/?domain=home) · [The same
+**[Open the live demo](https://kukutx.github.io/Lindworm/)**: the warehouse, [a factory](https://kukutx.github.io/Lindworm/?domain=factory), [a campus microgrid](https://kukutx.github.io/Lindworm/?domain=microgrid), [a hospital](https://kukutx.github.io/Lindworm/?domain=hospital), [a city district](https://kukutx.github.io/Lindworm/?domain=city), [a home](https://kukutx.github.io/Lindworm/?domain=home), [the middle of Bologna](https://kukutx.github.io/Lindworm/?domain=bologna) · [The same
 view inside another product's page](https://kukutx.github.io/Lindworm/embed-demo.html)
 
 Lindworm shows an operation as a live 3D scene: its places, the things in them, what state each is in and what needs
@@ -11,7 +11,7 @@ attention. It runs on a built-in demo or follows the systems that know how thing
 What it shows is a **domain**. The warehouse is the one it comes with in code: sites in one continuous yard, with
 trucks, forklifts, dock bays and stock. Any other business is described by a **model file**, JSON that says what there
 is, how it looks, what is known of each thing, how it behaves and what to watch for; a factory, a campus microgrid,
-a hospital of three storeys, a city district and a home are included. The interface, alerts, replay, what-if projections, host API and assistant tools are the same for all of
+a hospital of three storeys, a city district and a home are included, and the middle of Bologna, 17,000 buildings from open maps and the city's survey. The interface, alerts, replay, what-if projections, host API and assistant tools are the same for all of
 them.
 
 It is packaged as a module: configured per deployment, embedded through an SDK, driven through a host API, and offered
@@ -21,11 +21,15 @@ Zustand and Vite. Every object in the scene is procedural geometry; there are no
 The name comes from the Danish tale of King Lindworm, in which a queen bears twins, one a serpent and one a man: two of one
 origin, as a place and its digital twin are.
 
-**What it is not by itself:** a digital twin of a particular place. Everything it comes with is invented. It becomes
-one when it is given the layout of a real place and connected to real data, for which the contract, the gateway and the
+**What it is not by itself:** a digital twin of a particular place. What it comes with is invented, but for Bologna, whose
+buildings, parks and schools are real, with the free spaces of three car parks live from the city's open data. It becomes one when it is given the layout of a real place and connected to real data, for which the contract, the gateway and the
 model file are there.
 
 <!-- screenshots -->
+![The middle of Bologna, with a building tried out in the sun study](docs/images/bologna.jpg)
+
+*The middle of Bologna from open maps and the city's survey, with the sun a planned building would take from the ground (`?domain=bologna`).*
+
 ![The yard, with the dock timeline open](docs/images/yard.jpg)
 
 *The yard, with the dock timeline open.*
@@ -58,7 +62,7 @@ model file are there.
 | Described by | Code in `src/domains/warehouse` | A JSON file: [docs/MODELS.md](docs/MODELS.md) |
 | Sites | Five built in; more from the config file | In the file |
 | Follows a backend by | [Its contract](docs/INTEGRATION.md#part-a-backend-contract), version 1 | A gateway that takes in reports, asks existing APIs or listens to WebSockets and MQTT, and finds devices that describe themselves ([docs/MODELS.md](docs/MODELS.md#connect-it-to-real-systems)), or contract version 2 directly |
-| Try it | `/` | `/?domain=factory`, `/?domain=microgrid`, `/?domain=hospital`, `/?domain=city`, `/?domain=home` |
+| Try it | `/` | `/?domain=factory`, `/?domain=microgrid`, `/?domain=hospital`, `/?domain=city`, `/?domain=home`, `/?domain=bologna` |
 
 A business that needs a scene or cards of its own is a third kind of domain in code; the shell reaches every domain
 through one interface, `Domain` in `src/domain/types.ts`.
@@ -109,12 +113,14 @@ In the warehouse; a model has the same but for halls, the dock timeline and the 
   save it as a file and open it elsewhere. A model's gateway keeps a day by default, over restarts too.
 - **Ask what if.** Change an assumption (arrivals, forklifts, line speed, sunshine) with `W` and see the figures run
   forward from now beside those with everything as it is. An estimate, and the card says what it rests on.
+- **Look at the sun.** Where the place on the earth is known, `S` shows light and shadow at any hour of any day, counts the hours of
+  sun, and tries out a building: what it would take from the ground around it ([docs/CITIES.md](docs/CITIES.md)).
 - **Move around.** Network overview with a live status card per site, a minimap, global search, and a camera
   with a perspective and a true isometric lens.
 - **Share a view.** The address bar always describes the current view (site, selection, tab, lens, interior),
   so a link reopens it.
 - **Leave it running.** Tour mode visits the network and each site in turn until someone touches the view.
-- **Screenshot** the scene as a PNG, switch between **light and dark**, and between **English and 中文**.
+- **Screenshot** the scene as a PNG, switch between **light and dark**, and between **English, 中文 and Italiano**.
 - **Touch.** One finger pans; two fingers zoom, turn and pan, and the ground between them stays under them.
 
 What the view does for itself:
@@ -144,6 +150,7 @@ npm run dev
 | --- | --- |
 | `http://localhost:5173/` | The demo: the simulation runs in the browser |
 | `http://localhost:5173/?domain=factory`, `?domain=microgrid`, `?domain=hospital`, `?domain=city`, `?domain=home` | The five models, simulated by their own formulas; add `&source=live` to follow the dev server's gateway |
+| `http://localhost:5173/?domain=bologna` | The middle of Bologna, with three car parks live; nothing of it is simulated |
 | `http://localhost:5173/?source=live` | The same view following the reference backend that the dev server mounts at `/api/v1` |
 | `http://localhost:5173/embed-demo.html` | A stand-in host page that embeds the view through the SDK |
 
@@ -479,3 +486,6 @@ are in [SECURITY.md](SECURITY.md).
 ## License
 
 [MIT](LICENSE). Copyright (c) 2026 Kukutx.
+
+The maps in `public/towns/` and the places in the Bologna model come from OpenStreetMap and are under the
+[ODbL](public/towns/README.md).

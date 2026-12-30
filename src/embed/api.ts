@@ -15,7 +15,7 @@ export type CommandAnswer = { ok: true } | { ok: false; reason: string }
  * that runs, so the SDK's type declarations can be generated from it without
  * dragging the application in.
  */
-export type Lang = 'en' | 'zh' | (string & {})
+export type Lang = 'en' | 'zh' | 'it' | (string & {})
 export type Theme = 'light' | 'dark'
 export type Projection = 'perspective' | 'isometric'
 
@@ -27,7 +27,7 @@ export interface ViewSummary {
   /** Local time at the sites, HH:MM, and the same in minutes since midnight. */
   clock: string
   clockMinutes: number
-  source: 'demo' | 'live'
+  source: 'demo' | 'live' | 'static'
   link: string
   /** Set while the view shows its past: the moment on screen, as `clock` above, and the stretch it can show, HH:MM. */
   replaying: { clock: string; from: string; to: string } | null

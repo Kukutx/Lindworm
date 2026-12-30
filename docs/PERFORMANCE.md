@@ -149,6 +149,19 @@ an hour ahead about 1.1 s, starting the worker included. Both run in a worker, s
 **Many outlines.** On the same machine, a town of 4,900 blocks, each of its own outline and coloured by a figure that changes,
 is one draw call in every browser and takes less than 1 ms of script a frame.
 
+**A real town.** The middle of Bologna (17,464 blocks, 1.7 MB, 0.6 MB compressed), script time on a 4-core Linux container in Node 22, the
+last of three runs in a row and the first:
+
+| What | Warm | First time |
+| --- | --- | --- |
+| Reading the town file | 37 ms | 72 ms |
+| Sorting its buildings for the sun's rays | 38 ms | 49 ms |
+| Hours of sun on 128 × 128 cells of 3 m, every five minutes of the shortest day | 0.97 s | 1.00 s |
+| What a building tried out takes from them, while it is dragged | 4 to 8 ms | 15 ms |
+
+The hours are worked out in slices between frames, and there is a coarse picture after the first of them. The opening view takes about 125
+draw calls and 0.9 million triangles.
+
 What these figures do not tell you:
 
 - They are single-machine, single-run figures. They are not a benchmark across devices.

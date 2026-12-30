@@ -97,7 +97,7 @@ What is checked:
 
 ### Languages
 
-English and Chinese are built in. A language is added whole:
+English, Chinese and Italian are built in. A language is added whole:
 
 ```json
 {

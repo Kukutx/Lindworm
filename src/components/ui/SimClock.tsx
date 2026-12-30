@@ -14,15 +14,16 @@ export function ClockPill() {
   const speed = useStore((s) => s.speed)
   const replay = useStore((s) => s.replay !== null)
   const live = domain().runtime.live()
-  const paused = !replay && !live && speed === 0
+  const still = !replay && !live && !!domain().runtime.still?.()
+  const paused = !replay && !live && !still && speed === 0
   const link = replay ? 'replay' : domain().runtime.link()
   // Green is for a backend that is up; the running demo is the brand's colour, so it never reads as live.
-  const tone = replay ? 'past' : paused ? 'idle' : link === 'offline' ? 'down' : link === 'connecting' ? 'wait' : live ? 'ok' : 'demo'
+  const tone = replay ? 'past' : paused || still ? 'idle' : link === 'offline' ? 'down' : link === 'connecting' ? 'wait' : live ? 'ok' : 'demo'
   // "Live" only for a backend's real state: the built-in simulation says what it is.
-  const label = replay ? t('Replay') : paused ? t('Paused') : link === 'offline' ? t('Offline') : link === 'connecting' ? t('Connecting') : live ? t('Live') : t('Demo')
+  const label = replay ? t('Replay') : still ? t('Static data') : paused ? t('Paused') : link === 'offline' ? t('Offline') : link === 'connecting' ? t('Connecting') : live ? t('Live') : t('Demo')
   return (
     <div
-      title={replay ? t('What this view shows happened earlier') : live ? t('Following the operations backend') : t('Built-in demo simulation')}
+      title={replay ? t('What this view shows happened earlier') : still ? t('Nothing reports here: this is what the model says of it') : live ? t('Following the operations backend') : t('Built-in demo simulation')}
       className={cx(
         'flex h-[28px] shrink-0 items-center gap-[7px] rounded-full pr-[11px] pl-[10px] transition-colors',
         tone === 'ok' && 'bg-ok-bg',
@@ -66,7 +67,8 @@ export function SimClock({ menu = false, desk = false, pill = !desk, pillClass }
   const speed = useStore((s) => s.speed)
   const setSpeed = useStore((s) => s.setSpeed)
   // A replay runs at the same controls, a backend's too.
-  const live = useStore((s) => s.replay === null) && domain().runtime.live()
+  // Nor is there a speed where nothing goes on.
+  const live = useStore((s) => s.replay === null) && (domain().runtime.live() || !!domain().runtime.still?.())
   const paused = !live && speed === 0
 
   if (menu) {

@@ -1,11 +1,12 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { Ellipsis, FlaskConical, History, Moon, Play, Square, Sun } from 'lucide-react'
-import { config, has } from '../../app/config'
+import { has } from '../../app/config'
 import { domain } from '../../domain'
+import { signedIn } from './account'
 import { markRunsOn } from '../../hooks/markRunsOn'
 import { usePopover } from '../../hooks/usePopover'
 import { languages, t } from '../../i18n'
-import { toggleReplay } from '../../store/replay'
+import { keepsPast, toggleReplay } from '../../store/replay'
 import { useLang, useStore } from '../../store/useStore'
 import { cx } from './cx'
 import { Avatar } from './icons'
@@ -71,11 +72,12 @@ export function MenuItems({ onDone, desk = false }: { onDone: () => void; desk?:
   const setLang = useStore((s) => s.setLang)
   const tour = useStore((s) => s.tour)
   const replaying = useStore((s) => s.replay !== null)
-  const user = has('account') ? config.user : null
+  const user = signedIn()
   // What the phone's camera controls leave out.
   const items = [
-    ...(has('replay') ? [{ key: 'replay', label: replaying ? t('Back to now') : t('Replay the past'), icon: <History size={14} strokeWidth={2.3} />, act: toggleReplay }] : []),
+    ...(keepsPast() ? [{ key: 'replay', label: replaying ? t('Back to now') : t('Replay the past'), icon: <History size={14} strokeWidth={2.3} />, act: toggleReplay }] : []),
     ...(has('whatIf') && has('detail') && domain().projector && !replaying ? [{ key: 'whatif', label: t('What if'), icon: <FlaskConical size={14} strokeWidth={2.2} />, act: () => useStore.getState().setWhatIf(true) }] : []),
+    ...(has('sun') && has('detail') && domain().sun ? [{ key: 'sun', label: t('Sun and shade'), icon: <Sun size={14} strokeWidth={2.2} />, act: () => useStore.getState().setSunStudy(true) }] : []),
     ...(has('tour') ? [{ key: 'tour', label: tour ? t('Stop the tour') : t('Tour every site'), icon: tour ? <Square size={11} strokeWidth={2.6} fill="currentColor" /> : <Play size={13} strokeWidth={2.4} />, act: () => useStore.getState().setTour(!tour) }] : []),
   ]
   return (

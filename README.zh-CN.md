@@ -2,14 +2,14 @@
 
 [English](README.md)
 
-**[打开在线演示](https://kukutx.github.io/Lindworm/)**：仓储、[工厂](https://kukutx.github.io/Lindworm/?domain=factory)、[园区微电网](https://kukutx.github.io/Lindworm/?domain=microgrid)、[医院](https://kukutx.github.io/Lindworm/?domain=hospital)、[城区](https://kukutx.github.io/Lindworm/?domain=city)、[住宅](https://kukutx.github.io/Lindworm/?domain=home) · [同一视图嵌在另一个产品的页面里](https://kukutx.github.io/Lindworm/embed-demo.html)
+**[打开在线演示](https://kukutx.github.io/Lindworm/)**：仓储、[工厂](https://kukutx.github.io/Lindworm/?domain=factory)、[园区微电网](https://kukutx.github.io/Lindworm/?domain=microgrid)、[医院](https://kukutx.github.io/Lindworm/?domain=hospital)、[城区](https://kukutx.github.io/Lindworm/?domain=city)、[住宅](https://kukutx.github.io/Lindworm/?domain=home)、[博洛尼亚市中心](https://kukutx.github.io/Lindworm/?domain=bologna) · [同一视图嵌在另一个产品的页面里](https://kukutx.github.io/Lindworm/embed-demo.html)
 
 Lindworm 把一处作业现场显示成实时的 3D 场景：有哪些场地，里面有什么，各自处于什么状态，哪里需要关注。
 它可以跑内置的演示，也可以跟随掌握真实情况的业务系统。
 
 显示什么由**领域**决定。仓储是随附的、用代码写成的领域：若干站点连成一片场区，有卡车、叉车、泊位和库存。其他业务
 用一个**模型文件**来描述：一份 JSON，写明有什么、长什么样、每样东西有哪些数据、如何变化、要盯住什么。随附的例子是
-一座工厂、一个园区微电网、一栋三层的医院、一片城区和一套住宅。界面、告警、回放、假设推演、宿主 API 和 AI 助手工具对所有领域都是同一套。
+一座工厂、一个园区微电网、一栋三层的医院、一片城区和一套住宅，还有用开放地图和市政测绘建成的博洛尼亚市中心，共 1.7 万栋建筑。界面、告警、回放、假设推演、宿主 API 和 AI 助手工具对所有领域都是同一套。
 
 它被打包成一个模块：按部署配置，通过 SDK 嵌入别的产品，由宿主 API 驱动，也可以作为一组工具交给 AI 助手。技术栈是
 React 19、TypeScript、React Three Fiber、three.js、Tailwind CSS v4、Zustand 和 Vite。场景里的所有物体都是程序化
@@ -17,10 +17,14 @@ React 19、TypeScript、React Three Fiber、three.js、Tailwind CSS v4、Zustand
 
 名字取自丹麦民间故事《林德龙王》：王后生下一对双胞胎，一个是龙蛇，一个是人，同出一源，正如现实中的场地和它的数字孪生。
 
-**它本身还不是某个地方的数字孪生。** 随附的内容全部是虚构的。给它一处真实场地的布局并接上真实数据之后才是，协议、
+**它本身还不是某个地方的数字孪生。** 随附的内容都是虚构的，只有博洛尼亚是真实的：建筑、公园和学校来自地图，三个停车场的空位实时取自市政开放数据。给它一处真实场地的布局并接上真实数据之后才是，协议、
 网关和模型文件就是为此准备的。
 
 <!-- screenshots -->
+![博洛尼亚市中心，日照推演里试放了一栋楼](docs/images/bologna.jpg)
+
+*用开放地图和市政测绘建成的博洛尼亚市中心：一栋拟建楼会挡掉周围地面多少日照（`?domain=bologna`）。*
+
 ![场区视图，打开了泊位时间轴](docs/images/yard.jpg)
 
 *场区视图，打开了泊位时间轴。*
@@ -53,7 +57,7 @@ React 19、TypeScript、React Three Fiber、three.js、Tailwind CSS v4、Zustand
 | 由什么描述 | `src/domains/warehouse` 里的代码 | 一个 JSON 文件：[docs/MODELS.md](docs/MODELS.md)（英文） |
 | 站点 | 内置五个，配置文件里可以再加 | 写在文件里 |
 | 如何跟随后端 | [自己的协议](docs/INTEGRATION.md#part-a-backend-contract)，第 1 版 | 网关接收上报、轮询现有 API，或订阅 WebSocket 和 MQTT，并能自动发现会描述自己的设备（[docs/MODELS.md](docs/MODELS.md#connect-it-to-real-systems)），或直接实现第 2 版协议 |
-| 试一试 | `/` | `/?domain=factory`、`/?domain=microgrid`、`/?domain=hospital`、`/?domain=city`、`/?domain=home` |
+| 试一试 | `/` | `/?domain=factory`、`/?domain=microgrid`、`/?domain=hospital`、`/?domain=city`、`/?domain=home`、`/?domain=bologna` |
 
 需要自己的场景或卡片的业务，可以另写一个代码领域；外壳只通过一个接口访问所有领域，即 `src/domain/types.ts` 里的
 `Domain`。
@@ -96,13 +100,15 @@ React 19、TypeScript、React Three Fiber、three.js、Tailwind CSS v4、Zustand
 - **查看泊位时间轴。** 每个泊位：之前谁来过、现在是谁、大约到几点、接下来预约的是谁。
 - **回看过去。** 视图会记住它看到的内容，约半小时。按 `R` 回放，速度可调，可以存成文件在别处打开。模型的网关默认
   保留一天，重启后仍在。
+- **看日照。** 知道地理位置的模型，按 `S` 可以看任意一天任意时刻的光影，统计日照时长，还能试放一栋楼，看它挡掉周围地面多少日照
+  （[docs/CITIES.md](docs/CITIES.md)，英文）。
 - **假设推演。** 按 `W` 改变一个假设（到车量、叉车数、产线速度、日照），从现在往后推算，和一切不变时的数字并排
   显示。这是估算，卡片上会写明依据。
 - **在场区里走动。** 全网总览（每个站点带一张实时状态卡）、小地图、全局搜索，以及带透视和真等轴测两种镜头的
   相机。
 - **分享视图。** 地址栏始终描述当前视图（站点、选中对象、标签页、镜头、是否在室内），复制链接即可原样打开。
 - **无人值守播放。** 巡视模式会依次展示全网和各个站点，直到有人触碰视图。
-- 把场景**截图**保存为 PNG，在**浅色 / 深色**主题之间切换，在 **English / 中文**之间切换。
+- 把场景**截图**保存为 PNG，在**浅色 / 深色**主题之间切换，在 **English / 中文 / Italiano** 之间切换。
 - **触屏手势。** 单指平移；双指可缩放、转动和平移，两指之间的地面始终跟着手指。
 
 视图自己会做的事：
@@ -129,6 +135,7 @@ npm run dev
 | --- | --- |
 | `http://localhost:5173/` | 演示模式：仿真在浏览器里运行 |
 | `http://localhost:5173/?domain=factory`、`?domain=microgrid`、`?domain=hospital`、`?domain=city`、`?domain=home` | 五个模型，由各自的公式仿真；加上 `&source=live` 则跟随开发服务器上的网关 |
+| `http://localhost:5173/?domain=bologna` | 博洛尼亚市中心，三个停车场实时，没有任何仿真 |
 | `http://localhost:5173/?source=live` | 同一个视图，跟随开发服务器挂载在 `/api/v1` 的参考后端 |
 | `http://localhost:5173/embed-demo.html` | 一个模拟的宿主页面，通过 SDK 嵌入视图 |
 
@@ -375,7 +382,7 @@ src/
   embed/          宿主 API：类型（api.ts）、基于 window.Lindworm 和 postMessage 的实现（bridge.ts）、
                   工具（tools.ts、toolSpec.ts）
   hooks/          巡视模式、界面缩放、布局
-  i18n/           t() 和中文词典
+  i18n/           t()、中文和意大利文词典
   scene/          外壳的 3D 部分：画布与帧循环、相机、建模工具、材质、名称牌、渲染档位
   store/          界面状态与回放
 sdk/              嵌入 SDK：embed()、LindwormClient、<lindworm-view> 元素
@@ -439,3 +446,5 @@ docs/             下列文档、OpenAPI 描述、截图
 ## 许可证
 
 [MIT](LICENSE)。Copyright (c) 2026 Kukutx。
+
+`public/towns/` 里的地图和博洛尼亚模型里的地点来自 OpenStreetMap，适用 [ODbL](public/towns/README.md)。

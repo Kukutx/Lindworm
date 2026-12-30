@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { MODELS } from '../src/domains/model/builtIn'
 import { compile } from '../src/twin/expression'
-import { MAPPING_KEYS } from '../src/twin/mapping'
+import { mappingProblems } from '../src/twin/mapping'
 import { readModel, type TwinModel } from '../src/twin/model'
 import { SOURCES, type Connector, type SourceKind } from './sources'
 import type { TwinSettings } from './twin'
@@ -57,11 +57,7 @@ export function settingsProblems(s: Record<string, unknown>, more: Readonly<Reco
   const url = (where: string, value: unknown) => {
     if (typeof value !== 'string' || !/^https?:$/.test(URL.parse(value)?.protocol ?? '')) out.push(`${where}: expected an http or https address`)
   }
-  const mapping = (where: string, value: unknown) => {
-    if (!isObject(value) || !(typeof value.id === 'string' || isObject(value.tags))) return void out.push(`${where}: expected a mapping, with the path of the "id" at least, or "tags"`)
-    for (const key of Object.keys(value)) if (!MAPPING_KEYS.includes(key)) out.push(`${where}.${key}: there is no such setting`)
-    if (value.forget !== undefined && !(typeof value.forget === 'number' && value.forget >= 0)) out.push(`${where}.forget: expected seconds, 0 or more`)
-  }
+  const mapping = (where: string, value: unknown) => out.push(...mappingProblems(where, value))
   if (s.connectors !== undefined && !Array.isArray(s.connectors)) out.push('connectors: expected a list')
   else
     for (const [i, c] of ((s.connectors ?? []) as unknown[]).entries()) {

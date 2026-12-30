@@ -49,7 +49,10 @@ export function placeStatus(twin: Twin, alerts: readonly Alert[], place: string 
   const own = alerts.filter((a) => place === null || a.siteId === place)
   if (own.some((a) => a.severity === 'critical')) return { label: t('Action needed'), tone: 'red' }
   if (own.some((a) => a.severity === 'warning')) return { label: t('Needs attention'), tone: 'amber' }
-  return { label: t('Operational'), tone: 'green' }
+  // Where nothing reports and nothing goes on, nothing can be said to run well.
+  // Nor where only some figures of it are read off public interfaces.
+  if (twin.state.told) return { label: t('Open data'), tone: 'blue' }
+  return twin.still && !twin.live ? { label: t('Static data'), tone: 'grey' } : { label: t('Operational'), tone: 'green' }
 }
 
 /** The one figure of a place's plate, 0 to 100; undefined where it has none. */

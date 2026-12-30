@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { Camera, DoorOpen, Ellipsis, FlaskConical, History, House, Keyboard, LogOut, Maximize, Minimize, Minus, Play, Plus, RotateCcw, RotateCw, Square } from 'lucide-react'
+import { Camera, DoorOpen, Ellipsis, FlaskConical, History, House, Keyboard, LogOut, Maximize, Minimize, Minus, Play, Plus, RotateCcw, RotateCw, Square, Sun } from 'lucide-react'
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { has } from '../../app/config'
 import { domain } from '../../domain'
@@ -11,7 +11,7 @@ import { useUiScale } from '../../hooks/useUiScale'
 import { t } from '../../i18n'
 import { rotateBy, zoomBy } from '../../scene/camera'
 import { captureScene } from '../../scene/capture'
-import { toggleReplay } from '../../store/replay'
+import { keepsPast, toggleReplay } from '../../store/replay'
 import { deskMeasured, useLang, useStore } from '../../store/useStore'
 import { cx } from './cx'
 import { TOOL, TOUCH_BUTTON, phoneToolsFit, toolsThatFit, withoutKey } from './toolbar'
@@ -171,6 +171,7 @@ function DeskControls() {
   const help = useStore((s) => s.help)
   const replaying = useStore((s) => s.replay !== null)
   const whatIf = useStore((s) => s.whatIf)
+  const sunStudy = useStore((s) => s.sunStudy)
   const perspective = projection === 'perspective'
   // A touch screen's buttons are a finger's size (`touch:`), so fewer fit; a 2-in-1 can change between the two.
   const touch = useTouchScreen()
@@ -214,9 +215,12 @@ function DeskControls() {
           : []),
     ],
     [
-      ...(has('replay') ? [{ key: 'replay', title: replaying ? t('Back to now (R)') : t('Replay the past (R)'), keys: 'R', icon: <History size={15} strokeWidth={2.1} />, onClick: toggleReplay, active: replaying }] : []),
+      ...(keepsPast() ? [{ key: 'replay', title: replaying ? t('Back to now (R)') : t('Replay the past (R)'), keys: 'R', icon: <History size={15} strokeWidth={2.1} />, onClick: toggleReplay, active: replaying }] : []),
       ...(has('whatIf') && has('detail') && domain().projector
         ? [{ key: 'whatif', title: t('What if (W)'), keys: 'W', icon: <FlaskConical size={14} strokeWidth={2.1} />, onClick: () => useStore.getState().setWhatIf(!whatIf), active: whatIf, disabled: replaying }]
+        : []),
+      ...(has('sun') && has('detail') && domain().sun
+        ? [{ key: 'sun', title: t('Sun and shade (S)'), keys: 'S', icon: <Sun size={15} strokeWidth={2.1} />, onClick: () => useStore.getState().setSunStudy(!sunStudy), active: sunStudy, disabled: !!inside }]
         : []),
     ],
     [

@@ -1,3 +1,4 @@
+import { clockAt } from '../../twin/sun'
 import type { CommandAnswer } from '../../domain'
 import { follow, type Feed, type Link } from '../../twin/follow'
 import type { Value } from '../../twin/expression'
@@ -5,7 +6,7 @@ import { Memory } from '../../twin/memory'
 import { hostOf, settle } from '../../twin/hosts'
 import type { KpiModel, TwinModel } from '../../twin/model'
 import type { EntityPatch, TwinCommand, TwinEventReport, TwinMessage, TwinSnapshot } from '../../twin/protocol'
-import { advance, carryOut, prime } from '../../twin/simulate'
+import { advance, canRun, carryOut, prime } from '../../twin/simulate'
 import { TwinState, turnTo, type Entity } from '../../twin/state'
 
 export type TwinFeed = Feed<TwinSnapshot, TwinMessage, TwinCommand>
@@ -24,6 +25,14 @@ interface Glide {
 }
 const GLIDE_S = { least: 0.25, most: 6 }
 
+/** Minutes since midnight where a model is; where the reader is, for one that does not say. */
+export function clockOf({ geo }: TwinModel): number {
+  const now = Date.now()
+  const here = new Date(now)
+  const minutes = geo?.zone ? clockAt(now, geo.zone, geo.at).minutes : here.getHours() * 60 + here.getMinutes()
+  return minutes + (now % 60_000) / 60_000
+}
+
 /**
  * A modelled twin as the view runs it: its state, who moves that on (the model's own simulation or a backend), and
  * what is kept of it (readings, findings). The panels and the scene read it; only this writes.
@@ -37,6 +46,8 @@ export class Twin {
   readonly levels: ReadonlyMap<string, ReadonlyMap<string, number>>
   /** Minutes of the demo that pass in a real second. */
   readonly rate: number
+  /** Nothing of the model changes by itself or by a command: what it shows is what its file says, at the hour it is there. */
+  readonly still: boolean
   link: 'demo' | 'connecting' | 'live' | 'offline' = 'demo'
   readonly memory: Memory
   private feed: TwinFeed | null = null
@@ -57,6 +68,7 @@ export class Twin {
     this.origins = new Map(model.places.map((p) => [p.id, p.origin]))
     this.levels = new Map(model.places.flatMap((p) => (p.floors?.length ? [[p.id, new Map(p.floors.map((f) => [f.id, f.y]))]] : [])))
     this.rate = model.clock?.rate ?? 1
+    this.still = !canRun(model) && !Object.values(model.types).some((type) => type.speed || type.stands || type.commands)
     this.memory = new Memory(model, Math.max(120, REACH_S * this.rate), Math.min(0.25, this.rate / 4))
     prime(this.state)
   }
@@ -66,7 +78,11 @@ export class Twin {
   }
 
   /** The demo runs by the model's own rules; with a feed, a backend decides and this only follows. */
-  start(feed: TwinFeed | null) {
+  start(feed: TwinFeed | null, told: ReadonlySet<string> | null = null) {
+    if (!feed && this.still) {
+      this.state.clock = clockOf(this.model)
+      return this.observe()
+    }
     if (!feed) {
       // A while of it gone by already, so that charts, trends and what depends on time have something to show.
       const lead = Math.min(240, 120 * Math.max(1, this.rate))
@@ -80,10 +96,13 @@ export class Twin {
     this.feed = feed
     // Nothing is known until the backend says it: the figures the model starts its demo with are not shown as readings.
     this.state.measured = true
+    // Where it is known what is reported, the rest is as the model says.
+    this.state.told = told
     // Its clock goes by at the pace of the real one: a second, not a quarter of a minute, until something is noticed.
     this.memory.pace = 1 / 60
     this.memory.tells = false
     this.state.reset()
+    if (told) this.state.clock = clockOf(this.model)
     prime(this.state)
     this.link = 'connecting'
     this.following = follow(feed, {
@@ -110,10 +129,13 @@ export class Twin {
   step(dt: number) {
     this.state.seconds += dt
     this.state.touch()
+    if (!this.feed && this.still) return void (this.state.clock = clockOf(this.model))
     if (!this.feed) return advance(this.state, dt * this.rate)
     this.elapsed += dt
+    // Public interfaces have no clock of their own: it is the one of the place, whether they answer or not.
+    if (this.state.told) this.setClock(clockOf(this.model))
     // Between two words of the backend its clock goes on at the pace of the real one.
-    if (this.link === 'live') this.state.clock += dt / 60
+    else if (this.link === 'live') this.state.clock += dt / 60
     for (const [id, glide] of this.glides) {
       const entity = this.state.entities.get(id)
       if (entity) {

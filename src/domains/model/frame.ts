@@ -29,6 +29,7 @@ export function placeOf(place: PlaceModel, name: string, floor?: FloorModel): Pl
     focus: focus ?? [0, 0],
     zoom: zoom ?? NEAREST,
     fits: zoom === undefined,
+    vast: zoom !== undefined && place.bare,
     turn: (turn * Math.PI) / 180,
     labelAt: [cx, place.floors?.length ? top : Math.min(top, 12), cz],
     bounds: { c: [cx, top / 2, cz], s: [w, top, d] },

@@ -11,12 +11,24 @@ import { bodyOf } from './scene/shapes'
 
 vi.setConfig({ testTimeout: 20_000 })
 
+const ANSWERS: Record<string, unknown> = {
+  'opendata.comune.bologna.it': {
+    total_count: 3,
+    results: [
+      { parcheggio: 'VIII Agosto', posti_liberi: 28, posti_totali: 625, ora: '17:29' },
+      { parcheggio: 'Riva Reno', posti_liberi: 205, posti_totali: 470, ora: '17:29' },
+      { parcheggio: 'Autostazione', posti_liberi: 101, posti_totali: 257, ora: '17:29' },
+    ],
+  },
+}
+
 /** What a model says to its reader, by where it says it. Units and codes are the same in every language. */
 function words(value: unknown, out = new Set<string>()): Set<string> {
   if (Array.isArray(value)) value.forEach((v) => words(v, out))
   else if (typeof value === 'object' && value !== null) {
     for (const [key, inner] of Object.entries(value)) {
-      if (key === 'messages') continue
+      // A type's title is the property that has it.
+      if (key === 'messages' || (key === 'title' && 'label' in value)) continue
       if (typeof inner === 'string' && ['label', 'plural', 'short', 'name', 'kind', 'title', 'say', 'text', 'line', 'sub'].includes(key) && !(key === 'kind' && ['flag', 'ref', 'text', 'number', 'choice'].includes(inner))) out.add(inner)
       else words(inner, out)
     }
@@ -38,20 +50,26 @@ describe.each(Object.keys(MODELS))('the model %s', (name) => {
     model = read.model!
     shown = modelDomain(model)
     setDomain(shown)
+    // What a model asks of others is answered here as they answer.
+    vi.stubGlobal('fetch', (url: string) => Promise.resolve(Object.hasOwn(ANSWERS, new URL(url).host) ? Response.json(ANSWERS[new URL(url).host]) : Response.error()))
     shown.runtime.start()
+    if (model.feeds) await vi.waitFor(() => expect(shown.runtime.link()).toBe('live'))
     for (let i = 0; i < 300; i++) {
       shown.runtime.step(0.2)
       shown.runtime.observe()
     }
   })
   afterAll(() => {
+    vi.unstubAllGlobals()
     setLang('en')
     setDomain(before)
   })
 
-  it('says everything in Chinese too', () => {
-    const zh = model.messages!.zh
-    expect([...words(model)].filter((text) => !wordless(text) && !Object.hasOwn(zh, text))).toEqual([])
+  it.each(['zh', 'it'])('says everything in %s too', (lang) => {
+    const own = model.messages![lang]
+    // What stands in a real town is called what it is called there.
+    const names = new Set(model.surroundings ? [model.title, ...model.entities.map((e) => e.properties?.name)] : [])
+    expect([...words(model)].filter((text) => !names.has(text) && !wordless(text) && !Object.hasOwn(own, text))).toEqual([])
   })
 
   it('has a figure for every KPI, of the whole and of each place, and what it says of a place is of that place', () => {
@@ -61,10 +79,11 @@ describe.each(Object.keys(MODELS))('the model %s', (name) => {
       for (const kpi of kpis(ids)) expect(`${kpi.value} ${kpi.sub}`, kpi.key).not.toMatch(/—|NaN|undefined|Infinity/)
     }
     const where = kpis([places[0]]).map((k) => k.sub)
-    expect(where.every((sub) => sub.includes(shown.place(places[0]).name) || /\d sites/.test(sub))).toBe(true)
+    if (places.length > 1) expect(where.every((sub) => sub.includes(shown.place(places[0]).name) || /\d sites/.test(sub))).toBe(true)
+    else expect(where.every(Boolean)).toBe(true)
   })
 
-  it.each(['en', 'zh'] as const)('draws each place, each list and a card of each type in %s', (lang) => {
+  it.each(['en', 'zh', 'it'])('draws each place, each list and a card of each type in %s', (lang) => {
     setLang(lang)
     const { places, List, PlaceDetail, detail, tabs, search } = shown
     const drawn = [renderToString(createElement(PlaceDetail, { id: null }))]
@@ -115,7 +134,10 @@ describe.each(Object.keys(MODELS))('the model %s', (name) => {
   it('takes back any moment of it, and refuses a recording of something else', () => {
     const { recording, runtime } = shown
     const kept = JSON.parse(JSON.stringify(recording!.capture()))
+    // Of a real place the clock goes on by itself, and nothing else does.
+    const later = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 1_800_000)
     for (let i = 0; i < 100; i++) runtime.step(0.5)
+    later.mockRestore()
     expect(recording!.capture()).not.toEqual(kept)
     expect(recording!.fits(kept)).toBe(true)
     recording!.restore(kept, null, 0)
@@ -140,6 +162,8 @@ describe.each(Object.keys(MODELS))('the model %s', (name) => {
   })
 
   it('answers a what-if, and an assumption left as it is changes nothing', async () => {
+    // Where nothing is simulated there is nothing to run ahead.
+    if (shown.runtime.still!() || model.feeds) return expect(shown.projector).toBeUndefined()
     const { projector, places } = shown
     const [lever] = projector!.levers(null)
     const before = shown.recording!.capture()
@@ -153,6 +177,7 @@ describe.each(Object.keys(MODELS))('the model %s', (name) => {
   })
 
   it('carries out what its cards offer, through the one tool, and refuses the rest', async () => {
+    if (shown.runtime.still!() || model.feeds) return expect(await shown.runtime.command({ type: 'command', entity: model.entities[0].id, command: 'x' })).toMatchObject({ ok: false })
     const [type, { commands }] = Object.entries(model.types).find(([, t]) => t.commands)!
     const [id] = there(type)
     const answers = []

@@ -1,4 +1,4 @@
-import { Building2, Factory, HeartPulse, House, Warehouse, Zap, type LucideIcon } from 'lucide-react'
+import { Building2, Factory, HeartPulse, House, Landmark, Warehouse, Zap, type LucideIcon } from 'lucide-react'
 import type { AppConfig } from '../app/config'
 import type { Example } from '../app/examples'
 import { t } from '../i18n'
@@ -11,6 +11,7 @@ const ALL: Record<string, { icon: LucideIcon; label: () => string }> = {
   microgrid: { icon: Zap, label: () => t('A campus microgrid') },
   hospital: { icon: HeartPulse, label: () => t('A hospital') },
   city: { icon: Building2, label: () => t('A city district') },
+  bologna: { icon: Landmark, label: () => t('Bologna, from open maps') },
   home: { icon: House, label: () => t('A home') },
 }
 

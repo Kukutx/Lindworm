@@ -60,9 +60,20 @@ const backgroundFrames = (): Plugin => ({
   ],
 })
 
+/**
+ * Dev only: Vite serves a JSON module as a script, which a browser refuses where the import says that it is JSON. Node
+ * needs that said (this file reads the built-in models through `mockApi`), so it is taken out on the way to the browser.
+ */
+const plainJson = (): Plugin => ({
+  name: 'lindworm:plain-json',
+  apply: 'serve',
+  enforce: 'pre',
+  transform: (code, id) => (id.endsWith('/builtIn.ts') ? { code: code.replaceAll(", { with: { type: 'json' } }", ''), map: null } : undefined),
+})
+
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss(), backgroundFrames(), mockApi()],
+  plugins: [react(), tailwindcss(), backgroundFrames(), plainJson(), mockApi()],
   // PORT lets a launcher pick a free port when 5173 is taken by another project.
   server: { port: Number(process.env.PORT) || 5173 },
   // The servers built from here run where nothing is installed: what they use goes into them.

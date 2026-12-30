@@ -3,6 +3,7 @@ import type { ComponentType, ReactNode } from 'react'
 import type { Object3D } from 'three'
 import type { JsonSchema, ToolSpec } from '../embed/toolSpec'
 import type { Json } from '../twin/recorder'
+import type { Shade } from '../twin/shade'
 import type { AppConfig } from '../app/config'
 
 /**
@@ -59,6 +60,8 @@ export interface Place {
   turn?: number
   /** No hand has framed it: its home view takes in the whole of `bounds` in the room the panels leave, no closer than `zoom`. */
   fits?: boolean
+  /** Too much to be seen whole, a town: its home view is what its `focus` and `zoom` say on a phone too. */
+  vast?: boolean
   /** Where its name plate is anchored (local). */
   labelAt: readonly [number, number, number]
   /** The box round it (local): centre and size. */
@@ -148,6 +151,8 @@ export interface KindSpec {
   focusZoom: number
   /** Whether the camera can follow it. */
   follows?: boolean
+  /** Part of what stands around: a finger beside something else means that. */
+  background?: boolean
 }
 
 /** A floor seen from inside a place. */
@@ -187,6 +192,19 @@ export interface Storeys {
   opens(site: string): string | null
 }
 
+/** A place under the sun. */
+export interface SunPlace {
+  /** Latitude and longitude of the world's origin, and the compass direction its far side looks in. */
+  at: [number, number]
+  north?: number
+  /** The IANA name of its time zone. */
+  zone?: string
+  /** What stands in the sun's way; null while it is not known, or where it never will be. */
+  shade(): Shade | null
+  /** What the shadows rest on, said beside them. */
+  basis?(): string
+}
+
 export interface MapMark {
   x: number
   z: number
@@ -212,6 +230,8 @@ export type CommandAnswer = { ok: true } | { ok: false; reason: string }
 export interface Runtime {
   /** True when a backend owns time, so pause and fast-forward do not apply. */
   live(): boolean
+  /** Whether nothing of it changes by itself: no backend reports, and nothing is simulated. Its clock is the real one. */
+  still?(): boolean
   /** `demo`, or the state of the link to a backend. */
   link(): 'demo' | 'connecting' | 'live' | 'offline'
   /** Minutes since midnight. */
@@ -383,6 +403,10 @@ export interface Domain {
   Overlays?: ComponentType<{ selection: Ref | null; hover: Ref | null }>
   interior?: Interior
   storeys?: Storeys
+  /** Whose maps and figures are on screen, where their terms ask for them to be named. */
+  credits?(): { text: string; link?: string }[]
+  /** Where on the earth it lies, for a look at the sun and at what stands in its way; none, where nobody has said. */
+  sun?: SunPlace
   portrait(key: string): Portrait | null
   /** Colours the domain tells things apart by, so the dark theme can keep them apart too. */
   palette(): readonly string[]

@@ -29,12 +29,8 @@ reader sees, then where the code is and when it was found.
   to the systems behind. (SECURITY.md)
 - The renderer is WebGL. React Three Fiber's WebGPU support is in the 10.0 beta and drei's in an alpha; the scene uses no
   shader code of its own, so the change waits only for those releases. See [PERFORMANCE.md](PERFORMANCE.md#what-was-looked-at-and-left).
-- Ideas from other digital twins, not started; the first asks most of the platform, as a home or an office block is unlike a
-  warehouse (found 2026-12-29):
-  - floors and rooms: the floors of a building drawn apart, one of them opened, its rooms coloured by use or by a value;
-  - one class at a time: only the lights, only the climate, only the doors, where a site has many things;
-  - a list and the scene that point at each other: the row under the pointer lights up its thing, and the other way round;
-  - the reach of a thing drawn on the ground, such as a camera's field of view, so that what nobody covers is seen.
+- City models in CityGML, CityJSON or 3D Tiles are not read, and the ground of a town is flat; shadows on a slope are off. (`server/town.ts`, `src/twin/shade.ts`)
+- A town is loaded whole, 1.7 MB for a disc of 1.8 km (0.6 MB compressed). A whole city needs tiles that come and go with the view. (`src/domains/model/surroundings.ts`)
 
 ## Layout and phone
 
@@ -49,7 +45,7 @@ reader sees, then where the code is and when it was found.
   way round, so it sits a little high or low. (`src/app/layout.ts` compares `innerHeight` with `STRIP_BELOW`, while
   the strip follows its media query in `src/hooks/usePhone.ts`; low; found 2026-12-10)
 - The operations list's load column holds "18/18 pallets" with 0.6 px to spare. A language added by a deployment
-  whose word for pallets is wider (Italian "bancali" is 2 to 3 px wider) runs into the gap before the row's arrow
+  whose word for pallets is wider (by 2 to 3 px) runs into the gap before the row's arrow
   instead of wrapping. Trucks never carry three-digit loads. (`src/components/ui/OpsPanel.tsx`, `Line` with
   `count`; found 2026-12-11)
 - To check: on a tall phone (390 × 844) the open sheet leaves about 250 px of map under the KPI cards; hiding the

@@ -4,6 +4,7 @@ import { config, has } from './app/config'
 import { TOP_BAR, inPhoneLayout, keepsKey, noRoom, resizeFollower, takesText } from './app/layout'
 import { formatView, linkedPick, parseView } from './app/urlState'
 import { CameraControls } from './components/ui/CameraControls'
+import { Credit } from './components/ui/Credit'
 import { DetailPanel } from './components/ui/DetailPanel'
 import { KpiCards } from './components/ui/KpiCards'
 import { FloorSwitch } from './components/ui/FloorSwitch'
@@ -28,7 +29,7 @@ import { Scene } from './scene/Scene'
 import { stopReplay, toggleReplay } from './store/replay'
 import { floorShown, openView, stripMeasured, useStore, viewWaits } from './store/useStore'
 
-/** Keyboard: 1–9 sites, 0 network, arrows pan, PageUp/PageDown storeys, +/− zoom, Q/E turn, H home, F follow, M map, P lens, I inside, T tour, R replay, W what-if, Space pause, Esc clear, ? this list. */
+/** Keyboard: 1–9 sites, 0 network, arrows pan, PageUp/PageDown storeys, +/− zoom, Q/E turn, H home, F follow, M map, P lens, I inside, T tour, R replay, W what-if, S sun, Space pause, Esc clear, ? this list. */
 function useShortcuts() {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -43,6 +44,7 @@ function useShortcuts() {
         case 'Escape':
           // First what covers the card, then the selection; with nothing selected, back out of a building, then of the past.
           if (s.whatIf) s.setWhatIf(false)
+          else if (s.sunStudy) s.setSunStudy(false)
           else if (s.selection) s.select(null)
           else if (s.inside) s.exitSite()
           else if (s.replay) stopReplay()
@@ -50,7 +52,7 @@ function useShortcuts() {
           break
         case ' ':
           // A backend's clock is not ours to stop; a replay's is.
-          if (domain().runtime.live() && !s.replay) return
+          if ((domain().runtime.live() || domain().runtime.still?.()) && !s.replay) return
           s.setSpeed(s.speed === 0 ? 1 : 0)
           break
         case 'm':
@@ -77,6 +79,10 @@ function useShortcuts() {
         case 'w':
         case 'W':
           s.setWhatIf(!s.whatIf)
+          break
+        case 's':
+        case 'S':
+          s.setSunStudy(!s.sunStudy)
           break
         case '0':
           s.goOverview()
@@ -306,6 +312,7 @@ export default function App() {
           {!phone && has('operations') && <OpsPanel />}
           {/* The detail card, the operations panel and the tracker, in one sheet. */}
           {phone && <PhoneSheet />}
+          <Credit />
           <Toasts />
           <ShortcutsHelp />
           {config.stats && <PerfStats />}

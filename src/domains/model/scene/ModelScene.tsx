@@ -1,4 +1,5 @@
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
+import * as THREE from 'three'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLang, useStore } from '../../../store/useStore'
 import { pickable } from '../../../scene/interaction'
@@ -8,6 +9,9 @@ import { Crowd } from './crowd'
 import { Flows } from './flows'
 import { Plans } from './plans'
 import { floorAt } from '../storeys'
+import { placeOf } from '../frame'
+import { BUILDING, useAround, type Around } from '../surroundings'
+import { TownView } from './town'
 import { WHOLE, buildPlace, openGround, paintRoutes } from './ground'
 
 /** Room for this many of a type before its meshes are made anew, larger. */
@@ -80,7 +84,40 @@ function Running({ twin }: { twin: Twin }) {
   return <primitive object={flows.group} />
 }
 
-export function ModelScene({ twin }: { twin: Twin }) {
+/** The town it stands in, once its file is there. */
+function Town({ twin, around }: { twin: Twin; around: Around }) {
+  useEffect(() => void around.load(), [around])
+  const found = useAround(around)
+  const view = useMemo(() => {
+    if (!found) return null
+    const { focus } = placeOf(twin.model.places[0], '')
+    const { origin } = twin.model.places[0]
+    return new TownView(found.town, twin.model.surroundings, [origin[0] + focus[0], origin[1] + focus[1]])
+  }, [found, twin])
+  useEffect(() => () => view?.dispose(), [view])
+  useFrame((_, dt) => view?.update(Math.min(dt, 0.1)))
+  const chosen = useStore((s) => (s.selection?.kind === BUILDING ? s.selection.id : null))
+  useEffect(() => view?.choose(chosen === null ? null : Number(chosen)), [view, chosen])
+  // What is pointed at is found among the buildings' outlines, not their triangles.
+  const picker = useMemo(() => {
+    const object = new THREE.Object3D()
+    object.raycast = ({ ray }, hits) => {
+      const hit = found?.shade.cast(ray.origin.toArray(), ray.direction.toArray())
+      if (hit) hits.push({ distance: hit.t, point: ray.at(hit.t, new THREE.Vector3()), object, instanceId: hit.index })
+    }
+    return object
+  }, [found])
+  const pick = useMemo(() => pickable((e: ThreeEvent<PointerEvent | MouseEvent>) => (e.instanceId === undefined ? null : { kind: BUILDING, id: String(e.instanceId) })), [])
+  if (!view) return null
+  return (
+    <>
+      <primitive object={view.group} />
+      <primitive object={picker} {...pick} />
+    </>
+  )
+}
+
+export function ModelScene({ twin, around }: { twin: Twin; around: Around }) {
   const ground = useMemo(() => openGround(twin.model), [twin])
   const routes = useMemo(() => paintRoutes(twin.model), [twin])
   const hidden = useStore((s) => s.hidden)
@@ -95,6 +132,7 @@ export function ModelScene({ twin }: { twin: Twin }) {
   return (
     <>
       <primitive object={ground} />
+      {twin.model.surroundings && <Town twin={twin} around={around} />}
       <primitive object={routes} />
       {twin.model.places.map((p) => (
         <Place key={p.id} twin={twin} id={p.id} />

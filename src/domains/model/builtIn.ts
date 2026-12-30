@@ -4,5 +4,6 @@ export const MODELS: Record<string, () => Promise<{ default: unknown }>> = {
   microgrid: () => import('./models/microgrid.json', { with: { type: 'json' } }),
   hospital: () => import('./models/hospital.json', { with: { type: 'json' } }),
   city: () => import('./models/city.json', { with: { type: 'json' } }),
+  bologna: () => import('./models/bologna.json', { with: { type: 'json' } }),
   home: () => import('./models/home.json', { with: { type: 'json' } }),
 }

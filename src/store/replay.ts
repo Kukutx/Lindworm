@@ -54,7 +54,9 @@ const AWAY = 12
 const gapOf = (r: Recorder) => Math.max(perFrame(r) * AWAY, 0.5)
 
 /** Whether there is a past to show yet. */
-export const canReplay = () => has('replay') && watched.length > 2
+/** Whether there is a past to keep: none of a world in which nothing goes on. */
+export const keepsPast = () => has('replay') && !domain().runtime.still?.()
+export const canReplay = () => keepsPast() && watched.length > 2
 
 /** The world moves on by a frame drawn: by its own rules, or through its past. */
 export function runWorld(dt: number) {
@@ -75,7 +77,7 @@ export function runWorld(dt: number) {
   }
   runtime.observe()
   since += ran
-  if (!ran || since < SECONDS_PER_FRAME || !has('replay')) return
+  if (!ran || since < SECONDS_PER_FRAME || !keepsPast()) return
   since = 0
   watched.take(runtime.clock(), recording.capture())
 }
@@ -249,5 +251,5 @@ onDomain(() => {
 /** What the button and its key do. */
 export function toggleReplay() {
   if (shown) stopReplay()
-  else if (!startReplay() && has('replay')) store().toast(t('Nothing has been recorded yet'), 'blue')
+  else if (!startReplay() && keepsPast()) store().toast(t('Nothing has been recorded yet'), 'blue')
 }

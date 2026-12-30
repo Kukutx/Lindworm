@@ -6,18 +6,21 @@ known of each, how they look, what may be done to them and what to watch for. Th
 cards, the KPI cards, the alerts, search, replay, what-if, the host API and the assistant's tools are all worked out
 from that file. Showing another business is writing another file, not another program.
 
-Five models come with the build, all invented: `factory` (two halls and a utilities yard), `microgrid` (a
+Six models come with the build. Five are invented: `factory` (two halls and a utilities yard), `microgrid` (a
 campus's solar field, wind turbines, batteries, grid connection and consumers), `hospital` (a building of three
 storeys with its patients, beds, nurses and ambulances, who come, wait, are looked after and leave), `city` (two
 quarters on both banks of a river, two kilometres across: streets and their traffic, blocks, bus lines, car parks, air) and `home`
 (a house of two storeys and its roof: rooms with their heating and air, lights, windows, appliances, solar panels, a battery and a
-car, and one command for leaving it all). They are in `src/domains/model/models/` and are the best place to copy from.
+car, and one command for leaving it all). The sixth, `bologna`, is a real place with
+nothing simulated: the middle of the city from open maps and the city's survey, with three car parks read live ([CITIES.md](CITIES.md)). They are in `src/domains/model/models/` and are the best place to copy from.
 
 - [Show one](#show-one)
 - [A first model](#a-first-model)
 - [What a model says](#what-a-model-says)
 - [Formulas](#formulas)
 - [From a map or a drawing](#from-a-map-or-a-drawing)
+- [A town around it](#a-town-around-it)
+- [Open data](#open-data)
 - [Connect it to real systems](#connect-it-to-real-systems)
 - [Put it into a program of your own](#put-it-into-a-program-of-your-own)
 - [What a model cannot do](#what-a-model-cannot-do)
@@ -30,6 +33,7 @@ http://localhost:5173/?domain=microgrid
 http://localhost:5173/?domain=hospital
 http://localhost:5173/?domain=city
 http://localhost:5173/?domain=home
+http://localhost:5173/?domain=bologna
 ```
 
 A deployment names its own in `lindworm.config.json`:
@@ -143,6 +147,9 @@ types in `src/twin/model.ts` and the schema describe every field; this is what t
 | `id`, `title`, `about` | The model's name in addresses and files, the words in the page's title, and one line that tells an assistant what it is looking at |
 | `version` | The form of the file: `1`, or left out. A later form is refused by a program that does not know it |
 | `clock` | The demo's: `start`, minutes since midnight; `rate`, minutes that pass in a second; `step`, the longest step its formulas are run in, half a minute unless said. What is over in seconds needs a shorter one |
+| `geo` | Where on the earth it lies: `at`, latitude and longitude of the plan's origin; `north`, the compass direction the plan's far side looks in, 0 unless said; `zone`, its time zone. With it the view offers the study of sun and shade |
+| `surroundings` | The town drawn around it; see [A town around it](#a-town-around-it) |
+| `feeds` | Public interfaces the view asks by itself; see [Open data](#open-data) |
 | `places` | The ground of each place, its buildings (`structures`), marked floor (`zones`), home `view`, and what its plate says: one figure from 0 to 100 (`measure`) and a `line`. Without a `zoom` in its `view` it is framed whole, whatever the window. `bare` leaves out the slab: a quarter of a town lies on the ground itself. A building has `floors`; see [Storeys](#storeys). `desk` is the id of the thing in it that speaks for the whole of it: its commands are on the place's own card |
 | `types` | The kinds of things; see below |
 | `entities` | The things themselves: type, place, position, and what is particular to one (`properties`, and `size` where it is larger or smaller than its type, or an `outline` of its own: a room, a field, a road; see [Outlines of their own](#outlines-of-their-own)). `repeat` lays out a row or a grid of them, `{n}` in the id counting |
@@ -153,6 +160,9 @@ types in `src/twin/model.ts` and the schema describe every field; this is what t
 | `rules` | What to raise an alert for, how long it has to hold (`for`), what ends it (`until`), a line for the feed when it is found (`say`), which stays there after the alert is over, and what else it has a hold on (`affects`): `["machine[air]"]` names the machines whose `air` is the thing it was found at, `["feed"]` what its own `feed` names. The bell, the thing's card and the assistant's overview list them |
 | `levers`, `horizons` | What a what-if can change, and how many minutes ahead it can look |
 | `messages` | The model's own words in other languages, keyed by the words as written in the file |
+
+A model in which nothing goes on, with no `simulate`, no commands and nothing that comes or moves, is shown as what it is: the
+top bar says “Static data” beside the hour of the place, and there is no pause, no replay and no what-if.
 
 A type has:
 
@@ -416,6 +426,65 @@ What it writes, `{ "entities": [...] }` or `{ "structures": [...] }`, is pasted 
 - What it cannot use (splines, hatches, dimensions, what a block is made of) it leaves out, and names.
 - `npm run -s plan -- --help` lists the options. A program can do the same with `readGeoJson`, `readDxf`, `entitiesOf` and
   `structuresOf` from the [portable core](#put-it-into-a-program-of-your-own).
+
+## A town around it
+
+A model that lies somewhere (`geo`) can have the town around it: tens of thousands of buildings, the streets, parks, water and
+trees. They are scenery that knows what it is: a building can be found by its name and picked, its card says how high it is and how that is
+known, and it casts its shadow in the study of the sun. They count for no list, no formula and none of the 5,000 things.
+
+```json
+{
+  "geo": { "at": [44.4938, 11.3426], "zone": "Europe/Rome" },
+  "surroundings": { "file": "towns/bologna.json", "walls": ["#f2d5a8", "#edc193"], "roofs": ["#dda084", "#d4937a"] }
+}
+```
+
+`file` is beside the model file (for a built-in model, beside the page). It is made from maps in GeoJSON:
+
+```bash
+npm run -s town -- --origin 44.4938,11.3426 --radius 1800 --title Bologna --height 4 \
+  --buildings survey.geojson --height-from altezza_gr --names building.geojson --ways segment.geojson \
+  --grounds land_use.geojson --grounds water.geojson --trees land.geojson \
+  --credit "© OpenStreetMap contributors, Overture Maps Foundation, Comune di Bologna" --link https://www.openstreetmap.org/copyright --licence ODbL-1.0 \
+  --out public/towns/bologna.json
+```
+
+It reads the fields of [Overture Maps](https://docs.overturemaps.org/) and of OpenStreetMap's exports. A city's survey knows heights that open maps do not:
+`--height-from KEY` names the property that has them, and `--names` gives the same buildings from an open map, which says what they are called and what they are. Without a survey
+give the open map as `--buildings`, and its `--parts`; `npm run -s town -- --help` lists the rest. The view shows `--credit` in its corner.
+
+A place that is a part of a town has `"bare": true`, so that no slab lies over the streets, and a `view` with a `focus` and a `zoom`.
+
+**Sun and shade** (`S`) looks at any hour of any day, counts the hours of sun at a point, draws them on the ground, and lets a building be tried
+out: its size, its place and what it takes from the ground around it. Nothing of that is sent or recorded. What it rests on is in
+[CITIES.md](CITIES.md#what-the-figures-rest-on).
+
+## Open data
+
+Figures anybody may read need no gateway. A model names the addresses, and each view asks them by itself:
+
+```json
+{
+  "feeds": [
+    {
+      "url": "https://data.example.org/api/car-parks",
+      "every": 120,
+      "credit": "City of Example, CC BY 4.0",
+      "link": "https://data.example.org/terms",
+      "mapping": { "items": "results", "id": "name", "type": "park", "forget": 600, "properties": { "free": "free_spaces" } }
+    }
+  ]
+}
+```
+
+- `mapping` is what a gateway's connectors have ([Sources](#sources)).
+- The address has to be `https` and has to allow other pages to read it (CORS); many open data portals do. It is asked with no cookie and without the address of the page, every
+  `every` seconds (120 unless said, 20 at least), and not while the page is hidden.
+- With feeds nothing is simulated. A thing with a figure that a feed reports and that has not come yet reads “No data”; what no feed reports is as the model says. The
+  clock is the one of the place, and commands are refused.
+- What needs a key, what is to be kept for later, and what is to be operated goes through a gateway. Where the deployment follows one (`"source": "live"`), the
+  feeds are not asked.
 
 ## Connect it to real systems
 

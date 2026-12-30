@@ -95,6 +95,8 @@ may hold real data, note also:
   and that its arguments are in range; whether this caller may give it is for the receiving system to say.
 - **Files.** With `--data`, reports are written as they came to one file a day, unencrypted, and are never deleted by the
   gateway. How long to keep them is up to whoever runs it.
+- **Feeds.** A model's `feeds` have each viewer's browser ask the addresses named there, which thereby learn the viewer's IP address, as with any
+  picture from elsewhere. They are asked with no cookie, no key and no referrer, over `https` only. A model that may not cause that has none, or is served by a gateway.
 - **A model file is data.** Its formulas are read by a parser of their own (`src/twin/expression.ts`) that knows a
   fixed list of functions and never runs JavaScript. A model's texts are shown as text. The glTF files it names are fetched by
   the viewer's browser from the address given, may not fetch anything themselves, and are refused past 100,000 triangles.

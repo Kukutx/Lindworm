@@ -40,4 +40,30 @@ const ZH: Words = {
   more: '个未画出，选择单个地点可看到更多',
   map: '地图',
 }
-export const wordsFor = (locale = navigator.language): Words => (/^zh\b/i.test(locale) ? ZH : EN)
+const IT: Words = {
+  all: 'Tutto',
+  waiting: 'In attesa della mappa…',
+  cancelled: 'La richiesta della mappa è stata annullata.',
+  failed: 'Impossibile leggere la mappa:',
+  demo: 'demo',
+  demoNote: 'Dati simulati: nessun sistema reale è collegato',
+  stale: 'non si aggiorna',
+  still: 'alle',
+  find: 'Cerca',
+  shown: 'Mostra',
+  alerts: 'Avvisi aperti',
+  full: 'Schermo intero',
+  small: 'Torna alla conversazione',
+  close: 'Chiudi',
+  silent: 'Ancora nessun dato',
+  above: 'su altri piani',
+  more: 'non disegnati; scegli un solo luogo per vederne di più',
+  map: 'Mappa',
+}
+const WORDS: Readonly<Record<string, Words>> = { en: EN, zh: ZH, it: IT }
+/** The language a client writes in, of those the view has. */
+export const languageFor = (locale = navigator.language) => {
+  const code = locale.toLowerCase().split('-')[0]
+  return Object.hasOwn(WORDS, code) ? code : 'en'
+}
+export const wordsFor = (locale?: string): Words => WORDS[languageFor(locale)]

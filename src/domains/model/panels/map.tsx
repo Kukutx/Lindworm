@@ -1,3 +1,7 @@
+import { useMemo } from 'react'
+import type { Point } from '../../../twin/outline'
+import type { Town } from '../../../twin/town'
+import { useAround, type Around } from '../surroundings'
 import type { MiniMapSpec } from '../../../domain'
 import { useStore } from '../../../store/useStore'
 import type { Twin } from '../twin'
@@ -27,8 +31,49 @@ function outlineAt(twin: Twin, e: Entity) {
   return [wound(outline, 1), ...holes.map((hole) => wound(hole, -1))].map((ring) => `M${ring.map(([x, z]) => `${(ox + e.x + x * cos + z * sin).toFixed(1)} ${(oz + e.z - x * sin + z * cos).toFixed(1)}`).join('L')}Z`).join('')
 }
 
+/** What the town around looks like on the map, drawn once for each theme: its buildings are too many for shapes of their own. */
+const INKS = {
+  light: { green: '#cfe6d3', sport: '#c4e0d2', square: '#f7f3ec', water: '#a9c8f5', main: '#ffffff', street: '#ffffff', walk: '#ffffff', rail: '#c3c9da', building: '#c6cde2' },
+  dark: { green: '#234236', sport: '#24453c', square: '#2c3349', water: '#28477f', main: '#4b587e', street: '#2f3a59', walk: '#2f3a59', rail: '#3d4867', building: '#3c4869' },
+}
+function townPicture(town: Town, view: MiniMapSpec['view'], theme: 'light' | 'dark') {
+  const canvas = document.createElement('canvas')
+  const k = 640 / view.w
+  canvas.width = 640
+  canvas.height = Math.round(view.d * k)
+  const g = canvas.getContext('2d')!
+  const inks = INKS[theme]
+  g.setTransform(k, 0, 0, k, -view.x * k, -view.z * k)
+  const trace = (rings: readonly (readonly Point[])[], close: boolean) => {
+    g.beginPath()
+    for (const ring of rings) {
+      ring.forEach(([x, z], i) => (i ? g.lineTo(x, z) : g.moveTo(x, z)))
+      if (close) g.closePath()
+    }
+  }
+  for (const { kind, outline, holes } of town.grounds) {
+    trace([outline, ...holes], true)
+    g.fillStyle = inks[kind]
+    g.fill('evenodd')
+  }
+  g.lineJoin = 'round'
+  for (const { kind, points, width } of town.ways) {
+    if (kind === 'walk') continue
+    trace([points], false)
+    g.strokeStyle = inks[kind]
+    g.lineWidth = Math.max(width, 1.4 / k)
+    g.stroke()
+  }
+  g.fillStyle = inks.building
+  for (const { outline, holes } of town.buildings) {
+    trace([outline, ...holes], true)
+    g.fill('evenodd')
+  }
+  return canvas.toDataURL()
+}
+
 /** The corner map of a model: its places with what is built in them, and a mark for each thing on the move. */
-export function mapOf(twin: Twin): MiniMapSpec {
+export function mapOf(twin: Twin, around: Around): MiniMapSpec {
   const { places, types } = twin.model
   const { box } = networkOf(twin.model)
   const pad = Math.max(box.w, box.d) * 0.06 + 2
@@ -60,11 +105,15 @@ export function mapOf(twin: Twin): MiniMapSpec {
     view,
     Ground({ active }) {
       const hidden = useStore((s) => s.hidden)
+      const theme = useStore((s) => s.theme)
+      const town = useAround(around)?.town
+      const picture = useMemo(() => town && townPicture(town, view, theme), [town, theme])
       return (
         <>
+          {picture && <image href={picture} x={view.x} y={view.z} width={view.w} height={view.d} />}
           {places.map((p) => (
             <g key={p.id} transform={`translate(${p.origin[0]} ${p.origin[1]})`}>
-              <rect x={-p.size[0] / 2} y={-p.size[1] / 2} width={p.size[0]} height={p.size[1]} rx={5 * unit} fill="var(--color-card)" stroke={p.id === active ? (p.accent ?? '#2f5cea') : 'none'} strokeWidth={3 * unit} />
+              <rect x={-p.size[0] / 2} y={-p.size[1] / 2} width={p.size[0]} height={p.size[1]} rx={5 * unit} fill={picture && p.bare ? 'none' : 'var(--color-card)'} stroke={p.id === active ? (p.accent ?? '#2f5cea') : 'none'} strokeWidth={3 * unit} />
               {(p.zones ?? []).map((z, i) => (
                 <rect key={i} x={z.at[0] - z.size[0] / 2} y={z.at[1] - z.size[1] / 2} width={z.size[0]} height={z.size[1]} rx={2 * unit} fill="var(--color-seg)" />
               ))}
@@ -76,7 +125,8 @@ export function mapOf(twin: Twin): MiniMapSpec {
             </g>
           ))}
           {plans.filter(({ type }) => !hidden.includes(type)).map(({ type, colors }, i) => (
-            <path key={i} d={shapesOf(type)} fill={colors[colors.length >> 1]} />
+            // Pale by day, over a town drawn for the night they would be the brightest thing on it.
+            <path key={i} d={shapesOf(type)} fill={colors[colors.length >> 1]} opacity={picture && theme === 'dark' ? 0.35 : undefined} />
           ))}
         </>
       )
