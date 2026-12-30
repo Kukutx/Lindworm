@@ -11,6 +11,17 @@ import { bodyOf } from './scene/shapes'
 
 vi.setConfig({ testTimeout: 20_000 })
 
+const ANSWERS: Record<string, unknown> = {
+  'opendata.comune.bologna.it': {
+    total_count: 3,
+    results: [
+      { parcheggio: 'VIII Agosto', posti_liberi: 28, posti_totali: 625, ora: '17:29' },
+      { parcheggio: 'Riva Reno', posti_liberi: 205, posti_totali: 470, ora: '17:29' },
+      { parcheggio: 'Autostazione', posti_liberi: 101, posti_totali: 257, ora: '17:29' },
+    ],
+  },
+}
+
 /** What a model says to its reader, by where it says it. Units and codes are the same in every language. */
 function words(value: unknown, out = new Set<string>()): Set<string> {
   if (Array.isArray(value)) value.forEach((v) => words(v, out))
@@ -39,13 +50,17 @@ describe.each(Object.keys(MODELS))('the model %s', (name) => {
     model = read.model!
     shown = modelDomain(model)
     setDomain(shown)
+    // What a model asks of others is answered here as they answer.
+    vi.stubGlobal('fetch', (url: string) => Promise.resolve(Object.hasOwn(ANSWERS, new URL(url).host) ? Response.json(ANSWERS[new URL(url).host]) : Response.error()))
     shown.runtime.start()
+    if (model.feeds) await vi.waitFor(() => expect(shown.runtime.link()).toBe('live'))
     for (let i = 0; i < 300; i++) {
       shown.runtime.step(0.2)
       shown.runtime.observe()
     }
   })
   afterAll(() => {
+    vi.unstubAllGlobals()
     setLang('en')
     setDomain(before)
   })
@@ -119,7 +134,10 @@ describe.each(Object.keys(MODELS))('the model %s', (name) => {
   it('takes back any moment of it, and refuses a recording of something else', () => {
     const { recording, runtime } = shown
     const kept = JSON.parse(JSON.stringify(recording!.capture()))
+    // Of a real place the clock goes on by itself, and nothing else does.
+    const later = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 1_800_000)
     for (let i = 0; i < 100; i++) runtime.step(0.5)
+    later.mockRestore()
     expect(recording!.capture()).not.toEqual(kept)
     expect(recording!.fits(kept)).toBe(true)
     recording!.restore(kept, null, 0)
@@ -144,8 +162,8 @@ describe.each(Object.keys(MODELS))('the model %s', (name) => {
   })
 
   it('answers a what-if, and an assumption left as it is changes nothing', async () => {
-    // Where nothing goes on there is nothing to run ahead.
-    if (shown.runtime.still!()) return expect(shown.projector).toBeUndefined()
+    // Where nothing is simulated there is nothing to run ahead.
+    if (shown.runtime.still!() || model.feeds) return expect(shown.projector).toBeUndefined()
     const { projector, places } = shown
     const [lever] = projector!.levers(null)
     const before = shown.recording!.capture()
@@ -159,7 +177,7 @@ describe.each(Object.keys(MODELS))('the model %s', (name) => {
   })
 
   it('carries out what its cards offer, through the one tool, and refuses the rest', async () => {
-    if (shown.runtime.still!()) return expect(await shown.runtime.command({ type: 'command', entity: model.entities[0].id, command: 'x' })).toMatchObject({ ok: false })
+    if (shown.runtime.still!() || model.feeds) return expect(await shown.runtime.command({ type: 'command', entity: model.entities[0].id, command: 'x' })).toMatchObject({ ok: false })
     const [type, { commands }] = Object.entries(model.types).find(([, t]) => t.commands)!
     const [id] = there(type)
     const answers = []

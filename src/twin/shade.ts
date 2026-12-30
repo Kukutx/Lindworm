@@ -50,6 +50,8 @@ export function meet(block: Block, [ox, oy, oz]: Vec, [dx, dy, dz]: Vec, from: n
     const [into, out] = [Math.max(from, met[i]), Math.min(to, met[i + 1])]
     if (into >= out) continue
     const y = oy + dy * into
+    // It may set out from the very level of the roof, where nothing higher was in its way.
+    if (dy < 0 && into > met[i] && Math.abs(y - height) < 1e-6) return { t: into, roof: true }
     if (y <= height && y >= foot) return { t: into, roof: false }
     // Over it as it comes, or under its foot: it may still come down on its roof, or up against its floor.
     const level = y > height ? height : foot

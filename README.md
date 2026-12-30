@@ -11,7 +11,7 @@ attention. It runs on a built-in demo or follows the systems that know how thing
 What it shows is a **domain**. The warehouse is the one it comes with in code: sites in one continuous yard, with
 trucks, forklifts, dock bays and stock. Any other business is described by a **model file**, JSON that says what there
 is, how it looks, what is known of each thing, how it behaves and what to watch for; a factory, a campus microgrid,
-a hospital of three storeys, a city district and a home are included, and the middle of Bologna, 16,000 buildings from open maps. The interface, alerts, replay, what-if projections, host API and assistant tools are the same for all of
+a hospital of three storeys, a city district and a home are included, and the middle of Bologna, 17,000 buildings from open maps and the city's survey. The interface, alerts, replay, what-if projections, host API and assistant tools are the same for all of
 them.
 
 It is packaged as a module: configured per deployment, embedded through an SDK, driven through a host API, and offered
@@ -22,13 +22,13 @@ The name comes from the Danish tale of King Lindworm, in which a queen bears twi
 origin, as a place and its digital twin are.
 
 **What it is not by itself:** a digital twin of a particular place. What it comes with is invented, but for Bologna, whose
-buildings, parks and schools are real and which no system reports to. It becomes one when it is given the layout of a real place and connected to real data, for which the contract, the gateway and the
+buildings, parks and schools are real, with the free spaces of three car parks live from the city's open data. It becomes one when it is given the layout of a real place and connected to real data, for which the contract, the gateway and the
 model file are there.
 
 <!-- screenshots -->
 ![The middle of Bologna, with a building tried out in the sun study](docs/images/bologna.jpg)
 
-*The middle of Bologna from open maps, with the sun a planned building would take from the ground (`?domain=bologna`).*
+*The middle of Bologna from open maps and the city's survey, with the sun a planned building would take from the ground (`?domain=bologna`).*
 
 ![The yard, with the dock timeline open](docs/images/yard.jpg)
 
@@ -150,7 +150,7 @@ npm run dev
 | --- | --- |
 | `http://localhost:5173/` | The demo: the simulation runs in the browser |
 | `http://localhost:5173/?domain=factory`, `?domain=microgrid`, `?domain=hospital`, `?domain=city`, `?domain=home` | The five models, simulated by their own formulas; add `&source=live` to follow the dev server's gateway |
-| `http://localhost:5173/?domain=bologna` | The middle of Bologna from open maps; nothing of it is simulated |
+| `http://localhost:5173/?domain=bologna` | The middle of Bologna, with three car parks live; nothing of it is simulated |
 | `http://localhost:5173/?source=live` | The same view following the reference backend that the dev server mounts at `/api/v1` |
 | `http://localhost:5173/embed-demo.html` | A stand-in host page that embeds the view through the SDK |
 

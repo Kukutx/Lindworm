@@ -118,7 +118,7 @@ const rgbOf = (color: string): Rgb => new THREE.Color(color).toArray() as Rgb
 const tinted = ([r, g, b]: Rgb, k: number): Rgb => [r * k, g * k, b * k]
 
 /** Collects faces, and packs them. */
-class Faces {
+export class Faces {
   private position: number[] = []
   private normal: number[] = []
   private color: number[] = []
@@ -191,7 +191,9 @@ class Faces {
   made(): THREE.BufferGeometry | null {
     if (!this.index.length) return null
     const g = new THREE.BufferGeometry()
-    g.setAttribute('position', new THREE.BufferAttribute(new Int16Array(this.position), 4))
+    // A road or a park may reach further than the packed numbers do.
+    const far = this.position.some((n) => Math.abs(n) > 32767)
+    g.setAttribute('position', new THREE.BufferAttribute(far ? new Float32Array(this.position) : new Int16Array(this.position), 4))
     g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(this.normal), 4, true))
     g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(this.color), 4, true))
     g.setAttribute('uv', new THREE.BufferAttribute(new Int16Array(this.uv), 2))

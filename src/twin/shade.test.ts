@@ -28,6 +28,12 @@ describe('Shade', () => {
     expect(shade.reaches([0, 0, 0], tilt(17.5))).toBe(true)
     expect(shade.reaches([0, 0, 0], tilt(-2))).toBe(false)
   })
+  it('meets the roof of the highest there is, and of all where all are as high', () => {
+    const same = new Shade([box(0, 0, 10, 10, 9), box(40, 0, 10, 10, 9)])
+    expect(same.cast([-20, 120, -20], [25 / 111, -1, 25 / 111])).toMatchObject({ index: 0, roof: true })
+    // Beside it the way down ends on its wall.
+    expect(same.cast([-20, 9, 5], [1, -0.2, 0])).toMatchObject({ index: 0, roof: false })
+  })
   it('counts a building that is only being tried out', () => {
     expect(shade.reaches([0, 0, 0], tilt(45), [box(10, -5, 10, 10, 30)])).toBe(false)
   })

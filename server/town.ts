@@ -12,6 +12,8 @@ const HELP = `npm run -s town -- --origin LAT,LON --buildings file.geojson --out
 
   --origin LAT,LON     the middle of the town: the origin of the plan
   --buildings FILE     outlines, with "height" or "num_floors" (Overture, or OpenStreetMap's building:levels)
+  --names FILE         another map of the same buildings: what they are called and what they are, and how high those
+                       are of which the first says nothing
   --parts FILE         pieces of buildings with heights of their own
   --ways FILE          roads and railways
   --grounds FILE       parks, squares, water (again for each file)
@@ -29,6 +31,7 @@ const fail = (why: string): never => {
   process.exit(1)
 }
 const args = process.argv.slice(2)
+const options = new Set(HELP.match(/--[a-z-]+/g))
 if (!args.length || args[0] === '--help') {
   console.error(HELP)
   process.exit(args.length ? 0 : 1)
@@ -36,7 +39,7 @@ if (!args.length || args[0] === '--help') {
 const given = new Map<string, string[]>()
 for (let i = 0; i < args.length; i += 2) {
   const key = args[i].replace(/^--/, '')
-  if (!args[i].startsWith('--') || !new RegExp(`--${key}[ ,]`).test(HELP) || args[i + 1] === undefined) fail(`${args[i]}: no such option, or nothing after it\n\n${HELP}`)
+  if (!options.has(args[i]) || args[i + 1] === undefined) fail(`${args[i]}: no such option, or nothing after it\n\n${HELP}`)
   given.set(key, [...(given.get(key) ?? []), args[i + 1]])
 }
 const one = (key: string) => given.get(key)?.at(-1)
@@ -72,7 +75,7 @@ const read = (key: string): Drawn[] =>
 const heightFrom = one('height-from')
 const buildings = read('buildings').map((d) => (heightFrom ? { ...d, properties: { ...d.properties, height: d.properties[heightFrom] ?? null } } : d))
 const town = makeTown(
-  { buildings, parts: read('parts'), ways: read('ways'), grounds: read('grounds'), trees: read('trees').filter((d) => (d.properties.class ?? d.properties.natural ?? 'tree') === 'tree') },
+  { buildings, names: read('names'), parts: read('parts'), ways: read('ways'), grounds: read('grounds'), trees: read('trees').filter((d) => (d.properties.class ?? d.properties.natural ?? 'tree') === 'tree') },
   { title: one('title') ?? '', credit: one('credit') ?? '', link: one('link'), licence: one('licence'), origin, north, radius: number('radius'), height: number('height') },
 )
 // A row to a line: a change to it can be read as one.

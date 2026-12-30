@@ -2,9 +2,10 @@
 
 What Lindworm does for a municipality today, what it does not, and how to show a town of your own.
 
-`/?domain=bologna` is the example: the middle of Bologna, a disc of 1.8 km around the Piazza Maggiore, from open maps.
-**Nothing in it is invented and nothing is simulated.** It says so in the top bar (“Static data”), as no system of the
-city's reports to it. `/?domain=city` is the other way round: an invented district whose traffic, parking, buses and air
+`/?domain=bologna` is the example: the middle of Bologna, a disc of 1.8 km around the Piazza Maggiore, from open maps and the
+city's own survey. **Nothing in it is invented and nothing is simulated.** Three car parks are live: the view reads their free spaces from the city's
+[open data](https://opendata.comune.bologna.it/explore/dataset/disponibilita-parcheggi-vigente/), where they are counted every ten minutes. The rest is as
+the maps have it, and no internal system of the city's is connected. `/?domain=city` is the other way round: an invented district whose traffic, parking, buses and air
 are simulated, for trying what-ifs.
 
 ## What is there
@@ -22,14 +23,15 @@ the World Health Organization's Regional Office for Europe suggests for homes
 
 ## What the figures rest on
 
-- **Heights.** Of the 16,113 buildings of the example 2,062 have a measured height in the map data and 382 a number of
-  storeys. The others are drawn 9 m high. The card of a building says which it is, and the sun card how many are guessed.
-  For shadows that count for something, give the town file the city's own survey (`--height-from`).
+- **Heights.** 95% of the 17,464 blocks of the example have the height of their eaves from the city's survey
+  ([Carta Tecnica Comunale](https://opendata.comune.bologna.it/explore/dataset/c_a944ctc_edifici_pl/), 1:2000, within 54 cm by its own account). The rest, mostly
+  canopies and sheds, are drawn 4 m high. The card of a building says which it is, and the sun card how many are guessed. Open maps alone know far fewer: of
+  the same buildings OpenStreetMap has a height or a number of storeys for 15%. So give the town file a survey where there is one.
 - **The ground is flat**, roofs count as flat, and trees and clouds cast no shadow. The south of Bologna climbs into the hills: there
   the shadows are off.
 - **The sun** is right to about a hundredth of a degree in this century; the hours are counted every five minutes, from sunrise to sunset
   as geometry has them, without the refraction of the air.
-- **What is not on the map is not known.** Only 7 of 18 car parks say how many spaces they have, and the list shows which. A school near the edge whose nearest park
+- **What is not on the map is not known.** Of the 16 car parks that are not live only 6 say how many spaces they have, and the list shows which. A school near the edge whose nearest park
   could lie outside the map is left out.
 
 This is enough to look at a proposal together. It is no daylight report for a permit.
@@ -54,5 +56,5 @@ Context brokers and sensor servers answer in JSON that a mapping reads. `src/twi
 1. Get the maps: buildings, roads, land use and trees as GeoJSON, from [Overture Maps](https://docs.overturemaps.org/getting-data/) or OpenStreetMap, or from the city's own survey.
 2. Make the town file with `npm run town` ([A town around it](MODELS.md#a-town-around-it)).
 3. Write a model with `geo` and `surroundings`, and the things that matter in it. `npm run plan` turns areas and points of a map into things.
-4. Name whose data it is. OpenStreetMap's is under the ODbL: a file made of it stays under that licence, and its source is named wherever it is shown. The view
+4. Name whose data it is. Bologna's own data is under CC BY 4.0 and asks to be named. OpenStreetMap's is under the ODbL: a file made of it stays under that licence, and its source is named wherever it is shown. The view
    shows the town file's `credit` in its corner and has no setting to hide it.

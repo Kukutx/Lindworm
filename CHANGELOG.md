@@ -21,8 +21,9 @@ from a model file. Nothing here is connected to a real site: out of the box ever
   microgrid, a hospital, a city and a home: `?domain=factory`, `?domain=microgrid`, `?domain=hospital`, `?domain=city`,
   `?domain=home`. A deployment names its own under `model`. See docs/MODELS.md; the
   file has a JSON Schema, and a view that cannot use a file says on screen everything that is wrong with it, and where.
-- **The middle of Bologna** (`?domain=bologna`): 16,113 buildings, 4,550 streets and paths and 14,043 trees from open maps, with the city's schools, parks,
-  hospitals, stations, car parks and charging points. Nothing of it is simulated, and the view says so. docs/CITIES.md says what this is good for
+- **The middle of Bologna** (`?domain=bologna`): 17,464 blocks with the heights of the city's own survey, 4,550 streets and paths and 14,043
+  trees, with the city's schools, parks, hospitals, stations, car parks and charging points. The free spaces of three car parks are live from the city's open data. Nothing
+  of it is simulated. docs/CITIES.md says what this is good for
   in a municipality, what its figures rest on and what is missing.
 - **A town around a model** (`geo`, `surroundings`), made from maps by `npm run town`: its buildings can be found and picked, and say how their height is known.
 - **Sun and shade** (`S`): light and shadow at any hour of any day, hours of sun at a point and on the ground, and a building that is tried out and dragged about, with what it

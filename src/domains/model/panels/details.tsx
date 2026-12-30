@@ -93,7 +93,7 @@ export function EntityCard({ twin, entity }: { twin: Twin; entity: Entity }) {
         <Property key={name} twin={twin} entity={entity} type={type} name={name} p={p} />
       ))}
       <Guests twin={twin} entity={entity} />
-      {type.title !== undefined && <Row label={t('Id')}>{entity.id}</Row>}
+      {type.title !== undefined && nameOf(twin, entity) !== entity.id && <Row label={t('Id')}>{entity.id}</Row>}
       {twin.live && <Row label={t('Last report')}>{ago(twin.sinceReport(entity))}</Row>}
       <Commands key={entity.id} twin={twin} entity={entity} />
     </>

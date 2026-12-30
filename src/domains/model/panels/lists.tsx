@@ -38,7 +38,9 @@ export function ModelList({ twin, tab, sites }: { twin: Twin; tab: string; sites
       {narrowed}
       {things.map((e) => {
         const where = several && e.place !== null ? placeName(twin, e.place) : undefined
-        const says = words.map((key) => text(e, key))
+        // Under a name, a number with no unit says what it is of.
+        const bare = (key: string) => type.title !== undefined && typeof e.properties[key] === 'number' && !type.properties![key].unit
+        const says = words.map((key) => (bare(key) ? `${say(twin, type.properties![key].label)} ${text(e, key)}` : text(e, key)))
         const tail = scaled && typeof e.properties[scaled] === 'number' ? <Progress value={share(type, scaled, e.properties[scaled])} text={text(e, scaled)} stack={stack} /> : null
         if (type.title) return <NamedLine key={e.id} to={refOf(e)} name={nameOf(twin, e)} text={[where, ...says].filter(Boolean).join(' · ')} status={type.status ? statusOf(twin, e) : null} tail={tail} />
         return (

@@ -27,6 +27,21 @@ describe('makeTown', () => {
     const file = makeTown({ buildings: [square(0, 0, 10, { is_underground: true })], ways: [shape([[0, 0], [9, 0]], { class: 'primary', tunnel: 'yes' }, false)] }, options)
     expect([file.buildings.length, file.ways!.length]).toEqual([0, 0])
   })
+  it('keeps what a map says is in no tunnel', () => {
+    const ways = [shape([[0, 0], [9, 0]], { class: 'residential', tunnel: 'no' }, false)]
+    expect(makeTown({ buildings: [], ways, grounds: [square(0, 0, 20, { class: 'park', tunnel: 'no' })] }, options)).toMatchObject({ ways: [expect.anything()], grounds: [expect.anything()] })
+  })
+  it('has from another map of the same buildings what the first does not say: names, kinds and heights', () => {
+    const survey = [square(0, 0, 10, { height: 50 }), square(10, 0, 20, { height: 7 }), square(100, 0, 10, { height: null }), square(200, 0, 40, { height: 12 })]
+    const names = [square(0, 0, 40, { name: 'Tower with a porch', class: 'tower' }), square(100, 0, 10, { height: 6 }), square(205, 5, 3, { name: 'Chapel in a block' }), square(400, 0, 10, { name: 'Gone' })]
+    const { buildings } = readTown(makeTown({ buildings: survey, names }, options))
+    expect(buildings).toHaveLength(4)
+    const [tower, porch, shed, block] = [50, 7, 6, 12].map((h) => buildings.find((b) => b.height === h)!)
+    expect(tower).toMatchObject({ name: 'Tower with a porch', kind: 'monument', known: 'measured' })
+    expect([porch.name, porch.kind]).toEqual([undefined, 'monument'])
+    expect(shed.known).toBe('measured')
+    expect(block.name).toBe('Chapel in a block')
+  })
   it('keeps names and courtyards', () => {
     const court: [number, number][] = [[5, 5], [15, 5], [15, 15], [5, 15]]
     const town = readTown(makeTown({ buildings: [shape([[0, 0], [20, 0], [20, 20], [0, 20]], { name: 'Palazzo' }, true, [court])] }, options))

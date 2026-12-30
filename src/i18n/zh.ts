@@ -25,6 +25,7 @@ export const zh: Record<string, string> = {
   Container: '集装箱',
   Live: '实时',
   Demo: '演示',
+  'Open data': '开放数据',
   'Static data': '静态数据',
   'Nothing reports here: this is what the model says of it': '这里没有数据接入：显示的是模型文件里的内容',
   Paused: '已暂停',

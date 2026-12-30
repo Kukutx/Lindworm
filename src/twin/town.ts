@@ -163,6 +163,8 @@ export function readTown(value: unknown, anchor?: Anchor): Town {
 /** Shapes of maps laid on one plan (`readGeoJson` with one origin for all), by what they are. */
 export interface TownMaps {
   buildings: readonly Drawn[]
+  /** Another map of the same buildings, such as an open one beside a city's survey: it says what they are called, what they are, and how high where the first does not. */
+  names?: readonly Drawn[]
   /** Pieces of buildings with heights of their own; the buildings they are pieces of make way for them (`has_parts`). */
   parts?: readonly Drawn[]
   ways?: readonly Drawn[]
@@ -221,6 +223,7 @@ const number = (v: unknown): number | undefined => {
 }
 /** The first of these properties that says anything: open maps name the same thing differently. */
 const said = ({ properties }: Drawn, ...keys: string[]) => keys.map((key) => properties[key]).find((v) => v !== undefined && v !== null && v !== '' && v !== 'yes')
+const inTunnel = ({ properties: { tunnel } }: Drawn) => !!tunnel && tunnel !== 'no'
 const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined)
 
 /** An outline cut to a circle about the origin: to the many-sided figure that stands for it. */
@@ -276,6 +279,41 @@ function cutLine(line: readonly Point[], radius: number): Point[][] {
 
 export const areaOf = (ring: readonly Point[]) => Math.abs(ring.reduce((sum, [x, z], i) => sum + x * ring[(i + 1) % ring.length][1] - z * ring[(i + 1) % ring.length][0], 0)) / 2
 
+/** A point that is surely inside an outline and in none of its courtyards: the middle of the widest stretch of it along a line through its middle. */
+function within({ points, holes = [] }: Drawn): Point {
+  const z = boxOf(points).middle[1] + 0.0137
+  const met = [points, ...holes]
+    .flatMap((ring) => ring.flatMap(([x0, z0], i) => {
+      const [x1, z1] = ring[(i + 1) % ring.length]
+      return z0 > z !== z1 > z ? [x0 + ((z - z0) / (z1 - z0)) * (x1 - x0)] : []
+    }))
+    .sort((a, b) => a - b)
+  let best: Point = boxOf(points).middle
+  let wide = 0
+  for (let i = 0; i + 1 < met.length; i += 2) {
+    if (met[i + 1] - met[i] <= wide) continue
+    wide = met[i + 1] - met[i]
+    best = [(met[i] + met[i + 1]) / 2, z]
+  }
+  return best
+}
+
+/** Finds the outline of a map that a point is in. */
+function overlay(drawn: readonly Drawn[]): (at: Point) => Drawn | undefined {
+  const CELL = 60
+  const cells = new Map<string, Drawn[]>()
+  const cell = (n: number) => Math.floor(n / CELL)
+  for (const d of drawn) {
+    if (!d.closed || d.points.length < 3) continue
+    const xs = d.points.map((p) => p[0])
+    const zs = d.points.map((p) => p[1])
+    for (let i = cell(Math.min(...xs)); i <= cell(Math.max(...xs)); i++) {
+      for (let k = cell(Math.min(...zs)); k <= cell(Math.max(...zs)); k++) cells.set(`${i},${k}`, [...(cells.get(`${i},${k}`) ?? []), d])
+    }
+  }
+  return ([x, z]) => cells.get(`${cell(x)},${cell(z)}`)?.find((d) => inside(d.points, x, z) && !d.holes?.some((hole) => inside(hole, x, z)))
+}
+
 /** A ring as the file keeps it: without corners that say nothing, or null where nothing is left of it. */
 function ringOf(ring: readonly Point[], within: number, unit: number): number[] | null {
   // Halved, so that where it happens to begin is not kept for that alone.
@@ -301,6 +339,7 @@ export function makeTown(maps: TownMaps, { title, credit, link, licence, origin,
   /** What is cut out of an outline, but for what is too small to be seen. */
   const ringsOf = (holes: readonly Point[][] = [], over: number, within: number) => holes.filter((hole) => areaOf(hole) > over).flatMap((hole) => [ringOf(hole, within, unit)].filter((ring) => ring !== null))
   const names: Record<string, string> = {}
+  const other = overlay(maps.names ?? [])
   const parts = (maps.parts ?? []).filter((d) => d.closed && d.points.length > 2)
   const buildings: TownFile['buildings'] = []
   const whole = maps.buildings.filter((d) => {
@@ -308,8 +347,14 @@ export function makeTown(maps: TownMaps, { title, credit, link, licence, origin,
     // A building drawn in pieces is its pieces, where the map given has them.
     return !(d.properties.has_parts === true && parts.some((p) => inside(d.points, ...boxOf(p.points).middle)))
   })
-  for (const d of byPlace([...whole, ...parts.filter((p) => p.properties.is_underground !== true && here(p.points))])) {
-    if (areaOf(d.points) < least) continue
+  /** The bulk of each building of the other map, which has its name: of a tower with a porch round it, the tower. */
+  const called = new Map<Drawn, { volume: number; index: number }>()
+  const placed = new Map<Drawn, number>()
+  for (const piece of byPlace([...whole, ...parts.filter((p) => p.properties.is_underground !== true && here(p.points))])) {
+    const area = areaOf(piece.points)
+    if (area < least) continue
+    const found = other(within(piece))
+    const d = found ? { ...piece, properties: { ...found.properties, ...Object.fromEntries(Object.entries(piece.properties).filter(([, v]) => v !== null && v !== undefined)) } } : piece
     const outline = ringOf(d.points, 0.25, unit)
     if (!outline) continue
     const holes = ringsOf(d.holes, 6, 0.25)
@@ -318,14 +363,25 @@ export function makeTown(maps: TownMaps, { title, credit, link, licence, origin,
     const what = MONUMENTS.has(kind) ? 'monument' : HALLS.has(kind) ? 'hall' : 'house'
     const high = own && own > 0 ? own : storeys ? storeys * storey : height
     const foot = number(said(d, 'min_height')) ?? (number(said(d, 'min_floor', 'building:min_level')) ?? 0) * storey
-    const name = text(said(d, 'name'))
+    const name = text(said(piece, 'name'))
     if (name) names[buildings.length] = name
+    else if (found && area * high > (called.get(found)?.volume ?? 0)) called.set(found, { volume: area * high, index: buildings.length })
+    placed.set(piece, buildings.length)
     buildings.push([Math.round(high / unit), Math.round(Math.min(foot, high) / unit), HEIGHTS.indexOf(own && own > 0 ? 'measured' : storeys ? 'storeys' : 'guessed'), BUILDINGS.indexOf(what), outline, ...holes])
+  }
+  const pieceAt = overlay([...placed.keys()])
+  for (const d of maps.names ?? []) {
+    const name = text(said(d, 'name'))
+    if (!name || !d.closed || d.points.length < 3) continue
+    // One that the first map has as a part of something larger: that is called so, unless it has a name.
+    const larger = called.has(d) ? undefined : pieceAt(within(d))
+    const index = called.get(d)?.index ?? (larger && placed.get(larger))
+    if (index !== undefined && (called.has(d) || !names[index])) names[index] = name
   }
   const ways: NonNullable<TownFile['ways']> = []
   for (const d of byPlace((maps.ways ?? []).filter((w) => !w.closed && w.points.length > 1))) {
     const way = ROADS[String(said(d, 'class', 'highway', 'railway') ?? '')]
-    if (!way || d.properties.tunnel) continue
+    if (!way || inTunnel(d)) continue
     // A pavement beside its road is part of the road, as wide as that is drawn.
     if (['sidewalk', 'crosswalk', 'crossing'].includes(String(said(d, 'subclass', 'footway') ?? ''))) continue
     const width = number(said(d, 'width')) ?? way[1]
@@ -339,7 +395,7 @@ export function makeTown(maps: TownMaps, { title, credit, link, licence, origin,
     const kind = String(said(d, 'class', 'leisure', 'landuse', 'natural', 'water', 'highway', 'place', 'subtype') ?? '')
     const sub = String(d.properties.subtype ?? '')
     const what = WATER.has(kind) || WATER.has(sub) ? 'water' : GREEN.has(kind) ? 'green' : SPORT.has(kind) ? 'sport' : SQUARE.has(kind) ? 'square' : null
-    if (!what || d.properties.tunnel) continue
+    if (!what || inTunnel(d)) continue
     const outline = ringOf(radius === Infinity ? d.points : cut(d.points, radius), 0.5, unit)
     if (!outline || areaOf(d.points) < 25) continue
     const holes = ringsOf(d.holes?.filter((hole) => hole.every((p) => Math.hypot(...p) < radius)), 15, 0.5)

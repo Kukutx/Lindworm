@@ -6,7 +6,7 @@ import { Memory } from '../../twin/memory'
 import { hostOf, settle } from '../../twin/hosts'
 import type { KpiModel, TwinModel } from '../../twin/model'
 import type { EntityPatch, TwinCommand, TwinEventReport, TwinMessage, TwinSnapshot } from '../../twin/protocol'
-import { advance, carryOut, prime } from '../../twin/simulate'
+import { advance, canRun, carryOut, prime } from '../../twin/simulate'
 import { TwinState, turnTo, type Entity } from '../../twin/state'
 
 export type TwinFeed = Feed<TwinSnapshot, TwinMessage, TwinCommand>
@@ -68,7 +68,7 @@ export class Twin {
     this.origins = new Map(model.places.map((p) => [p.id, p.origin]))
     this.levels = new Map(model.places.flatMap((p) => (p.floors?.length ? [[p.id, new Map(p.floors.map((f) => [f.id, f.y]))]] : [])))
     this.rate = model.clock?.rate ?? 1
-    this.still = !model.arrivals?.length && !Object.values(model.types).some((type) => type.simulate || type.speed || type.stands || type.leaves || type.commands)
+    this.still = !canRun(model) && !Object.values(model.types).some((type) => type.speed || type.stands || type.commands)
     this.memory = new Memory(model, Math.max(120, REACH_S * this.rate), Math.min(0.25, this.rate / 4))
     prime(this.state)
   }
@@ -78,7 +78,7 @@ export class Twin {
   }
 
   /** The demo runs by the model's own rules; with a feed, a backend decides and this only follows. */
-  start(feed: TwinFeed | null) {
+  start(feed: TwinFeed | null, told: ReadonlySet<string> | null = null) {
     if (!feed && this.still) {
       this.state.clock = clockOf(this.model)
       return this.observe()
@@ -96,10 +96,13 @@ export class Twin {
     this.feed = feed
     // Nothing is known until the backend says it: the figures the model starts its demo with are not shown as readings.
     this.state.measured = true
+    // Where it is known what is reported, the rest is as the model says.
+    this.state.told = told
     // Its clock goes by at the pace of the real one: a second, not a quarter of a minute, until something is noticed.
     this.memory.pace = 1 / 60
     this.memory.tells = false
     this.state.reset()
+    if (told) this.state.clock = clockOf(this.model)
     prime(this.state)
     this.link = 'connecting'
     this.following = follow(feed, {
@@ -129,8 +132,10 @@ export class Twin {
     if (!this.feed && this.still) return void (this.state.clock = clockOf(this.model))
     if (!this.feed) return advance(this.state, dt * this.rate)
     this.elapsed += dt
+    // Public interfaces have no clock of their own: it is the one of the place, whether they answer or not.
+    if (this.state.told) this.setClock(clockOf(this.model))
     // Between two words of the backend its clock goes on at the pace of the real one.
-    if (this.link === 'live') this.state.clock += dt / 60
+    else if (this.link === 'live') this.state.clock += dt / 60
     for (const [id, glide] of this.glides) {
       const entity = this.state.entities.get(id)
       if (entity) {

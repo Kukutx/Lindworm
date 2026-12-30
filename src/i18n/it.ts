@@ -27,6 +27,7 @@ export const it: Record<string, string> = {
   Container: 'Container',
   Live: 'In diretta',
   Demo: 'Demo',
+  'Open data': 'Dati aperti',
   'Static data': 'Dati statici',
   'Nothing reports here: this is what the model says of it': 'Nessun dato in arrivo: qui si vede ciò che dice il modello',
   Paused: 'In pausa',

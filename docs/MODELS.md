@@ -12,7 +12,7 @@ storeys with its patients, beds, nurses and ambulances, who come, wait, are look
 quarters on both banks of a river, two kilometres across: streets and their traffic, blocks, bus lines, car parks, air) and `home`
 (a house of two storeys and its roof: rooms with their heating and air, lights, windows, appliances, solar panels, a battery and a
 car, and one command for leaving it all). The sixth, `bologna`, is a real place with
-nothing simulated: the middle of the city as open maps have it ([CITIES.md](CITIES.md)). They are in `src/domains/model/models/` and are the best place to copy from.
+nothing simulated: the middle of the city from open maps and the city's survey, with three car parks read live ([CITIES.md](CITIES.md)). They are in `src/domains/model/models/` and are the best place to copy from.
 
 - [Show one](#show-one)
 - [A first model](#a-first-model)
@@ -443,15 +443,16 @@ known, and it casts its shadow in the study of the sun. They count for no list, 
 `file` is beside the model file (for a built-in model, beside the page). It is made from maps in GeoJSON:
 
 ```bash
-npm run -s town -- --origin 44.4938,11.3426 --radius 1800 --title Bologna \
-  --buildings building.geojson --parts building_part.geojson --ways segment.geojson \
+npm run -s town -- --origin 44.4938,11.3426 --radius 1800 --title Bologna --height 4 \
+  --buildings survey.geojson --height-from altezza_gr --names building.geojson --ways segment.geojson \
   --grounds land_use.geojson --grounds water.geojson --trees land.geojson \
-  --credit "© OpenStreetMap contributors, Overture Maps Foundation" --link https://www.openstreetmap.org/copyright --licence ODbL-1.0 \
+  --credit "© OpenStreetMap contributors, Overture Maps Foundation, Comune di Bologna" --link https://www.openstreetmap.org/copyright --licence ODbL-1.0 \
   --out public/towns/bologna.json
 ```
 
-It reads the fields of [Overture Maps](https://docs.overturemaps.org/) and of OpenStreetMap's exports. `--height-from KEY` names the property that has the height in
-a survey of your own; `npm run -s town -- --help` lists the rest. The view shows `--credit` in its corner.
+It reads the fields of [Overture Maps](https://docs.overturemaps.org/) and of OpenStreetMap's exports. A city's survey knows heights that open maps do not:
+`--height-from KEY` names the property that has them, and `--names` gives the same buildings from an open map, which says what they are called and what they are. Without a survey
+give the open map as `--buildings`, and its `--parts`; `npm run -s town -- --help` lists the rest. The view shows `--credit` in its corner.
 
 A place that is a part of a town has `"bare": true`, so that no slab lies over the streets, and a `view` with a `focus` and a `zoom`.
 
@@ -480,7 +481,8 @@ Figures anybody may read need no gateway. A model names the addresses, and each 
 - `mapping` is what a gateway's connectors have ([Sources](#sources)).
 - The address has to be `https` and has to allow other pages to read it (CORS); many open data portals do. It is asked with no cookie and without the address of the page, every
   `every` seconds (120 unless said, 20 at least), and not while the page is hidden.
-- With feeds nothing is simulated. What nobody has reported reads “No data”, the clock is the one of the place, and commands are refused.
+- With feeds nothing is simulated. A thing with a figure that a feed reports and that has not come yet reads “No data”; what no feed reports is as the model says. The
+  clock is the one of the place, and commands are refused.
 - What needs a key, what is to be kept for later, and what is to be operated goes through a gateway. Where the deployment follows one (`"source": "live"`), the
   feeds are not asked.
 

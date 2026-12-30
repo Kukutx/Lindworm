@@ -40,10 +40,14 @@ describe('publicFeed', () => {
     await vi.advanceTimersByTimeAsync(60_000)
     expect(asked).toHaveBeenCalledTimes(2)
     expect(messages).toEqual([expect.objectContaining({ type: 'clock' }), expect.objectContaining({ type: 'entity', entity: expect.objectContaining({ id: 'A', properties: { free: 11 } }) }), expect.objectContaining({ type: 'gone', id: 'B' })])
-    expect((await feed.snapshot()).entities).toHaveLength(1)
+    // Who starts over is told as well: a thing the model lists would be there again.
+    expect(await feed.snapshot()).toMatchObject({ entities: [{ id: 'A' }], gone: ['B'] })
+    list = [{ name: 'A', free: 11 }, { name: 'B', free: 1 }]
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect((await feed.snapshot()).gone).toBeUndefined()
     stop()
     await vi.advanceTimersByTimeAsync(300_000)
-    expect(asked).toHaveBeenCalledTimes(2)
+    expect(asked).toHaveBeenCalledTimes(3)
   })
   it('is offline only while none of them answers', async () => {
     const said = vi.spyOn(console, 'error').mockImplementation(() => {})

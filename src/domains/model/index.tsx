@@ -9,7 +9,7 @@ import { fmtChange, fmtInt, fmtPct } from '../../i18n/format'
 import { HOME_AZIMUTH } from '../../scene/camera'
 import { mats } from '../../scene/materials'
 import { httpFeed, readHistory } from '../../twin/httpFeed'
-import { publicFeed } from '../../twin/publicFeed'
+import { publicFeed, toldBy } from '../../twin/publicFeed'
 import { kpiKey } from '../../twin/memory'
 import { commandWords, type TwinModel } from '../../twin/model'
 import { pathOf } from '../../twin/simulate'
@@ -236,7 +236,7 @@ export function modelDomain(model: TwinModel): Domain {
       still: () => !twin.live && twin.still,
       link: () => twin.link,
       clock: () => state.clock,
-      start: () => twin.start(config.live ? httpFeed(base) : model.feeds?.length ? publicFeed(model.feeds, () => clockOf(model)) : null),
+      start: () => twin.start(config.live ? httpFeed(base) : model.feeds?.length ? publicFeed(model.feeds, () => clockOf(model)) : null, config.live || !model.feeds ? null : toldBy(model.feeds)),
       step: (dt) => twin.step(dt),
       observe: () => twin.observe(),
       resync: () => twin.resync(),

@@ -206,6 +206,8 @@ export class TwinState {
    * model starts its demo with is nobody's measurement. Holds from the next `reset`.
    */
   measured: boolean
+  /** The properties that are reported, where it is known which: of the others the model says all that will be known. Null: any may be. */
+  told: ReadonlySet<string> | null = null
 
   constructor(model: TwinModel, measured = false) {
     this.model = model
@@ -517,14 +519,14 @@ export class TwinState {
   }
 
   /**
-   * Whether anything is known of a thing. Of one that stays where it is and has no figure left open, such as a marked
-   * area, the model says all there is; of any other, only a report tells.
+   * Whether anything is known of a thing. Of one that stays where it is and has no figure left open that somebody may
+   * report, such as a marked area, the model says all there is; of any other, only a report tells.
    */
   known(entity: Entity) {
     if (!this.measured || entity.at !== null) return true
     const { speed, stands, silent } = this.typeOf(entity.type)!
     if (speed !== undefined || stands !== undefined || silent !== undefined || entity.route) return false
-    for (const key in entity.properties) if (entity.properties[key] === null) return false
+    for (const key in entity.properties) if (entity.properties[key] === null && (!this.told || this.told.has(key))) return false
     return true
   }
   /** Minutes a thing may go without a report before it counts as silent; 0 where it always may. */
@@ -603,6 +605,7 @@ export class TwinState {
   /** Another twin of the same model in the same state, that goes its own way from here. */
   fork(): TwinState {
     const other = new TwinState(this.model, this.measured)
+    other.told = this.told
     other.restore(this.capture())
     other.levers = { ...this.levers }
     return other

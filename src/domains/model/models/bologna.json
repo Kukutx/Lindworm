@@ -3,7 +3,7 @@
   "version": 1,
   "id": "bologna",
   "title": "Bologna",
-  "about": "The middle of Bologna as open maps have it: about 16,000 buildings, its streets, parks and trees, and its schools, hospitals, car parks, stations and charging points. Nothing of it is simulated. Which car parks say how many spaces they have, and how high a building is, is as far as the map data says it.",
+  "about": "The middle of Bologna as open maps and the city's own survey have it: about 17,500 buildings, its streets, parks and trees, and its schools, hospitals, car parks, stations and charging points. Three car parks are live: the city counts their free spaces every ten minutes. Nothing is simulated.",
   "geo": {
     "at": [44.4938, 11.3426],
     "zone": "Europe/Rome"
@@ -13,6 +13,23 @@
     "walls": ["#f2d5a8", "#edc193", "#f6e4c8", "#e8b092", "#f0cfae", "#f8ebd6", "#e5a987"],
     "roofs": ["#dda084", "#d4937a", "#e4ae90", "#cc8a6e", "#dea98f"]
   },
+  "feeds": [
+    {
+      "url": "https://opendata.comune.bologna.it/api/explore/v2.1/catalog/datasets/disponibilita-parcheggi-vigente/records?limit=20&select=parcheggio,posti_liberi,posti_totali,date_format(data,'HH:mm')%20as%20ora",
+      "every": 300,
+      "credit": "Car parks: Comune di Bologna, CC BY 4.0",
+      "link": "https://opendata.comune.bologna.it/explore/dataset/disponibilita-parcheggi-vigente/",
+      "mapping": {
+        "items": "results",
+        "id": "parcheggio",
+        "properties": {
+          "free": "posti_liberi",
+          "total": "posti_totali",
+          "counted": "ora"
+        }
+      }
+    }
+  ],
   "places": [
     {
       "id": "BO",
@@ -34,6 +51,95 @@
     }
   ],
   "types": {
+    "garage": {
+      "label": "Car park",
+      "plural": "Live parking",
+      "icon": "parking",
+      "size": [30, 60, 30],
+      "title": "name",
+      "zoom": 4,
+      "parts": [
+        {
+          "shape": "plan",
+          "size": [0.5],
+          "color": "#c9d6f3"
+        },
+        {
+          "shape": "plan",
+          "size": [0.9],
+          "status": true,
+          "picked": true
+        },
+        {
+          "shape": "cylinder",
+          "size": [1.6, 49],
+          "color": "#ffffff"
+        },
+        {
+          "shape": "sphere",
+          "size": [20],
+          "at": [0, 58.0, 0],
+          "status": true
+        }
+      ],
+      "properties": {
+        "name": {
+          "label": "Name",
+          "kind": "text",
+          "hidden": true
+        },
+        "free": {
+          "label": "Free spaces",
+          "decimals": 0,
+          "chart": true
+        },
+        "total": {
+          "label": "Spaces",
+          "decimals": 0
+        },
+        "counted": {
+          "label": "Counted at",
+          "kind": "text"
+        },
+        "form": {
+          "label": "Kind",
+          "kind": "text",
+          "names": {
+            "under": "Underground",
+            "storeys": "Multi-storey",
+            "open": "Open air",
+            "street": "On the street"
+          }
+        },
+        "operator": {
+          "label": "Operator",
+          "kind": "text"
+        }
+      },
+      "status": {
+        "value": "free <= 0 ? 'full' : free < total * 0.1 ? 'few' : 'free'",
+        "states": {
+          "free": {
+            "label": "Spaces free",
+            "tone": "green"
+          },
+          "few": {
+            "label": "Almost full",
+            "tone": "amber"
+          },
+          "full": {
+            "label": "Full",
+            "tone": "red"
+          }
+        }
+      },
+      "line": "{free | 0} of {total | 0} spaces free",
+      "list": {
+        "columns": [
+          "free"
+        ]
+      }
+    },
     "school": {
       "label": "School",
       "plural": "Schools",
@@ -155,7 +261,7 @@
     },
     "parking": {
       "label": "Car park",
-      "plural": "Car parks",
+      "plural": "Other parking",
       "icon": "parking",
       "size": [30, 60, 30],
       "title": "name",
@@ -353,6 +459,9 @@
     }
   },
   "entities": [
+    {"id": "Riva Reno", "type": "garage", "place": "BO", "at": [-490, -805], "properties": {"name": "Riva Reno", "form": "under"}},
+    {"id": "VIII Agosto", "type": "garage", "place": "BO", "at": [220, -731], "outline": [[-18.9, -58.5], [-50.9, 33.8], [18.7, 57.8], [50.7, -34.5]], "properties": {"name": "VIII Agosto", "form": "under", "operator": "APCOA PARKING Italia"}},
+    {"id": "Autostazione", "type": "garage", "place": "BO", "at": [310, -1181], "properties": {"name": "Autostazione"}},
     {"id": "G-01", "type": "park", "place": "BO", "at": [810, 1261], "outline": [[-276.5, -302.4], [-288.5, -269.2], [-246.7, -263.5], [-219.1, -249.7], [-240.1, -160.3], [-310.9, -182.8], [-314.4, -157.5], [-333.2, -141.7], [-325.5, -105.5], [-290.1, 31.4], [-169.7, 115.5], [-127.7, 148.9], [-110.2, 167.4], [-92.7, 191.9], [-21.0, 327.0], [-4.9, 351.5], [32.3, 364.8], [54.3, 363.4], [56.9, 356.7], [76.6, 353.1], [262.3, 179.1], [306.7, 131.1], [298.9, 75.7], [290.9, 41.6], [233.0, -9.3], [207.3, -28.8], [204.4, -33.3], [261.1, -192.9], [232.9, -213.6]], "properties": {"name": "Giardini Margherita", "area": 261786}},
     {"id": "G-02", "type": "park", "place": "BO", "at": [986, -722], "outline": [[-30.3, 89.1], [-24.0, 69.8], [49.4, 95.3], [56.5, 87.3], [52.5, 46.7], [72.7, 45.1], [78.1, 86.8], [86.9, 115.9], [88.1, 144.5], [97.4, 144.1], [87.0, -42.3], [79.7, -59.0], [57.1, -76.4], [-34.4, -123.4], [-87.6, -1.5], [-91.8, -2.8], [-116.5, 57.3]], "properties": {"name": "Giardini di Via Filippo Re", "area": 30011}},
     {"id": "G-03", "type": "park", "place": "BO", "at": [-1055, 490], "outline": [[-26.7, -96.0], [-30.2, -93.6], [-31.7, -90.3], [-52.6, -13.3], [-67.6, 54.3], [-15.3, 63.4], [50.9, 83.2], [64.6, 17.6], [39.8, 11.5], [55.6, -47.7], [-18.1, -94.9]], "properties": {"name": "Giardini di Villa Cassarini", "area": 15278}},
@@ -460,18 +569,16 @@
     {"id": "P-04", "type": "parking", "place": "BO", "at": [148, -255], "properties": {"name": "Garage S. Pietro", "form": "under", "paid": true}},
     {"id": "P-05", "type": "parking", "place": "BO", "at": [-221, -1667], "outline": [[-39.0, 13.4], [-33.6, 14.4], [-33.6, 16.4], [10.9, 24.0], [11.5, 19.6], [14.1, 19.7], [18.4, 24.9], [25.3, 25.7], [30.5, 23.3], [33.8, 18.4], [34.2, 14.3], [32.2, 8.3], [35.9, 9.0], [38.5, -3.6], [34.0, -15.3], [-31.2, -27.4]], "properties": {"name": "Nuovo Parcheggio Stazione Multipiano", "form": "storeys", "paid": true}},
     {"id": "P-06", "type": "parking", "place": "BO", "at": [463, -1398], "outline": [[131.2, -4.6], [130.7, -7.1], [70.9, -4.5], [35.8, -7.3], [-1.2, -13.3], [0.0, -19.3], [-92.2, -36.6], [-99.2, -0.7], [-93.3, 0.2], [-93.4, 2.4], [-98.4, 6.2], [-99.7, 13.1], [-98.0, 16.7], [-92.8, 20.1], [-85.7, 18.9], [-81.9, 13.9], [-82.8, 6.3], [-78.6, 4.2], [26.7, 23.5], [48.4, 32.7], [66.7, 28.8], [81.3, 17.6], [90.9, 17.3], [97.7, 19.3], [109.7, 16.5], [108.4, 11.1], [117.6, 7.0]], "properties": {"name": "Parcheggio P1", "spaces": 477, "form": "storeys", "paid": true}},
-    {"id": "P-07", "type": "parking", "place": "BO", "at": [-490, -805], "properties": {"name": "Parcheggio Riva Reno", "form": "under", "paid": true}},
-    {"id": "P-08", "type": "parking", "place": "BO", "at": [1569, 476], "outline": [[-69.2, -9.4], [56.4, 41.0], [69.0, 9.8], [-56.6, -40.6]], "properties": {"name": "Parcheggio Sant'Orsola-Malpighi", "spaces": 538, "form": "under", "paid": true, "operator": "Saba"}},
-    {"id": "P-09", "type": "parking", "place": "BO", "at": [129, 955], "outline": [[-39.0, 63.5], [-11.7, 70.4], [-6.5, 44.6], [7.6, 47.5], [9.9, 36.0], [16.8, 37.4], [25.4, -5.1], [40.5, -2.0], [47.5, -38.9], [31.6, -41.5], [32.0, -44.2], [17.8, -46.5], [18.8, -54.0], [-13.8, -58.9]], "properties": {"name": "Parcheggio Staveco", "spaces": 305, "paid": true}},
-    {"id": "P-10", "type": "parking", "place": "BO", "at": [890, 962], "outline": [[-14.8, -26.3], [-18.0, -19.7], [-22.6, -21.9], [-25.8, -18.7], [-32.9, -20.9], [-39.9, 22.4], [-33.5, 23.5], [-30.2, 7.6], [-25.9, 4.0], [19.1, 11.0], [25.1, 16.3], [22.8, 35.0], [33.7, 36.9], [36.6, 0.3], [33.3, -3.0]], "properties": {"name": "Parcheggio di Piazza del Baraccano", "form": "open", "paid": true}},
-    {"id": "P-11", "type": "parking", "place": "BO", "at": [220, -731], "outline": [[-18.9, -58.5], [-50.9, 33.8], [18.7, 57.8], [50.7, -34.5]], "properties": {"name": "Parcheggio interrato Piazza VIII Agosto", "spaces": 980, "form": "under", "paid": true, "operator": "APCOA PARKING Italia"}},
-    {"id": "P-12", "type": "parking", "place": "BO", "at": [-178, -47], "outline": [[-33.5, 13.1], [-15.8, 15.6], [26.7, 26.6], [30.7, 26.5], [37.4, -13.5], [-26.6, -24.8], [-43.4, 15.8]], "properties": {"name": "Piazza Franklin Delano Roosevelt", "form": "open", "paid": true}},
-    {"id": "P-13", "type": "parking", "place": "BO", "at": [553, 30], "outline": [[-2.6, -6.2], [-7.0, 3.8], [-0.7, 6.8], [7.5, -2.6]], "properties": {"name": "Piazza San Michele", "form": "open", "paid": true}},
-    {"id": "P-14", "type": "parking", "place": "BO", "at": [1523, 673], "outline": [[10.2, 11.2], [17.3, 14.7], [-5.9, 56.5], [11.2, 65.3], [50.9, -11.9], [33.8, -20.7], [24.8, -9.4], [-56.9, -49.6], [-61.6, -39.6], [-45.7, -24.1], [-37.5, -4.3], [-22.9, -6.5], [-20.4, 4.2], [4.7, 3.7]], "properties": {"name": "Piazza Trento e Trieste", "form": "open", "paid": true}},
-    {"id": "P-15", "type": "parking", "place": "BO", "at": [502, 977], "outline": [[-31.2, -27.0], [-31.8, -22.0], [-4.4, 19.5], [-3.5, 25.3], [-6.3, 40.8], [1.2, 41.4], [6.9, 38.8], [27.4, -17.1]], "properties": {"name": "Piazza di Porta Castiglione", "form": "street", "paid": true}},
-    {"id": "P-16", "type": "parking", "place": "BO", "at": [334, -834], "outline": [[0.6, -38.1], [-27.2, 40.2], [-4.2, 48.8], [30.6, -49.9]], "properties": {"name": "Sferisterio", "form": "open", "paid": true, "operator": "APCOA Parking"}},
-    {"id": "P-17", "type": "parking", "place": "BO", "at": [342, 859], "outline": [[-12.6, -15.2], [-16.3, 3.7], [11.7, 17.4], [14.6, -4.8], [13.1, -9.0]], "properties": {"name": "Viale XII Giugno Parking", "form": "under"}},
-    {"id": "P-18", "type": "parking", "place": "BO", "at": [-1147, 631], "outline": [[15.9, -9.1], [2.5, -17.5], [-8.7, -17.8], [-16.9, 11.3], [8.5, 17.7]], "properties": {"name": "Viale del Risorgimento", "spaces": 20, "form": "open", "paid": true}},
+    {"id": "P-07", "type": "parking", "place": "BO", "at": [1569, 476], "outline": [[-69.2, -9.4], [56.4, 41.0], [69.0, 9.8], [-56.6, -40.6]], "properties": {"name": "Parcheggio Sant'Orsola-Malpighi", "spaces": 538, "form": "under", "paid": true, "operator": "Saba"}},
+    {"id": "P-08", "type": "parking", "place": "BO", "at": [129, 955], "outline": [[-39.0, 63.5], [-11.7, 70.4], [-6.5, 44.6], [7.6, 47.5], [9.9, 36.0], [16.8, 37.4], [25.4, -5.1], [40.5, -2.0], [47.5, -38.9], [31.6, -41.5], [32.0, -44.2], [17.8, -46.5], [18.8, -54.0], [-13.8, -58.9]], "properties": {"name": "Parcheggio Staveco", "spaces": 305, "paid": true}},
+    {"id": "P-09", "type": "parking", "place": "BO", "at": [890, 962], "outline": [[-14.8, -26.3], [-18.0, -19.7], [-22.6, -21.9], [-25.8, -18.7], [-32.9, -20.9], [-39.9, 22.4], [-33.5, 23.5], [-30.2, 7.6], [-25.9, 4.0], [19.1, 11.0], [25.1, 16.3], [22.8, 35.0], [33.7, 36.9], [36.6, 0.3], [33.3, -3.0]], "properties": {"name": "Parcheggio di Piazza del Baraccano", "form": "open", "paid": true}},
+    {"id": "P-10", "type": "parking", "place": "BO", "at": [-178, -47], "outline": [[-33.5, 13.1], [-15.8, 15.6], [26.7, 26.6], [30.7, 26.5], [37.4, -13.5], [-26.6, -24.8], [-43.4, 15.8]], "properties": {"name": "Piazza Franklin Delano Roosevelt", "form": "open", "paid": true}},
+    {"id": "P-11", "type": "parking", "place": "BO", "at": [553, 30], "outline": [[-2.6, -6.2], [-7.0, 3.8], [-0.7, 6.8], [7.5, -2.6]], "properties": {"name": "Piazza San Michele", "form": "open", "paid": true}},
+    {"id": "P-12", "type": "parking", "place": "BO", "at": [1523, 673], "outline": [[10.2, 11.2], [17.3, 14.7], [-5.9, 56.5], [11.2, 65.3], [50.9, -11.9], [33.8, -20.7], [24.8, -9.4], [-56.9, -49.6], [-61.6, -39.6], [-45.7, -24.1], [-37.5, -4.3], [-22.9, -6.5], [-20.4, 4.2], [4.7, 3.7]], "properties": {"name": "Piazza Trento e Trieste", "form": "open", "paid": true}},
+    {"id": "P-13", "type": "parking", "place": "BO", "at": [502, 977], "outline": [[-31.2, -27.0], [-31.8, -22.0], [-4.4, 19.5], [-3.5, 25.3], [-6.3, 40.8], [1.2, 41.4], [6.9, 38.8], [27.4, -17.1]], "properties": {"name": "Piazza di Porta Castiglione", "form": "street", "paid": true}},
+    {"id": "P-14", "type": "parking", "place": "BO", "at": [334, -834], "outline": [[0.6, -38.1], [-27.2, 40.2], [-4.2, 48.8], [30.6, -49.9]], "properties": {"name": "Sferisterio", "form": "open", "paid": true, "operator": "APCOA Parking"}},
+    {"id": "P-15", "type": "parking", "place": "BO", "at": [342, 859], "outline": [[-12.6, -15.2], [-16.3, 3.7], [11.7, 17.4], [14.6, -4.8], [13.1, -9.0]], "properties": {"name": "Viale XII Giugno Parking", "form": "under"}},
+    {"id": "P-16", "type": "parking", "place": "BO", "at": [-1147, 631], "outline": [[15.9, -9.1], [2.5, -17.5], [-8.7, -17.8], [-16.9, 11.3], [8.5, 17.7]], "properties": {"name": "Viale del Risorgimento", "spaces": 20, "form": "open", "paid": true}},
     {"id": "T-01", "type": "station", "place": "BO", "at": [17, -1488], "properties": {"name": "Bologna Centrale", "by": "monorail", "operator": "Marconi Express"}},
     {"id": "T-02", "type": "station", "place": "BO", "at": [25, -1494], "properties": {"name": "Bologna Centrale Alta Velocità", "by": "train", "operator": "Rete Ferroviaria Italiana"}},
     {"id": "T-03", "type": "station", "place": "BO", "at": [59, -1342], "properties": {"name": "Bologna Centrale", "by": "train", "operator": "Rete Ferroviaria Italiana"}},
@@ -510,12 +617,12 @@
   ],
   "kpis": [
     {
-      "key": "spaces",
-      "label": "Parking spaces known",
+      "key": "free",
+      "label": "Free parking spaces",
       "short": "Parking",
       "icon": "parking",
-      "value": "sum('parking.spaces')",
-      "sub": "{count('parking', 'known')} of {count('parking')} car parks say"
+      "value": "sum('garage.free')",
+      "sub": "of {sum('garage.total') | 0} in {count('garage')} car parks"
     },
     {
       "key": "green",
@@ -538,6 +645,13 @@
     }
   ],
   "rules": [
+    {
+      "id": "full",
+      "severity": "info",
+      "type": "garage",
+      "when": "free < total * 0.1",
+      "text": "{name}: {free | 0} of {total | 0} parking spaces free"
+    },
     {
       "id": "far",
       "severity": "info",
@@ -566,8 +680,6 @@
       "Area": "面积",
       "Half a hectare or more": "半公顷及以上",
       "Smaller": "较小",
-      "Car park": "停车场",
-      "Car parks": "停车场",
       "Spaces": "车位",
       "Underground": "地下",
       "Multi-storey": "立体",
@@ -589,14 +701,25 @@
       "Charging point": "充电点",
       "Charging points": "充电点",
       "Sockets": "充电口",
-      "Parking spaces known": "已知停车位",
       "Parking": "停车",
-      "{count('parking', 'known')} of {count('parking')} car parks say": "{count('parking')} 个停车场中 {count('parking', 'known')} 个有数据",
       "Schools near a park": "附近有公园的学校",
       "{count('school', 'near')} of {count('school')} within 300 m": "{count('school')} 所中 {count('school', 'near')} 所在 300 米内",
       "Parks and gardens": "公园与花园",
       "{count('park', 'large')} of {count('park')} over 0.5 ha": "{count('park')} 处中 {count('park', 'large')} 处达 0.5 公顷",
-      "{name}: the nearest park of half a hectare is {distance('park', 'large') | 0} m away": "{name}：最近的半公顷以上公园在 {distance('park', 'large') | 0} 米外"
+      "{name}: the nearest park of half a hectare is {distance('park', 'large') | 0} m away": "{name}：最近的半公顷以上公园在 {distance('park', 'large') | 0} 米外",
+      "Free spaces": "空位",
+      "Counted at": "统计时间",
+      "Spaces free": "有空位",
+      "Almost full": "快满了",
+      "Full": "已满",
+      "{free | 0} of {total | 0} spaces free": "{total | 0} 个车位，空 {free | 0} 个",
+      "Free parking spaces": "空余车位",
+      "of {sum('garage.total') | 0} in {count('garage')} car parks": "{count('garage')} 个停车场共 {sum('garage.total') | 0} 个",
+      "{name}: {free | 0} of {total | 0} parking spaces free": "{name} 停车场：{total | 0} 个车位只剩 {free | 0} 个",
+      "Car parks: Comune di Bologna, CC BY 4.0": "停车数据：Comune di Bologna，CC BY 4.0",
+      "Car park": "停车场",
+      "Live parking": "实时停车场",
+      "Other parking": "其他停车场"
     },
     "it": {
       "City centre": "Centro città",
@@ -616,8 +739,6 @@
       "Area": "Superficie",
       "Half a hectare or more": "Mezzo ettaro o più",
       "Smaller": "Più piccolo",
-      "Car park": "Parcheggio",
-      "Car parks": "Parcheggi",
       "Spaces": "Posti",
       "Underground": "Interrato",
       "Multi-storey": "Multipiano",
@@ -639,14 +760,25 @@
       "Charging point": "Colonnina di ricarica",
       "Charging points": "Colonnine di ricarica",
       "Sockets": "Prese",
-      "Parking spaces known": "Posti auto noti",
       "Parking": "Posti auto",
-      "{count('parking', 'known')} of {count('parking')} car parks say": "noti per {count('parking', 'known')} parcheggi su {count('parking')}",
       "Schools near a park": "Scuole vicino a un parco",
       "{count('school', 'near')} of {count('school')} within 300 m": "{count('school', 'near')} su {count('school')} entro 300 m",
       "Parks and gardens": "Parchi e giardini",
       "{count('park', 'large')} of {count('park')} over 0.5 ha": "{count('park', 'large')} su {count('park')} oltre 0,5 ha",
-      "{name}: the nearest park of half a hectare is {distance('park', 'large') | 0} m away": "{name}: il parco di mezzo ettaro più vicino è a {distance('park', 'large') | 0} m"
+      "{name}: the nearest park of half a hectare is {distance('park', 'large') | 0} m away": "{name}: il parco di mezzo ettaro più vicino è a {distance('park', 'large') | 0} m",
+      "Free spaces": "Posti liberi",
+      "Counted at": "Rilevato alle",
+      "Spaces free": "Posti liberi",
+      "Almost full": "Quasi pieno",
+      "Full": "Completo",
+      "{free | 0} of {total | 0} spaces free": "{free | 0} posti liberi su {total | 0}",
+      "Free parking spaces": "Posti auto liberi",
+      "of {sum('garage.total') | 0} in {count('garage')} car parks": "su {sum('garage.total') | 0} in {count('garage')} parcheggi",
+      "{name}: {free | 0} of {total | 0} parking spaces free": "{name}: {free | 0} posti auto liberi su {total | 0}",
+      "Car parks: Comune di Bologna, CC BY 4.0": "Parcheggi: Comune di Bologna, CC BY 4.0",
+      "Car park": "Parcheggio",
+      "Live parking": "Parcheggi live",
+      "Other parking": "Altri parcheggi"
     }
   }
 }

@@ -188,16 +188,21 @@ test('bologna: its town, a building of it, and the sun over a building tried out
   test.setTimeout(150_000)
   const phone = isPhone(info)
   const found: Finding[] = []
+  // The city's own interface, answered here as it answers.
+  const cars = [['VIII Agosto', 28, 625], ['Riva Reno', 205, 470], ['Autostazione', 101, 257]].map(([parcheggio, posti_liberi, posti_totali]) => ({ parcheggio, posti_liberi, posti_totali, ora: '17:29' }))
+  await page.route('https://opendata.comune.bologna.it/**', (route) => route.fulfill({ json: { total_count: 3, results: cars }, headers: { 'Access-Control-Allow-Origin': '*' } }))
   await openApp(page, '/?domain=bologna')
   await expectSceneDrawn(page, 0.92)
   const credit = page.getByRole('link', { name: /OpenStreetMap/ })
   await expect(credit).toBeVisible({ timeout: 30_000 })
   await audit(page, info, 'bologna', found)
 
-  await test.step('says that nothing reports, and offers no past, pace or what-if', async () => {
+  await test.step("shows the city's own figures, whose they are, and nothing that is made up", async () => {
+    await expect(page.getByText('334', { exact: true }).filter({ visible: true }).first()).toBeVisible()
+    await expect(page.getByRole('link', { name: /CC BY 4\.0/ })).toBeVisible()
     if (phone) await press(page.getByRole('button', { name: 'More', exact: true }), info)
-    await expect(page.getByText('Static data').filter({ visible: true }).first()).toBeVisible()
-    await expect(page.getByRole('button', { name: /^(What if|Replay the past|Pause)/ }).filter({ visible: true })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /^(What if|Pause)/ }).filter({ visible: true })).toHaveCount(0)
+    await expect(page.getByText('Alex Chen')).toHaveCount(0)
     if (phone) await page.keyboard.press('Escape')
   })
 

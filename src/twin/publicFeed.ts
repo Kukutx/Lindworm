@@ -19,9 +19,15 @@ type Out = { seq: number } & TwinMessage
 /** Puts a report over what was known of the same thing. */
 const over = (was: EntityPatch | undefined, now: EntityPatch): EntityPatch => ({ ...was, ...now, ...(was?.properties || now.properties ? { properties: { ...was?.properties, ...now.properties } } : {}) })
 
+/** The properties that some interfaces report. */
+export const toldBy = (feeds: readonly FeedModel[]): ReadonlySet<string> =>
+  new Set(feeds.flatMap(({ mapping: { properties = {}, property, tags } }) => [...Object.keys(properties), ...Object.values(property?.names ?? {}), ...Object.values(tags?.of ?? {}).map((tag) => tag.property)]))
+
 /** `clock`: minutes since midnight where the model is. */
 export function publicFeed(feeds: readonly FeedModel[], clock: () => number, ask: typeof fetch = (...args) => fetch(...args)): Feed<TwinSnapshot, TwinMessage, TwinCommand> {
   const known = new Map<string, EntityPatch>()
+  /** What has gone and not come back: a thing the model lists would otherwise be taken to be there still. */
+  const lost = new Set<string>()
   /** When each source last named a thing, for those whose things are forgotten. */
   const named = feeds.map(() => new Map<string, number>())
   let seq = 0
@@ -32,6 +38,7 @@ export function publicFeed(feeds: readonly FeedModel[], clock: () => number, ask
     const now = Date.now()
     const drop = (id: string) => {
       last.delete(id)
+      lost.add(id)
       if (known.delete(id)) out.push({ type: 'gone', id })
     }
     for (const report of mapMessage(message, mapping)) {
@@ -42,6 +49,7 @@ export function publicFeed(feeds: readonly FeedModel[], clock: () => number, ask
         continue
       }
       const entity = { at: now, ...report } as EntityPatch
+      lost.delete(entity.id)
       known.set(entity.id, over(known.get(entity.id), entity))
       last.set(entity.id, now)
       out.push({ type: 'entity', entity })
@@ -51,7 +59,7 @@ export function publicFeed(feeds: readonly FeedModel[], clock: () => number, ask
   }
 
   return {
-    snapshot: () => Promise.resolve({ version: TWIN_API_VERSION, seq, clock: clock(), entities: [...known.values()], events: [] }),
+    snapshot: () => Promise.resolve({ version: TWIN_API_VERSION, seq, clock: clock(), entities: [...known.values()], events: [], ...(lost.size ? { gone: [...lost] } : {}) }),
     subscribe(onMessage, onLink) {
       const up = feeds.map(() => null as boolean | null)
       let linked: boolean | null = null

@@ -30,7 +30,7 @@ reader sees, then where the code is and when it was found.
 - The renderer is WebGL. React Three Fiber's WebGPU support is in the 10.0 beta and drei's in an alpha; the scene uses no
   shader code of its own, so the change waits only for those releases. See [PERFORMANCE.md](PERFORMANCE.md#what-was-looked-at-and-left).
 - City models in CityGML, CityJSON or 3D Tiles are not read, and the ground of a town is flat; shadows on a slope are off. (`server/town.ts`, `src/twin/shade.ts`)
-- A town is loaded whole, 1.6 MB for a disc of 1.8 km (0.6 MB compressed). A whole city needs tiles that come and go with the view. (`src/domains/model/surroundings.ts`)
+- A town is loaded whole, 1.7 MB for a disc of 1.8 km (0.6 MB compressed). A whole city needs tiles that come and go with the view. (`src/domains/model/surroundings.ts`)
 
 ## Layout and phone
 

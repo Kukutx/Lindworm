@@ -1,3 +1,4 @@
+import { Box3, type BufferAttribute } from 'three'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readModel, type TwinModel } from '../../twin/model'
 import type { TownFile } from '../../twin/town'
@@ -5,7 +6,7 @@ import { setDomain, domain } from '../../domain'
 import { setLang } from '../../i18n'
 import { MODELS } from './load'
 import { modelDomain } from './index'
-import { crossed, inset } from './scene/town'
+import { crossed, Faces, inset } from './scene/town'
 import { Around, BUILDING, heightText } from './surroundings'
 import bologna from '../../../public/towns/bologna.json?raw'
 
@@ -95,6 +96,7 @@ describe('a model in which nothing goes on', () => {
       return shown.runtime.still!()
     }
     expect(still({})).toBe(true)
+    expect(still({ routes: { round: { points: [[0, 0], [9, 0]] } }, entities: [{ ...MODEL.entities[0], route: 'round' }] })).toBe(false)
     expect(still({ types: { tree: { ...MODEL.types.tree, properties: { height: { label: 'Height', initial: 1 } }, simulate: { height: 'height + dt' } } } })).toBe(false)
     expect(still({ types: { tree: { ...MODEL.types.tree, properties: { cut: { label: 'Cut', kind: 'flag', initial: false } }, commands: { cut: { label: 'Cut', set: { cut: 'true' } } } } } })).toBe(false)
   })
@@ -117,10 +119,11 @@ describe('the example of Bologna', () => {
     expect(town.origin).toEqual(found.geo!.at)
     expect(town.credit).toContain('OpenStreetMap')
     expect(town.licence).toBe('ODbL-1.0')
-    // The Torre degli Asinelli, 97 m, is the highest there is.
+    expect(town.credit).toContain('Comune di Bologna')
+    // The Torre degli Asinelli, whose eaves the city's survey has at 89.2 m, is the highest there is.
     const highest = Math.max(...town.buildings.map(([height]) => height)) * town.unit
-    expect(highest).toBeGreaterThan(95)
-    expect(highest).toBeLessThan(100)
+    expect(highest).toBeCloseTo(89.2)
+    expect(town.buildings.filter(([, , known]) => known === 0).length / town.buildings.length).toBeGreaterThan(0.94)
   })
 })
 
@@ -136,5 +139,14 @@ describe('the edge of a roof', () => {
     expect(crossed([[[0, 0], [10, 10], [10, 0], [0, 10]]])).toBe(true)
     // Two rings of one roof.
     expect(crossed([square, [[5, 5], [15, 5], [15, 8], [5, 8]]])).toBe(true)
+  })
+})
+
+describe('the faces of a town', () => {
+  it('reach as far as what they are of, also past what packed numbers hold', () => {
+    const faces = new Faces([0, 0])
+    faces.level([[-700, 0], [700, 0], [700, 10], [-700, 10]], [], 0, [255, 255, 255])
+    const box = new Box3().setFromBufferAttribute(faces.made()!.attributes.position as BufferAttribute)
+    expect((box.max.x - box.min.x) / 1400).toBeCloseTo((box.max.z - box.min.z) / 10, 6)
   })
 })
