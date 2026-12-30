@@ -93,7 +93,7 @@ const placeAt = ({ x, z }: { x: number; z: number }): string | null => {
 let job: Generator<void> | null = null
 /** Seconds since the last count was through, and of what it was. */
 let since = Infinity
-let counted: unknown = null
+let counted: { past: unknown; floors: string } | null = null
 let worked = 0
 
 /** Goes on counting, a frame drawn's worth of it. */
@@ -103,8 +103,8 @@ export function runBusy(dt: number) {
   since += dt
   const { past, still } = pastShown()
   // Another recording, or another storey: what is counted so far is of something else.
-  const of = `${still}:${JSON.stringify(floors)}`
-  if (of !== counted) {
+  const of = { past, floors: JSON.stringify(floors) }
+  if (of.past !== counted?.past || of.floors !== counted.floors) {
     counted = of
     job = count()
   } else if (!job && !still && since >= EVERY && past.length) job = count()

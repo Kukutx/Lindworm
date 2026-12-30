@@ -79,6 +79,26 @@ describe('where it has been busy', () => {
     expect(ground.tops(ground.sum('passes', 'nobody'))).toEqual([])
   })
 
+  it('lies where it was driven: on a deck, on the ground beside it, and over the edge of what was driven on', () => {
+    const ground = new BusyGround(area)
+    const deck = (x: number, z: number) => ({ ...cart, x, y: x < 30 ? 0.6 : 0, z })
+    ground.take(1, 0, deck(5, 30), 5)
+    for (const [i, x] of [15, 29, 31, 45, 55].entries()) ground.take(1, i + 1, deck(x, 30), 5)
+    const strips = ground.strips(ground.sum('passes', null))
+    const along = strips.filter(({ row }) => row === Math.floor(30 / ground.cell))
+    // Half a metre and a bit up the deck, down between the last of it and the first of the ground, and on the ground.
+    expect([along[0].y, along.at(-1)!.y]).toEqual([0.5, 0])
+    expect(along.reduce((n, s) => n + s.to - s.from, 0) * ground.cell).toBeGreaterThan(49)
+    for (const [i, s] of along.entries()) if (i) expect(s.from).toBe(along[i - 1].to)
+    expect(ground.heightAt({ x: 10, z: 30 })).toBeCloseTo(0.6)
+    expect([ground.heightAt({ x: 50, z: 30 }), ground.heightAt({ x: 50, z: 5 })]).toEqual([0, 0])
+    expect(ground.strips(ground.sum('passes', 'nobody'))).toEqual([])
+    // Something that flew over the ground does not lift what was driven there.
+    ground.take(2, 0, { ...cart, x: 45, y: 40, z: 25 }, 5)
+    ground.take(2, 1, { ...cart, x: 45, y: 40, z: 35 }, 5)
+    expect(ground.heightAt({ x: 45, z: 30 })).toBe(0)
+  })
+
   it('is not led by one square far above all others', () => {
     const ground = new BusyGround(area)
     const values = new Float32Array(ground.across * ground.down).map((_, i) => (i === 7 ? 5000 : i < 100 ? 10 : 0))

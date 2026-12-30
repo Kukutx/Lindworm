@@ -160,7 +160,9 @@ export function modelDomain(model: TwinModel): Domain {
     }
   }
 
-  const moves = (type: string) => model.types[type]?.speed !== undefined || model.types[type]?.stands !== undefined
+  /** What is on a route goes along it, at a pace of its own where its type gives none. */
+  const routed = new Set(model.entities.flatMap((e) => (e.route ? [e.type] : [])))
+  const moves = (type: string) => model.types[type]?.speed !== undefined || model.types[type]?.stands !== undefined || routed.has(type)
   /** Everything there has been of a type that moves. */
   const tracks = (kept: (path: readonly string[]) => readonly string[]): Track[] =>
     kept(['state', 'entities']).map((id) => {
@@ -170,7 +172,7 @@ export function modelDomain(model: TwinModel): Domain {
         paths: [...one.paths, ['state', 'entities', id, 'type']],
         at(values) {
           const type = values[one.paths.length]
-          if (typeof type !== 'string' || !moves(type)) return null
+          if (typeof type !== 'string' || !model.types[type] || !(moves(type) || typeof values[5] === 'string')) return null
           const at = one.at(values)
           const [w, , d] = model.types[type].size
           return at && { ...at, kind: type, wide: Math.min(w, d) }
@@ -282,7 +284,7 @@ export function modelDomain(model: TwinModel): Domain {
       ...Object.fromEntries(
         Object.entries(model.types).map(([key, type]) => [
           key,
-          { icon: iconOf(type.icon), label: () => say(twin, type.label), focusZoom: type.zoom ?? closeTo(type.size), follows: type.speed !== undefined || type.stands !== undefined },
+          { icon: iconOf(type.icon), label: () => say(twin, type.label), focusZoom: type.zoom ?? closeTo(type.size), follows: moves(key) },
         ]),
       ),
     },

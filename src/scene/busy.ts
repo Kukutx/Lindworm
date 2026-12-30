@@ -13,6 +13,8 @@ export interface Area {
 export interface Spot {
   x: number
   z: number
+  /** Metres above the ground, where it is not on it. */
+  y?: number
 }
 /** Where one thing was, what it is, and how much ground it takes across. The way between two of another `run` is none. */
 interface Seen extends Spot {
@@ -52,6 +54,8 @@ export class BusyGround {
   readonly cell: number
   readonly across: number
   readonly down: number
+  /** How high the ground is that was driven on in each square, by the lowest that came by; endless, where nothing did. */
+  readonly height: Float32Array
   private kinds = new Map<string, Counts>()
   private movers = new Map<number, Mover>()
 
@@ -61,6 +65,7 @@ export class BusyGround {
     this.cell = Math.max(FINEST, Math.max(w, d) / MOST)
     this.across = Math.max(1, Math.ceil(w / this.cell))
     this.down = Math.max(1, Math.ceil(d / this.cell))
+    this.height = new Float32Array(this.across * this.down).fill(Infinity)
   }
 
   /** The kinds that have moved, those with the most squares gone through first. */
@@ -95,6 +100,7 @@ export class BusyGround {
         const last = before.on.get(c)
         if (last === undefined || before.gone - last > back) counts.passes[c]++
         counts.minutes[c] += share
+        this.height[c] = Math.min(this.height[c], p.y ?? 0)
         before.on.set(c, before.gone)
       })
     }
@@ -134,6 +140,40 @@ export class BusyGround {
     return out
   }
 
+  /**
+   * The squares with a figure and those round them, as strips along the rows, each on the ground as high as it was driven on
+   * there: a deck, or a storey, is not where the yard is. To a quarter of a metre, so that a slope is no strip a square.
+   */
+  strips(values: Float32Array): { row: number; from: number; to: number; y: number }[] {
+    const out: { row: number; from: number; to: number; y: number }[] = []
+    const { across, down, height } = this
+    for (let row = 0; row < down; row++) {
+      let open: (typeof out)[number] | null = null
+      for (let column = 0; column < across; column++) {
+        let [some, y] = [false, height[row * across + column]]
+        const own = y < Infinity
+        for (let z = Math.max(0, row - 1); z <= Math.min(down - 1, row + 1); z++)
+          for (let x = Math.max(0, column - 1); x <= Math.min(across - 1, column + 1); x++) {
+            const c = z * across + x
+            if (!values[c]) continue
+            some = true
+            if (!own) y = Math.min(y, height[c])
+          }
+        y = Math.round(y * 4) / 4
+        if (some && open?.y === y) open.to = column + 1
+        else if (some) out.push((open = { row, from: column, to: column + 1, y }))
+        else open = null
+      }
+    }
+    return out
+  }
+
+  /** How high the ground is at a spot. */
+  heightAt({ x, z }: Spot): number {
+    const y = this.height[Math.floor((z - this.area.z0) / this.cell) * this.across + Math.floor((x - this.area.x0) / this.cell)]
+    return y < Infinity ? y : 0
+  }
+
   private middle = (c: number): Spot => ({ x: this.area.x0 + ((c % this.across) + 0.5) * this.cell, z: this.area.z0 + (Math.floor(c / this.across) + 0.5) * this.cell })
 
   private of(kind: string): Counts {
@@ -148,7 +188,8 @@ export class BusyGround {
     for (let i = 1; i < points.length; i++) {
       const [a, b] = [points[i - 1], points[i]]
       const n = Math.min(STEPS, Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / (this.cell / 2))))
-      for (let k = 1; k <= n; k++) out.push({ x: a.x + ((b.x - a.x) * k) / n, z: a.z + ((b.z - a.z) * k) / n })
+      const [low, high] = [a.y ?? 0, b.y ?? 0]
+      for (let k = 1; k <= n; k++) out.push({ x: a.x + ((b.x - a.x) * k) / n, z: a.z + ((b.z - a.z) * k) / n, y: low + ((high - low) * k) / n })
     }
     return out
   }

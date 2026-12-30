@@ -60,6 +60,38 @@ describe('a look at where it has been busy', () => {
     expect(read.ground!.sum('passes', null)).toEqual(watched.ground!.sum('passes', null))
   })
 
+  it('counts anew when another recording is opened over the one shown', () => {
+    run(30)
+    const short = recordingFile().join('')
+    run(60)
+    const long = recordingFile().join('')
+    expect(openRecording(long, 'long.json')).toBeNull()
+    useStore.getState().setBusy(true)
+    const first = count()
+    expect(openRecording(short, 'short.json')).toBeNull()
+    const second = count()
+    expect(second.to).toBeLessThan(first.to - 1)
+  })
+
+  it('lies on the loading platform, where the forklifts drive on it', () => {
+    run(120)
+    useStore.getState().setBusy(true)
+    const { ground } = count()
+    expect(Math.max(...ground!.strips(ground!.sum('passes', 'forklift')).map((s) => s.y))).toBe(0.5)
+  })
+
+  it('counts what goes along a route whose type gives no speed', async () => {
+    const model = structuredClone(((await MODELS.factory()) as { default: { types: Record<string, { speed?: unknown; stands?: unknown }>; entities: { type: string; route?: string }[] } }).default)
+    for (const type of Object.values(model.types)) for (const key of ['speed', 'stands'] as const) delete type[key]
+    const routed = model.entities.find((e) => e.route)!.type
+    setDomain(modelDomain(readModel(model).model!))
+    expect(showsBusy()).toBe(true)
+    expect(domain().kinds[routed].follows).toBe(true)
+    run(60)
+    useStore.getState().setBusy(true)
+    expect(count().ground!.moved).toContain(routed)
+  })
+
   it('takes the card in turn with a pick and the other looks', () => {
     const { setBusy, setWhatIf, select } = useStore.getState()
     setBusy(true)
