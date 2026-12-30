@@ -191,6 +191,21 @@ describe('a gateway', () => {
     expect(say(1, frame([2, 7, 7]))).toEqual(['T-0', 'O-1', 'T-2'])
   })
 
+  it('tells a list that is the whole message from an answer that is none', () => {
+    const { items: _, ...rest } = FRAMES
+    const { gateway, clock } = made({ model: yard(), mappings: { cameras: { ...rest, forget: 0 } } })
+    const say = (body: unknown) => {
+      clock.t += 1000
+      gateway.ingest(body, 'cameras')
+      return gateway.things({}).map((e) => e.id)
+    }
+    expect(say(frame([1, 5, 5]).tracks)).toEqual(['T-0', 'T-1'])
+    for (const odd of [{ error: 'busy' }, null, 'busy']) expect(say(odd)).toEqual(['T-0', 'T-1'])
+    // One message each, too, says who is there.
+    expect(say(frame([2, 5, 5]).tracks[0])).toEqual(['T-0', 'T-2'])
+    expect(say([])).toEqual(['T-0'])
+  })
+
   it('knows after a restart whose things are to be forgotten', () => {
     const dir = temp()
     const start = (t: number) => made({ model: yard(), mappings: { cameras: FRAMES }, journal: fileJournal(dir, 'yard', 1, { now: () => t }) }, t)

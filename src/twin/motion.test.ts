@@ -64,5 +64,9 @@ describe('the pace of a thing', () => {
     expect(state.entities.get('D')).toMatchObject({ pace: 120, moving: true, heading: 10 })
     state.report({ id: 'D', pose: { x: 28, z: 0, pace: 0 } }, 6 * S)
     expect(state.entities.get('D')).toMatchObject({ pace: 0, moving: false })
+    // Said apart: first that it has moved, then where it is there.
+    state.report({ id: 'D', place: 'A' }, 7 * S)
+    state.report({ id: 'D', pose: { x: -15, z: 0 } }, 8 * S)
+    expect(state.entities.get('D')).toMatchObject({ x: -15, pace: 0, moving: false })
   })
 })

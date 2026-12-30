@@ -170,8 +170,9 @@ function poseOf(item: unknown, how: PoseMapping | GeoMapping): PoseReport | unde
   return { x: x * scale + offset[0], z: z * scale * (flipZ ? -1 : 1) + offset[1], ...(y === undefined ? {} : { y: y * scale }), ...(heading === undefined ? {} : { heading }), ...more }
 }
 
-/** Whether a message has the list its mapping reads things from: one that has not, such as an error, says nothing of what is there. */
-export const hasItems = (message: unknown, { items }: Mapping) => items === undefined || isObject(dig(message, items))
+/** Whether a message is of the things its mapping reads: one that is not, such as an error, says nothing of what is there. */
+export const hasItems = (message: unknown, { items, id }: Mapping) =>
+  items !== undefined ? isObject(dig(message, items)) : Array.isArray(message) || (id !== undefined && (scalar(dig(message, id)) ?? '') !== '')
 
 /** The things a message tells of. One without an id is passed over; a figure that is not there is left as it was. */
 export function mapMessage(message: unknown, mapping: Mapping): Report[] {

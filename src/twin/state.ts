@@ -315,6 +315,8 @@ export class TwinState {
     if (patch.floor !== undefined) entity.floor = patch.floor
     // A storey of the place it has left is none of the one it is in.
     if (entity.floor !== null && !this.floorOf(entity)) entity.floor = null
+    // From one place or storey to another there is no way to measure, also where the position comes in a later report.
+    if (entity.place !== place || entity.floor !== floor) this.motions.forget(entity.id)
     const known = this.typeOf(entity.type)!.properties ?? {}
     for (const [key, value] of Object.entries(patch.properties ?? {})) {
       if (Object.hasOwn(known, key) && (value === null || typeof value === 'number' || typeof value === 'string' || typeof value === 'boolean')) entity.properties[key] = value
@@ -322,8 +324,6 @@ export class TwinState {
     if (patch.pose) {
       const { x, z, y, heading } = patch.pose
       if (Number.isFinite(x) && Number.isFinite(z)) {
-        // From one place or storey to another there is no way to measure.
-        if (entity.place !== place || entity.floor !== floor) this.motions.forget(entity.id)
         const t = patch.at ?? now
         const motion = t === null ? null : this.motions.take(entity.id, patch.pose, t, now ?? t)
         const pace = Number.isFinite(patch.pose.pace) ? patch.pose.pace! : motion?.pace
