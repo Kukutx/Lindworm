@@ -55,7 +55,7 @@ Context brokers and sensor servers answer in JSON that a mapping reads. `src/twi
 ## A town of your own
 
 1. Get the maps: buildings, roads, land use and trees as GeoJSON, from [Overture Maps](https://docs.overturemaps.org/getting-data/) or OpenStreetMap, or from the city's own survey.
-2. Make the town file with `npm run town` ([A town around it](MODELS.md#a-town-around-it)).
+2. Make the town file with `npm run town` ([A town around it](MODELS.md#a-town-around-it)), in squares (`--tile 500`) where it is more than a quarter.
 3. Write a model with `geo` and `surroundings`, and the things that matter in it. `npm run plan` turns areas and points of a map into things.
 4. Name whose data it is. Bologna's own data is under CC BY 4.0 and asks to be named. OpenStreetMap's is under the ODbL: a file made of it stays under that licence, and its source is named wherever it is shown. The view
    shows the town file's `credit` in its corner and has no setting to hide it.

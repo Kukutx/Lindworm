@@ -31,7 +31,7 @@ reader sees, then where the code is and when it was found. In what order to take
 - The renderer is WebGL. React Three Fiber's WebGPU support is in the 10.0 beta and drei's in an alpha; the scene uses no
   shader code of its own, so the change waits only for those releases. See [PERFORMANCE.md](PERFORMANCE.md#what-was-looked-at-and-left).
 - City models in CityGML, CityJSON or 3D Tiles are not read, and the ground of a town is flat; shadows on a slope are off. (`server/town.ts`, `src/twin/shade.ts`)
-- A town is loaded whole, 1.7 MB for a disc of 1.8 km (0.6 MB compressed). A whole city needs tiles that come and go with the view. (`src/domains/model/surroundings.ts`)
+- Of a town in squares only what has a name can be found before its square is looked at, and the file that lists the names grows with them. (`src/twin/cityTiles.ts`)
 
 - A forklift's card says what it is doing now, not the steps behind and ahead. The simulation knows them; a backend reports only that it
   is working, so the contract would have to carry them. Steps that were not reported must not be shown as if they were.

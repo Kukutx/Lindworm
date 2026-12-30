@@ -447,12 +447,17 @@ npm run -s town -- --origin 44.4938,11.3426 --radius 1800 --title Bologna --heig
   --buildings survey.geojson --height-from altezza_gr --names building.geojson --ways segment.geojson \
   --grounds land_use.geojson --grounds water.geojson --trees land.geojson \
   --credit "© OpenStreetMap contributors, Overture Maps Foundation, Comune di Bologna" --link https://www.openstreetmap.org/copyright --licence ODbL-1.0 \
-  --out public/towns/bologna.json
+  --tile 500 --out public/towns/bologna.json
 ```
 
 It reads the fields of [Overture Maps](https://docs.overturemaps.org/) and of OpenStreetMap's exports. A city's survey knows heights that open maps do not:
 `--height-from KEY` names the property that has them, and `--names` gives the same buildings from an open map, which says what they are called and what they are. Without a survey
 give the open map as `--buildings`, and its `--parts`; `npm run -s town -- --help` lists the rest. The view shows `--credit` in its corner.
+
+`--tile METRES` cuts the town into squares, for more than a few thousand buildings: `--out` is then a small file with the town as it looks from afar, and the squares
+lie in a folder of its name beside it. The view fetches those it looks at and lets go of them later, so a town may be as large as a whole city: the first file
+keeps its size, 0.2 MB compressed, however many buildings there are. 500 suits most; a square takes about 15 kB. Nothing changes in the model.
+`npm run -s town -- --cut town.json --tile 500 --out FILE` cuts a file that is made already.
 
 A place that is a part of a town has `"bare": true`, so that no slab lies over the streets, and a `view` with a `focus` and a `zoom`.
 

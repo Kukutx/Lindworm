@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { domain } from '../domain'
 import { t } from '../i18n'
 import { fmtNum } from '../i18n/format'
-import { runSun, setTrial, settleTrial, useSun } from '../store/sunStudy'
+import { countAt, runSun, setTrial, settleTrial, useSun } from '../store/sunStudy'
 import { useLang, useStore } from '../store/useStore'
 import { blockOf } from '../twin/sunlight'
 import { cam, groundAt } from './camera'
@@ -37,7 +37,7 @@ function Catch() {
     catcher.raycast = ({ ray }, hits) => {
       const { origin, direction } = ray
       const { trial } = useSun.getState()
-      const found = domain().sun?.shade()?.cast(origin.toArray(), direction.toArray(), Infinity, trial ? [blockOf(trial)] : [])
+      const found = domain().sun?.meet(origin.toArray(), direction.toArray(), trial ? [blockOf(trial)] : [])
       const ground = direction.y < 0 ? -origin.y / direction.y : null
       const t = found?.t ?? ground
       if (t === null) return
@@ -51,7 +51,7 @@ function Catch() {
   const put = (e: ThreeEvent<MouseEvent>) => {
     if (e.delta > 5) return
     e.stopPropagation()
-    useSun.setState({ point: [e.point.x, e.point.y + 0.1, e.point.z] })
+    countAt([e.point.x, e.point.y, e.point.z])
   }
   // Nothing behind it lights up either, as nothing there can be picked now.
   const stop = (e: ThreeEvent<PointerEvent>) => e.stopPropagation()

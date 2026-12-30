@@ -2,7 +2,10 @@ import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLang, useStore } from '../../../store/useStore'
+import { inPhoneLayout } from '../../../app/layout'
+import { cam } from '../../../scene/camera'
 import { pickable } from '../../../scene/interaction'
+import { idIn } from '../../../twin/cityTiles'
 import type { Twin } from '../twin'
 import { refOf, say } from '../words'
 import { Crowd } from './crowd'
@@ -84,30 +87,65 @@ function Running({ twin }: { twin: Twin }) {
   return <primitive object={flows.group} />
 }
 
+/** Seconds between two looks at which squares of a town are in view. */
+const LOOK_EVERY = 0.25
+/** Px to a metre below which a town is seen from afar: a house is two or three of them wide. */
+const LEAST_SCALE = 0.25
+/** Most squares there in full at a time. */
+const MOST = { desk: 48, phone: 20 }
+/** More buildings than any part of a town has. */
+const A_PIECE = 1e6
+
 /** The town it stands in, once its file is there. */
 function Town({ twin, around }: { twin: Twin; around: Around }) {
   useEffect(() => void around.load(), [around])
   const found = useAround(around)
+  const there = found !== null
   const view = useMemo(() => {
-    if (!found) return null
+    if (!there) return null
     const { focus } = placeOf(twin.model.places[0], '')
     const { origin } = twin.model.places[0]
-    return new TownView(found.town, twin.model.surroundings, [origin[0] + focus[0], origin[1] + focus[1]])
-  }, [found, twin])
+    return new TownView(twin.model.surroundings, [origin[0] + focus[0], origin[1] + focus[1]])
+  }, [there, twin])
   useEffect(() => () => view?.dispose(), [view])
-  useFrame((_, dt) => view?.update(Math.min(dt, 0.1)))
+  const city = found?.city
+  useEffect(() => void (city && view?.show(city)), [view, city])
+  const pieces = found?.pieces
+  useEffect(() => void (pieces && view?.keep(pieces, city ? [cam.x, cam.z] : undefined)), [view, city, pieces])
+  // What is in view is there in full where it is large enough to be told apart, some of it at a time on a phone.
+  const looked = useRef(0)
+  useFrame(({ clock }, dt) => {
+    view?.update(Math.min(dt, 0.1))
+    if (!city || clock.elapsedTime - looked.current < LOOK_EVERY) return
+    looked.current = clock.elapsedTime
+    const c = cam.corners
+    const most = cam.zoom * cam.scale < LEAST_SCALE ? 0 : inPhoneLayout() ? MOST.phone : MOST.desk
+    around.look([[c[0], c[1]], [c[2], c[3]], [c[4], c[5]], [c[6], c[7]]], [cam.x, cam.z], most)
+  })
   const chosen = useStore((s) => (s.selection?.kind === BUILDING ? s.selection.id : null))
-  useEffect(() => view?.choose(chosen === null ? null : Number(chosen)), [view, chosen])
+  useEffect(() => {
+    const ref = chosen === null ? null : { kind: BUILDING, id: chosen }
+    around.pick(ref)
+    view?.choose(ref ? around.building(ref) : undefined)
+  }, [view, around, chosen, pieces])
   // What is pointed at is found among the buildings' outlines, not their triangles.
   const picker = useMemo(() => {
     const object = new THREE.Object3D()
     object.raycast = ({ ray }, hits) => {
-      const hit = found?.shade.cast(ray.origin.toArray(), ray.direction.toArray())
-      if (hit) hits.push({ distance: hit.t, point: ray.at(hit.t, new THREE.Vector3()), object, instanceId: hit.index })
+      const hit = around.meet(ray.origin.toArray(), ray.direction.toArray())
+      // A number no other building of the town has, by which one is told from the next as the pointer moves.
+      if (hit?.piece) hits.push({ distance: hit.t, point: ray.at(hit.t, new THREE.Vector3()), object, instanceId: hit.piece.no * A_PIECE + hit.index })
     }
     return object
-  }, [found])
-  const pick = useMemo(() => pickable((e: ThreeEvent<PointerEvent | MouseEvent>) => (e.instanceId === undefined ? null : { kind: BUILDING, id: String(e.instanceId) })), [])
+  }, [around])
+  const pick = useMemo(
+    () =>
+      pickable((e: ThreeEvent<PointerEvent | MouseEvent>) => {
+        const piece = e.instanceId === undefined ? undefined : [...(around.now?.pieces.values() ?? [])].find(({ no }) => no === Math.floor(e.instanceId! / A_PIECE))
+        return piece ? { kind: BUILDING, id: idIn(piece.key, e.instanceId! % A_PIECE) } : null
+      }),
+    [around],
+  )
   if (!view) return null
   return (
     <>

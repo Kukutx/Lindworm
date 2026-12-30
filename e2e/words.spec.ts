@@ -82,8 +82,8 @@ for (const example of EXAMPLES)
     await answerForBologna(page)
     // A handful of the town's buildings is enough for the words of their cards, and drawing them all takes a software renderer minutes.
     await page.route('**/towns/bologna.json', async (route) => {
-      const town = await (await route.fetch()).json()
-      await route.fulfill({ json: { ...town, buildings: town.buildings.slice(0, 20), ways: [], grounds: [], trees: [] } })
+      const square = await (await route.fetch({ url: route.request().url().replace('.json', '/s0_0.json') })).json()
+      await route.fulfill({ json: { ...square, buildings: square.buildings.slice(0, 20), ways: [], grounds: [], trees: [] } })
     })
     await openApp(page, example === 'warehouse' ? '/?quality=low' : `/?domain=${example}&quality=low`)
     // The scene is not looked at here, and out of sight it is not drawn: the panels have the machine to themselves.

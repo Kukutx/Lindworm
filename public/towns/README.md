@@ -1,6 +1,6 @@
 # Towns
 
-`bologna.json` is made with `npm run town` from OpenStreetMap by way of [Overture Maps](https://overturemaps.org), and from the
+`bologna.json` and the squares in `bologna/` are made with `npm run town` from OpenStreetMap by way of [Overture Maps](https://overturemaps.org), and from the
 [building volumes](https://opendata.comune.bologna.it/explore/dataset/c_a944ctc_edifici_pl/) of the Comune di Bologna's technical map, which are under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (cut to a disc, thinned and joined with the names of the other). It is not
 under this repository's MIT licence but under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/):

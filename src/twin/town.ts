@@ -77,7 +77,7 @@ export interface Town {
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
 /** Points as whole steps, each from the one before. */
-const packed = (points: readonly Point[], unit: number): number[] => {
+export const packed = (points: readonly Point[], unit: number): number[] => {
   let [px, pz] = [0, 0]
   return points.flatMap(([x, z]) => {
     const [sx, sz] = [Math.round(x / unit), Math.round(z / unit)]
@@ -93,6 +93,17 @@ export interface Anchor {
   north?: number
 }
 
+/** From a town's own plan, in metres, to that of the model it stands around: turned, and moved. */
+export function planOf({ origin, north = 0 }: Pick<TownFile, 'origin' | 'north'>, anchor?: Anchor): (x: number, z: number) => Point {
+  const RAD = Math.PI / 180
+  const turn = ((anchor?.north ?? north) - north) * RAD
+  const [east, up] = anchor ? onPlane(anchor.at, ...origin) : [0, 0]
+  const far = (anchor?.north ?? 0) * RAD
+  const [ox, oz] = [east * Math.cos(far) - up * Math.sin(far), -(up * Math.cos(far) + east * Math.sin(far))]
+  const [sin, cos] = [Math.sin(turn), Math.cos(turn)]
+  return (x, z) => [ox + x * cos + z * sin, oz - x * sin + z * cos]
+}
+
 /** Reads a town's file, laid on the plan of a model whose origin is at `anchor`; on its own, without one. Throws with what is wrong. */
 export function readTown(value: unknown, anchor?: Anchor): Town {
   if (!isObject(value) || !Array.isArray(value.buildings)) throw new Error('this is no town file: it has no "buildings"')
@@ -100,13 +111,7 @@ export function readTown(value: unknown, anchor?: Anchor): Town {
   const file = value as unknown as TownFile
   if (!(Number.isFinite(file.unit) && file.unit > 0)) throw new Error('"unit" is no length')
   if (!(Array.isArray(file.origin) && file.origin.length === 2 && file.origin.every(Number.isFinite))) throw new Error('"origin" is no latitude and longitude')
-  // From the town's plan to the model's: east and north by the one, turned and moved to the other.
-  const RAD = Math.PI / 180
-  const turn = ((anchor?.north ?? file.north ?? 0) - (file.north ?? 0)) * RAD
-  const [east, up] = anchor ? onPlane(anchor.at, ...file.origin) : [0, 0]
-  const north = (anchor?.north ?? 0) * RAD
-  const [ox, oz] = [east * Math.cos(north) - up * Math.sin(north), -(up * Math.cos(north) + east * Math.sin(north))]
-  const [sin, cos] = [Math.sin(turn), Math.cos(turn)]
+  const lay = planOf(file, anchor)
   const points = (list: unknown, where: string): Point[] => {
     if (!Array.isArray(list) || list.length % 2 || !list.every(Number.isFinite)) throw new Error(`${where}: expected pairs of numbers`)
     const out: Point[] = []
@@ -114,8 +119,7 @@ export function readTown(value: unknown, anchor?: Anchor): Town {
     for (let i = 0; i < list.length; i += 2) {
       x += list[i]
       z += list[i + 1]
-      const [px, pz] = [x * file.unit, z * file.unit]
-      out.push([ox + px * cos + pz * sin, oz - px * sin + pz * cos])
+      out.push(lay(x * file.unit, z * file.unit))
     }
     return out
   }
@@ -315,7 +319,7 @@ function overlay(drawn: readonly Drawn[]): (at: Point) => Drawn | undefined {
 }
 
 /** A ring as the file keeps it: without corners that say nothing, or null where nothing is left of it. */
-function ringOf(ring: readonly Point[], within: number, unit: number): number[] | null {
+export function ringOf(ring: readonly Point[], within: number, unit: number): number[] | null {
   // Halved, so that where it happens to begin is not kept for that alone.
   const half = ring.length >> 1
   const slim = simplified([...ring.slice(half), ...ring.slice(0, half), ring[half]], within).slice(0, -1)

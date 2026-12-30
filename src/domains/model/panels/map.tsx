@@ -106,7 +106,7 @@ export function mapOf(twin: Twin, around: Around): MiniMapSpec {
     Ground({ active }) {
       const hidden = useStore((s) => s.hidden)
       const theme = useStore((s) => s.theme)
-      const town = useAround(around)?.town
+      const town = useAround(around)?.whole
       const picture = useMemo(() => town && townPicture(town, view, theme), [town, theme])
       return (
         <>
