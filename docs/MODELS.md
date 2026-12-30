@@ -150,7 +150,7 @@ types in `src/twin/model.ts` and the schema describe every field; this is what t
 | `routes` | Paths that things with a `speed` follow, with `stops`. Drawn in its `color`, `width` metres wide; without a colour not at all, where there is a road already |
 | `flows` | What runs from one place to another without being a thing: power in a cable, water in a pipe. Drawn moving, as fast and in the direction of its `value` |
 | `kpis` | The cards at the top. `better` says which way is good; `project` puts the figure into a what-if |
-| `rules` | What to raise an alert for, how long it has to hold (`for`), what ends it (`until`), and what else it has a hold on (`affects`): `["machine[air]"]` names the machines whose `air` is the thing it was found at, `["feed"]` what its own `feed` names. The bell, the thing's card and the assistant's overview list them |
+| `rules` | What to raise an alert for, how long it has to hold (`for`), what ends it (`until`), a line for the feed when it is found (`say`), which stays there after the alert is over, and what else it has a hold on (`affects`): `["machine[air]"]` names the machines whose `air` is the thing it was found at, `["feed"]` what its own `feed` names. The bell, the thing's card and the assistant's overview list them |
 | `levers`, `horizons` | What a what-if can change, and how many minutes ahead it can look |
 | `messages` | The model's own words in other languages, keyed by the words as written in the file |
 
@@ -339,7 +339,7 @@ clamp(level + (inflow - outflow) * dt, 0, capacity)
 | --- | --- |
 | Values | Numbers, `'texts'`, `true`, `false`, `null` |
 | Operators | `+ - * / %`, `== != < <= > >=`, `&& \|\| !`, `condition ? this : that`, brackets |
-| Names | A property of the thing itself; `supplier.pressure`, a property of the thing its `ref` property names; `id`, `place`, `moving`; `clock`, minutes since midnight; `dt`, the minutes of a step |
+| Names | A property of the thing itself; `supplier.pressure`, a property of the thing its `ref` property names; `id`, `place`, `moving` and `pace`, metres a minute; `clock`, minutes since midnight; `dt`, the minutes of a step |
 | Functions | `min max clamp abs round floor ceil sqrt pow exp sin cos` (of degrees), `approach(value, target, most)`, `ramp(value, from, to)` |
 | Over many things | `sum('pump.flow')`, `avg`, `highest`, `lowest`, `count('pump')`, `count('pump', 'running')` by state. They take in the place they are asked for; `total('pump.flow')` always takes in everything |
 | Over what refers to a thing | `sum('sensor[room].heat')` asked of a room: the sensors whose `ref` property `room` names it, wherever they stand. All of the functions above take it |
@@ -391,7 +391,8 @@ drawn as flat as wanted, with the box or the [outline](#outlines-of-their-own) i
 }
 ```
 
-What `say` writes in the feed stays there; an alert of a rule lasts as long as its cause. Distances are as good as the positions
+An alert of a rule lasts as long as its cause; what `say` writes in the feed, for a state or for a rule, stays there. For a figure that
+hovers about its limit, a rule with `until` says it once where a state would say it each time. Distances are as good as the positions
 reported: this shows and records what happened, and is no safety device.
 
 ## From a map or a drawing
@@ -586,11 +587,17 @@ The mapping, the record, the reconnecting state in `/health` and everything afte
 `items` leads to the list (an object's values count as one, its keys as `$key`); `type`, `place` and `floor` are fixed or read
 from a path; `pose` gives the paths of `x` and `z` and turns their unit into metres (`scale`, `offset`, `flipZ`); a
 property can be scaled, shifted or translated from codes (`names`, where `*` stands for any other). `only` picks messages by
-what they say, on a broker that carries more than one kind; `gone` is the path of what is true once a thing has left.
+what they say, on a broker that carries more than one kind; `gone` is the path of what is true once a thing has left, and `forget` is for a system
+that never says so.
 `src/twin/mapping.ts` has every field.
 
 - **Positions on the earth.** `"pose": { "lat": "gps.lat", "lon": "gps.lon", "heading": "gps.course", "origin": [45.4642, 9.19], "north": 0 }`
   turns degrees (WGS 84) into metres from the place's origin. `north` is the compass direction the plan's far side looks in.
+- **What is followed as it moves.** Cameras, tags and trackers mostly say where something is and nothing more. The gateway works out from the
+  positions how fast it goes (`pace`), whether it does (`moving`) and which way it faces, unless `pace` or `heading` in `pose` lead to what the
+  system says itself. A way shorter than a position may be off is not taken for one: `within`, in metres or a path, 0.3 unless said; 5 suits GPS.
+  `"forget": 6` takes out what the messages of that mapping have not named for six seconds, which is how such a system says that somebody has
+  left. What the model lists stays, and nothing is forgotten while the system itself is not heard. [examples/tracking](../examples/tracking) has all of it.
 - **One figure a message.** `"property": { "name": "metric", "value": "value", "names": { "TT-101": "temperature" } }`, for a
   message that names a figure and gives its value.
 - **A list of tags**, as control systems and historians have:
@@ -605,10 +612,12 @@ curl -X POST http://localhost:8787/api/v2/waterworks/telemetry \
 ```
 
 A report says only what it knows: what it leaves out stays as it was. It can also carry a `pose` (`x`, `z`,
-`heading`), the `place` and `floor` it is on, and `at`, when it was measured. A thing the model does not list appears if the report says its `type`.
+`heading`, and `pace` in metres a minute), the `place` and `floor` it is on, and `at`, when it was measured. A thing the model does not list appears if the report says its `type`.
 `{ "type": "gone", "id": … }` takes one away, and `{ "type": "event", "event": { "text": … } }` writes a line in the
 activity feed. The answer says how many reports were taken and what was wrong with the others. A
 protocol the gateway does not speak can also reach it through a bridge, such as Node-RED or Telegraf, that posts to it.
+
+A gateway takes at most 5,000 things, listed and reported together.
 
 Without `LINDWORM_INGEST_TOKEN` only programs on the same machine may send reports. Whoever can reach the gateway can
 read it and send commands; see [SECURITY.md](../SECURITY.md).

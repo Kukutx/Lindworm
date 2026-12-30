@@ -19,6 +19,8 @@ interface Glide {
   /** Seconds since the report, and seconds the way takes: about as long as the one before it was apart. */
   t: number
   over: number
+  /** Whether the backend says how fast it goes; it moves while it is on its way here where it does not. */
+  told: boolean
 }
 const GLIDE_S = { least: 0.25, most: 6 }
 
@@ -80,6 +82,7 @@ export class Twin {
     this.state.measured = true
     // Its clock goes by at the pace of the real one: a second, not a quarter of a minute, until something is noticed.
     this.memory.pace = 1 / 60
+    this.memory.tells = false
     this.state.reset()
     prime(this.state)
     this.link = 'connecting'
@@ -121,7 +124,11 @@ export class Twin {
         entity.y = from.y + (to.y - from.y) * k
         entity.z = from.z + (to.z - from.z) * k
         entity.heading = from.heading + turnTo(from.heading, to.heading) * k
-        entity.moving = k < 1 && Math.hypot(to.x - from.x, to.z - from.z) > 0.05
+        if (!glide.told) {
+          const way = Math.hypot(to.x - from.x, to.z - from.z)
+          entity.moving = k < 1 && way > 0.05
+          entity.pace = entity.moving ? (way / glide.over) * 60 : 0
+        }
         if (k < 1) continue
       }
       this.glides.delete(id)
@@ -147,7 +154,10 @@ export class Twin {
     const named = new Set<string>()
     for (const patch of snapshot.entities) {
       const shown = this.here(patch)
-      if (shown && state.report(shown, now)) named.add(patch.id)
+      if (!shown || !state.report(shown, now)) continue
+      named.add(patch.id)
+      // Where nobody says how fast it goes, the way from here to the next report will.
+      if (shown.pose?.pace === undefined) Object.assign(state.entities.get(patch.id)!, { moving: false, pace: 0 })
     }
     // What the model lists stays where the backend says nothing of it, unless it says that it is gone; what only a
     // backend knew of goes with it.
@@ -213,7 +223,9 @@ export class Twin {
     const to = { x: pose.x, z: pose.z, y: Number.isFinite(pose.y) ? pose.y! : known.y, heading: Number.isFinite(pose.heading) ? pose.heading! : facing(from, pose) }
     const since = this.elapsed - (this.told.get(patch.id) ?? -Infinity)
     this.told.set(patch.id, this.elapsed)
-    this.glides.set(patch.id, { from, to, t: 0, over: Math.min(GLIDE_S.most, Math.max(GLIDE_S.least, since)) })
+    const told = Number.isFinite(pose.pace)
+    if (told) Object.assign(known, { pace: pose.pace, moving: pose.pace! > 0 })
+    this.glides.set(patch.id, { from, to, t: 0, over: Math.min(GLIDE_S.most, Math.max(GLIDE_S.least, since)), told })
   }
 
   /** Milliseconds since something was last reported; null where it never was. */

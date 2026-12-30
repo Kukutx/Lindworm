@@ -1,0 +1,16 @@
+{
+  "model": "./hall.json",
+  "mappings": {
+    "tracks": {
+      "items": "tracks",
+      "id": "id",
+      "prefix": "#",
+      "type": { "path": "kind", "names": { "person": "person", "forklift": "truck" } },
+      "place": "HALL",
+      "pose": { "x": "xy.0", "z": "xy.1", "flipZ": true },
+      "properties": { "guessed": "inferred" },
+      "forget": 6
+    }
+  },
+  "history": { "every": 0.05, "keep": 240 }
+}

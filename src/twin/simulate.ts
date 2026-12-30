@@ -87,7 +87,7 @@ function sayersOf(model: TwinModel) {
     for (const [name, { status }] of Object.entries(model.types)) {
       if (!status || !Object.values(status.states).some((s) => s.say)) continue
       const { names, members, calls } = referencesOf(status.value)
-      all.set(name, members.length > 0 || calls.length > 0 || names.has('moving') || names.has('clock'))
+      all.set(name, members.length > 0 || calls.length > 0 || names.has('moving') || names.has('pace') || names.has('clock'))
     }
   }
   return all
@@ -128,6 +128,7 @@ const MOST_ROUNDS = 50
 function drive(state: TwinState, entity: Entity, route: RouteModel, speed: number, dt: number) {
   const path = pathOf(route)
   entity.moving = false
+  entity.pace = 0
   if (entity.wait > 0) {
     entity.wait = Math.max(0, entity.wait - dt)
     return
@@ -136,6 +137,7 @@ function drive(state: TwinState, entity: Entity, route: RouteModel, speed: numbe
   // Every point of it in one spot is no way to go.
   if (!(left > 0) || !(path.length > 0)) return
   entity.moving = true
+  entity.pace = speed
   // What goes round more often than this in one step is only put where it ends up: its stops would be a blur.
   if (left > path.length * MOST_ROUNDS) left %= path.length
   while (left > 0) {

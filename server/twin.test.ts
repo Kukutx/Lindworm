@@ -112,9 +112,9 @@ describe('a gateway', () => {
     ])
     pass(1 / 60)
     expect(gateway.overview().alerts.map((a) => a.text)).toEqual(['Someone is on X'])
-    // The person stands still and says nothing: it is the truck that comes.
+    // The person stands still and says nothing: it is the truck that comes, its longer side ahead.
     gateway.ingest({ id: 'T', pose: { x: 2, z: 0 } })
-    expect(gateway.overview().events).toMatchObject([{ text: 'P is 1.3 m from T', thing: 'P' }])
+    expect(gateway.overview().events).toMatchObject([{ text: 'P is 0.3 m from T', thing: 'P' }])
     pass(1 / 60)
     expect(gateway.overview().alerts.map((a) => a.text)).toEqual(['P is too close to T', 'Someone is on X'])
     gateway.ingest({ id: 'T', pose: { x: 9, z: 0 } })
@@ -124,6 +124,93 @@ describe('a gateway', () => {
     // Both go on at once, the one to where the other was: they never met.
     gateway.ingest([{ id: 'P', pose: { x: 9, z: 0 } }, { id: 'T', pose: { x: 18, z: 0 } }])
     expect(gateway.overview().events).toHaveLength(1)
+  })
+
+  /** A camera system's frames: people and trucks by where they are, and nothing else. */
+  const yard = () => {
+    const { model } = readModel({
+      id: 'yard',
+      title: 'Yard',
+      places: [{ id: 'A', name: 'Yard', origin: [0, 0], size: [40, 40] }],
+      types: { truck: { label: 'Truck', size: [1, 2, 3], speed: '100', status: { value: "moving ? 'driving' : 'standing'", states: { driving: { label: 'Driving', tone: 'green' }, standing: { label: 'Standing', tone: 'grey' } } } } },
+      entities: [{ id: 'T-0', type: 'truck', place: 'A', at: [9, 9] }],
+    })
+    return model as TwinModel
+  }
+  const FRAMES = { items: 'tracks', id: 'id', prefix: 'T-', type: 'truck', place: 'A', pose: { x: 'xy.0', z: 'xy.1' }, forget: 2 }
+  const frame = (...tracks: [number, number, number][]) => ({ tracks: tracks.map(([id, x, z]) => ({ id, xy: [x, z] })) })
+
+  it('works out from the positions how fast a thing goes and which way, and when it stands', () => {
+    const { gateway, clock } = made({ model: yard(), mappings: { cameras: FRAMES } })
+    const told = () => {
+      const { pose } = gateway.snapshot().entities.find((e) => e.id === 'T-1')!
+      return [Math.round(pose!.pace! / 20) * 20, Math.round(pose!.heading!), gateway.things({ type: 'truck', status: 'driving' }).length]
+    }
+    const go = (seconds: number, x: (s: number) => number) => {
+      for (let s = 0; s < seconds; s += 0.2) {
+        // A few centimetres off, one way and the other.
+        gateway.ingest(frame([1, x(s) + (Math.round(s * 5) % 2 ? 0.05 : -0.05), 0]), 'cameras')
+        clock.t += 200
+      }
+      gateway.step(0.1)
+    }
+    go(5, () => 0)
+    expect(told()).toEqual([0, 0, 0])
+    go(5, (s) => 2 * s)
+    expect(told()).toEqual([120, 90, 1])
+    go(5, () => 10)
+    expect(told()).toEqual([0, 90, 0])
+    // It drives on and nothing more is heard of it: after a while nobody can say that it still does.
+    go(5, (s) => 10 - 2 * s)
+    expect(told()).toEqual([120, -90, 1])
+    clock.t += 11_000
+    gateway.step(0.1)
+    expect(told()).toEqual([0, -90, 0])
+  })
+
+  it('forgets what a system no longer names, once it has been away for so long', () => {
+    const { gateway, clock } = made({ model: yard(), mappings: { cameras: FRAMES, other: { ...FRAMES, prefix: 'O-' } } })
+    const there = () => gateway.things({}).map((e) => e.id)
+    const say = (seconds: number, body: unknown, mapping = 'cameras') => {
+      clock.t += seconds * 1000
+      gateway.ingest(body, mapping)
+      return there()
+    }
+    say(0, frame([0, 1, 1], [1, 5, 5], [2, 7, 7]))
+    say(0, frame([1, 0, 0]), 'other')
+    // One frame without it is not the end of it.
+    expect(say(1, frame([1, 5, 5]))).toEqual(['T-0', 'T-1', 'T-2', 'O-1'])
+    // An error says nothing of what is there, however late it comes.
+    expect(say(9, { error: 'busy' })).toEqual(['T-0', 'T-1', 'T-2', 'O-1'])
+    gateway.poll()
+    // What the model lists stays, and so does what another tells of.
+    expect(say(0, frame([1, 5, 5]))).toEqual(['T-0', 'T-1', 'O-1'])
+    expect(gateway.poll()).toContainEqual(expect.objectContaining({ type: 'gone', id: 'T-2' }))
+    // Nobody there at all is news as well.
+    expect(say(3, frame())).toEqual(['T-0', 'O-1'])
+    expect(say(1, frame([2, 7, 7]))).toEqual(['T-0', 'O-1', 'T-2'])
+  })
+
+  it('knows after a restart whose things are to be forgotten', () => {
+    const dir = temp()
+    const start = (t: number) => made({ model: yard(), mappings: { cameras: FRAMES }, journal: fileJournal(dir, 'yard', 1, { now: () => t }) }, t)
+    const lines: JournalEntry[] = []
+    const first = made({ model: yard(), mappings: { cameras: FRAMES }, journal: { write: (entry) => void lines.push(entry), read: () => [] } })
+    first.gateway.ingest(frame([1, 5, 5], [2, 7, 7]), 'cameras')
+    writeFileSync(join(dir, 'yard-2026-04-19.jsonl'), `${lines.map((l) => JSON.stringify(l)).join('\n')}\n`)
+    const { gateway, clock } = start(NOON + 60_000)
+    gateway.ingest(frame([1, 5, 5]), 'cameras')
+    // It has only just begun to listen.
+    expect(gateway.things({}).map((e) => e.id)).toEqual(['T-0', 'T-1', 'T-2'])
+    clock.t += 2500
+    gateway.ingest(frame([1, 5, 5]), 'cameras')
+    expect(gateway.things({}).map((e) => e.id)).toEqual(['T-0', 'T-1'])
+  })
+
+  it('has room for so many things and no more', () => {
+    const { gateway } = made({ model: yard(), mappings: { cameras: FRAMES } })
+    const many = (from: number) => frame(...Array.from({ length: 5000 }, (_, i): [number, number, number] => [from + i, 0, 0]))
+    expect(gateway.ingest(many(1), 'cameras')).toMatchObject({ taken: 4999, refused: ['T-5000: there are 5000 things already'] })
   })
 
   it('passes on the storey a thing is on, and brings what stands at another thing to it', () => {

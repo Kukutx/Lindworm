@@ -345,6 +345,8 @@ export interface RuleModel {
   until?: string
   severity: 'critical' | 'warning' | 'info'
   text: string
+  /** Written in the feed when anyone is told, for what is to be read after it is over. */
+  say?: string
   /**
    * What else it has a hold on: `machine[air]`, the machines whose `air` names the thing it was found at, or `air`, what
    * the thing's own `air` names.
@@ -403,7 +405,7 @@ export const KEYS = {
   entity: 'id type place floor at y size outline holes line width height route along properties repeat',
   arrival: 'type id place floor at rate set most',
   kpi: 'key label short icon value unit decimals percent sub better project',
-  rule: 'id type when for until severity text affects',
+  rule: 'id type when for until severity text say affects',
   lever: 'key label unit min max step now',
 }
 
@@ -485,7 +487,7 @@ export function readModel(value: unknown): ReadModel {
   }
   const speaksOf = (where: string, source: string, about?: string | null, inputs?: Record<string, unknown>) => {
     const { names, members, calls } = referencesOf(source)
-    const has = (type: string, property: string) => Object.hasOwn((types[type] as unknown as TypeModel).properties ?? {}, property) || property === 'moving'
+    const has = (type: string, property: string) => Object.hasOwn((types[type] as unknown as TypeModel).properties ?? {}, property) || property === 'moving' || property === 'pace'
     if (about !== undefined) {
       const own = (name: string) => about !== null && Object.hasOwn(types, about) && (has(about, name) || name === 'id' || name === 'place')
       for (const name of names) if (!WORLD_NAMES.has(name) && !own(name)) say(where, about === null ? `"${name}" means nothing here: a figure of many things is asked for as in sum('pump.flow')` : `${about} has no property "${name}"`)
@@ -841,6 +843,7 @@ export function readModel(value: unknown): ReadModel {
     if (r.until !== undefined) formula(`${where}.until`, r.until, type)
     if (!['critical', 'warning', 'info'].includes(r.severity as string)) say(`${where}.severity`, 'expected critical, warning or info')
     words(`${where}.text`, r.text, true, type)
+    words(`${where}.say`, r.say, false, type)
     if (r.affects !== undefined && !Array.isArray(r.affects)) say(`${where}.affects`, 'expected a list')
     else
       for (const path of (r.affects ?? []) as unknown[]) {

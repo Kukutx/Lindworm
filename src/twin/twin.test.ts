@@ -457,6 +457,13 @@ describe('reports from a system of its own', () => {
     expect(mapMessage({ a: 1 }, { id: '__proto__.x' })).toEqual([])
   })
 
+  it('say how fast a thing goes and how sure its position is, where the system does', () => {
+    const at = { x: 'x', z: 'z' }
+    expect(mapMessage({ id: 1, x: 100, z: 0, v: -2, acc: 50 }, { id: 'id', pose: { ...at, scale: 0.01, pace: { path: 'v', scale: 60 }, within: 'acc' } })).toEqual([{ id: '1', pose: { x: 1, z: 0, pace: 120, within: 0.5 } }])
+    expect(mapMessage({ id: 1, lat: 0, lon: 0, v: 7, acc: 50 }, { id: 'id', pose: { lat: 'lat', lon: 'lon', origin: [0, 0], pace: 'v', within: 'acc' } })).toMatchObject([{ pose: { pace: 7, within: 50 } }])
+    expect(mapMessage({ id: 1, x: 1, z: 0 }, { id: 'id', pose: { ...at, pace: 'v', within: 4 } })).toEqual([{ id: '1', pose: { x: 1, z: 0, within: 4 } }])
+  })
+
   it('are read by where on the earth it is, wherever that is', () => {
     const pose = (lat: number, lon: number, north: number, origin: [number, number]) => (mapMessage({ id: 1, lat, lon, dir: 90 }, { id: 'id', pose: { lat: 'lat', lon: 'lon', heading: 'dir', origin, north } })[0] as { pose?: { x: number; z: number; y?: number; heading?: number } }).pose!
     // A minute of latitude is a nautical mile, near enough: here 1852.2 m.

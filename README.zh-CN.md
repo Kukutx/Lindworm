@@ -383,7 +383,7 @@ server/           参考 API、模型孪生的网关（twin.ts、twins.ts、jour
 public/           原样提供的文件：图标、部署配置示例、配置与模型的 JSON Schema
 embed-demo.html   一个模拟的宿主页面，通过 SDK 嵌入视图
 e2e/              在真实浏览器里运行的检查
-examples/         可以直接拿来用的真实设备孪生，含运行所需的全部文件：用 Wyvern 传感器节点测量的家
+examples/         可以直接拿来改的孪生，含运行所需的全部文件：用 Wyvern 传感器节点测量的家、跟踪人和叉车的厂房
 docs/             下列文档、OpenAPI 描述、截图
 ```
 
@@ -403,7 +403,8 @@ docs/             下列文档、OpenAPI 描述、截图
 
 - 里面没有任何真实内容。仓库、工厂、微电网、医院、城区和住宅都是虚构的，还没有接过真实的工厂、仓库或业务系统；网关只对着替身测试过。
   最接近真实设备的是 [examples/wyvern](examples/wyvern/README.zh-CN.md)：[Wyvern](https://github.com/Kukutx/Wyvern) 传感器节点的
-  固件在电脑上运行，读数是编的，经过真实的 MQTT 服务器上报。
+  固件在电脑上运行，读数是编的，经过真实的 MQTT 服务器上报。[examples/tracking](examples/tracking/README.zh-CN.md)
+  用一套摄像头跟踪系统公开的输出运行过，它拍的是仿真仓库。
 - 参考后端是一个仿真，没有持久化。它和网关都不做身份认证。
 - 假设推演用的是演示自己的规则，数字没有对照真实作业校准过。
 - 仓储站点是虚构城市里占一个街区的四种建筑之一，不是真实的平面图。场区里的托盘和海运集装箱由本地生成，并非后端

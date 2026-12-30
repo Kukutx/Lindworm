@@ -4,12 +4,15 @@ import type { KpiModel, TwinModel } from './model'
 import type { TwinSnapshot } from './protocol'
 import type { Json } from './recorder'
 import { Watch, type Finding } from './rules'
+import { paramsOf } from './simulate'
 import type { Entity, TwinState } from './state'
 
 /** Most readings kept of one figure. */
 const READINGS = 600
 /** Most figures of single things that are kept: past it a chart costs more than it tells. */
 const CHARTED = 2000
+
+const TONE = { critical: 'red', warning: 'amber', info: 'blue' } as const
 
 export const kpiKey = (key: string, place: string | null) => `kpi:${key}@${place ?? '*'}`
 
@@ -26,6 +29,8 @@ export class Memory {
   private readonly charted: { type: string; key: string }[]
   /** Clock minutes between two looks at the rules. */
   pace: number
+  /** Whether what is found is written in the feed (`RuleModel.say`): not by a view that follows a gateway, which does it. */
+  tells = true
   private taken = -Infinity
   private looked = -Infinity
 
@@ -51,7 +56,11 @@ export class Memory {
   observe(state: TwinState) {
     const { series, model } = this
     const at = state.clock
-    if (Math.abs(at - this.looked) >= this.pace) this.look(state)
+    if (Math.abs(at - this.looked) >= this.pace) {
+      this.look(state)
+      for (const { rule, entity } of this.tells ? this.watch.fresh : [])
+        if (rule.say) state.log({ text: rule.say, type: entity.type, entity: entity.id, tone: TONE[rule.severity], params: paramsOf(state, entity, rule.say) })
+    }
     if (at - this.taken >= 0 && at - this.taken < series.every) return
     this.taken = at
     for (const kpi of model.kpis ?? []) {

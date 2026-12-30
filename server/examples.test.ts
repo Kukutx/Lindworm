@@ -1,4 +1,10 @@
-import { readFileSync, readdirSync } from 'node:fs'
+import { execFile } from 'node:child_process'
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { promisify } from 'node:util'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Connector } from './sources'
 import { testBroker } from './testBroker'
@@ -16,7 +22,10 @@ afterEach(async () => {
 
 describe('the examples', () => {
   it('are settings and models that read without a complaint', async () => {
-    for (const name of readdirSync('examples')) expect((await readTwin(`examples/${name}/gateway.json`)).settings.connectors?.length, name).toBeGreaterThan(0)
+    for (const name of readdirSync('examples')) {
+      const { connectors = [], mappings = {} } = (await readTwin(`examples/${name}/gateway.json`)).settings
+      expect(connectors.length + Object.keys(mappings).length, name).toBeGreaterThan(0)
+    }
   })
 
   it('say how to do without a broker in a way that works', async () => {
@@ -133,5 +142,56 @@ describe('the flat with Wyvern nodes', () => {
     await vi.waitFor(() => expect(thing('bagno-a1b2c4')?.values.humidity).toBe(45))
     await wait(1)
     expect(alerts()).toEqual([])
+  })
+})
+
+describe('the hall where people and forklifts are followed', () => {
+  /** What a camera system says of one moment: [number, kind, x, y away from the viewer]. */
+  const moment = (seconds: number, ...tracks: [number, 'person' | 'forklift', number, number][]) => ({ wall_seconds: seconds, tracks: tracks.map(([id, kind, ...xy]) => ({ id, kind, xy, inferred: false })) })
+
+  it('tells who comes too close, but not of the driver, and leaves a line when it is over', async () => {
+    const { model, settings } = await readTwin('examples/tracking/gateway.json')
+    const time = { t: Date.parse('2026-01-15T08:00:00') }
+    const gateway = createGateway({ ...settings, model, now: () => time.t, log: () => {} })
+    open.push(() => gateway.close())
+    const closest: number[] = []
+    // A forklift with its driver passes somebody who stands 2 m beside its way.
+    for (let s = 0; s <= 12; s += 0.25) {
+      time.t += 250
+      expect(gateway.ingest(moment(s, [1, 'person', 0, 2], [2, 'forklift', -18 + 3 * s, 0], [3, 'person', -18 + 3 * s, 0.1]), 'tracks').refused).toEqual([])
+      if (Number.isInteger(s)) gateway.step(1)
+      closest.push(gateway.overview().alerts.filter((a) => a.rule === 'close').length)
+    }
+    expect([closest[0], Math.max(...closest), closest.at(-1)]).toEqual([0, 1, 0])
+    expect(gateway.overview().events).toMatchObject([{ text: expect.stringMatching(/^#2 came within 1\.\d m of #1$/), thing: '#1' }])
+    expect(gateway.things({ type: 'person' }).map((e) => e.status)).toEqual(['safe', 'riding'])
+    expect(gateway.things({ type: 'truck' })).toMatchObject([{ status: 'driving', position: { x: 18, z: 0 } }])
+    expect(gateway.overview().kpis.map((k) => k.value)).toEqual([2, 1, 0])
+    // Away from the viewer is up the plan.
+    expect(gateway.things({ type: 'person' })[0].position).toEqual({ x: 0, z: -2 })
+    time.t += 7000
+    gateway.ingest(moment(20), 'tracks')
+    expect(gateway.things({ type: 'person' })).toEqual([])
+  })
+
+  it('has a script that plays a recording to it', async () => {
+    const got: unknown[] = []
+    const server = createServer((req, res) => {
+      let body = ''
+      req.on('data', (part) => (body += part))
+      req.on('end', () => (got.push([req.url, req.headers.authorization, JSON.parse(body)]), res.end('{}')))
+    })
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
+    open.push(() => server.close())
+    const dir = mkdtempSync(join(tmpdir(), 'lindworm-play-'))
+    open.push(() => rmSync(dir, { recursive: true, force: true }))
+    const rows = [moment(5, [1, 'person', 0, 2]), moment(5.2)]
+    const env = { ...process.env, LINDWORM_TELEMETRY: `http://127.0.0.1:${(server.address() as AddressInfo).port}/t`, LINDWORM_INGEST_TOKEN: 'k' }
+    for (const [name, text] of [['lines.jsonl', rows.map((r) => JSON.stringify(r)).join('\n')], ['list.json', JSON.stringify(rows)]]) {
+      writeFileSync(join(dir, name), text)
+      got.length = 0
+      await promisify(execFile)(process.execPath, ['examples/tracking/play.mjs', join(dir, name)], { env })
+      expect(got, name).toEqual(rows.map((r) => ['/t', 'Bearer k', r]))
+    }
   })
 })
