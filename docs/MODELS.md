@@ -454,6 +454,11 @@ It reads the fields of [Overture Maps](https://docs.overturemaps.org/) and of Op
 `--height-from KEY` names the property that has them, and `--names` gives the same buildings from an open map, which says what they are called and what they are. Without a survey
 give the open map as `--buildings`, and its `--parts`; `npm run -s town -- --help` lists the rest. The view shows `--credit` in its corner.
 
+A **city model in CityJSON** (1.0 to 2.0, as one file or a line to each feature) goes in as `--buildings` too: each building's outline where it meets the ground, and as its height
+that of a flat roof with as much room under it. Its roofs themselves, windows and trees are not taken; streets and grounds come from the open maps as before. The UTM grids of WGS 84, ETRS89 and RDN2008, the Dutch
+grid and degrees are known; for another system `--origin-at X,Y` says where the origin lies in it. CityGML becomes CityJSON with
+[citygml-tools](https://github.com/citygml4j/citygml-tools). This has been tried on models made up for its tests, not yet on one a city has published.
+
 `--tile METRES` cuts the town into squares, for more than a few thousand buildings: `--out` is then a small file with the town as it looks from afar, and the squares
 lie in a folder of its name beside it. The view fetches those it looks at and lets go of them later, so a town may be as large as a whole city: the first file
 keeps its size, 0.2 MB compressed, however many buildings there are. 500 suits most; a square takes about 15 kB. Nothing changes in the model.

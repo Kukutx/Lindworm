@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { readGeoJson, type Drawn } from '../src/twin/plan.ts'
+import { isCityJson, readCityJson } from '../src/twin/cityJson.ts'
 import { cutTown, fileOf } from '../src/twin/cityTiles.ts'
 import { heightsKnown, makeTown, type TownFile } from '../src/twin/town.ts'
 
@@ -12,7 +13,9 @@ import { heightsKnown, makeTown, type TownFile } from '../src/twin/town.ts'
 const HELP = `npm run -s town -- --origin LAT,LON --buildings file.geojson --out town.json [options]
 
   --origin LAT,LON     the middle of the town: the origin of the plan
-  --buildings FILE     outlines, with "height" or "num_floors" (Overture, or OpenStreetMap's building:levels)
+  --buildings FILE     outlines, with "height" or "num_floors" (Overture, or OpenStreetMap's building:levels), or a
+                       city model in CityJSON (again for each file)
+  --origin-at X,Y      where the origin lies in the coordinates of a city model, if these are in a system not known here
   --names FILE         another map of the same buildings: what they are called and what they are, and how high those
                        are of which the first says nothing
   --parts FILE         pieces of buildings with heights of their own
@@ -99,6 +102,8 @@ const at = need('origin').split(',').map(Number)
 if (at.length !== 2 || !at.every(Number.isFinite)) fail('--origin: expected latitude and longitude with a comma between them')
 const origin: [number, number] = [at[0], at[1]]
 const north = number('north')
+const originAt = one('origin-at')?.split(',').map(Number) as [number, number] | undefined
+if (originAt && (originAt.length !== 2 || !originAt.every(Number.isFinite))) fail('--origin-at is two numbers, X,Y')
 
 type Feature = { properties?: Record<string, unknown> | null }
 /** What Overture says in objects, as single words: names, and whether a road or a railway is in a tunnel. */
@@ -111,7 +116,13 @@ function flat(feature: Feature): Feature {
 const read = (key: string): Drawn[] =>
   (given.get(key) ?? []).flatMap((file) => {
     try {
-      const json = JSON.parse(readFileSync(file, 'utf8')) as { features?: Feature[] }
+      const text = readFileSync(file, 'utf8')
+      if (key === 'buildings' && isCityJson(text)) {
+        const { drawn, left } = readCityJson(text, { origin, north, at: originAt })
+        if (left.length) console.error(`${file}: left out ${left.join(', ')}`)
+        return drawn
+      }
+      const json = JSON.parse(text) as { features?: Feature[] }
       return readGeoJson({ ...json, features: json.features?.map(flat) }, { origin, north }).drawn
     } catch (error) {
       return fail(`${file}: ${error instanceof Error ? error.message : String(error)}`)

@@ -30,7 +30,7 @@ reader sees, then where the code is and when it was found. In what order to take
   backend, which is a stand-in, knows neither. (`server/people.ts`)
 - The renderer is WebGL. React Three Fiber's WebGPU support is in the 10.0 beta and drei's in an alpha; the scene uses no
   shader code of its own, so the change waits only for those releases. See [PERFORMANCE.md](PERFORMANCE.md#what-was-looked-at-and-left).
-- City models in CityGML, CityJSON or 3D Tiles are not read, and the ground of a town is flat; shadows on a slope are off. (`server/town.ts`, `src/twin/shade.ts`)
+- Of a city model in CityJSON the outlines and heights are read, not the roofs, and no published one has been tried; 3D Tiles are not read. The ground of a town is flat; shadows on a slope are off. (`src/twin/cityJson.ts`, `src/twin/shade.ts`)
 - Of a town in squares only what has a name can be found before its square is looked at, and the file that lists the names grows with them. (`src/twin/cityTiles.ts`)
 
 - A forklift's card says what it is doing now, not the steps behind and ahead. The simulation knows them; a backend reports only that it

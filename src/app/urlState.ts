@@ -128,6 +128,6 @@ export function formatView(view: ViewState, search = ''): string {
   if (view.hide?.length) q.set('hide', view.hide.join(','))
 
   // Keep ids readable: `truck:TRK-2148`, not `truck%3ATRK-2148`.
-  const text = q.toString().replace(/%3A/gi, ':').replace(/%2C/gi, ',').replace(/%20/g, '+')
+  const text = q.toString().replace(/%3A/gi, ':').replace(/%2C/gi, ',').replace(/%2F/gi, '/').replace(/%20/g, '+')
   return text ? `?${text}` : ''
 }

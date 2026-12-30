@@ -27,6 +27,7 @@ describe('view in the URL', () => {
     expect(formatView({ site: 'WH-02', inside: 'WH-02', lens: 'isometric' })).toBe('?lens=iso&inside=WH-02')
     // a selection already says which site
     expect(formatView({ site: 'WH-03', select: { kind: 'truck', id: 'TRK-2148' } })).toBe('?select=truck:TRK-2148')
+    expect(formatView({ select: { kind: 'truck', id: '-3_0/17' } })).toBe('?select=truck:-3_0/17')
   })
 
   it('leaves other parameters alone and never writes language or theme', () => {
