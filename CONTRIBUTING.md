@@ -163,8 +163,16 @@ second value for the dark theme and a hex class does not. Colours that are data,
 site's accent, are applied with an inline `style`. If you need a new interface colour, add a token to both
 the `@theme` block and the `:root[data-theme='dark']` block.
 
+### Elements of the scene
+
+A scene writes three.js objects as elements (`<mesh>`, `<ringGeometry>`). Those used anywhere are named in
+`src/scene/catalogue.ts`; one that is missing works while developing and not in a build, so a test compares the list with the
+scenes. A class made with `new` needs no entry.
+
 ### Motion, focus and failure
 
+- Panels take `motion` and `AnimatePresence` from `src/components/ui/motion.ts`, not from framer-motion: that file brings
+  appearing, leaving and changing. Dragging and `layout` are not in it and would do nothing.
 - Motion that only decorates must respect the reduced-motion setting. CSS animations and transitions are
   switched off globally by the `prefers-reduced-motion` block at the end of `src/index.css`, and framer-motion
   follows it through `MotionConfig` in `src/App.tsx`. Motion driven from JavaScript has to ask

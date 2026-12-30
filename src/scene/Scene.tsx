@@ -1,3 +1,4 @@
+import './catalogue'
 import { Canvas, events, useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { config } from '../app/config'

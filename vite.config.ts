@@ -71,9 +71,25 @@ const plainJson = (): Plugin => ({
   transform: (code, id) => (id.endsWith('/builtIn.ts') ? { code: code.replaceAll(", { with: { type: 'json' } }", ''), map: null } : undefined),
 })
 
+/**
+ * Builds only: the canvas of react-three-fiber makes all of three.js known as elements, which keeps all of it in the bundle, a
+ * fifth of it for nothing. The scenes name what they use themselves (src/scene/catalogue.ts). Should a new version of the
+ * library do this in other words, the build stops here and not at a visitor's.
+ */
+const ownCatalogue = (): Plugin => ({
+  name: 'lindworm:own-catalogue',
+  apply: 'build',
+  transform(code, id) {
+    if (!/@react-three[\\/]fiber[\\/]dist[\\/]react-three-fiber\.esm\.js$/.test(id)) return
+    const all = 'extend(THREE)'
+    if (code.split(all).length !== 2) throw new Error('react-three-fiber no longer says extend(THREE) once: see ownCatalogue in vite.config.ts')
+    return { code: code.replace(all, 'undefined'), map: null }
+  },
+})
+
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss(), backgroundFrames(), plainJson(), mockApi()],
+  plugins: [react(), tailwindcss(), backgroundFrames(), plainJson(), ownCatalogue(), mockApi()],
   // PORT lets a launcher pick a free port when 5173 is taken by another project.
   server: { port: Number(process.env.PORT) || 5173 },
   // The servers built from here run where nothing is installed: what they use goes into them.

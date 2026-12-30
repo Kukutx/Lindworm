@@ -162,8 +162,10 @@ last of three runs in a row and the first:
 The hours are worked out in slices between frames, and there is a coarse picture after the first of them. The opening view takes about 125
 draw calls and 0.9 million triangles.
 
-**The download.** 489 kB compressed before anything shows: three.js 195, the other libraries 188, the app 92, styles 14. A business
-adds its own part, the warehouse 58, a model 43 and its file 8 to 16. `npm run check:size` holds these to a limit.
+**The download.** 439 kB compressed before anything shows: three.js 160, the other libraries 172, the app 93, styles 14. A business
+adds its own part, the warehouse 58, a model 43 and its file 8 to 16. `npm run check:size` holds these to a limit. Of three.js the scenes
+register what they use (`src/scene/catalogue.ts`), and of the motion library the panels take what they use (`src/components/ui/motion.ts`):
+left to themselves both libraries arrive whole, 50 kB more.
 
 What these figures do not tell you:
 
