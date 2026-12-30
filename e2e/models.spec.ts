@@ -209,11 +209,12 @@ test('bologna: its town, a building of it, and the sun over a building tried out
       const last = page.locator('[id^="ops-tab-"]').last()
       const more = page.locator('[data-strip-end="right"]')
       await expect(last).not.toBeInViewport({ ratio: 1 })
-      // It glides, longer on a slow machine, and the arrow goes once there is no more: perhaps just as it is to be clicked.
+      // It glides, longer on a slow machine, and the arrow goes once there is no more: perhaps just as it is to be clicked. Not
+      // waited for to stand still (`force`), which takes seconds where a frame of the town takes one.
       await expect(async () => {
-        if (await more.isVisible()) await more.click({ timeout: 2_000 })
+        if (await more.isVisible()) await more.click({ force: true, timeout: 10_000 })
         await expect(last).toBeInViewport({ ratio: 1, timeout: 1_000 })
-      }).toPass({ timeout: 40_000 })
+      }).toPass({ timeout: 60_000 })
       await expect(page.locator('[data-strip-end="left"]')).toBeVisible()
       await audit(page, info, 'bologna, the last of its lists', found)
     })
