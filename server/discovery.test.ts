@@ -124,6 +124,7 @@ describe('devices that describe themselves', () => {
     expect(of('{{ value_json.constructor }}', '{}')).toBeUndefined()
     expect(of("{{ value_json.a | default('none') | upper }}", '{}')).toBe('NONE')
     expect(of('{{ value_json.a }}', 'not json')).toBeUndefined()
+    expect(readTemplate(`{{ value_json.${'a'.repeat(600)} }}`)).toBeNull()
     for (const beyond of ['{{ value_json.a / 10 }}', '{{ states("x") }}', '{{ value_json.a | from_json }}', 'x{{ value }}', '{{ value.x }}', '{{ value | round(x) }}']) expect(readTemplate(beyond), beyond).toBeNull()
   })
 })

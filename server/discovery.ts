@@ -70,6 +70,8 @@ const PASSED_OVER = new Set(['camera', 'device_automation', 'event', 'image', 'n
 const SWITCHED = new Set(['switch', 'light', 'fan', 'humidifier', 'siren'])
 /** Words for "no reading". */
 const NONE = new Set(['', 'none', 'null', 'nan', 'unknown', 'unavailable'])
+/** Longest template read, in characters: a path is far shorter. */
+const LONGEST = 500
 /** Most descriptions kept: past it something on the broker has gone wrong. */
 const MOST = 5000
 
@@ -77,7 +79,7 @@ const isObject = (v: unknown): v is Config => typeof v === 'object' && v !== nul
 const text = (v: unknown) => (typeof v === 'string' && v ? v : typeof v === 'number' ? String(v) : undefined)
 const long = (config: Config, names: Record<string, string>): Config => Object.fromEntries(Object.entries(config).map(([key, v]) => [Object.hasOwn(names, key) ? names[key] : key, v]))
 /** A name in small letters, whatever is between its words one mark: `Dew point` is `dew_point`. In any script. */
-const plain = (name: string, mark: string) => name.toLowerCase().replace(/[^\p{L}\p{N}\p{M}]+/gu, mark).replace(mark === '_' ? /^_+|_+$/g : /^-+|-+$/g, '')
+const plain = (name: string, mark: string) => name.slice(0, 200).toLowerCase().replace(/[^\p{L}\p{N}\p{M}]+/gu, mark).replace(mark === '_' ? /^_+|_+$/g : /^-+|-+$/g, '')
 /** One topic, and not a pattern of many: what a device names is listened to and written to as it is. */
 const oneTopic = (v: unknown): string | undefined => (typeof v === 'string' && v !== '' && v.length <= 1000 && !/[+#\0]/.test(v) ? v : undefined)
 
@@ -126,6 +128,7 @@ function argument(source: string): unknown {
  * the filters above.
  */
 export function readTemplate(source: string): Template | null {
+  if (source.length > LONGEST) return null
   const inner = /^\s*\{\{-?([\s\S]*?)-?\}\}\s*$/.exec(source)?.[1].trim()
   const start = inner === undefined ? null : VALUE.exec(inner)
   if (inner === undefined || !start) return null
@@ -220,7 +223,7 @@ export class Discovery {
     if (config.command_template !== undefined) {
       // Text with the value in it, and nothing else that would have to be worked out.
       const template = String(config.command_template)
-      if (/\{%|\{#/.test(template) || template.replace(/\{\{\s*value\s*\}\}/g, '').includes('{{')) return { refused: 'invalid' }
+      if (template.length > LONGEST || /\{%|\{#/.test(template) || template.replace(/\{\{\s*value\s*\}\}/g, '').includes('{{')) return { refused: 'invalid' }
       payload = template.replace(/\{\{\s*value\s*\}\}/g, () => payload!)
     }
     return { topic, payload, qos: 1, retain: config.retain === true }
