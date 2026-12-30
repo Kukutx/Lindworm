@@ -62,15 +62,15 @@ export function Line({ to, head, sub, children, status, tail, stack = false, cou
       </span>
       <span className="tnum flex min-w-0 flex-1 items-center gap-[7px] truncate text-[11.5px] text-ink-2 phone:text-[12px]">{children}</span>
       {stack ? (
-        <span className="flex w-[70px] shrink-0 flex-col items-center gap-[4px]">
-          <Chip tone={status.tone} className="w-full !px-0">
+        <span className="flex min-w-[70px] shrink-0 flex-col items-center gap-[4px]">
+          <Chip tone={status.tone} className="w-full !px-[5px]">
             {status.label}
           </Chip>
           {tail != null && <span className="tnum text-[11px] leading-none text-ink-2">{tail}</span>}
         </span>
       ) : (
         <>
-          <Chip tone={status.tone} className="w-[70px] shrink-0 !px-0">
+          <Chip tone={status.tone} className="min-w-[70px] shrink-0 !px-[5px]">
             {status.label}
           </Chip>
           {/* A load wide enough for two digits each side ("18/18 pallets"), with a truck's id and its carrier's name kept

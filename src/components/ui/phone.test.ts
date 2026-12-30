@@ -174,7 +174,7 @@ describe('on a phone', () => {
     // The lists keep their columns: the chip, then the figure in its own.
     show({ tab: 'docks', selection: null, sheet: true, inside: null })
     const docks = draw(PhoneSheet)
-    expect(docks).not.toContain('flex w-[70px] shrink-0 flex-col')
+    expect(docks).not.toContain('flex min-w-[70px] shrink-0 flex-col')
     expect(docks).toContain('phone:w-[50px]')
     expect(docks).toContain('rounded-full @max-[360px]:hidden')
   })
@@ -190,8 +190,8 @@ describe('on a phone', () => {
       const list = rows(tab, overview)
       expect(list.length).toBeGreaterThan(0)
       for (const row of list) {
-        // The chip and, under it, the figure in a 70 px column; no column of its own for the figure.
-        expect(row).toMatch(/<span class="flex w-\[70px\] shrink-0 flex-col items-center gap-\[4px\]"><span class="[^"]*w-full !px-0[^"]*">/)
+        // The chip and, under it, the figure in a column at least 70 px wide; no column of its own for the figure.
+        expect(row).toMatch(/<span class="flex min-w-\[70px\] shrink-0 flex-col items-center gap-\[4px\]"><span class="[^"]*w-full !px-\[5px\][^"]*">/)
         expect(row).not.toContain('phone:w-[50px]')
         // The carrier's dot whatever the sheet's width.
         if (tab !== 'forklifts' && row.includes('carrier-dot')) expect(row).toContain('class="carrier-dot h-[6px] w-[6px] shrink-0 rounded-full"')

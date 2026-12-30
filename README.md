@@ -436,6 +436,8 @@ docs/             the documents below, the OpenAPI description, screenshots
 | [docs/INTEGRATION.md](docs/INTEGRATION.md) | The backend contract, configuration, embedding, tools, the MCP server |
 | [docs/EXTENDING.md](docs/EXTENDING.md) | What a deployment can add without changing the source, and what it cannot |
 | [docs/PERFORMANCE.md](docs/PERFORMANCE.md) | What a frame costs, the rendering tiers, what was measured and how to measure |
+| [docs/CITIES.md](docs/CITIES.md) | What it does for a town or a city, and what a municipality still misses |
+| [docs/HANDOVER.md](docs/HANDOVER.md) | Where the project stands, what is not proved, what to do next and why |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Known defects, open questions and ideas not done yet |
 | [docs/openapi.yaml](docs/openapi.yaml) | The reference API as OpenAPI 3.1 |
 

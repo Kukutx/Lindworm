@@ -120,7 +120,7 @@ export function SiteDetail({ id }: { id: SiteId }) {
           <Thumb k={`icon:${PRODUCTS[item.product].icon}`} size={22} pad={0} className="!rounded-[6px] !bg-transparent" />
           <span className="flex-1 truncate text-[11.5px] text-ink-2 phone:text-[12.5px]">{productName(item.product)}</span>
           <span className="tnum text-[11.5px] font-bold text-ink phone:text-[12.5px]">{fmtInt(item.units)}</span>
-          <Chip tone={item.status === 'In Stock' ? 'green' : 'amber'} className="w-[58px] !px-0 text-[10.5px]">
+          <Chip tone={item.status === 'In Stock' ? 'green' : 'amber'} className="min-w-[58px] !px-[5px] text-[10.5px]">
             {t(item.status)}
           </Chip>
         </div>

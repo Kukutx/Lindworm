@@ -6,7 +6,8 @@ settled from the code and need a look on screen before work starts. What Lindwor
 under "Status" in the [README](../README.md).
 
 Remove an item in the commit that fixes it; the [CHANGELOG](../CHANGELOG.md) records the fix. Each item says what a
-reader sees, then where the code is and when it was found.
+reader sees, then where the code is and when it was found. In what order to take the larger ones, and why, is in
+[HANDOVER.md](HANDOVER.md#what-to-do-next).
 
 ## The platform
 
@@ -31,6 +32,10 @@ reader sees, then where the code is and when it was found.
   shader code of its own, so the change waits only for those releases. See [PERFORMANCE.md](PERFORMANCE.md#what-was-looked-at-and-left).
 - City models in CityGML, CityJSON or 3D Tiles are not read, and the ground of a town is flat; shadows on a slope are off. (`server/town.ts`, `src/twin/shade.ts`)
 - A town is loaded whole, 1.7 MB for a disc of 1.8 km (0.6 MB compressed). A whole city needs tiles that come and go with the view. (`src/domains/model/surroundings.ts`)
+
+- A forklift's card says what it is doing now, not the steps behind and ahead. The simulation knows them; a backend reports only that it
+  is working, so the contract would have to carry them. Steps that were not reported must not be shown as if they were.
+  (`src/domains/warehouse/panels/details.tsx`, `protocol/contract.ts`)
 
 ## Layout and phone
 
@@ -114,6 +119,9 @@ reader sees, then where the code is and when it was found.
 
 ## Tests and tooling
 
+- Nothing measures a status label against its box in each example and language, so a longer word in a new language can overrun it
+  unseen, as Italian did. A pass over every list in `e2e/` that compares the text's width with the label's would. (`src/components/ui/ListRow.tsx`)
+- Nothing holds the size of the bundle or the time of a simulation step to a limit; the figures in PERFORMANCE.md were taken by hand.
 - The check that every count passes its number reads only calls written as plain `t(...)`; a call through another
   name (`i18n.t`, a renamed import) or with an explicit `undefined` count is not checked. None exist today.
   (`src/i18n/i18n.test.ts`; found 2026-12-11)
