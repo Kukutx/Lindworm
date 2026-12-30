@@ -409,7 +409,7 @@ docs/             下列文档、OpenAPI 描述、截图
 
 ## 现状
 
-版本 0.1.9，见 [CHANGELOG.md](CHANGELOG.md)。演示模式和对接参考后端两种方式都已完整可用。目前还做不到的：
+版本 0.1.10，见 [CHANGELOG.md](CHANGELOG.md)。演示模式和对接参考后端两种方式都已完整可用。目前还做不到的：
 
 - 里面没有任何真实内容。仓库、工厂、微电网、医院、城区和住宅都是虚构的，还没有接过真实的工厂、仓库或业务系统；网关只对着替身测试过。
   最接近真实设备的是 [examples/wyvern](examples/wyvern/README.zh-CN.md)：[Wyvern](https://github.com/Kukutx/Wyvern) 传感器节点的

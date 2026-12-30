@@ -20,7 +20,7 @@ write a model of something unlike the ones there are, and change the core where 
 - **Real data:** only Bologna. Its buildings and places come from open maps and the city's survey, and three car parks are read live
   from the city's open data ([CITIES.md](CITIES.md)). Everything else is invented and says so on screen. No internal system of any
   company or municipality is connected. Do not present it as more than this.
-- **Release:** none has been tagged. `package.json` says 0.1.9; everything since is under "Unreleased" in the changelog.
+- **Release:** 0.1.10 is the first with a tag, and holds the change from a warehouse view to a platform. A release raises the last number only.
 - **Checks:** types, lint, unit tests, the build, a Docker image that is built, started and probed, security scans, and the built app in
   Chromium, Firefox and WebKit on a desktop and an emulated phone.
 
@@ -40,21 +40,19 @@ Nothing below is known to be broken. It has not been tried, so do not claim that
 
 ## What to do next
 
-In this order. The first two cost little and may change what comes after them.
+In this order. The first costs little and may change what comes after it.
 
 1. **Settle the table above, phones first.** The demo is shown to people, and a phone is where they open it. Needs somebody with
    the device.
-2. **Tag a release, 0.2.0.** The changelog's "Unreleased" part holds the change from a warehouse view to a platform. Without a tag nobody who
-   deploys it can say which version they have or go back to one.
-3. **Connect one real source for some weeks** (a Wyvern node is the cheapest). Fitting the formulas, learning what is normal and
+2. **Connect one real source for some weeks** (a Wyvern node is the cheapest). Fitting the formulas, learning what is normal and
    showing how sure a forecast is all need such a record, and are guesswork before it.
-4. **Places larger than one disc.** A town in squares that come and go with the view is there (`npm run town -- --tile`), tried with 157,000 buildings
+3. **Places larger than one disc.** A town in squares that come and go with the view is there (`npm run town -- --tile`), tried with 157,000 buildings
    made of nine copies of Bologna's middle. Next: the maps of a whole municipality, which somebody has to agree to download; a published city model in CityJSON (`--buildings` reads them, tried on made-up ones only);
    then terrain, and with it shadows that know the ground's slope.
-5. **Divide the largest files** when a change touches them anyway: `src/scene/camera.ts`, `src/twin/model.ts` and
+4. **Divide the largest files** when a change touches them anyway: `src/scene/camera.ts`, `src/twin/model.ts` and
    `src/store/useStore.ts` have 900 to 1,100 lines each. Not as a project of its own: they are tested, and moving them helps no reader of the view.
-6. **WebGPU**, once React Three Fiber 10 and drei are out of beta. The scene has no shader code of its own.
-7. **More protocols** (OPC UA, Modbus, Sparkplug B) when somebody has such a machine. Each is a source kind in a plugin, so none blocks anything.
+5. **WebGPU**, once React Three Fiber 10 and drei are out of beta. The scene has no shader code of its own.
+6. **More protocols** (OPC UA, Modbus, Sparkplug B) when somebody has such a machine. Each is a source kind in a plugin, so none blocks anything.
 
 ## Settled, and why
 

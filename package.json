@@ -1,7 +1,7 @@
 {
   "name": "lindworm",
   "private": true,
-  "version": "0.1.9",
+  "version": "0.1.10",
   "description": "A 3D operations view for the browser: a digital twin platform driven by a model file and a gateway, with a warehouse built in.",
   "license": "MIT",
   "type": "module",

@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.10] - 2026-12-30
+
 Lindworm, called WareTrack until now, is no longer about warehouses alone. The program is now three layers: a core that any
 digital twin needs, a shell that knows no business, and domains. The warehouse is one domain; the other draws any business
 from a model file. Nothing here is connected to a real site: out of the box every view shows a simulation, and says so.
@@ -28,7 +30,7 @@ from a model file. Nothing here is connected to a real site: out of the box ever
 - **A town around a model** (`geo`, `surroundings`), made from maps by `npm run town`: its buildings can be found and picked, and say how their height is known.
 - **Towns in squares** (`npm run town -- --tile 500`): the view shows the town as it looks from afar first, fetches the squares it looks at and lets go of them later, so that a town may be
   as large as a whole city. Bologna is one.
-- **City models in CityJSON** as the buildings of a town (`npm run town -- --buildings model.city.json`), in the UTM grids or the Dutch one.
+- **City models in CityJSON** as the buildings of a town (`npm run town -- --buildings model.city.json`), in the UTM grids, the Dutch one or degrees.
 - **Sun and shade** (`S`): light and shadow at any hour of any day, hours of sun at a point and on the ground, and a building that is tried out and dragged about, with what it
   takes. The feature `sun` switches it off.
 - **Where it has been busy** (`B`): how often something came by each spot of the ground, or for how long something was there, of all that moves or of one kind,
