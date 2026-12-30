@@ -1,8 +1,8 @@
 import { useMemo } from 'react'
 import { create } from 'zustand'
 import { has } from '../app/config'
-import { domain, onDomain } from '../domain'
-import { BusyGround, type Area, type Measure } from '../scene/busy'
+import { domain, onDomain, type Pose, type Ref } from '../domain'
+import { BusyGround, type Area, type Measure, type Spot } from '../scene/busy'
 import { keepsPast, pastShown } from './replay'
 import { useStore } from './useStore'
 import type { Json } from '../twin/recorder'
@@ -29,8 +29,10 @@ const EVERY = 5
 /** Ground counted round the places, as a part of what they take up: the roads there. */
 const ROUND = 0.12
 
-/** Whether it can be looked at: something moves here, its way is kept, and there is a card to show it in. */
-export const showsBusy = () => has('busy') && has('detail') && keepsPast() && !!domain().recording.tracks
+/** Whether it can be counted: something moves here, and its way is kept. */
+export const countsBusy = () => has('busy') && keepsPast() && !!domain().recording.tracks
+/** Whether it can be looked at too: there is a card to show it in. */
+export const showsBusy = () => has('detail') && countsBusy()
 
 /** The ground some places take up, with some round it. */
 function areaOf(places: readonly string[]): Area {
@@ -44,10 +46,11 @@ function areaOf(places: readonly string[]): Area {
   return { x0: area.x0 - more, z0: area.z0 - more, x1: area.x1 + more, z1: area.z1 + more }
 }
 
-/** Counts, a frame of the recording at a time. */
-function* count(): Generator<void> {
+type Counted = Pick<Busy, 'from' | 'to'> & { ground: BusyGround }
+/** Counts, a frame of the recording at a time; null where nothing is recorded. */
+function* count(): Generator<void, Counted | null> {
   const { past, gap } = pastShown()
-  if (!past.span || !domain().places.length) return
+  if (!past.span || !domain().places.length) return null
   const { from, to } = past.span
   const ground = new BusyGround(areaOf(domain().places))
   const tracks = domain().recording.tracks?.((path) => past.keysUnder(path)) ?? []
@@ -66,7 +69,51 @@ function* count(): Generator<void> {
     }
     yield
   }
-  useBusy.setState({ ground, from, to })
+  return { ground, from, to }
+}
+
+/** A spot where much went on: what it counts, the place it is at, and what stands there or next to it. */
+export interface BusySpot extends Spot {
+  value: number
+  place: string | null
+  near: Ref | null
+}
+/** The busiest spots, of a place or of all of them. */
+const spotsOf = (ground: BusyGround, values: Float32Array, site: string | null): BusySpot[] =>
+  ground.tops(values, site === null ? ground.area : areaOf([site])).map((p) => ({ ...p, place: site ?? placeAt(p), near: landmarkAt(p, ground.heightAt(p)) }))
+
+/** How far from a spot something can stand that says where it is, in metres. */
+const NEAR = 12
+const pose: Pose = { x: 0, y: 0, z: 0, heading: 0, w: 0, h: 0, d: 0 }
+/** What a reader knows a spot by: what stands there or nearest to it, a machine before the hall it is in. */
+function landmarkAt({ x, z }: Spot, y: number): Ref | null {
+  let [best, least] = [null as Ref | null, Infinity]
+  for (const ref of domain().landmarks?.() ?? []) {
+    // On another storey it says nothing.
+    if (!domain().poseOf(ref, pose) || Math.abs(pose.y - y) > 2.5) continue
+    const [sin, cos, dx, dz] = [Math.sin(pose.heading), Math.cos(pose.heading), x - pose.x, z - pose.z]
+    const away = Math.hypot(Math.max(0, Math.abs(dx * cos - dz * sin) - pose.w / 2), Math.max(0, Math.abs(dx * sin + dz * cos) - pose.d / 2))
+    const far = away + Math.hypot(pose.w, pose.d) / 4
+    if (away <= NEAR && far < least) [best, least] = [ref, far]
+  }
+  return best
+}
+
+/** The busiest spots by now or in the recording on screen, counted at once, whatever the card shows; null while nothing is recorded. */
+export async function busiest(what: Measure, kind: string | null, site: string | null): Promise<{ from: number; to: number; kinds: string[]; spots: BusySpot[] } | null> {
+  const job = count()
+  for (let since = performance.now(); ; ) {
+    const step = job.next()
+    if (step.done) {
+      if (!step.value) return null
+      const { ground, from, to } = step.value
+      return { from, to, kinds: ground.kindsOf(what), spots: spotsOf(ground, ground.sum(what, kind), site) }
+    }
+    if (performance.now() - since < 12) continue
+    // The view goes on meanwhile.
+    await new Promise((go) => setTimeout(go))
+    since = performance.now()
+  }
 }
 
 /** What is shown of it: the figures, the strongest and the busiest spots of the place looked at, or of all of them in the overview. */
@@ -77,8 +124,7 @@ export function useBusyView() {
     if (!ground) return null
     const values = ground.sum(what, kind)
     const within = site === null ? ground.area : areaOf([site])
-    const tops = ground.tops(values, within).map((p) => ({ ...p, place: site === null ? placeAt(p) : null }))
-    return { ground, values, most: ground.strongest(values, within), tops }
+    return { ground, values, most: ground.strongest(values, within), tops: spotsOf(ground, values, site), all: site === null }
   }, [ground, what, kind, site])
 }
 /** The place a spot is in or by, by its id. */
@@ -90,7 +136,7 @@ const placeAt = ({ x, z }: { x: number; z: number }): string | null => {
   return [...domain().places].sort((a, b) => away(a) - away(b))[0] ?? null
 }
 
-let job: Generator<void> | null = null
+let job: ReturnType<typeof count> | null = null
 /** Seconds since the last count was through, and of what it was. */
 let since = Infinity
 let counted: { past: unknown; floors: string } | null = null
@@ -114,7 +160,9 @@ export function runBusy(dt: number) {
   const share = Math.min(40, Math.max(5, (now - worked) / 4))
   worked = now
   do {
-    if (!job.next().done) continue
+    const step = job.next()
+    if (!step.done) continue
+    if (step.value) useBusy.setState(step.value)
     job = null
     since = 0
   } while (job && performance.now() - now < share)

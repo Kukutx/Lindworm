@@ -46,6 +46,18 @@ describe('a building with storeys', () => {
     expect(floorShown('MAIN')).toBe('2')
   })
 
+  it('says where a spot is by what is on the storey shown, not by what is under it', async () => {
+    const { shown, api } = await open()
+    const kinds = () => new Set(shown.landmarks!().filter((ref) => shown.siteOf(ref) === 'MAIN').map(({ kind }) => kind))
+    expect(kinds()).toContain('bay')
+    expect(kinds()).not.toContain('bed')
+    api.showFloor('MAIN', '1')
+    expect(kinds()).toContain('bed')
+    expect(kinds()).not.toContain('bay')
+    api.showFloor('MAIN', null)
+    expect([...kinds()]).toEqual(expect.arrayContaining(['bay', 'bed']))
+  })
+
   it('shows the storey a pick is on, lists what is on the one shown, and lets go of a pick that is on another', async () => {
     const { shown, useStore, floorShown } = await open()
     const count = (key: string) => shown.tabs(['MAIN']).find((tab) => tab.key === key)?.count

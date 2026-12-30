@@ -900,6 +900,7 @@ view it is `window.Lindworm`, installed when the app mounts. From a framing page
 | `stopReplay()` | nothing | Shows the present again |
 | `levers(site?)` | `LeverInfo[]` | What a what-if can change, for a site or for them all, with range and present value |
 | `project({ site?, minutes, levers? })` | `Promise<Outcome>` | Runs the world forward from now, as it stands and with the changes, and gives each figure's readings for both. An estimate: `basis` says what it rests on |
+| `busiest({ what?, kind?, site? })` | `Promise<Busiest \| null>` | Where it has been busy: up to three spots, with the site each is at and what stands next to it, by how often something came by (`what: 'passes'`, unless said otherwise) or for how many minutes something was there (`'minutes'`). Counted from what the view has watched, or from the recording on screen; `from` and `to` say between when. `null` while nothing is recorded; fails where the feature `busy` is off or nothing moves |
 | `command(command)` | `Promise<CommandResult>` | Sends an operator command (the `Command` type from Part A) to whoever owns the world, exactly as the detail cards do. In a read-only view it resolves with `{ ok: false, reason: 'forbidden' }` |
 | `tools()` | `ToolSpec[]` | The API as tool definitions for a language model; see [Tools for an assistant](#tools-for-an-assistant). A read-only view leaves out the tools whose effect is `operation` |
 | `callTool(name, input)` | `Promise<ToolResult>` | Runs one of those tools |
@@ -1244,6 +1245,7 @@ commands.
 | `show_floor` | `site`, optional `floor` | view | Shows one storey of a building, or the whole of it (models with storeys only) |
 | `show_past` | `minutes_ago` | view | Shows the past the view has watched |
 | `back_to_now` | none | view | Shows the present again |
+| `busiest_spots` | optional `count` (`passes`, `minutes`), `kind`, `site` | read | Says where it has been busy: up to three spots, each with what stands next to it, and between when it was counted |
 | `what_if` | `minutes`, a lever or more, optional `site` | read | Runs the world forward with changed assumptions and gives the figures beside those with everything as it is |
 | `set_dock_closed` | `dock_id`, `closed` | operation | Closes a bay to new trucks, or reopens it |
 | `set_truck_held` | `truck_id`, `held` | operation | Holds an inbound truck at the gate, or releases it |

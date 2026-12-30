@@ -20,8 +20,8 @@ reader sees, then where the code is and when it was found. In what order to take
 - Nothing calibrates a model: the numbers in its formulas are as whoever wrote them set them. A gateway keeps a record,
   so a fit of a formula's constants to it, with the error it leaves, could be worked out and shown beside a what-if.
   (`src/twin/simulate.ts`, `server/journal.ts`)
-- Where it has been busy is counted from what a view has watched or has opened. Two days or two shifts cannot be laid beside each other, and an
-  assistant cannot ask for it. (`src/store/busy.ts`)
+- Where it has been busy is counted from what a view has watched or has opened. Two days or two shifts
+  cannot be laid beside each other. (`src/store/busy.ts`)
 - Files compressed with Draco or meshopt, and pictures on their surfaces, are not used of a glTF body.
   (`src/domains/model/scene/meshes.ts`)
 - A view with one of a model's places switched off cannot show the gateway's own record, which is of all of them; it says

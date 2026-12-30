@@ -1,5 +1,6 @@
 import { has } from '../app/config'
 import { domain, type Projector } from '../domain'
+import { countsBusy } from '../store/busy'
 import { keepsPast } from '../store/replay'
 import type { HostApi, Outcome } from './api'
 import { ToolInputError, checkInput, type ToolResult, type ToolSpec } from './toolSpec'
@@ -65,6 +66,24 @@ export function viewTools(): ToolSpec[] {
             effect: 'view',
           },
           { name: 'back_to_now', description: 'Leave the past and show the present again.', input_schema: none, effect: 'view' },
+        ] satisfies ToolSpec[])
+      : []),
+    ...(countsBusy()
+      ? ([
+          {
+            name: 'busiest_spots',
+            description: 'Where it has been busy: up to three spots of the ground where the most went on, each with the site it is at and what stands next to it. Counted from what this view has watched, or from the recording it shows, which can be a short time: tell the user from when to when (from, to).',
+            input_schema: {
+              type: 'object',
+              properties: {
+                count: { type: 'string', enum: ['passes', 'minutes'], description: 'How often something came by (passes, unless said otherwise), or for how many minutes something was there.' },
+                kind: { type: 'string', enum: KINDS.filter((kind) => kinds[kind].follows), description: 'Only this kind of thing; all that move if left out.' },
+                site: { ...site, description: 'One site; all of them if left out.' },
+              },
+              additionalProperties: false,
+            },
+            effect: 'read',
+          },
         ] satisfies ToolSpec[])
       : []),
     ...(projector ? [whatIfTool(projector, site)] : []),
@@ -155,6 +174,11 @@ export async function callTool(api: HostApi, name: string, input: unknown): Prom
       case 'back_to_now':
         api.stopReplay()
         return { ok: true, result: 'showing the present' }
+      case 'busiest_spots': {
+        const { count: what, kind, site } = a as { count?: 'passes' | 'minutes'; kind?: string; site?: string }
+        const found = await api.busiest({ what, kind, site })
+        return found ? { ok: true, result: found } : { ok: false, error: 'nothing is recorded yet' }
+      }
       case 'what_if': {
         const { minutes, site, ...levers } = a as { minutes: number; site?: string } & Record<string, number>
         return { ok: true, result: briefly(await api.project({ minutes, site: site ?? null, levers })) }

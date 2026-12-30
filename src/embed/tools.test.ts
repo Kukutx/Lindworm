@@ -48,6 +48,21 @@ describe('tools for an assistant', () => {
     expect(await api.callTool('show_network')).toEqual({ ok: true, result: 'showing the network' })
   })
 
+  it('say where it has been busy, and since when', async () => {
+    const { api, callTool, config } = await fresh()
+    expect(await callTool(api, 'busiest_spots', {})).toEqual({ ok: false, error: 'nothing is recorded yet' })
+    const { runWorld } = await import('../store/replay')
+    for (let i = 0; i < 1200; i++) runWorld(0.1)
+    expect(await callTool(api, 'busiest_spots', { kind: 'forklift', site: 'WH-01' })).toMatchObject({
+      ok: true,
+      result: { from: expect.stringMatching(/^\d\d:\d\d$/), what: 'passes', kinds: expect.arrayContaining(['forklift']), spots: expect.arrayContaining([{ value: expect.any(Number), site: 'WH-01', near: { kind: expect.any(String), id: expect.stringMatching(/^WH-01/), name: expect.any(String) }, x: expect.any(Number), z: expect.any(Number) }]) },
+    })
+    expect(await callTool(api, 'busiest_spots', { kind: 'pallet' })).toMatchObject({ ok: false })
+    config.features.busy = false
+    expect(api.tools().some((tool) => tool.name === 'busiest_spots')).toBe(false)
+    await expect(api.busiest()).rejects.toThrow('does not count')
+  })
+
   it('read, find and point', async () => {
     const { api, world, useStore, callTool } = await fresh()
     const state = await callTool(api, 'get_state', {})

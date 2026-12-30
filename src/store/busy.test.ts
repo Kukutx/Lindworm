@@ -5,7 +5,7 @@ import { MODELS } from '../domains/model/load'
 import { warehouse } from '../domains/warehouse'
 import { resetWorld, world } from '../domains/warehouse/sim/world'
 import { readModel } from '../twin/model'
-import { runBusy, showsBusy, useBusy } from './busy'
+import { busiest, runBusy, showsBusy, useBusy } from './busy'
 import { openRecording, recordingFile, runWorld, stopReplay } from './replay'
 import { useStore } from './useStore'
 
@@ -58,6 +58,23 @@ describe('a look at where it has been busy', () => {
     const read = count()
     expect(read.to - read.from).toBeCloseTo(watched.to - watched.from, 5)
     expect(read.ground!.sum('passes', null)).toEqual(watched.ground!.sum('passes', null))
+  })
+
+  it('says where a spot is by what stands there, for whoever asks while no card is open', async () => {
+    expect(await busiest('passes', null, null)).toBeNull()
+    run(240)
+    const found = (await busiest('minutes', 'forklift', 'WH-01'))!
+    expect(found.kinds).toContain('forklift')
+    expect(found.spots.length).toBeGreaterThan(0)
+    for (const { near, place, x, z } of found.spots) {
+      expect(place).toBe('WH-01')
+      expect(['dock', 'charger']).toContain(near!.kind)
+      expect(near!.id).toMatch(/^WH-01/)
+      const pose = { x: 0, y: 0, z: 0, heading: 0, w: 0, h: 0, d: 0 }
+      expect(domain().poseOf(near!, pose)).toBe(true)
+      expect(Math.hypot(pose.x - x, pose.z - z)).toBeLessThan(18)
+    }
+    expect(useBusy.getState().ground).toBeNull()
   })
 
   it('counts anew when another recording is opened over the one shown', () => {
