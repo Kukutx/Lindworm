@@ -1,4 +1,3 @@
-import { AnimatePresence, motion } from 'framer-motion'
 import { X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { has } from '../../app/config'
@@ -7,6 +6,7 @@ import { t } from '../../i18n'
 import { keepsPast } from '../../store/replay'
 import { useLang, useStore } from '../../store/useStore'
 import { modalKey } from './modal'
+import { AnimatePresence, motion } from './motion'
 
 const Key = ({ children }: { children: string }) => (
   <kbd className="tnum grid h-[20px] min-w-[20px] place-items-center rounded-[5px] border border-line-2 bg-tile px-[5px] font-sans text-[10.5px] font-semibold text-ink-2">{children}</kbd>

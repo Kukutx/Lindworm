@@ -1,4 +1,3 @@
-import { motion } from 'framer-motion'
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { domain } from '../../domain'
@@ -8,6 +7,7 @@ import { besideSideCss, sideStripRight } from '../../app/layout'
 import { useMakeWay, useSideSheet } from '../../hooks/usePhone'
 import { useStore, useTick } from '../../store/useStore'
 import { cx } from './cx'
+import { motion } from './motion'
 
 /**
  * A change the view has seen itself, with when it was measured from. Nothing

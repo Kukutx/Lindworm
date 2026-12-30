@@ -1,4 +1,3 @@
-import { AnimatePresence, motion } from 'framer-motion'
 import { useCallback, useLayoutEffect, useRef } from 'react'
 import { DESK_RIGHT } from '../../app/layout'
 import { useCardFocus } from '../../hooks/useCardFocus'
@@ -6,6 +5,7 @@ import { useDetail } from '../../hooks/useDetail'
 import { markRunsOn } from '../../hooks/markRunsOn'
 import { deskMeasured, useStore } from '../../store/useStore'
 import { watchCard } from './cardFit'
+import { AnimatePresence, motion } from './motion'
 import { useReturnFocus } from './returnFocus'
 
 /** Right-hand card: the active site by default, or whatever is selected. */

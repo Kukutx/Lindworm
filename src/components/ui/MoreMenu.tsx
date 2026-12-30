@@ -1,4 +1,3 @@
-import { AnimatePresence, motion } from 'framer-motion'
 import { Ellipsis, FlaskConical, History, Moon, Play, Square, Sun } from 'lucide-react'
 import { has } from '../../app/config'
 import { domain } from '../../domain'
@@ -10,6 +9,7 @@ import { keepsPast, toggleReplay } from '../../store/replay'
 import { useLang, useStore } from '../../store/useStore'
 import { cx } from './cx'
 import { Avatar } from './icons'
+import { AnimatePresence, motion } from './motion'
 import { MenuLine, Segmented } from './primitives'
 import { ClockPill, SimClock } from './SimClock'
 

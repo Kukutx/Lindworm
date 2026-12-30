@@ -1,4 +1,3 @@
-import { motion } from 'framer-motion'
 import { ArrowLeft } from 'lucide-react'
 import { useLayoutEffect, useRef } from 'react'
 import { has } from '../../app/config'
@@ -9,6 +8,7 @@ import { t } from '../../i18n'
 import { bannerMeasured, useLang, useStore } from '../../store/useStore'
 import { textOn } from './contrast'
 import { cx } from './cx'
+import { motion } from './motion'
 
 /**
  * Says where you are while inside a building, and takes you back out. On a

@@ -1,4 +1,3 @@
-import { motion } from 'framer-motion'
 import { Archive as Package, Box, Check, ChevronRight, FileText, Truck as TruckIcon, type LucideIcon } from 'lucide-react'
 import { useRef } from 'react'
 import { CARRIERS } from '../data/catalog'
@@ -12,6 +11,7 @@ import type { EntityRef, SiteId, Truck } from '../types'
 import { TruckGlyph } from '../../../components/ui/icons'
 import { cx } from '../../../components/ui/cx'
 import { Chip, Thumb } from '../../../components/ui/primitives'
+import { motion } from '../../../components/ui/motion'
 
 type StepState = 'done' | 'current' | 'pending'
 interface Step {

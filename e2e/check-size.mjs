@@ -10,8 +10,8 @@ import { gzipSync } from 'node:zlib'
 
 /** In kB as they travel, compressed. A few per cent above what they were when last set (2026-12-30). */
 export const LIMITS = {
-  /** What the page names itself: loaded by everybody, before anything shows. 490 measured. */
-  start: 505,
+  /** What the page names itself: loaded by everybody, before anything shows. 440 measured. */
+  start: 455,
   /** Each script fetched later, such as a business with its scene. 58 measured. */
   later: 62,
   /** A town's file. 620 measured. */

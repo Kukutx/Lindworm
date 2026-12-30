@@ -1,4 +1,4 @@
-import { MotionConfig } from 'framer-motion'
+import { domAnimation, LazyMotion, MotionConfig } from 'framer-motion'
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { config, has } from './app/config'
 import { TOP_BAR, inPhoneLayout, keepsKey, noRoom, resizeFollower, takesText } from './app/layout'
@@ -282,6 +282,7 @@ export default function App() {
 
   return (
     // Panels slide and fade in unless the system asks for less motion.
+    <LazyMotion features={domAnimation} strict>
     <MotionConfig reducedMotion="user">
     {/* Clipped, not hidden: focus on something out of view, such as the collapsed sheet's rows, cannot scroll the whole app. */}
     <div className="relative h-full w-full overflow-clip bg-app">
@@ -320,5 +321,6 @@ export default function App() {
       )}
     </div>
     </MotionConfig>
+    </LazyMotion>
   )
 }

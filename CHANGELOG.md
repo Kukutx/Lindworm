@@ -107,6 +107,7 @@ from a model file. Nothing here is connected to a real site: out of the box ever
 
 ### Changed
 
+- The first visit downloads a tenth less: of three.js and of the motion library only what is used comes along.
 - The wheel, a trackpad's pinch and two fingers zoom to what is under them, no longer to the middle of the map.
 - On a phone the open sheet follows a finger that pulls it down by its content, the tabs' counts make way so that the tabs fit,
   and the sheet keeps its tab when the window changes its layout.

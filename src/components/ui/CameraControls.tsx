@@ -1,4 +1,3 @@
-import { AnimatePresence, motion } from 'framer-motion'
 import { Camera, DoorOpen, Ellipsis, FlaskConical, History, House, Keyboard, LogOut, Maximize, Minimize, Minus, Play, Plus, RotateCcw, RotateCw, Square, Sun } from 'lucide-react'
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { has } from '../../app/config'
@@ -14,6 +13,7 @@ import { captureScene } from '../../scene/capture'
 import { keepsPast, toggleReplay } from '../../store/replay'
 import { deskMeasured, useLang, useStore } from '../../store/useStore'
 import { cx } from './cx'
+import { AnimatePresence, motion } from './motion'
 import { TOOL, TOUCH_BUTTON, phoneToolsFit, toolsThatFit, withoutKey } from './toolbar'
 
 function Btn({ title, onClick, active, disabled, big, row, children }: { title: string; onClick: () => void; active?: boolean; disabled?: boolean; big?: boolean; row?: boolean; children: ReactNode }) {
