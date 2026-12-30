@@ -23,13 +23,15 @@ concurrency:
 
 jobs:
   check:
-    name: ${{ matrix.browser }}
+    name: ${{ matrix.browser }}, ${{ matrix.screen }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         browser: [chromium, firefox, webkit]
+        # Side by side: one after the other the slowest engine takes a quarter of an hour.
+        screen: [desktop, phone]
     container:
       # The browsers of this version of Playwright: change it together with @playwright/test in package.json.
       image: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
@@ -39,7 +41,7 @@ jobs:
       HOME: /root
       # Chromium's own renderer is too slow for these machines (playwright.config.ts).
       CHECK_GL: system
-      BROWSER: ${{ matrix.browser }}
+      PROJECT: ${{ matrix.browser }}-${{ matrix.screen }}
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -51,7 +53,7 @@ jobs:
 
       # With a window, on a display of its own: without one Firefox has no WebGL on a machine without a GPU.
       - name: Check
-        run: xvfb-run -a -s "-screen 0 1600x1000x24" npm run check:browsers -- --headed --project="$BROWSER-desktop" --project="$BROWSER-phone"
+        run: xvfb-run -a -s "-screen 0 1600x1000x24" npm run check:browsers -- --headed --project="$PROJECT"
 
       - name: Say what failed
         if: failure()

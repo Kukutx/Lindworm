@@ -34,7 +34,8 @@
     "lint": "oxlint",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check": "npm run typecheck && npm run lint && npm run test && npm run build",
+    "check": "npm run typecheck && npm run lint && npm run test && npm run build && npm run check:size",
+    "check:size": "node e2e/check-size.mjs",
     "check:browsers": "playwright test",
     "preview": "vite preview"
   },
