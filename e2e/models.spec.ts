@@ -367,7 +367,8 @@ test('sections of a deployment’s own stand on the cards, over what an operator
   await expect(orders).toContainText('WO-MIL-02')
   await expect(orders).toContainText('again')
   const manual = page.getByRole('link', { name: 'Manual of MIL-02' })
-  await manual.scrollIntoViewIfNeeded()
+  // As the keyboard comes to it.
+  await manual.focus()
   await expect(page.getByText('Nothing to say')).toHaveCount(0)
   // The actions stay the card's last row, wherever it is scrolled to.
   const foot = page.locator('.card-foot')

@@ -11,7 +11,8 @@ export function WithSections({ of, children }: { of: Ref; children: ReactNode })
   const sections = sectionsOf(of.kind)
   if (!sections.length) return children
   return (
-    <div className="flex flex-col [&>*]:shrink-0 [&>.card-foot]:order-1">
+    // What the keyboard reaches is scrolled clear of the row of actions, which stays in view over the card's foot.
+    <div className="flex flex-col [&>*]:shrink-0 [&>.card-foot]:order-1 [&_[data-section]_:is(a,button,input,select)]:scroll-mb-[64px]">
       {children}
       {sections.map((section) => (
         <Section key={section.id} section={section} of={of} />
