@@ -59,6 +59,11 @@ import { readTwin } from './twins.ts'
  */
 const options = serverOptions(process.argv, process.env)
 const { port: PORT, host: HOST, frameAncestors: FRAME_ANCESTORS, cors, allowedHosts, ingestToken, proxyToken } = options
+if (proxyToken !== undefined && !proxyToken.trim()) {
+  // Whoever sets it means a token to be asked for: without one, any proxy on this machine would be believed.
+  console.error('[lindworm] LINDWORM_PROXY_TOKEN is set and empty: give it a value, or leave it out')
+  process.exit(1)
+}
 const STATIC_DIR = options.staticDir ? resolve(options.staticDir) : null
 
 const api = createApi(createMockBackend, { trustedOrigins: cors.origins })
@@ -100,6 +105,10 @@ server.listen(PORT, HOST, () => {
   console.log(`Lindworm reference backend on http://${shown}:${PORT}${BASE}`)
   for (const [i, id] of [...twins.keys()].entries()) console.log(`Model ${id} on http://${shown}:${PORT}${TWINS}/${id}${gateways[i].health().simulated ? ' (a demo: its own formulas run it)' : ''}`)
   if (twins.size && !local && !ingestToken) console.log('Telemetry is taken from this machine only; set LINDWORM_INGEST_TOKEN to take it from others.')
+  if (gateways.some((g) => g.people)) {
+    console.log(`Who may give a command is said by a proxy ${proxyToken ? 'that sends LINDWORM_PROXY_TOKEN in X-Lindworm-Proxy' : 'on this machine; set LINDWORM_PROXY_TOKEN to have it show a token'}.`)
+    if (!ingestToken) console.log('Telemetry is refused where a gateway has "people", unless LINDWORM_INGEST_TOKEN is set.')
+  }
   console.log(local ? 'Reachable from this machine only; start with --host 0.0.0.0 to accept other machines.' : `Listening on ${HOST}: other machines can reach it, and it has no authentication (see SECURITY.md).`)
   if (allowedHosts !== 'any') console.log(`Answers to localhost and IP addresses${allowedHosts.length ? ` and ${allowedHosts.join(', ')}` : ''}; to reach it by another name, add the name to ALLOWED_HOSTS.`)
   if (STATIC_DIR) console.log(`Serving ${STATIC_DIR} — open http://${shown}:${PORT}/?source=live`)

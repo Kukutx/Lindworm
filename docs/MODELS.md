@@ -713,14 +713,19 @@ a header. `people` says which header, and who may give each command:
 
 - A command goes by its name, or by its type and name where one type is to be stricter; `*` is for those not named. The closest
   one counts alone: above, nobody but Anna restarts an oven.
+- Groups are separated by commas in their header, or by the one character in `separator`.
 - A list holds people exactly as the proxy writes them, `group:` with a group's name, and `*` for whoever is signed in. What no
   list names can be given by nobody, and neither can anything by somebody the proxy did not name.
-- A view offers each person the buttons they may use, and an assistant's tools name only those commands.
-- The gateway's log says who gave which command to what, and whether it was accepted or refused.
+- A view offers each person the buttons they may use, and the tools of the [MCP server](INTEGRATION.md#part-c-use-it-from-an-mcp-client) name only the commands its caller could give
+  when it started. Whoever asks for another is refused all the same.
+- The gateway's log says who gave which command to what, with which inputs, and whether it was accepted or refused.
+- Reports need `LINDWORM_INGEST_TOKEN` then, from this machine too: everybody who comes through a proxy here calls from here.
 
-**The header is believed only from the proxy.** One on the same machine is; one elsewhere has to send `X-Lindworm-Proxy` with the
+**The header is believed only from the proxy.** One on the same machine is, and so is whatever else on it passes callers on (an SSH or
+`kubectl` port forward, some container networks): set the token where there is any. One elsewhere has to send `X-Lindworm-Proxy` with the
 value of the gateway's `LINDWORM_PROXY_TOKEN`, and once that is set every proxy has to. The proxy must set these headers itself on
-every request, the groups as well, or a visitor could send their own. With nginx and oauth2-proxy (`--set-xauthrequest`):
+every request, the groups as well, or a visitor could send their own. With nginx and oauth2-proxy (`--set-xauthrequest`), beside the
+`/oauth2/` locations and the `error_page 401` of [its own guide](https://oauth2-proxy.github.io/oauth2-proxy/configuration/integrations/nginx):
 
 ```nginx
 location / {
@@ -734,6 +739,9 @@ location / {
   proxy_pass http://lindworm:8787;
 }
 ```
+
+The gateway answers only to names it knows: `ALLOWED_HOSTS` needs both the public name and the one nginx calls it by, here `lindworm`
+([INTEGRATION.md](INTEGRATION.md)).
 
 Who may *look* is for the proxy to say: whoever it lets through sees everything the gateway knows.
 

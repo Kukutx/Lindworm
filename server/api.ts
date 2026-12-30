@@ -89,7 +89,7 @@ export interface ApiOptions {
    * `https://erp.example.com`. Pages on this server's own origin always may.
    */
   trustedOrigins?: readonly string[]
-  /** What a program has to show (`Authorization: Bearer …`) to send telemetry; without one, only this machine may. */
+  /** What a program has to show (`Authorization: Bearer …`) to send telemetry; without one only this machine may, and nobody where the backend has `people`. */
   ingestToken?: string
   /**
    * What a proxy has to show (`X-Lindworm-Proxy: …`) to be believed when it says who is asking; without one, only a proxy on this
@@ -167,7 +167,7 @@ export const ingestAllowed = (headers: Headers, from: Caller, token: string | un
 
 /** Whether a caller shows what it has to, or calls from this machine where there is nothing to show. */
 async function believed({ address = '' }: Caller, shown: string | null, secret: string | undefined): Promise<boolean> {
-  if (!secret) return /^(::1|(::ffff:)?127\.)/.test(address)
+  if (!secret) return /^(::1$|(::ffff:)?127\.)/.test(address)
   const [given, wanted] = await Promise.all([digest(shown ?? ''), digest(secret)])
   // Compared by their digests, which are as long as each other, in a time that says nothing of where they differ.
   let differs = 0
@@ -217,6 +217,8 @@ const ROUTES = ['GET /snapshot', 'GET /stream', 'GET /health', 'GET /history', '
 
 /** `load` is called on the first request, so nothing runs until someone connects. */
 export function createApi(load: () => Promise<Backend> | Backend, options: ApiOptions = {}): Api {
+  // Whoever sets it means a token to be asked for: without one, whatever passes callers on from this machine is believed.
+  if (options.proxyToken !== undefined && !options.proxyToken.trim()) throw new Error('the token for the proxy is set and empty')
   const trusted = options.trustedOrigins ?? []
   const encoder = new TextEncoder()
   const clients = new Set<ReadableStreamDefaultController<Uint8Array>>()
@@ -304,6 +306,8 @@ export function createApi(load: () => Promise<Backend> | Backend, options: ApiOp
         return b.map ? json(200, b.map({ place: asked().get('place') ?? undefined, thing: asked().get('thing') ?? undefined })) : null
       case 'POST /telemetry': {
         if (!b.ingest) return null
+        // Behind a proxy on this machine everybody calls from here, and who can say how things are can say what a command goes by.
+        if (b.people && !options.ingestToken) return refuse(401, 'unauthorized')
         if (!(await ingestAllowed(request.headers, from, options.ingestToken))) return refuse(401, 'unauthorized')
         const body = await read(request, MAX_TELEMETRY)
         if ('no' in body) return body.no

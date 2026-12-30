@@ -218,7 +218,7 @@ export function serverOptions(argv: readonly string[], env: Record<string, strin
     plugins: (flags('plugin').length ? flags('plugin') : (env.LINDWORM_PLUGINS ?? '').split(',')).map((p) => p.trim()).filter(Boolean),
     dataDir: (flag('data') ?? env.LINDWORM_DATA) || null,
     ingestToken: env.LINDWORM_INGEST_TOKEN || undefined,
-    proxyToken: env.LINDWORM_PROXY_TOKEN || undefined,
+    proxyToken: env.LINDWORM_PROXY_TOKEN,
     frameAncestors: flag('frame-ancestors') ?? env.FRAME_ANCESTORS,
     cors: parseCors(env.CORS_ORIGIN),
     // This machine's names and IP addresses, wherever it listens, unless told more. Published only on

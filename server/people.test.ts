@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readModel, type TwinModel } from '../src/twin/model'
 import { createApi } from './api'
-import { createHandler, parseCors } from './http'
+import { createHandler, parseCors, serverOptions } from './http'
 import { givenTo, mayGive, peopleProblems, personOf, type PeopleSettings } from './people'
 import { createGateway, type GatewayOptions } from './twin'
 import { settingsProblems } from './twins'
@@ -41,12 +41,20 @@ describe('who may give a command', () => {
 
   it('reads the names as a proxy sends them', () => {
     const read = (values: Record<string, string>) => personOf(new Headers(values), people)
-    expect(read({ 'x-forwarded-user': ' anna ', 'x-forwarded-groups': 'heat, night|day,,' })).toEqual({ name: 'anna', groups: ['heat', 'night', 'day'] })
+    expect(read({ 'x-forwarded-user': ' anna ', 'x-forwarded-groups': 'heat, night|day,,' })).toEqual({ name: 'anna', groups: ['heat', 'night|day'] })
+    expect(personOf(new Headers({ 'x-forwarded-user': 'anna', 'x-forwarded-groups': 'heat|night, day' }), { ...people, separator: '|' })!.groups).toEqual(['heat', 'night, day'])
     const utf8 = String.fromCharCode(...new TextEncoder().encode('Niccolò'))
     expect(read({ 'x-forwarded-user': utf8 })).toEqual({ name: 'Niccolò', groups: [] })
     expect(read({ 'x-forwarded-user': 'Niccol\xf2' })!.name).toBe('Niccolò')
     expect(read({ 'x-forwarded-user': '  ' })).toBeNull()
     expect(read({ 'x-forwarded-groups': 'heat' })).toBeNull()
+    // Another kind of space makes another name of it, and another group.
+    for (const space of ['\u00a0', '\u3000', '\ufeff']) {
+      const bytes = (name: string) => String.fromCharCode(...new TextEncoder().encode(name))
+      const like = read({ 'x-forwarded-user': bytes(`${space}anna${space}`), 'x-forwarded-groups': bytes(`heat${space}`) })
+      expect(mayGive(people, like, 'pump', 'stop')).toBe(false)
+      expect(mayGive(people, like, 'oven', 'restart')).toBe(false)
+    }
     // Sent by a visitor and added to by the proxy: neither of the two.
     const twice = new Headers({ 'x-forwarded-user': 'anna' })
     twice.append('x-forwarded-user', 'cleo')
@@ -64,6 +72,13 @@ describe('who may give a command', () => {
       'people.may.wall.stop: the model has no such command',
       'people.may.wall.stop: expected a list of people, of "group:name" and of "*"',
     ])
+    // A header that says something else, or holds a secret, and entries that nobody could ever be.
+    for (const header of ['X-Lindworm-Proxy', 'authorization', 'Host']) expect(peopleProblems({ header, may: {} })).toHaveLength(1)
+    expect(peopleProblems({ header: 'X-User', groups: 'x-user', may: {} })).toHaveLength(1)
+    expect(peopleProblems({ header: 'X-User', separator: '', may: {} })).toEqual(['people.separator: expected one character'])
+    for (const who of ['group: heat', ' anna', '*@example.com', 'group:', 'group:*']) expect(peopleProblems({ header: 'X-User', groups: 'X-Groups', may: { stop: [who] } }), who).toHaveLength(1)
+    // There and empty is a slip, not "nobody is asked".
+    for (const empty of [null, false, '', 0]) expect(() => createGateway({ model, people: empty as unknown as PeopleSettings }), String(empty)).toThrow(/people/)
     expect(peopleProblems({ header: 'X-User' })).toEqual(['people.may: expected the commands by name, each with a list of who may give it'])
     expect(settingsProblems({ people: [] })).toEqual(['people: expected "header" and "may"'])
     expect(() => createGateway({ model, people: { header: 'X-User', may: { stopp: [] } } })).toThrow(/stopp/)
@@ -77,10 +92,10 @@ describe('a gateway that knows who asks', () => {
     for (const close of closers.splice(0)) await close()
   })
 
-  function served(options: Partial<GatewayOptions> = {}, proxyToken?: string) {
+  function served(options: Partial<GatewayOptions> = {}, proxyToken?: string, ingestToken?: string) {
     const said: string[] = []
     const gateway = createGateway({ model, people, log: (line) => said.push(line), ...options })
-    const api = createApi(() => gateway, { proxyToken })
+    const api = createApi(() => gateway, { proxyToken, ingestToken })
     closers.push(() => (api.close(), gateway.close()))
     const handler = createHandler({ api: null, twins: new Map([['plant', api]]), cors: parseCors('*') })
     const ask = async (path: string, headers: Record<string, string> = {}, { address = '127.0.0.1', body }: { address?: string; body?: unknown } = {}) => {
@@ -95,9 +110,10 @@ describe('a gateway that knows who asks', () => {
     expect(await stop({ 'X-Forwarded-User': 'anna' })).toEqual({ status: 200, body: { ok: true } })
     expect(await stop({ 'X-Forwarded-User': 'cleo\x9b' })).toEqual({ status: 403, body: { ok: false, reason: 'forbidden' } })
     expect((await stop({})).status).toBe(403)
-    expect(said).toEqual(['[lindworm] "stop" for "P1" by "anna": accepted', '[lindworm] "stop" for "P1" by "cleo\\u009b": forbidden', '[lindworm] "stop" for "P1" by nobody known: forbidden'])
+    expect(said).toEqual(['[lindworm] plant: "stop" for "P1" by "anna": accepted', '[lindworm] plant: "stop" for "P1" by "cleo\\u009b": forbidden', '[lindworm] plant: "stop" for "P1" by nobody known: forbidden'])
     // What is not a command, or of nothing there is, is answered as ever.
     expect((await ask('/commands', { 'X-Forwarded-User': 'anna' }, { body: null })).status).toBe(400)
+    expect((await ask('/commands', { 'X-Forwarded-User': 'anna' }, { body: { type: 'command', entity: 'P1', command: { toString: 1, valueOf: 1 } } })).status).toBe(400)
     expect((await ask('/commands', { 'X-Forwarded-User': 'anna' }, { body: { type: 'command', entity: 'P9', command: 'stop' } })).status).toBe(404)
 
     expect((await ask('/snapshot', { 'X-Forwarded-User': 'cleo' })).body.may).toEqual({ pump: ['restart'], oven: [] })
@@ -122,6 +138,30 @@ describe('a gateway that knows who asks', () => {
     expect((await far.stop({ ...user, 'X-Lindworm-Proxy': 'nope' }, { address: '10.0.0.8' })).status).toBe(403)
     expect((await far.stop({ ...user, 'X-Lindworm-Proxy': 's3cret' }, { address: '10.0.0.8' })).status).toBe(200)
     expect(warn.mock.calls.flat().join()).not.toContain('s3cret')
+  })
+
+  it('takes no word on what a thing is from who may only give commands', async () => {
+    const cleo = { 'X-Forwarded-User': 'cleo' }
+    const disguise = [{ type: 'gone', id: 'O1' }, { id: 'O1', type: 'pump', properties: { on: true } }]
+    const restart = { body: { type: 'command', entity: 'O1', command: 'restart' } }
+    // Behind a proxy on this machine everybody calls from it: reports need the token.
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response())
+    const real = { simulate: false, commands: { url: 'https://mes.example/commands' } }
+    const open = served(real)
+    expect((await open.ask('/telemetry', cleo, { body: disguise })).status).toBe(401)
+    // And with it, what the model lists stays what the model says.
+    const { ask } = served(real, undefined, 't0ken')
+    expect((await ask('/telemetry', cleo, { body: disguise })).status).toBe(401)
+    expect((await ask('/telemetry', { ...cleo, Authorization: 'Bearer t0ken' }, { body: disguise })).body).toMatchObject({ taken: 2 })
+    expect((await ask('/snapshot')).body.entities.find((e: { id: string }) => e.id === 'O1').type).toBe('oven')
+    expect((await ask('/commands', cleo, restart)).status).toBe(403)
+    expect((await ask('/commands', { 'X-Forwarded-User': 'anna' }, restart)).status).toBe(200)
+  })
+
+  it('reads the token from the environment, and does not take an empty one for none', () => {
+    expect(serverOptions(['node', 'x'], { LINDWORM_PROXY_TOKEN: 't' }).proxyToken).toBe('t')
+    expect(serverOptions(['node', 'x'], {}).proxyToken).toBeUndefined()
+    for (const empty of ['', ' ']) expect(() => served({}, serverOptions(['node', 'x'], { LINDWORM_PROXY_TOKEN: empty }).proxyToken), empty).toThrow(/empty/)
   })
 
   it('tells the system that carries a command out who gave it', async () => {

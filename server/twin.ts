@@ -156,7 +156,7 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
   const simulated = simulate ?? (!connectors.length && !Object.keys(mappings).length && !commands && canRun(model))
   if (simulated && !canRun(model)) throw new Error(`the model "${model.id}" has no formulas to run it by`)
   // A slip here would let somebody do what they may not, or nobody do anything.
-  const slips = people ? peopleProblems(people, model) : []
+  const slips = people === undefined ? [] : peopleProblems(people, model)
   if (slips.length) throw new Error(slips.join('\n'))
   const kinds: Readonly<Record<string, SourceKind>> = { ...SOURCES, ...sources }
   const opened: Source[] = connectors.map((c) => {
@@ -187,7 +187,8 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
   const heard = new Set<string>()
   /** Who last told of what is forgotten once they no longer do, and when. */
   const known = new Map<string, { from: string; t: number }>()
-  const listed = new Set(model.entities.map((e) => e.id))
+  /** What the model lists, with the type it says each is of. */
+  const listed = new Map(model.entities.map((e) => [e.id, e.type]))
   let gone: string[] = []
   state.onGone = ({ id }) => {
     known.delete(id)
@@ -242,7 +243,9 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
   /** Takes reports that have been checked. Returns what is wrong with those the model has no room for. */
   function take(reports: readonly Report[], t: number, from?: string): string[] {
     const refused: string[] = []
-    for (const report of reports) {
+    for (const sent of reports) {
+      // What the model lists is of the type it says, also gone and back: the rules and who may give a command go by it.
+      const report = 'id' in sent && !isGone(sent) && listed.has(sent.id) ? { ...sent, type: listed.get(sent.id) } : sent
       if (isEvent(report)) {
         const { event } = report
         const about = event.entity === undefined ? undefined : state.entities.get(event.entity)
@@ -531,11 +534,12 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
 
     async command(command, who) {
       if (!people) return pass(command)
-      const { entity, command: name } = (command ?? {}) as Partial<TwinCommand>
-      const about = state.entities.get(entity as string)
-      const answer = !about || mayGive(people, who ?? null, about.type, String(name)) ? await pass(command, who) : { ok: false as const, reason: 'forbidden' }
+      const { entity, command: name, inputs } = (command ?? {}) as Partial<TwinCommand>
+      if (typeof entity !== 'string' || typeof name !== 'string') return { ok: false, reason: 'invalid' }
+      const about = state.entities.get(entity)
+      const answer = !about || mayGive(people, who ?? null, about.type, name) ? await pass(command, who) : { ok: false as const, reason: 'forbidden' }
       // Who did what is asked afterwards, and what was refused as well.
-      log(`[lindworm] ${quoted(String(name))} for ${quoted(String(entity))} by ${who ? quoted(who.name) : 'nobody known'}: ${answer.ok ? 'accepted' : answer.reason}`)
+      log(`[lindworm] ${model.id}: ${quoted(name)}${inputs === undefined ? '' : ` with ${quoted(JSON.stringify(inputs))}`} for ${quoted(entity)} by ${who ? quoted(who.name) : 'nobody known'}: ${answer.ok ? 'accepted' : answer.reason}`)
       return answer
     },
 

@@ -77,9 +77,10 @@ may hold real data, note also:
 - **Who may give which command** is said by `people` in the gateway's settings
   ([MODELS.md](docs/MODELS.md#who-may-give-which-command)), by the name the proxy gives in a header. The header is believed from this
   machine only, or, once `LINDWORM_PROXY_TOKEN` is set, only with that token in `X-Lindworm-Proxy`; any program on this machine can
-  therefore name whom it likes while there is no token. Set one, too, where the gateway's port can be reached past the proxy. The
+  therefore name whom it likes while there is no token, and so can whoever a port forward or a container network on it lets in. Set one, too, where the gateway's port can be reached past the proxy. The
   proxy must overwrite the headers on every request: one that only adds to them, or never sets the one for groups, lets a visitor
-  choose their own. Settings with a slip in them stop the server at its start. The log names who gave each command, and so holds
+  choose their own. Settings with a slip in them, or an empty token, stop the server at its start. While `people` is set, reports are taken only with
+  `LINDWORM_INGEST_TOKEN`, since who may say what a thing is could say what may be done with it. The log names who gave each command, and so holds
   personal data.
 - **Reports** (`POST /telemetry`) are taken only from this machine, unless `LINDWORM_INGEST_TOKEN` is set; then every
   report has to carry it as `Authorization: Bearer …`, from this machine as well. Behind a proxy on the same machine
@@ -99,8 +100,9 @@ may hold real data, note also:
 - **Commands** are posted to `commands.url` when there is one, with its headers, or published through the connector in
   `commands.via`, and are refused with `forbidden`
   when nothing is there to carry them out. The gateway checks that the model has the command, that it may be given now
-  and that its arguments are in range, and whether this person may give it where `people` says so. The receiving system is told who
-  gave it (`by`) and has the last word.
+  and that its arguments are in range, and whether this person may give it where `people` says so. A system asked at
+  `commands.url` is told who gave it (`by`); one reached through a connector is not, and there only the gateway's log says so. The receiving
+  system has the last word.
 - **Files.** With `--data`, reports are written as they came to one file a day, unencrypted, and are never deleted by the
   gateway. How long to keep them is up to whoever runs it.
 - **Feeds.** A model's `feeds` have each viewer's browser ask the addresses named there, which thereby learn the viewer's IP address, as with any

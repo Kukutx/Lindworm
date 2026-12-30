@@ -34,7 +34,13 @@ const flag = (name: string) => {
 const api = flag('api') || process.env.LINDWORM_API || 'http://localhost:8787/api/v1'
 const readOnly = process.argv.includes('--read-only') || process.env.LINDWORM_READ_ONLY === '1'
 
-const fetcher = signed(process.env.LINDWORM_API_TOKEN)
+const token = process.env.LINDWORM_API_TOKEN
+if (token && !/^[\x21-\x7e]+$/.test(token)) {
+  // Said here: a request would fail with a message that quotes it.
+  console.error('LINDWORM_API_TOKEN has a space, a line break or a letter in it that no header can carry')
+  process.exit(1)
+}
+const fetcher = signed(token)
 
 const server = serveMcp(/\/v2\/[^/]+\/?$/.test(api) ? () => twinKit(api, { readOnly, page, fetcher }) : warehouseKit(httpBackend(api, fetcher), { readOnly }), version)
 console.error(`lindworm MCP server · backend ${api}${readOnly ? ' · read-only' : ''}`)
