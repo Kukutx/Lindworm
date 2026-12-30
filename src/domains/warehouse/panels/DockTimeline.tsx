@@ -18,6 +18,8 @@ const SPAN = BACK + AHEAD
 const LABEL_W = 46
 const ROW_H = 27
 const HEAD_H = 15
+/** The room a half hour's label takes, its margin included, at the larger size of a phone. */
+const HOUR_W = 34
 /** A bay's row, the first line of its grid; on a phone a finger's height, and so are its bars' and its name's targets. */
 const ROW = 'border-b border-line [grid-area:1/1/2/2] phone:!h-[44px]'
 /** Drawn on the row: centred above its line, or the line's whole height on a phone. */
@@ -81,11 +83,11 @@ export function DockTimeline({ docks, legend = true }: { docks: Dock[]; legend?:
         <div className="timeline-head sticky top-0 z-[3]" style={{ marginLeft: -LABEL_W, paddingLeft: LABEL_W }}>
           <div className="relative h-[16px] phone:h-[18px]">
             {ticks.map((m) => (
-              // A half hour the "now" label would cover is left out.
+              // A half hour the "now" label would cover is left out; one near the end stays whole beside its line.
               <span
                 key={m}
                 className={cx('tnum absolute top-0 ml-[3px] text-[10px] leading-none text-mute phone:text-[10.5px]', Math.abs(m - now) < 14 && 'invisible', Math.abs(m - now) < 16 && 'phone:invisible')}
-                style={{ left: pct(m) }}
+                style={{ left: `min(${pct(m)}, 100% - ${HOUR_W}px)` }}
               >
                 {fmtTime(m)}
               </span>

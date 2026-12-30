@@ -41,6 +41,9 @@ jobs:
       - name: Build the app
         run: npm run build
 
+      - name: Hold what a visitor downloads to its limit
+        run: npm run check:size
+
       - name: Build the reference API
         run: npm run build:api
 

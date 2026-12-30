@@ -119,9 +119,6 @@ reader sees, then where the code is and when it was found. In what order to take
 
 ## Tests and tooling
 
-- Nothing measures a status label against its box in each example and language, so a longer word in a new language can overrun it
-  unseen, as Italian did. A pass over every list in `e2e/` that compares the text's width with the label's would. (`src/components/ui/ListRow.tsx`)
-- Nothing holds the size of the bundle or the time of a simulation step to a limit; the figures in PERFORMANCE.md were taken by hand.
 - The check that every count passes its number reads only calls written as plain `t(...)`; a call through another
   name (`i18n.t`, a renamed import) or with an explicit `undefined` count is not checked. None exist today.
   (`src/i18n/i18n.test.ts`; found 2026-12-11)

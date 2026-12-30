@@ -8,7 +8,7 @@ import { fmtInt } from '../../i18n/format'
 import { useStore } from '../../store/useStore'
 import { cx } from './cx'
 import { DockGlyph } from './icons'
-import { tabKeys } from './roving'
+import { TabStrip } from './TabStrip'
 
 /** Bottom-right: the domain's lists for the active site, or for every site in the network overview. */
 export function OpsPanel() {
@@ -30,8 +30,7 @@ export function OpsPanel() {
     >
       <div className="flex items-center gap-[9px] pb-[7px]">
         <DockGlyph />
-        {/* Scrolls sideways where a domain has more lists than fit. */}
-        <div className="no-scrollbar flex min-w-0 overflow-x-auto rounded-[9px] bg-seg p-[2px]" role="tablist" onKeyDown={tabKeys}>
+        <TabStrip shown={tab} words={ops.tabs.map((x) => `${x.label}${x.count}`).join('|')}>
           {ops.tabs.map((item) => {
             const { count } = item
             return (
@@ -51,7 +50,7 @@ export function OpsPanel() {
               </button>
             )
           })}
-        </div>
+        </TabStrip>
         <span className="ml-auto min-w-[64px] shrink-[99] truncate pr-[6px] text-right text-[11px] text-ink-2">{ops.place}</span>
       </div>
 

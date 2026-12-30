@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
+import { useCallback, useEffect, useRef, type MouseEvent, type PointerEvent } from 'react'
 import { has } from '../../app/config'
 import { PHONE_TOP_SHORT, SIDE_SHEET, SIDE_WIDTH_CSS, phoneSheetCss } from '../../app/layout'
 import { domain, type Ref } from '../../domain'
@@ -11,6 +11,7 @@ import { markRunsOn } from '../../hooks/markRunsOn'
 import { useDetail } from '../../hooks/useDetail'
 import { useOps } from '../../hooks/useOps'
 import { useSideSheet } from '../../hooks/usePhone'
+import { useStripEnds } from '../../hooks/useStripEnds'
 import { useReturnFocus } from './returnFocus'
 import { tabKeys } from './roving'
 import { dragTo, followSelection, pullStarts, pulledClosed, rest, swipeEnd, swipeMove, swipeStart, tapTab, travelOf, type Swipe } from './sheet'
@@ -72,21 +73,8 @@ export function PhoneSheet() {
   useReturnFocus(useCallback(() => sheet.current, []))
 
   // Tabs cut off at an edge fade out there, so the strip reads as one that scrolls.
-  const tablist = useRef<HTMLDivElement>(null)
-  const [fade, setFade] = useState({ left: false, right: false })
-  const measure = useCallback(() => {
-    const el = tablist.current
-    const left = !!el && el.scrollLeft > 1
-    const right = !!el && el.scrollLeft + el.clientWidth < el.scrollWidth - 1
-    setFade((f) => (f.left === left && f.right === right ? f : { left, right }))
-  }, [])
-  // Measured again when the tabs' words or counts change, not on every tick.
-  const words = [overview, ...(has('operations') ? ops.tabs.map((x) => `${x.label}${x.count}`) : [])].join('|')
-  useLayoutEffect(measure, [measure, words, detail.selected])
-  useEffect(() => {
-    window.addEventListener('resize', measure)
-    return () => window.removeEventListener('resize', measure)
-  }, [measure])
+  const words = [overview, detail.selected, ...(has('operations') ? ops.tabs.map((x) => `${x.label}${x.count}`) : [])].join('|')
+  const { strip: tablist, measure, maskImage } = useStripEnds<HTMLDivElement>(onSite ? 'site' : tab, words)
 
   const selected = showDetail && detail.selected ? detail.key : null
   // Each pick, the same thing again included, opens the sheet on it.
@@ -278,7 +266,7 @@ export function PhoneSheet() {
             onKeyDown={tabKeys}
             onScroll={measure}
             className="no-scrollbar inset-focus flex touch-pan-x overflow-x-auto px-[6px]"
-            style={{ maskImage: fade.left || fade.right ? `linear-gradient(to right, ${fade.left ? 'transparent, #000 36px' : '#000'}, ${fade.right ? '#000 calc(100% - 36px), transparent' : '#000'})` : undefined }}
+            style={{ maskImage }}
           >
             {tabs.map((item) => {
               const on = item.key === current
@@ -290,11 +278,7 @@ export function PhoneSheet() {
                   aria-selected={on}
                   aria-controls="sheet-panel"
                   tabIndex={on ? 0 : -1}
-                  onClick={(e) => {
-                    choose(item.key)
-                    // One cut off at the edge comes fully into view.
-                    e.currentTarget.scrollIntoView({ inline: 'nearest', block: 'nearest' })
-                  }}
+                  onClick={() => choose(item.key)}
                   // Narrow phones (360 px is common) keep five tabs in view by closing them up, and a side sheet at its
                   // narrowest (300 px) the network's five, "Network" first.
                   className={cx('relative flex h-[44px] min-w-[48px] shrink-0 grow items-center justify-center gap-[5px] px-[9px] text-[12.5px] font-semibold whitespace-nowrap transition-colors @max-[380px]/sheet:px-[6px] @max-[320px]/sheet:px-[5px]', on ? 'text-ink' : 'text-ink-2')}

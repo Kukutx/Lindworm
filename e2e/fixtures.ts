@@ -131,6 +131,12 @@ export async function openApp(page: Page, path = '/', config: Record<string, unk
   await settle(page)
 }
 
+/** The city of Bologna's own interface, answered here as it answers. */
+export async function answerForBologna(page: Page) {
+  const cars = [['VIII Agosto', 28, 625], ['Riva Reno', 205, 470], ['Autostazione', 101, 257]].map(([parcheggio, posti_liberi, posti_totali]) => ({ parcheggio, posti_liberi, posti_totali, ora: '17:29' }))
+  await page.route('https://opendata.comune.bologna.it/**', (route) => route.fulfill({ json: { total_count: 3, results: cars }, headers: { 'Access-Control-Allow-Origin': '*' } }))
+}
+
 /** Waits for the panels' entrance and any other finite animation to end. */
 export async function settle(page: Page) {
   await page

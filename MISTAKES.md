@@ -33,6 +33,3 @@
 - 2026-12-29 (PR 21): outlines were built on three's `BatchedMesh` and called "one draw call" from a run in Chromium only; in
   Firefox it was a call for each outline and a warning, which its browser check caught (498cfba). Instead: before resting a
   design on a WebGL extension, look up which browsers have it, and run a new scene in all three engines before the push.
-- 2026-12-30: Italian was merged while two status labels in the warehouse overran their coloured box; nobody saw it until every
-  example was opened in Italian (PR 31). Instead: after adding a language or a longer
-  word, open every example in it, and measure each label's text against its box.

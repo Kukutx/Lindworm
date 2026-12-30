@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { audit, report, type Finding } from './axe'
-import { expect, expectSceneDrawn, isPhone, openApp, press, test } from './fixtures'
+import { answerForBologna, expect, expectSceneDrawn, isPhone, openApp, press, test } from './fixtures'
 
 type Api = {
   getState(): { domain: string; clock: string; replaying: unknown; view: { floor?: string | null; hidden?: string[]; selection: { kind: string; id: string } | null }; entities: { id: string; type: string; status: string | null }[] }
@@ -188,9 +188,7 @@ test('bologna: its town, a building of it, and the sun over a building tried out
   test.setTimeout(150_000)
   const phone = isPhone(info)
   const found: Finding[] = []
-  // The city's own interface, answered here as it answers.
-  const cars = [['VIII Agosto', 28, 625], ['Riva Reno', 205, 470], ['Autostazione', 101, 257]].map(([parcheggio, posti_liberi, posti_totali]) => ({ parcheggio, posti_liberi, posti_totali, ora: '17:29' }))
-  await page.route('https://opendata.comune.bologna.it/**', (route) => route.fulfill({ json: { total_count: 3, results: cars }, headers: { 'Access-Control-Allow-Origin': '*' } }))
+  await answerForBologna(page)
   await openApp(page, '/?domain=bologna')
   await expectSceneDrawn(page, 0.92)
   const credit = page.getByRole('link', { name: /OpenStreetMap/ })
@@ -205,6 +203,21 @@ test('bologna: its town, a building of it, and the sun over a building tried out
     await expect(page.getByText('Alex Chen')).toHaveCount(0)
     if (phone) await page.keyboard.press('Escape')
   })
+
+  if (!phone)
+    await test.step('more lists than fit are reached with a mouse', async () => {
+      const last = page.locator('[id^="ops-tab-"]').last()
+      const more = page.locator('[data-strip-end="right"]')
+      await expect(last).not.toBeInViewport({ ratio: 1 })
+      // It glides, longer on a slow machine, and the arrow goes once there is no more: perhaps just as it is to be clicked. Not
+      // waited for to stand still (`force`), which takes seconds where a frame of the town takes one.
+      await expect(async () => {
+        if (await more.isVisible()) await more.click({ force: true, timeout: 10_000 })
+        await expect(last).toBeInViewport({ ratio: 1, timeout: 1_000 })
+      }).toPass({ timeout: 60_000 })
+      await expect(page.locator('[data-strip-end="left"]')).toBeVisible()
+      await audit(page, info, 'bologna, the last of its lists', found)
+    })
 
   await test.step('a building of the town is found by its name and has a card', async () => {
     if (phone) await press(page.getByRole('button', { name: 'Search', exact: true }), info)

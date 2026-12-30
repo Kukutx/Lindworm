@@ -837,6 +837,7 @@ module registry and import them afresh. What the files cover:
 | `src/domains/warehouse/sim/wording.test.ts` | The counting vocabulary: docked, inbound, in use, pallets moved, speeds, weights and distances, the low-stock line for plural names, a count of one in the singular |
 | `src/domains/warehouse/sim/view.test.ts` | Site roll-ups: a forklift on its way back to charge is not working |
 | `src/hooks/markRunsOn.test.ts` | A card marked while rows run on below its pinned actions, not while less than a row (`SHADE_ROOM`) shows under its head, and let go when it goes |
+| `src/hooks/useStripEnds.test.ts` | A row of tabs wider than its place: faded only at an end that has more, moved no further than the tab that shows needs, turned by the wheel until its end |
 | `src/hooks/useUiScale.test.ts` | The interface scale: smaller for a finger's controls on a wide, short window, and measured again when the pointer changes between a finger and a mouse or the window is resized |
 | `src/scene/camera.test.ts` | Centring where the panels leave room, the view held inside a hall (the room left of the panel on a desktop, above the sheet on a phone), which site is in view, the phone's home and network views; turning and zooming about the framed point (wheel, buttons and pinch, no further out than a hall allows), whether a pick stands in the room the panels leave through either lens, the entry view in the same share of the room, the network view fitted clear of the panels with cards and pills as wide as the page draws them (the KPI column, long names, the open map, a touch screen's panels; on a phone pills lifted clear of one another, under the KPI strip, above the sheet and off the controls, and up into the room the strip leaves where it or the top bar is not drawn), the least move that clears them, turning at once about the framed point, the side doors' apron, no shift without a right-hand card, a goal that is not a number not taken; a right-drag and a two-finger twist turning it about the framed point; a hall's view on stepping in, through a real camera and either lens, at many desktop and phone sizes: the floor, its walls and racking 8 px clear of every panel drawn over it (the banner, the card and the camera tools as measured), within the hall's bounds (each edge pinned), the design kept where it is clear already and never larger |
 | `src/domains/warehouse/scene/Pallet.test.ts` | A staged pallet picked from the location pin over it as from the pallet itself, through the scene's own pointer events, and named above its pin, not over it |
@@ -844,7 +845,10 @@ module registry and import them afresh. What the files cover:
 | `src/scene/declutter.test.ts` | Labels that would cover each other lifted clear, the lowest kept on its anchor |
 | `src/domains/warehouse/scene/interior/picked.test.ts` | A pick marked inside the hall: placed only once the hall knows where, framed round a forklift and its load, turned with the wall, shown through the racks only for forklifts |
 | `e2e/check-build.test.ts` | The browser check's build: no `.env` file and no `VITE_*` variable of the machine it runs on reaches it |
+| `e2e/check-size.test.ts` | What a visitor downloads: what the page names counted together, each later part by itself, and no pass for a folder that is no build |
+| `src/domains/model/pace.test.ts` | A step costs as many times more as there are things, not the square of that, and one of each example leaves a frame its time |
 
 A few tests draw components to markup in Node (`react-dom/server`). What only a browser shows is checked by
 `npm run check:browsers` (`e2e/*.spec.ts`, Playwright): the built app in Chromium, Firefox and WebKit, on a
-desktop and a touch phone, with axe-core's WCAG 2.2 A and AA rules (CONTRIBUTING.md).
+desktop and a touch phone, with axe-core's WCAG 2.2 A and AA rules, and every text of every example measured against its
+box in each language (CONTRIBUTING.md).

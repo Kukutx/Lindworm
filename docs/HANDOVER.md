@@ -40,27 +40,24 @@ Nothing below is known to be broken. It has not been tried, so do not claim that
 
 ## What to do next
 
-In this order. The first three cost little and may change what comes after them.
+In this order. The first two cost little and may change what comes after them.
 
 1. **Settle the table above, phones first.** The demo is shown to people, and a phone is where they open it. Needs somebody with
    the device.
 2. **Tag a release, 0.2.0.** The changelog's "Unreleased" part holds the change from a warehouse view to a platform. Without a tag nobody who
    deploys it can say which version they have or go back to one.
-3. **Guard quality by machine.** Two checks are missing. One measures every status label against its box, in each example and
-   language: Italian labels overran theirs until somebody looked. The other holds the size of the bundle and the time of a simulation
-   step to a limit: both were measured by hand and nothing stops them from growing.
-4. **Connect one real source for some weeks** (a Wyvern node is the cheapest). Fitting the formulas, learning what is normal and
+3. **Connect one real source for some weeks** (a Wyvern node is the cheapest). Fitting the formulas, learning what is normal and
    showing how sure a forecast is all need such a record, and are guesswork before it.
-5. **Say who may do what.** The gateway takes commands and leaves people to a proxy. Reading an identity the proxy has checked, and a
+4. **Say who may do what.** The gateway takes commands and leaves people to a proxy. Reading an identity the proxy has checked, and a
    rule per command in the gateway's settings, would do for a first real operator. Do not build a sign-in of its own.
-6. **Places larger than one disc.** Tiles that come and go with the view, then CityJSON or 3D Tiles, then terrain, in that order: tiles
+5. **Places larger than one disc.** Tiles that come and go with the view, then CityJSON or 3D Tiles, then terrain, in that order: tiles
    help every town, the formats only those that have such a model. Shadows need the ground's slope once there is terrain.
-7. **Let a deployment add a panel** without changing the source, as it can add tools, rules and languages today
+6. **Let a deployment add a panel** without changing the source, as it can add tools, rules and languages today
    ([what cannot be extended yet](EXTENDING.md#what-cannot-be-extended-without-changing-the-source-yet)).
-8. **Divide the largest files** when a change touches them anyway: `src/scene/camera.ts`, `src/twin/model.ts` and
+7. **Divide the largest files** when a change touches them anyway: `src/scene/camera.ts`, `src/twin/model.ts` and
    `src/store/useStore.ts` have 900 to 1,100 lines each. Not as a project of its own: they are tested, and moving them helps no reader of the view.
-9. **WebGPU**, once React Three Fiber 10 and drei are out of beta. The scene has no shader code of its own.
-10. **More protocols** (OPC UA, Modbus, Sparkplug B) when somebody has such a machine. Each is a source kind in a plugin, so none blocks anything.
+8. **WebGPU**, once React Three Fiber 10 and drei are out of beta. The scene has no shader code of its own.
+9. **More protocols** (OPC UA, Modbus, Sparkplug B) when somebody has such a machine. Each is a source kind in a plugin, so none blocks anything.
 
 ## Settled, and why
 
