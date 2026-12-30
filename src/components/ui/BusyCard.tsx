@@ -89,8 +89,8 @@ export function BusyCard() {
                 <li key={i}>
                   <button className="tnum -mx-[6px] flex h-[30px] w-[calc(100%+12px)] items-center gap-[9px] rounded-[8px] px-[6px] text-left text-[11.5px] text-ink-2 hover:bg-hover hover:text-ink phone:h-[44px] phone:text-[13px] touch:min-h-[40px]" title={t('Show on the ground')} onClick={() => look(p)}>
                     <span className="grid h-[19px] w-[19px] place-items-center rounded-full bg-brand text-[10.5px] font-bold text-white">{i + 1}</span>
-                    <span className="whitespace-nowrap">{figure(what, Math.max(1, p.value))}</span>
-                    <span className="min-w-0 flex-1 truncate text-right text-mute">{whereIs(p, all)}</span>
+                    <span className="font-semibold whitespace-nowrap">{figure(what, Math.max(1, p.value))}</span>
+                    <span className="min-w-0 flex-1 truncate text-right">{whereIs(p, all)}</span>
                   </button>
                 </li>
               ))}

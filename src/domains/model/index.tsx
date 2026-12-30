@@ -29,7 +29,7 @@ import { floorShown } from '../../store/useStore'
 import { ModelScene } from './scene/ModelScene'
 import { pictureOf } from './scene/town'
 import { Plans } from './scene/plans'
-import { floorAt } from './storeys'
+import { floorAt, onScreen } from './storeys'
 import { AT_REST, bodyOf, stand } from './scene/shapes'
 import { boxOf } from '../../twin/outline'
 import { placeIn } from '../../twin/cityTiles'
@@ -330,7 +330,7 @@ export function modelDomain(model: TwinModel): Domain {
       return entity ? [nameOf(twin, entity), statusOf(twin, entity).label] : null
     },
     isMoving: (ref) => !!find(ref)?.moving,
-    landmarks: () => [...state.entities.values()].filter((e) => e.place !== null && !moves(e.type)).map((e) => ({ kind: e.type, id: e.id })),
+    landmarks: () => [...state.entities.values()].filter((e) => e.place !== null && !moves(e.type) && onScreen(twin, e)).map((e) => ({ kind: e.type, id: e.id })),
     search,
     searchHint: () => ({ short: t('Search'), long: t('Search by id, kind, site or any text') }),
     onGone: (listener) => (state.onGone = (entity) => listener({ kind: entity.type, id: entity.id })),
