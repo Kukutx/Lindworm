@@ -157,7 +157,7 @@ from a model file. Nothing here is connected to a real site: out of the box ever
 ### Fixed
 
 - Forklifts let one another by before a bay and on their lanes, keep to one lane out and another back, and back in at their chargers. A dozen at work used to stand in
-  one another for six to twenty minutes in half an hour, depending on the site; now for less than two.
+  one another for six to twenty minutes in half an hour, depending on the site; now for less than three.
 - While the browser gives the 3D view back after a graphics fault, the sites' labels no longer show through its notice.
 - Esc and the other shortcuts work while a slider has the focus.
 - A model that draws with glTF files no longer has the page fetch its own script ahead a second time.

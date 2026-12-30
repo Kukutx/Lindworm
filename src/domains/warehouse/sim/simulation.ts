@@ -349,8 +349,8 @@ function heldUp(f: Forklift, hx: number, hz: number, dt: number): boolean {
 interface Crossing {
   work: Forklift | null
   through: Set<Forklift>
-  /** Who waits to pass, when they last said so, and how far from the wall they would. */
-  asked: Map<Forklift, { at: number; out: number }>
+  /** Who waits to pass, since when, when they last said so, and how far from the wall they would. */
+  asked: Map<Forklift, { since: number; at: number; out: number }>
 }
 const crossings = new Map<string, Crossing>()
 /** How far to either side of a bay's middle a forklift is in the way of the one at work there. */
@@ -408,8 +408,11 @@ function mayPass(f: Forklift, hx: number, hz: number): boolean {
     if (c.work && (c.work.state === 'charging' || !within(dock, c.work.x, c.work.z))) c.work = null
     const out = outOf(dock, f.x, f.z)
     const there = c.work ? null : world.forklifts.find((o) => o !== f && o.truckId !== null && o.truckId === dock.truckId && !onItsWay(o))
-    if (!inside && (c.work || (there && !passes(out, outOf(dock, there.x, there.z))))) {
-      c.asked.set(f, { at: world.elapsed, out })
+    const last = c.asked.get(f)
+    const since = last && world.elapsed - last.at < 0.3 ? last.since : world.elapsed
+    // One at work there is soon done. One that only stands there may be waiting for this very one, two bays on: that has to end.
+    if (!inside && (c.work || (there && world.elapsed - since < PATIENCE && !passes(out, outOf(dock, there.x, there.z))))) {
+      c.asked.set(f, { since, at: world.elapsed, out })
       free = false
     } else {
       c.through.add(f)

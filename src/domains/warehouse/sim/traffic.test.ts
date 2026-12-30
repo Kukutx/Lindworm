@@ -78,6 +78,22 @@ describe('a yard with much going on', () => {
     expect(mixed).toBeLessThan(170)
   })
 
+  it('never comes to a standstill with forklifts that wait for one another in a ring, however long it runs', { timeout: 60_000 }, async () => {
+    const { world, stepWorld } = await yard(three({ building: 'highbay', bays: 7, chargers: 6 }))
+    // After 6,600 seconds two at neighbouring bays and two on the lanes before them each stood in the way of the next.
+    const stood = new Map<string, number>()
+    let longest = 0
+    for (let i = 0; i < 72_000; i++) {
+      stepWorld(0.1)
+      for (const f of world.forklifts) {
+        const seconds = f.speed > 0 || /charging|pick|drop/.test(f.state) ? 0 : (stood.get(f.id) ?? 0) + 0.1
+        stood.set(f.id, seconds)
+        longest = Math.max(longest, seconds)
+      }
+    }
+    expect(longest).toBeLessThan(200)
+  })
+
   it('serves every bay where one forklift has them all', async () => {
     const { longest } = await watch(three({ building: 'dc', bays: 3, chargers: 1 }))
     expect(longest['truck working']).toBeLessThan(SECONDS / 2)
