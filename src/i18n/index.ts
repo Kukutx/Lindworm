@@ -200,6 +200,13 @@ export function formatPercent(n: number, digits = 0): string {
   return cached(numberFormats, `${locale()}|p${digits}`, (tag) => new Intl.NumberFormat(tag, { style: 'percent', minimumFractionDigits: digits, maximumFractionDigits: digits })).format(n / 100)
 }
 
+/** A day of the year, from its ISO date, as the reader's language writes it: "Dec 21", "12月21日", "21 dic". */
+export function formatDay(date: string): string {
+  const at = Date.parse(date)
+  if (Number.isNaN(at)) return NONE
+  return cached(timeFormats, `${locale()}|day`, (tag) => new Intl.DateTimeFormat(tag, { day: 'numeric', month: 'short', timeZone: 'UTC' })).format(at)
+}
+
 /**
  * A time of day, from minutes since midnight, as the reader's language writes it. Always the 24-hour clock, as
  * dispatch and logistics work by it, with the locale's separator ("09:05"; "09.05" in Finnish).

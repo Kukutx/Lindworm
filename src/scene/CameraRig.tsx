@@ -1,20 +1,22 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { domain } from '../domain'
 import { reducedMotion } from '../app/motion'
 import { noRoom } from '../app/layout'
 import { trackFollow, useStore, viewWaits } from '../store/useStore'
 import { ELEVATION, FOV, OVERVIEW_LEAVE, ZOOM_MAX, cam, frameScale, holdInHall, keepFinite, networkScale, siteInView, zoomMin } from './camera'
 import { registerCanvas, steer } from './interaction'
 import { TIERS } from './quality'
-import { LOOKS } from './theme'
+import { sky, sunLight, themeLight, towards } from './sky'
+import { sunNow, useSun } from '../store/sunStudy'
 
 /** How far back the orthographic camera sits at least; any distance gives the same picture, as long as all of the ground on screen lies between the lens and what it still draws. */
 const ORTHO_DISTANCE = 420
 const HALF_FOV_TAN = Math.tan((FOV * Math.PI) / 360)
-const LIGHT_DIR = new THREE.Vector3(-0.62, 1.0, 0.3).normalize()
-const LIGHT_RIGHT = new THREE.Vector3(0, 1, 0).cross(LIGHT_DIR).normalize()
-const LIGHT_UP = LIGHT_DIR.clone().cross(LIGHT_RIGHT).normalize()
+const UP = new THREE.Vector3(0, 1, 0)
+const lightRight = new THREE.Vector3()
+const lightUp = new THREE.Vector3()
 const CORNERS = [
   [-1, 1],
   [1, 1],
@@ -35,11 +37,17 @@ export function CameraRig() {
   const gl = useThree((s) => s.gl)
   const set = useThree((s) => s.set)
   const projection = useStore((s) => s.projection)
-  const look = LOOKS[useStore((s) => s.theme)]
+  const theme = useStore((s) => s.theme)
+  const studied = useStore((s) => s.sunStudy)
+  const resting = useMemo(() => themeLight(theme, !!domain().sun), [theme])
   const shadowMap = TIERS[useStore((s) => s.tier)].shadowMap
   const light = useRef<THREE.DirectionalLight>(null)
+  const dome = useRef<THREE.HemisphereLight>(null)
+  const ambient = useRef<THREE.AmbientLight>(null)
+  const lit = useRef(false)
   const siteClock = useRef(0)
   const shadowHalf = useRef(0)
+  const shadowOff = useRef(0)
   const perspective = useMemo(() => new THREE.PerspectiveCamera(FOV, 1, 5, 4000), [])
   const isometric = useMemo(() => new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 1600), [])
 
@@ -132,6 +140,20 @@ export function CameraRig() {
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
 
+    // The light eases to what it is to be: another theme, or the sun where it stands. The first time it is simply there.
+    const now = useSun.getState()
+    const sun = studied ? sunNow(now) : null
+    towards(sun ? sunLight(sun.sun, sun.way) : resting, cut || !lit.current ? 1 : 1 - Math.exp(-dt * 7))
+    lit.current = true
+    if (dome.current && ambient.current) {
+      dome.current.color.copy(sky.sky)
+      dome.current.groundColor.copy(sky.bounce)
+      dome.current.intensity = sky.hemisphere
+      ambient.current.intensity = sky.ambient
+    }
+    if (scene.background instanceof THREE.Color) scene.background.copy(sky.backdrop)
+    scene.fog?.color.copy(sky.backdrop)
+
     // Aerial perspective: with the perspective lens the far city pales into the horizon.
     const fog = scene.fog as THREE.Fog | null
     if (fog) {
@@ -156,33 +178,40 @@ export function CameraRig() {
     // Keep the shadow frustum wrapped around what is on screen.
     const l = light.current
     if (l) {
+      l.color.copy(sky.sunColor)
+      l.intensity = sky.sun
+      lightRight.copy(UP).cross(sky.way).normalize()
+      lightUp.copy(sky.way).cross(lightRight).normalize()
       const reach = cam.perspective ? 0.7 : 0.56
       const half = Math.max(38, Math.hypot(size.width / px, size.height / px / Math.sin(ELEVATION)) * reach)
       const wide = Math.max(1, half / 420)
-      if (Math.abs(half - shadowHalf.current) / half > 0.04) {
+      // The lower the light, the further off what throws a shadow into view may stand.
+      const low = Math.max(0.05, sky.way.y)
+      const off = Math.max(300 * wide, half * Math.sqrt(1 - low * low) + Math.min(1500, 70 / low))
+      if (Math.abs(half - shadowHalf.current) / half > 0.04 || Math.abs(off - shadowOff.current) / off > 0.02) {
         shadowHalf.current = half
+        shadowOff.current = off
         const sc = l.shadow.camera
         sc.left = -half
         sc.right = half
         sc.top = half
         sc.bottom = -half
         // A wide view's light stands further off, so that all of it lies in what the light sees.
-        sc.far = 700 * wide
+        sc.far = Math.max(700 * wide, off * 2)
         l.shadow.normalBias = 0.04 * wide
         sc.updateProjectionMatrix()
       }
       // Move the light in whole shadow-map texels so shadow edges do not crawl while panning.
       const texel = (shadowHalf.current * 2) / (shadowMap || 4096)
-      const u = cam.x * LIGHT_RIGHT.x + cam.z * LIGHT_RIGHT.z
-      const v = cam.x * LIGHT_UP.x + cam.z * LIGHT_UP.z
+      const u = cam.x * lightRight.x + cam.z * lightRight.z
+      const v = cam.x * lightUp.x + cam.z * lightUp.z
       const du = Math.round(u / texel) * texel - u
       const dv = Math.round(v / texel) * texel - v
-      const tx = cam.x + LIGHT_RIGHT.x * du + LIGHT_UP.x * dv
-      const ty = LIGHT_UP.y * dv
-      const tz = cam.z + LIGHT_RIGHT.z * du + LIGHT_UP.z * dv
+      const tx = cam.x + lightRight.x * du + lightUp.x * dv
+      const ty = lightUp.y * dv
+      const tz = cam.z + lightRight.z * du + lightUp.z * dv
       l.target.position.set(tx, ty, tz)
-      const off = 300 * wide
-      l.position.set(tx + LIGHT_DIR.x * off, ty + LIGHT_DIR.y * off, tz + LIGHT_DIR.z * off)
+      l.position.set(tx + sky.way.x * off, ty + sky.way.y * off, tz + sky.way.z * off)
       l.target.updateMatrixWorld()
     }
 
@@ -205,12 +234,10 @@ export function CameraRig() {
 
   return (
     <>
-      <hemisphereLight args={[look.sky, look.bounce, look.hemisphere]} />
-      <ambientLight intensity={look.ambient} />
+      <hemisphereLight ref={dome} />
+      <ambientLight ref={ambient} />
       <directionalLight
         ref={light}
-        intensity={look.sun}
-        color={look.sunColor}
         castShadow={shadowMap > 0}
         shadow-mapSize={[shadowMap || 512, shadowMap || 512]}
         shadow-camera-near={20}

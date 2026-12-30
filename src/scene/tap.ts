@@ -1,6 +1,6 @@
 import type { RootState, ThreeEvent } from '@react-three/fiber'
 import type { Intersection, Object3D } from 'three'
-import { isSite, type Ref } from '../domain'
+import { domain, isSite, type Ref } from '../domain'
 import { useStore } from '../store/useStore'
 
 type Get = (e: ThreeEvent<PointerEvent | MouseEvent>) => Ref | null
@@ -35,7 +35,7 @@ function whatIs(hit: Intersection): 'thing' | 'other' | null {
     // The racks indoors have a label and nothing to pick.
     if (!get) return 'other'
     const ref = get({ ...hit, eventObject: o } as unknown as ThreeEvent<MouseEvent>)
-    return ref && (isSite(ref) ? 'other' : 'thing')
+    return ref && (isSite(ref) || domain().kinds[ref.kind]?.background ? 'other' : 'thing')
   }
   return null
 }

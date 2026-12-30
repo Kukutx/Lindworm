@@ -144,6 +144,10 @@
           "type": "boolean",
           "description": "Trying out changed assumptions on a projection from now."
         },
+        "sun": {
+          "type": "boolean",
+          "description": "Looking at the sun and at the shadows, for a model that says where on the earth it is (geo)."
+        },
         "capture": {
           "type": "boolean",
           "description": "Screenshot and full screen."

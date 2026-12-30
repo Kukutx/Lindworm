@@ -939,6 +939,8 @@ export const cam = {
   /** Viewport width / 1440, so framing is identical on any screen. */
   scale: 1,
   dragging: false,
+  /** Something in the scene is being moved by the pointer, which then does not move the view. */
+  held: false,
   /** performance.now() of the last pan/rotate release, to tell drags from clicks. */
   dragEndedAt: 0,
   /** Which lens is live, and where the four screen corners meet the ground (x,z pairs). */

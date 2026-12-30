@@ -3,6 +3,7 @@ import type { ComponentType, ReactNode } from 'react'
 import type { Object3D } from 'three'
 import type { JsonSchema, ToolSpec } from '../embed/toolSpec'
 import type { Json } from '../twin/recorder'
+import type { Shade } from '../twin/shade'
 import type { AppConfig } from '../app/config'
 
 /**
@@ -148,6 +149,8 @@ export interface KindSpec {
   focusZoom: number
   /** Whether the camera can follow it. */
   follows?: boolean
+  /** Part of what stands around: a finger beside something else means that. */
+  background?: boolean
 }
 
 /** A floor seen from inside a place. */
@@ -185,6 +188,19 @@ export interface Storeys {
   on(ref: Ref): string | null
   /** The one a place opens at; null for the whole building. */
   opens(site: string): string | null
+}
+
+/** A place under the sun. */
+export interface SunPlace {
+  /** Latitude and longitude of the world's origin, and the compass direction its far side looks in. */
+  at: [number, number]
+  north?: number
+  /** The IANA name of its time zone. */
+  zone?: string
+  /** What stands in the sun's way; null while it is not known, or where it never will be. */
+  shade(): Shade | null
+  /** What the shadows rest on, said beside them. */
+  basis?(): string
 }
 
 export interface MapMark {
@@ -383,6 +399,10 @@ export interface Domain {
   Overlays?: ComponentType<{ selection: Ref | null; hover: Ref | null }>
   interior?: Interior
   storeys?: Storeys
+  /** Who drew what stands around it, to be named wherever it is shown. */
+  credit?(): { text: string; link?: string } | null
+  /** Where on the earth it lies, for a look at the sun and at what stands in its way; none, where nobody has said. */
+  sun?: SunPlace
   portrait(key: string): Portrait | null
   /** Colours the domain tells things apart by, so the dark theme can keep them apart too. */
   palette(): readonly string[]

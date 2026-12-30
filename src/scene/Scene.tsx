@@ -8,9 +8,10 @@ import { FOV, cam } from './camera'
 import { recordFrame, registerCapture } from './capture'
 import { CameraRig } from './CameraRig'
 import { Overlays } from './Overlays'
+import { SunStudy } from './SunStudy'
 import { Governor, display, dprRange, onScreenNow } from './quality'
+import { sky } from './sky'
 import { compute, filter } from './tap'
-import { horizonColor } from './theme'
 
 /** Advances the simulation every frame and pulses the UI a few times a second. */
 function SimDriver() {
@@ -122,10 +123,9 @@ function useOnScreen<T extends Element>() {
   return [ref, onScreen] as const
 }
 
-/** Backdrop and distance haze, in the colour open ground takes under the current light. */
+/** Backdrop and distance haze, in the colour open ground takes; the camera rig keeps it to the light there is. */
 function Backdrop() {
-  const theme = useStore((s) => s.theme)
-  const color = useMemo(() => horizonColor(theme), [theme])
+  const color = useMemo(() => sky.backdrop.clone(), [])
   return (
     <>
       <color attach="background" args={[color]} />
@@ -188,6 +188,7 @@ export function Scene() {
       <QualityRig />
       <SimDriver />
       <CameraRig />
+      <SunStudy />
       <World />
     </Canvas>
     </div>

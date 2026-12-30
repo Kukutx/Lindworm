@@ -1,5 +1,5 @@
 import { config } from '../../app/config'
-import { MapPin } from 'lucide-react'
+import { Building2, MapPin } from 'lucide-react'
 import type { Alert, Domain, Hit, Kpi, PlaceCard as Card, Portrait, Ref, Trace } from '../../domain'
 import { SITE } from '../../domain'
 import type { ToolSpec } from '../../embed/toolSpec'
@@ -15,6 +15,7 @@ import { pathOf } from '../../twin/simulate'
 import type { Entity } from '../../twin/state'
 import { Group, Mesh, type BufferGeometry } from 'three'
 import { networkOf, placeOf } from './frame'
+import { BuildingCard } from './panels/building'
 import { AllPlaces, EntityCard, PlaceCard } from './panels/details'
 import { iconOf } from './panels/icons'
 import { ModelList } from './panels/lists'
@@ -25,9 +26,12 @@ import { originOf, glassMat } from './scene/crowd'
 import { buildPlace } from './scene/ground'
 import { floorShown } from '../../store/useStore'
 import { ModelScene } from './scene/ModelScene'
+import { pictureOf } from './scene/town'
 import { Plans } from './scene/plans'
 import { floorAt } from './storeys'
 import { AT_REST, bodyOf, stand } from './scene/shapes'
+import { boxOf } from '../../twin/outline'
+import { Around, BUILDING, buildingName, heightText } from './surroundings'
 import { Twin } from './twin'
 import { doing, eventText, kpiOf, line, lineKnown, nameOf, placeName, say, statusOf, valueText } from './words'
 
@@ -43,6 +47,7 @@ const RAD = Math.PI / 180
  */
 export function modelDomain(model: TwinModel): Domain {
   const twin = new Twin(model)
+  const around = new Around(model)
   const { state } = twin
   const places = model.places.map((p) => p.id)
   const placeModel = (id: string) => model.places.find((p) => p.id === id)!
@@ -167,6 +172,7 @@ export function modelDomain(model: TwinModel): Domain {
       const texts = Object.entries(type.properties ?? {}).flatMap(([key, p]) => (!p.hidden && typeof e.properties[key] === 'string' ? [valueText(twin, p, e.properties[key])] : []))
       if (add({ kind: e.type, id: e.id }, nameOf(twin, e), [type.title !== undefined && e.id, say(twin, type.label), e.place !== null && placeName(twin, e.place), ...texts].filter(Boolean).join(' · '))) return hits
     }
+    if (!kind || kind === BUILDING) hits.push(...around.search(needle, limit - hits.length))
     return hits
   }
 
@@ -183,6 +189,8 @@ export function modelDomain(model: TwinModel): Domain {
   function portrait(key: string): Portrait | null {
     const cut = key.indexOf(':')
     const [kind, arg] = [key.slice(0, cut), key.slice(cut + 1)]
+    const building = around.building({ kind, id: arg })
+    if (building) return { object: pictureOf(building, Number(arg), model.surroundings), azimuth: HOME_AZIMUTH, elevation: 0.6 }
     const type = kind === 'type' ? state.typeOf(arg) : undefined
     if (type) {
       const body = bodyOf(type)
@@ -249,6 +257,7 @@ export function modelDomain(model: TwinModel): Domain {
 
     kinds: {
       [SITE]: { icon: MapPin, label: () => t('Site'), focusZoom: 0 },
+      ...(model.surroundings && { [BUILDING]: { icon: Building2, label: () => t('Building'), focusZoom: 6, background: true } }),
       ...Object.fromEntries(
         Object.entries(model.types).map(([key, type]) => [
           key,
@@ -257,15 +266,19 @@ export function modelDomain(model: TwinModel): Domain {
       ),
     },
     zoomOf(ref) {
+      const building = around.building(ref)
+      if (building) return closeTo([...boxOf(building.outline).size, building.height])
       const entity = find(ref)
       return entity?.size && model.types[entity.type].zoom === undefined ? closeTo(entity.size) : undefined
     },
     outlineOf(ref) {
+      const building = around.building(ref)
+      if (building) return around.outlineOf(building)
       const entity = find(ref)
       return entity && state.outlineOf(entity)?.outline
     },
     hides: Object.keys(model.types),
-    exists: (ref) => (ref.kind === SITE ? places.includes(ref.id) : !!find(ref)),
+    exists: (ref) => (ref.kind === SITE ? places.includes(ref.id) : !!find(ref) || !!around.building(ref)),
     poseOf(ref, out) {
       if (ref.kind === SITE) {
         const place = known.get(ref.id)
@@ -274,6 +287,8 @@ export function modelDomain(model: TwinModel): Domain {
         Object.assign(out, { x: place.origin[0], y: 0, z: place.origin[1], heading: 0, w, h, d })
         return true
       }
+      const building = around.building(ref)
+      if (building) return around.poseOf(building, out)
       const entity = find(ref)
       if (!entity) return false
       const [ox, oz] = originOf(twin, entity.place)
@@ -284,6 +299,8 @@ export function modelDomain(model: TwinModel): Domain {
     siteOf: (ref) => (ref.kind === SITE ? (places.includes(ref.id) ? ref.id : undefined) : (find(ref)?.place ?? undefined)),
     labelOf(ref) {
       if (ref.kind === SITE) return places.includes(ref.id) ? [ref.id, placeName(twin, ref.id)] : null
+      const building = around.building(ref)
+      if (building) return [buildingName(building), heightText(building)]
       const entity = find(ref)
       return entity ? [nameOf(twin, entity), statusOf(twin, entity).label] : null
     },
@@ -296,15 +313,16 @@ export function modelDomain(model: TwinModel): Domain {
     tabs: (ids) => tabsOf(twin, ids),
     List: ({ tab, sites }) => <ModelList twin={twin} tab={tab} sites={sites} />,
     detail(ref) {
+      if (around.building(ref)) return <BuildingCard around={around} id={ref.id} />
       const entity = find(ref)
       return entity ? <EntityCard twin={twin} entity={entity} /> : null
     },
     PlaceDetail: ({ id }) => (id === null ? <AllPlaces twin={twin} alerts={alerts()} /> : <PlaceCard twin={twin} id={id} alerts={alerts()} />),
     alerts,
     events: () => state.events.map((e) => ({ id: e.id, at: e.at, tone: e.tone, ref: e.entity !== null && e.type !== null ? { kind: e.type, id: e.entity } : null, text: eventText(twin, e) })),
-    map: mapOf(twin),
+    map: mapOf(twin, around),
 
-    Scene: () => <ModelScene twin={twin} />,
+    Scene: () => <ModelScene twin={twin} around={around} />,
     storeys: twin.levels.size
       ? {
           of: (site) => (placeModel(site).floors ?? []).map((f) => ({ id: f.id, name: say(twin, f.name) })),
@@ -312,6 +330,8 @@ export function modelDomain(model: TwinModel): Domain {
           opens: (site) => placeModel(site).view?.floor ?? null,
         }
       : undefined,
+    credit: () => (around.now?.town.credit ? { text: around.now.town.credit, link: around.now.town.link } : null),
+    sun: model.geo && { ...model.geo, shade: () => around.now?.shade ?? null, basis: () => around.basis() },
     portrait,
     palette: () => places.map((id) => accentOf(twin, id)),
 
@@ -320,6 +340,7 @@ export function modelDomain(model: TwinModel): Domain {
       return {
         model: { id: model.id, title: model.title, ...(model.about ? { about: model.about } : {}) },
         sites: model.places.map((p) => ({ id: p.id, name: placeName(twin, p.id), kind: p.kind, ...(p.floors ? { floors: p.floors.map((f) => ({ id: f.id, name: say(twin, f.name) })) } : {}), alerts: found.filter((a) => a.siteId === p.id && a.severity !== 'info').length, ...Object.fromEntries((model.kpis ?? []).filter((k) => twin.placesWith(k).includes(p.id)).map((k) => [k.key, tidy(kpiOf(twin, k, [p.id]).value)])) })),
+        ...(around.now ? { surroundings: { title: around.now.town.title, buildings: around.now.town.buildings.length, credit: around.now.town.credit } } : {}),
         kpis: (model.kpis ?? []).map((k) => ({ key: k.key, label: say(twin, k.label), text: kpiOf(twin, k, null).text })),
         entities: things.slice(0, TOLD).map((e) => ({ id: e.id, type: e.type, site: e.place, ...(e.floor === null ? {} : { floor: e.floor }), status: state.statusOf(e), doing: doing(twin, e), values: Object.fromEntries(Object.entries(e.properties).map(([key, value]) => [key, typeof value === 'number' ? tidy(value) : value])) })),
         ...(things.length > TOLD ? { more: things.length - TOLD } : {}),

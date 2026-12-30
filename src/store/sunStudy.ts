@@ -1,0 +1,136 @@
+import { create } from 'zustand'
+import { domain, onDomain } from '../domain'
+import { clockAt, momentOf, sunAt, sunWay, type SunAt } from '../twin/sun'
+import { SunMap, daily, type Daily, type Trial } from '../twin/sunlight'
+import { cam, holdAt } from '../scene/camera'
+import { useStore } from './useStore'
+
+/**
+ * What is looked at while the sun is (`useStore.sunStudy`): a day and a time of it, a point whose sunlight is counted,
+ * and a building that is tried out. It is apart from the world: nothing of it is sent, recorded or remembered.
+ */
+export interface SunStudy {
+  /** `2026-12-21`, and minutes past midnight by the clocks of the place. */
+  date: string
+  minutes: number
+  playing: boolean
+  /** Where the sunlight is counted: [x, height, z]. */
+  point: [number, number, number] | null
+  trial: Trial | null
+  /** Hours of sun drawn on the ground; with a building tried out, those it takes away. */
+  map: SunMap | null
+  /** Counts up as the map is worked out, for what draws it. */
+  drawn: number
+}
+
+export const useSun = create<SunStudy>()(() => ({ date: '2026-06-21', minutes: 720, playing: false, point: null, trial: null, map: null, drawn: 0 }))
+
+/** Minutes of the day that go by in a second while it plays: a day in some twenty. */
+const PACE = 60
+export const TRIAL = { width: [6, 90], depth: [6, 90], height: [3, 120], turn: [-90, 90] } as const
+
+const place = () => domain().sun!
+export const dayOf = (date: string): Daily => {
+  const { at, north, zone } = place()
+  return daily({ date, zone }, { at, north })
+}
+export const sunNow = ({ date, minutes }: Pick<SunStudy, 'date' | 'minutes'>): { sun: SunAt; way: [number, number, number] } => {
+  const { at, north, zone } = place()
+  const sun = sunAt(momentOf({ date, zone }, minutes, at), at)
+  return { sun, way: sunWay(sun, north) }
+}
+export const today = () => {
+  const { at, zone } = place()
+  return clockAt(Date.now(), zone, at)
+}
+
+/** The ground in the middle of the room the panels leave. */
+export function middle(): [number, number] {
+  const [x, z] = holdAt(cam.hold)
+  return [cam.gx - x, cam.gz - z]
+}
+
+/** Counts the hours of sun at a place on the plan: on the ground there, or on the roof over it. */
+export function lookAt([x, z]: readonly [number, number]) {
+  const shade = place().shade()
+  const roof = Math.max(0, ...(shade?.over(x, z) ?? []).map((i) => shade!.blocks[i].height))
+  useSun.setState({ point: [x, roof + 0.1, z] })
+}
+
+export function openSun() {
+  const { date, minutes } = today()
+  const { rise, set } = dayOf(date)
+  // Opened after dark there would be nothing to see.
+  const light = rise === null || set === null || (minutes > rise + 20 && minutes < set - 20)
+  useSun.setState({ date, minutes: light ? minutes : 720, playing: false, point: null, trial: null, map: null, drawn: 0 })
+}
+
+/** Another day: the map is of a day, and is worked out again. */
+export function setDate(date: string) {
+  if (!/^\d{4}-\d\d-\d\d$/.test(date) || Number.isNaN(Date.parse(date))) return
+  useSun.setState({ date })
+  const { map } = useSun.getState()
+  if (map) drawMap(map.middle)
+}
+
+/** Draws the hours of sun on the ground around the middle of the view, or where a building is tried out; or no more. */
+export function drawMap(at: [number, number] | null) {
+  const shade = place().shade()
+  if (!at || !shade) return useSun.setState({ map: null, drawn: 0 })
+  useSun.setState({ map: new SunMap(shade, dayOf(useSun.getState().date), at), drawn: 0 })
+}
+
+export function setTrial(trial: Trial | null) {
+  const { map, drawn } = useSun.getState()
+  map?.try(trial)
+  useSun.setState({ trial, drawn: drawn + 1 })
+  // One put where the map does not reach takes it along once it is let go (`settleTrial`).
+}
+
+/** Has the map lie round the building that is tried out, once it has come to rest. */
+export function settleTrial() {
+  const { map, trial } = useSun.getState()
+  if (!map || !trial) return
+  const half = (map.size * map.cell) / 2
+  if (Math.max(Math.abs(trial.x - map.middle[0]), Math.abs(trial.z - map.middle[1])) > half * 0.45) drawMap([trial.x, trial.z])
+}
+
+export function tryBuilding() {
+  const [x, z] = middle()
+  setTrial({ x, z, width: 24, depth: 16, height: 30, turn: 0 })
+  settleTrial()
+}
+
+let known: { date: string; daily: Daily } | null = null
+/** The day looked at; worked out once. */
+export function dayOfNow(): Daily {
+  const { date } = useSun.getState()
+  if (known?.date !== date) known = { date, daily: dayOf(date) }
+  return known.daily
+}
+
+/** Goes on with what there is to do, a frame's worth of it. */
+export function runSun(dt: number) {
+  if (!useStore.getState().sunStudy) return
+  const { playing, minutes, map, trial, drawn } = useSun.getState()
+  if (playing) {
+    // From dawn to dusk and round again: the night has nothing to show.
+    const { rise, set } = dayOfNow()
+    const [from, to] = [(rise ?? 0) - 30, (set ?? 1440) + 30]
+    const next = minutes + dt * PACE
+    useSun.setState({ minutes: next > to || next < from ? Math.max(0, from) : next })
+  }
+  if (map?.work(6)) {
+    map.try(trial)
+    useSun.setState({ drawn: drawn + 1 })
+  }
+}
+
+// Another world has another place on the earth, or none.
+onDomain(() => {
+  known = null
+  useSun.setState({ playing: false, point: null, trial: null, map: null })
+})
+useStore.subscribe((now, was) => {
+  if (now.sunStudy && !was.sunStudy) openSun()
+})

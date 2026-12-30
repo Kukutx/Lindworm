@@ -50,6 +50,7 @@ export function ShortcutsHelp() {
     ...(has('tour') ? [[['T'], t('Start or stop the tour')] as [string[], string]] : []),
     ...(has('replay') ? [[['R'], t('Replay the past, or come back')] as [string[], string]] : []),
     ...(has('whatIf') && domain().projector ? [[['W'], t('Try a what-if')] as [string[], string]] : []),
+    ...(has('sun') && domain().sun ? [[['S'], t('Look at the sun and the shadows')] as [string[], string]] : []),
     ...(!domain().runtime.live() ? [[['Space'], t('Pause or resume')] as [string[], string]] : []),
     ...(has('search') ? [[['/'], t('Search')] as [string[], string]] : []),
     [['Esc'], t('Clear the selection')],

@@ -1,0 +1,491 @@
+import * as THREE from 'three'
+import { reducedMotion } from '../../../app/motion'
+import { sky } from '../../../scene/sky'
+import type { SurroundingsModel } from '../../../twin/model'
+import { boxOf, simplified, stripOf, type Point } from '../../../twin/outline'
+import { areaOf, type Town, type TownBuilding, type TownGround, type TownWay } from '../../../twin/town'
+
+/**
+ * A town drawn: its ground, ways, buildings and trees in squares of their own, so that only what is in view is drawn,
+ * each square one mesh for what stands and one for what lies flat. The numbers are packed small, and the squares are
+ * made one after another from the middle outwards, each rising as it comes, so that the page never waits for them.
+ */
+
+/** Side of a square, in metres. */
+const SQUARE = 420
+/** Steps of a square's numbers in a metre: 16 bits then reach half a kilometre either way. */
+const STEPS = 60
+type Rgb = [number, number, number]
+/** A bay of a front and a storey, in metres, and how many of each the picture of a front shows. */
+const BAY = 3.2
+const SHOWN = 8
+/** Milliseconds of a frame that may go into making squares. */
+const BUDGET = 6
+/** Seconds a square takes to rise. */
+const RISE = 0.9
+
+const WALLS = ['#f3f5fc', '#e8ecf8', '#eef0f7', '#e2e8f8', '#f6f5f3']
+const ROOFS = ['#d5dcf1', '#c9d2ec', '#dde2f2']
+/** What a town of brick keeps for its towers and churches, whatever its houses are painted. */
+const STONE = '#d9b7a1'
+/** And the covering of what is no house: sheds, stations, halls. */
+const HALL: Rgb = [0.72, 0.73, 0.76]
+const FLAT: Record<TownGround['kind'] | TownWay['kind'], [color: string, y: number]> = {
+  green: ['#cfe8d2', 0.01],
+  sport: ['#bfe0d0', 0.022],
+  square: ['#f4f1ec', 0.034],
+  water: ['#a9c8f5', 0.046],
+  walk: ['#f6f4f0', 0.058],
+  street: ['#fbfbfe', 0.07],
+  main: ['#d3dbf3', 0.082],
+  rail: ['#c4c9da', 0.094],
+}
+const CROWNS = ['#6fbf8b', '#5fb481', '#80c78f', '#8fcc8d', '#58a97b']
+
+/* ---------------------------------------------------------------- */
+/*  Fronts                                                            */
+/* ---------------------------------------------------------------- */
+/** The same dice for the same thing each time. */
+export const chance = (seed: number) => {
+  const n = Math.sin(seed * 127.1 + 311.7) * 43758.5453
+  return n - Math.floor(n)
+}
+
+/** Windows by day, or what is lit of them by night: eight bays of eight storeys, the lowest an arcade of shops and doors. */
+function fronts(night: boolean) {
+  const cell = 64
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = cell * SHOWN
+  const g = canvas.getContext('2d')!
+  g.fillStyle = night ? '#000000' : '#ffffff'
+  g.fillRect(0, 0, canvas.width, canvas.height)
+  for (let row = 0; row < SHOWN; row++) {
+    for (let bay = 0; bay < SHOWN; bay++) {
+      const [x, y] = [bay * cell, (SHOWN - 1 - row) * cell]
+      const dice = chance(row * 31 + bay * 7 + 3)
+      if (row === 0) {
+        if (night && dice > 0.62) continue
+        g.fillStyle = night ? `rgb(255 ${190 + dice * 40} ${110 + dice * 60} / ${0.5 + dice * 0.5})` : '#b9ada9'
+        g.beginPath()
+        g.moveTo(x + 11, y + cell)
+        g.lineTo(x + 11, y + 26)
+        g.arc(x + 32, y + 26, 21, Math.PI, 0)
+        g.lineTo(x + 53, y + cell)
+        g.fill()
+        continue
+      }
+      if (night) {
+        if (dice > 0.4) continue
+        g.fillStyle = `rgb(255 ${196 + dice * 100} ${120 + dice * 180} / ${0.55 + dice})`
+        g.fillRect(x + 22, y + 14, 20, 32)
+        continue
+      }
+      g.fillStyle = '#ffffff'
+      g.fillRect(x + 18, y + 10, 28, 40)
+      g.fillStyle = dice > 0.5 ? '#93a0bd' : '#8290ae'
+      g.fillRect(x + 22, y + 14, 20, 32)
+      // Shutters, open at some.
+      if (dice < 0.6) {
+        g.fillStyle = '#c3c8b8'
+        g.fillRect(x + 11, y + 13, 9, 34)
+        g.fillRect(x + 44, y + 13, 9, 34)
+      }
+      g.fillStyle = '#d9d8d8'
+      g.fillRect(x + 16, y + 49, 32, 3)
+    }
+  }
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping
+  texture.repeat.set(1 / SHOWN, 1 / SHOWN)
+  texture.anisotropy = 8
+  return texture
+}
+
+const made = () => ({
+  solid: new THREE.MeshLambertMaterial({ vertexColors: true, map: fronts(false), emissive: '#ffffff', emissiveMap: fronts(true), emissiveIntensity: 0 }),
+  flat: new THREE.MeshLambertMaterial({ vertexColors: true }),
+  tree: new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }),
+})
+let materials: ReturnType<typeof made> | null = null
+let chosenMat: THREE.MeshBasicMaterial | null = null
+
+/* ---------------------------------------------------------------- */
+/*  Shapes                                                            */
+/* ---------------------------------------------------------------- */
+type Vec = [x: number, y: number, z: number]
+const rgbOf = (color: string): Rgb => new THREE.Color(color).toArray() as Rgb
+const tinted = ([r, g, b]: Rgb, k: number): Rgb => [r * k, g * k, b * k]
+
+/** Collects faces, and packs them. */
+class Faces {
+  private position: number[] = []
+  private normal: number[] = []
+  private color: number[] = []
+  private uv: number[] = []
+  private index: number[] = []
+  private readonly middle: Point
+  constructor(middle: Point) {
+    this.middle = middle
+  }
+
+  corner([x, y, z]: Vec, [nx, ny, nz]: Vec, [r, g, b]: Rgb, u = 0, v = 0) {
+    this.position.push(Math.round((x - this.middle[0]) * STEPS), Math.round(y * STEPS), Math.round((z - this.middle[1]) * STEPS), 0)
+    this.normal.push(Math.round(nx * 127), Math.round(ny * 127), Math.round(nz * 127), 0)
+    this.color.push(Math.min(255, Math.round(r * 255)), Math.min(255, Math.round(g * 255)), Math.min(255, Math.round(b * 255)), 255)
+    this.uv.push(u, v)
+    return this.position.length / 4 - 1
+  }
+
+  /** A wall from a to b, seen from the side its outline has on its right, its windows a whole number of bays wide. */
+  wall(a: Point, b: Point, foot: number, top: number, color: Rgb, windows: { from: number; shift: number } | null) {
+    const [dx, dz] = [b[0] - a[0], b[1] - a[1]]
+    const long = Math.hypot(dx, dz)
+    if (long < 0.05 || top <= foot) return
+    const n: Vec = [dz / long, 0, -dx / long]
+    const bays = windows && long > 2.2 ? Math.max(1, Math.round(long / BAY)) : 0
+    const [u0, v0] = [windows?.shift ?? 0, windows?.from ?? 0]
+    const storeys = bays ? Math.max(1, Math.round((top - foot) / BAY)) : 0
+    // Darker at its foot, where the street takes the light.
+    const low = foot > 1 ? color : tinted(color, 0.8)
+    const i = this.corner([a[0], foot, a[1]], n, low, u0, v0)
+    this.corner([b[0], foot, b[1]], n, low, u0 + bays, v0)
+    this.corner([a[0], top, a[1]], n, color, u0, v0 + storeys)
+    this.corner([b[0], top, b[1]], n, color, u0 + bays, v0 + storeys)
+    this.index.push(i, i + 2, i + 1, i + 1, i + 2, i + 3)
+  }
+
+  /** A flat face through three corners or more, facing upwards. */
+  slope(points: readonly Vec[], color: Rgb) {
+    const [[ax, ay, az], [bx, by, bz], [cx, cy, cz]] = points
+    let n: Vec = [(by - ay) * (cz - az) - (bz - az) * (cy - ay), (bz - az) * (cx - ax) - (bx - ax) * (cz - az), (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)]
+    const long = Math.hypot(...n) || 1
+    const over = n[1] < 0
+    n = n.map((c) => (over ? -c : c) / long) as Vec
+    const from = this.position.length / 4
+    for (const p of points) this.corner(p, n, color)
+    for (let i = 2; i < points.length; i++) this.index.push(from, from + (over ? i : i - 1), from + (over ? i - 1 : i))
+  }
+
+  /** The end of a wall under a roof's ridge. */
+  gable(a: Vec, b: Vec, top: Vec, n: Vec, color: Rgb) {
+    const i = this.corner(a, n, color)
+    this.corner(top, n, color)
+    this.corner(b, n, color)
+    this.index.push(i, i + 1, i + 2)
+  }
+
+  /** An outline with its holes, level, facing upwards. */
+  level(outline: readonly Point[], holes: readonly (readonly Point[])[], y: number, color: Rgb) {
+    const vectors = [outline, ...holes].map((ring) => ring.map(([x, z]) => new THREE.Vector2(x, z)))
+    const all = vectors.flat()
+    const from = this.position.length / 4
+    for (const { x, y: z } of all) this.corner([x, y, z], [0, 1, 0], color)
+    for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(vectors[0], vectors.slice(1))) {
+      const [p, q, r] = [all[a], all[b], all[c]]
+      const up = (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x) < 0
+      this.index.push(from + a, from + (up ? b : c), from + (up ? c : b))
+    }
+  }
+
+  made(): THREE.BufferGeometry | null {
+    if (!this.index.length) return null
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.BufferAttribute(new Int16Array(this.position), 4))
+    g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(this.normal), 4, true))
+    g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(this.color), 4, true))
+    g.setAttribute('uv', new THREE.BufferAttribute(new Int16Array(this.uv), 2))
+    g.setIndex(this.position.length / 4 > 65535 ? new THREE.BufferAttribute(new Uint32Array(this.index), 1) : new THREE.BufferAttribute(new Uint16Array(this.index), 1))
+    g.computeBoundingSphere()
+    return g
+  }
+}
+
+const signed = (ring: readonly Point[]) => ring.reduce((sum, [x, z], i) => sum + x * ring[(i + 1) % ring.length][1] - z * ring[(i + 1) % ring.length][0], 0) / 2
+/** A ring run the way round that has what it encloses on its left; a hole, on its right. */
+const wound = (ring: readonly Point[], hole = false): Point[] => (signed(ring) > 0 === hole ? [...ring].reverse() : [...ring])
+
+/** A ring moved inwards by `by`, corner for corner, or null where one of its sides would turn round. */
+export function inset(ring: readonly Point[], by: number): Point[] | null {
+  const n = ring.length
+  const ways = ring.map(([x, z], i): Point => {
+    const [dx, dz] = [ring[(i + 1) % n][0] - x, ring[(i + 1) % n][1] - z]
+    const long = Math.hypot(dx, dz) || 1
+    return [dx / long, dz / long]
+  })
+  const out = ring.map(([x, z], i): Point => {
+    const [a, b] = [ways[(i + n - 1) % n], ways[i]]
+    const [mx, mz] = [-a[1] - b[1], a[0] + b[0]]
+    const square = mx * mx + mz * mz
+    // Twice the distance at most: a corner sharper than that would run far off.
+    const k = (2 * by) / Math.max(square, 1)
+    return [x + mx * k, z + mz * k]
+  })
+  const turned = out.some(([x, z], i) => (out[(i + 1) % n][0] - x) * ways[i][0] + (out[(i + 1) % n][1] - z) * ways[i][1] <= 0.05)
+  return turned || signed(out) > 0 !== signed(ring) > 0 ? null : out
+}
+
+/** Whether any two sides of these rings cross: a roof of them would fold over itself. */
+export function crossed(rings: readonly (readonly Point[])[]): boolean {
+  const sides = rings.flatMap((ring, k) => ring.map((p, i) => ({ k, i, n: ring.length, p, q: ring[(i + 1) % ring.length] })))
+  // Too many corners to be looked at each against each while the page draws.
+  if (sides.length > 160) return true
+  const side = (a: Point, b: Point, c: Point) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+  return sides.some((a, at) =>
+    sides.slice(at + 1).some((b) => {
+      if (a.k === b.k && (b.i === a.i + 1 || (a.i === 0 && b.i === a.n - 1))) return false
+      return side(a.p, a.q, b.p) * side(a.p, a.q, b.q) < 0 && side(b.p, b.q, a.p) * side(b.p, b.q, a.q) < 0
+    }),
+  )
+}
+
+/** How steep a roof of tiles is: metres up for each metre in. */
+const PITCH = 0.4
+
+function roof(to: Faces, b: TownBuilding, outline: Point[], holes: Point[][], color: Rgb, wall: Rgb): number {
+  const area = areaOf(outline)
+  const { height } = b
+  const flat = () => {
+    to.level(outline, holes, height, color)
+    return height
+  }
+  if (b.kind === 'hall' || area < 14 || height < 3.2 || height > 3 * Math.sqrt(area) || b.foot > 1) return flat()
+  const plain = simplified([...outline, outline[0]], 0.7).slice(0, -1)
+  if (plain.length === 4 && outline.length <= 6 && !holes.length) {
+    const side = (i: number) => Math.hypot(plain[(i + 1) % 4][0] - plain[i][0], plain[(i + 1) % 4][1] - plain[i][1])
+    const [s0, s1] = [(side(0) + side(2)) / 2, (side(1) + side(3)) / 2]
+    const even = Math.min(side(0), side(2)) > 0.6 * s0 && Math.min(side(1), side(3)) > 0.6 * s1
+    if (even && outline.length === 4) {
+      // The ridge runs the long way, between the middles of the two short sides.
+      const [p, q, r, s] = s0 >= s1 ? plain : [plain[1], plain[2], plain[3], plain[0]]
+      const [long, wide] = [Math.max(s0, s1), Math.min(s0, s1)]
+      const rise = Math.min((wide / 2) * PITCH, 5, height * 0.4)
+      const eaves = height - rise
+      const [m1, m0]: Point[] = [[(q[0] + r[0]) / 2, (q[1] + r[1]) / 2], [(s[0] + p[0]) / 2, (s[1] + p[1]) / 2]]
+      const hipped = area > 260 || b.kind === 'monument' ? Math.min(0.5, wide / 2 / long) : 0
+      const on = (k: number): Vec => [m0[0] + (m1[0] - m0[0]) * k, height, m0[1] + (m1[1] - m0[1]) * k]
+      const [e, f] = [on(hipped), on(1 - hipped)]
+      const at = ([x, z]: Point): Vec => [x, eaves, z]
+      to.slope([at(p), at(q), f, e], color)
+      to.slope([at(r), at(s), e, f], tinted(color, 0.97))
+      for (const [a, c, top] of [[q, r, f], [s, p, e]] as const) {
+        if (hipped) to.slope([at(a), at(c), top], color)
+        else {
+          const [dx, dz] = [c[0] - a[0], c[1] - a[1]]
+          const l = Math.hypot(dx, dz) || 1
+          to.gable(at(a), at(c), top, [dz / l, 0, -dx / l], wall)
+        }
+      }
+      return eaves
+    }
+  }
+  const around = [outline, ...holes].reduce((sum, ring) => sum + ring.reduce((s, [x, z], i) => s + Math.hypot(ring[(i + 1) % ring.length][0] - x, ring[(i + 1) % ring.length][1] - z), 0), 0)
+  const net = area - holes.reduce((sum, h) => sum + areaOf(h), 0)
+  for (let by = Math.min(7, (net / around) * 0.72); by > 0.8; by *= 0.55) {
+    const rings = [outline, ...holes].map((ring) => inset(ring, by))
+    if (rings.some((r) => r === null) || crossed(rings as Point[][])) continue
+    const rise = Math.min(by * PITCH, height * 0.4)
+    const eaves = height - rise
+    ;[outline, ...holes].forEach((ring, k) => {
+      const inner = rings[k]!
+      ring.forEach(([x, z], i) => {
+        const j = (i + 1) % ring.length
+        to.slope([[x, eaves, z], [ring[j][0], eaves, ring[j][1]], [inner[j][0], height, inner[j][1]], [inner[i][0], height, inner[i][1]]], color)
+      })
+    })
+    to.level(rings[0]!, rings.slice(1) as Point[][], height, tinted(color, 1.04))
+    return eaves
+  }
+  return flat()
+}
+
+function building(to: Faces, b: TownBuilding, seed: number, walls: Rgb[], roofs: Rgb[]) {
+  const outline = wound(b.outline)
+  const holes = b.holes.map((h) => wound(h, true))
+  const dice = chance(seed)
+  const area = areaOf(b.outline)
+  const slender = b.height > 24 && b.height > 2.2 * Math.sqrt(area)
+  const stone = b.kind === 'monument' || slender
+  const wall = tinted(stone ? rgbOf(STONE) : walls[Math.floor(dice * walls.length)], 1.06 + chance(seed + 0.5) * 0.1)
+  const cover = tinted(roofs[Math.floor(chance(seed + 0.25) * roofs.length)], 0.93 + chance(seed + 0.75) * 0.1)
+  const eaves = roof(to, b, outline, holes, slender ? tinted(wall, 0.94) : b.kind === 'hall' ? tinted(HALL, 0.94 + dice * 0.1) : cover, wall)
+  const windows = stone || b.height < 2.8 || area < 18 ? null : { from: b.kind === 'hall' ? 1 : Math.round(b.foot / BAY), shift: Math.floor(dice * 97) % SHOWN }
+  for (const ring of [outline, ...holes]) ring.forEach((p, i) => to.wall(p, ring[(i + 1) % ring.length], b.foot, eaves, wall, windows))
+}
+
+/** One building by itself, for its picture. */
+export function pictureOf(b: TownBuilding, index: number, { walls = WALLS, roofs = ROOFS }: Partial<SurroundingsModel> = {}): THREE.Mesh {
+  materials ??= made()
+  const faces = new Faces(boxOf(b.outline).middle)
+  building(faces, b, index + 1, walls.map(rgbOf), roofs.map(rgbOf))
+  const mesh = new THREE.Mesh(faces.made() ?? new THREE.BufferGeometry(), materials.solid)
+  mesh.scale.setScalar(1 / STEPS)
+  return mesh
+}
+
+/** A round top on a stem: as few faces as still read as a tree. */
+function treeShape() {
+  const crown = new THREE.IcosahedronGeometry(1, 0).toNonIndexed().scale(1, 1.12, 1).translate(0, 1.75, 0)
+  const stem = new THREE.CylinderGeometry(0.1, 0.13, 0.9, 4, 1, true).toNonIndexed().translate(0, 0.45, 0)
+  const parts = [[crown, '#ffffff'], [stem, '#b98f73']] as const
+  const g = new THREE.BufferGeometry()
+  const n = parts.reduce((sum, [p]) => sum + p.attributes.position.count, 0)
+  const [position, normal, color] = [new Float32Array(n * 3), new Float32Array(n * 3), new Float32Array(n * 3)]
+  let at = 0
+  for (const [part, tint] of parts) {
+    position.set(part.attributes.position.array, at * 3)
+    normal.set(part.attributes.normal.array, at * 3)
+    for (let i = 0; i < part.attributes.position.count; i++) color.set(rgbOf(tint), (at + i) * 3)
+    at += part.attributes.position.count
+    part.dispose()
+  }
+  g.setAttribute('position', new THREE.BufferAttribute(position, 3))
+  g.setAttribute('normal', new THREE.BufferAttribute(normal, 3))
+  g.setAttribute('color', new THREE.BufferAttribute(color, 3))
+  return g
+}
+
+/* ---------------------------------------------------------------- */
+/*  All of it                                                         */
+/* ---------------------------------------------------------------- */
+interface Square {
+  middle: Point
+  buildings: number[]
+  grounds: TownGround[]
+  ways: TownWay[]
+  trees: Point[]
+}
+
+export class TownView {
+  readonly group = new THREE.Group()
+  /** Squares still to be made, the last first. */
+  private left: Square[]
+  private rising: { object: THREE.Object3D; scale: number; at: number }[] = []
+  private readonly town: Town
+  private readonly walls: Rgb[]
+  private readonly roofs: Rgb[]
+  private readonly tree = treeShape()
+  private night = -1
+
+  constructor(town: Town, { walls = WALLS, roofs = ROOFS }: Partial<SurroundingsModel> = {}, from: Point = [0, 0]) {
+    this.town = town
+    this.walls = walls.map(rgbOf)
+    this.roofs = roofs.map(rgbOf)
+    this.group.name = 'town'
+    const squares = new Map<string, Square>()
+    const squareOf = ([x, z]: Point) => {
+      const [i, k] = [Math.floor(x / SQUARE), Math.floor(z / SQUARE)]
+      const key = `${i}/${k}`
+      let square = squares.get(key)
+      if (!square) squares.set(key, (square = { middle: [(i + 0.5) * SQUARE, (k + 0.5) * SQUARE], buildings: [], grounds: [], ways: [], trees: [] }))
+      return square
+    }
+    town.buildings.forEach(({ outline }, i) => squareOf(boxOf(outline).middle).buildings.push(i))
+    for (const ground of town.grounds) squareOf(boxOf(ground.outline).middle).grounds.push(ground)
+    for (const way of town.ways) squareOf(boxOf(way.points).middle).ways.push(way)
+    for (const tree of town.trees) squareOf(tree).trees.push(tree)
+    const far = ({ middle }: Square) => Math.hypot(middle[0] - from[0], middle[1] - from[1])
+    this.left = [...squares.values()].sort((a, b) => far(b) - far(a))
+  }
+
+  get done() {
+    return !this.left.length && !this.rising.length
+  }
+
+  private add(object: THREE.Object3D, rises: boolean) {
+    this.group.add(object)
+    if (!rises) return
+    const scale = object.scale.y
+    object.scale.y = scale * 1e-3
+    this.rising.push({ object, scale, at: 0 })
+  }
+
+  private build({ middle, buildings, grounds, ways, trees }: Square) {
+    materials ??= made()
+    const still = reducedMotion()
+    const solid = new Faces(middle)
+    for (const i of buildings) building(solid, this.town.buildings[i], i + 1, this.walls, this.roofs)
+    const lying = new Faces(middle)
+    for (const { kind, outline, holes } of grounds) lying.level(outline, holes, FLAT[kind][1], rgbOf(FLAT[kind][0]))
+    for (const { kind, points, width } of ways) {
+      const strip = stripOf(points, width)
+      if (strip.length > 2) lying.level(strip, [], FLAT[kind][1], rgbOf(FLAT[kind][0]))
+    }
+    for (const [faces, material] of [[solid, materials.solid], [lying, materials.flat]] as const) {
+      const geometry = faces.made()
+      if (!geometry) continue
+      const mesh = new THREE.Mesh(geometry, material)
+      // Things that reach out of their square reach out of its middle's 16 bits only past half a kilometre.
+      mesh.position.set(middle[0], 0, middle[1])
+      mesh.scale.setScalar(1 / STEPS)
+      mesh.castShadow = faces === solid
+      mesh.receiveShadow = true
+      mesh.raycast = () => {}
+      this.add(mesh, faces === solid && !still)
+    }
+    if (trees.length) {
+      const mesh = new THREE.InstancedMesh(this.tree, materials.tree, trees.length)
+      const [matrix, turn, color] = [new THREE.Matrix4(), new THREE.Quaternion(), new THREE.Color()]
+      const up = new THREE.Vector3(0, 1, 0)
+      trees.forEach(([x, z], i) => {
+        const size = 1.7 + chance(x * 0.37 + z * 0.71) * 1.5
+        turn.setFromAxisAngle(up, chance(x + z) * 7)
+        matrix.compose(new THREE.Vector3(x - middle[0], 0, z - middle[1]), turn, new THREE.Vector3(size, size * (1 + chance(x - z) * 0.35), size))
+        mesh.setMatrixAt(i, matrix)
+        mesh.setColorAt(i, color.set(CROWNS[Math.floor(chance(x * 1.3 - z) * CROWNS.length)]))
+      })
+      mesh.position.set(middle[0], 0, middle[1])
+      mesh.castShadow = mesh.receiveShadow = true
+      mesh.raycast = () => {}
+      mesh.computeBoundingSphere()
+      this.add(mesh, !still)
+    }
+  }
+
+  private chosen: THREE.Mesh | null = null
+  /** Shows one of its buildings in the colour of a pick, or none. */
+  choose(index: number | null) {
+    if (this.chosen) {
+      this.group.remove(this.chosen)
+      this.chosen.geometry.dispose()
+      this.chosen = null
+    }
+    const b = index === null ? undefined : this.town.buildings[index]
+    if (!b) return
+    const [middle, outline] = [boxOf(b.outline).middle, wound(b.outline)]
+    const faces = new Faces(middle)
+    const blue = rgbOf('#3f6df2')
+    for (const ring of [outline, ...b.holes.map((h) => wound(h, true))]) ring.forEach((p, i) => faces.wall(p, ring[(i + 1) % ring.length], b.foot, b.height, blue, null))
+    faces.level(outline, b.holes, b.height, blue)
+    this.chosen = new THREE.Mesh(faces.made() ?? new THREE.BufferGeometry(), (chosenMat ??= new THREE.MeshBasicMaterial({ color: '#3f6df2', transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })))
+    this.chosen.position.set(middle[0], 0, middle[1])
+    this.chosen.scale.setScalar(1 / STEPS)
+    this.chosen.raycast = () => {}
+    this.group.add(this.chosen)
+  }
+
+  update(dt: number) {
+    const until = performance.now() + BUDGET
+    while (this.left.length && performance.now() < until) this.build(this.left.pop()!)
+    if (this.rising.length) {
+      for (const it of this.rising) {
+        it.at = Math.min(1, it.at + dt / RISE)
+        it.object.scale.y = it.scale * Math.max(1e-3, 1 - (1 - it.at) ** 4)
+      }
+      this.rising = this.rising.filter((it) => it.at < 1)
+    }
+    if (materials && this.night !== sky.night) {
+      this.night = sky.night
+      materials.solid.emissiveIntensity = sky.night * 0.9
+    }
+  }
+
+  dispose() {
+    this.group.traverse((o) => {
+      if (o instanceof THREE.InstancedMesh) o.dispose()
+      if (o instanceof THREE.Mesh) o.geometry.dispose()
+    })
+    this.left = []
+    this.rising = []
+  }
+}

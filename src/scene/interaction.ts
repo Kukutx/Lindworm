@@ -14,7 +14,7 @@ export const registerCanvas = (el: HTMLElement) => {
 /** Grab hand by default, closed hand while panning, pointer over anything selectable. */
 export function syncCursor() {
   if (!canvasEl) return
-  canvasEl.style.cursor = cam.dragging ? 'grabbing' : useStore.getState().hover ? 'pointer' : 'grab'
+  canvasEl.style.cursor = cam.dragging || cam.held ? 'grabbing' : useStore.getState().hover ? 'pointer' : 'grab'
 }
 
 /** Pointer hand over something indoors that can be clicked; back to the grab hand otherwise. */
@@ -110,7 +110,7 @@ export function steer(el: HTMLElement) {
         return
       }
     }
-    if (!drag) return
+    if (!drag || cam.held) return
     const dx = e.clientX - drag.x
     const dy = e.clientY - drag.y
     drag.x = e.clientX

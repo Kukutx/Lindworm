@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../../public/lindworm.model.schema.json",
+  "version": 1,
+  "id": "bologna",
+  "title": "Bologna",
+  "geo": { "at": [44.4938, 11.3426], "zone": "Europe/Rome" },
+  "surroundings": { "file": "towns/bologna.json",
+    "walls": ["#f2d5a8", "#edc193", "#f6e4c8", "#e8b092", "#f0cfae", "#f8ebd6", "#e5a987"],
+    "roofs": ["#dda084", "#d4937a", "#e4ae90", "#cc8a6e", "#dea98f"] },
+  "places": [{ "id": "CENTRO", "name": "Centro storico", "origin": [0, 0], "size": [900, 800], "bare": true }],
+  "types": { "park": { "label": "Car park", "size": [8, 8, 8] } },
+  "entities": [{ "id": "P1", "type": "park", "place": "CENTRO", "at": [0, 0] }]
+}

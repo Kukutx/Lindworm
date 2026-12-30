@@ -76,6 +76,7 @@ export function MenuItems({ onDone, desk = false }: { onDone: () => void; desk?:
   const items = [
     ...(has('replay') ? [{ key: 'replay', label: replaying ? t('Back to now') : t('Replay the past'), icon: <History size={14} strokeWidth={2.3} />, act: toggleReplay }] : []),
     ...(has('whatIf') && has('detail') && domain().projector && !replaying ? [{ key: 'whatif', label: t('What if'), icon: <FlaskConical size={14} strokeWidth={2.2} />, act: () => useStore.getState().setWhatIf(true) }] : []),
+    ...(has('sun') && has('detail') && domain().sun ? [{ key: 'sun', label: t('Sun and shade'), icon: <Sun size={14} strokeWidth={2.2} />, act: () => useStore.getState().setSunStudy(true) }] : []),
     ...(has('tour') ? [{ key: 'tour', label: tour ? t('Stop the tour') : t('Tour every site'), icon: tour ? <Square size={11} strokeWidth={2.6} fill="currentColor" /> : <Play size={13} strokeWidth={2.4} />, act: () => useStore.getState().setTour(!tour) }] : []),
   ]
   return (

@@ -114,7 +114,7 @@ function Card({ site }: { site: string | null }) {
   )
 }
 
-function LeverRow({ lever, value, onChange }: { lever: Lever; value: number; onChange: (value: number) => void }) {
+export function LeverRow({ lever, value, onChange }: { lever: Lever; value: number; onChange: (value: number) => void }) {
   const id = useId()
   const text = (n: number) => lever.unit?.(n) ?? fmtNum(n, Number.isInteger(lever.step) ? 0 : 1)
   const share = lever.max > lever.min ? (value - lever.min) / (lever.max - lever.min) : 0

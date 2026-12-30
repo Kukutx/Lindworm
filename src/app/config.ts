@@ -46,6 +46,8 @@ export const FEATURES = [
   'trail',
   /** Trying out changed assumptions on a projection from now. */
   'whatIf',
+  /** Looking at the sun and at the shadows, for a world that says where on the earth it is. */
+  'sun',
   /** Screenshot and full screen. */
   'capture',
   /** Operator commands. Off makes the view read-only, for hosts that only want to show. */
