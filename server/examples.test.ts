@@ -124,6 +124,11 @@ describe('the flat with Wyvern nodes', () => {
     await vi.waitFor(() => expect(thing('balcone-a1b2c5')?.values.temperature).toBe(27))
     await wait(61)
     expect(alerts()).toEqual(['damp bagno-a1b2c4'])
+    // Drier outside again: the one piece of advice does not stay beside the other.
+    state('balcone-a1b2c5', 0, 80, -3)
+    await vi.waitFor(() => expect(thing('balcone-a1b2c5')?.values.temperature).toBe(0))
+    await wait(16)
+    expect(alerts()).toEqual(['air bagno-a1b2c4'])
     state('bagno-a1b2c4', 21, 45, 8.6)
     await vi.waitFor(() => expect(thing('bagno-a1b2c4')?.values.humidity).toBe(45))
     await wait(1)

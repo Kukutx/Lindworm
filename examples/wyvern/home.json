@@ -220,7 +220,7 @@
       "id": "damp",
       "type": "node",
       "when": "humidity > 65 && count('outdoor', 'ok') > 0 && avg('outdoor.dew_point') >= dew_point - 1",
-      "until": "humidity != null && humidity < 60",
+      "until": "humidity != null && (humidity < 60 || avg('outdoor.dew_point') < dew_point - 2)",
       "for": 60,
       "severity": "info",
       "text": "{name} is damp ({humidity | 0}%), and airing does not help now: it is no drier outside"

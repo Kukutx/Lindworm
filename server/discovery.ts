@@ -150,6 +150,8 @@ export function readTemplate(source: string): Template | null {
   return (payload) => {
     let at: unknown = json ? parsed(payload) : payload
     for (const step of path) at = typeof at === 'object' && at !== null && Object.hasOwn(at, step) ? (at as Record<string | number, unknown>)[step] : undefined
+    // A list or an object is no figure, and cannot always be made into words: `{"toString": null}`.
+    if (typeof at === 'object') at = null
     return filters.reduce((v, filter) => filter(v), at)
   }
 }
@@ -167,10 +169,11 @@ export class Discovery {
   private readonly devices = new Map<string, Set<string>>()
   /** Who listens to a topic: the topics of the descriptions that name it. */
   private readonly listeners = new Map<string, Set<string>>()
-  /** The last word on each of those: a description may come after it. */
-  private readonly last = new Map<string, string>()
-  /** Which of the topics that say whether a device is there spoke last, by the device's component. */
-  private readonly latest = new Map<string, string>()
+  /** The last word on each of those, and which came after which: a description may come later than either. */
+  private readonly last = new Map<string, { payload: string; nth: number }>()
+  private heard = 0
+  /** The figures each device has been said to have: one it no longer describes has to be taken back. */
+  private readonly told = new Map<string, Set<string>>()
   /** The components of a device by name, until one of its descriptions changes. */
   private readonly names = new Map<string, ReadonlyMap<string, Component>>()
 
@@ -189,14 +192,8 @@ export class Discovery {
     if (topic.startsWith(this.prefix) && topic.endsWith('/config')) return this.describe(topic, payload)
     const heard = this.listeners.get(topic)
     if (!heard) return { devices: [], listen: [], leave: [] }
-    this.last.set(topic, payload)
-    const ids = new Set<string>()
-    for (const from of heard) {
-      const { device, components } = this.descriptions.get(from)!
-      ids.add(device)
-      for (const c of components) if (c.mode === 'latest' && c.availability.length > 1 && c.availability.some((a) => a.topic === topic)) this.latest.set(`${from} ${c.key}`, topic)
-    }
-    return { devices: this.tell(ids), listen: [], leave: [] }
+    this.last.set(topic, { payload, nth: ++this.heard })
+    return { devices: this.tell(new Set([...heard].map((from) => this.descriptions.get(from)!.device))), listen: [], leave: [] }
   }
 
   /** What to publish so that a device does what one of its components stands for: a button by itself, the others given a value. */
@@ -273,7 +270,6 @@ export class Discovery {
       this.last.delete(t)
       heard.leave.push(t)
     }
-    for (const c of before?.components ?? []) this.latest.delete(`${topic} ${c.key}`)
     const touched = new Set<string>()
     if (before && before.device !== now?.device) {
       const left = this.devices.get(before.device)!
@@ -281,6 +277,7 @@ export class Discovery {
       if (left.size) touched.add(before.device)
       else {
         this.devices.delete(before.device)
+        this.told.delete(before.device)
         heard.devices.push({ id: before.device, ...before.about, online: false, values: {}, removed: true })
       }
     }
@@ -337,6 +334,9 @@ export class Discovery {
     if (read === null) delete config.state_topic
     if (!oneTopic(config.state_topic)) delete config.state_topic
     if (config.state_topic === undefined && !oneTopic(config.command_topic)) return
+    // Of what is left all but the options of a choice are single words and figures.
+    if (Array.isArray(config.options)) config.options = config.options.filter((o) => typeof o !== 'object')
+    for (const [k, v] of Object.entries(config)) if (typeof v === 'object' && !(k === 'options' && Array.isArray(v))) delete config[k]
     into.push({ from, key, platform, config, availability, mode: text(config.availability_mode) ?? 'latest', read: read ?? null })
   }
   private whole = (topic: string, base: string) => (topic.startsWith('~') ? base + topic.slice(1) : topic.endsWith('~') ? topic.slice(0, -1) + base : topic)
@@ -350,11 +350,18 @@ export class Discovery {
     if (known) return known
     const out = new Map<string, Component>()
     const all = [...(this.devices.get(id) ?? [])].sort().flatMap((from) => this.descriptions.get(from)!.components)
-    for (const c of all) {
-      const key = plain(text(c.config.name) ?? '', '_') || plain(text(c.config.device_class) ?? '', '_') || plain(c.key, '_')
-      // Two of one name: which is which must not depend on the one that was heard of first.
-      out.set(out.has(key) ? `${key}_${plain(c.key, '_')}` : key, c)
-    }
+    const wanted = all.map((c) => plain(text(c.config.name) ?? '', '_') || plain(text(c.config.device_class) ?? '', '_') || plain(c.key, '_'))
+    const own = new Set(wanted)
+    all.forEach((c, i) => {
+      let key = wanted[i]
+      // Two of one name: which is which must not depend on the one that was heard of first, nor take the name of a third.
+      if (out.has(key)) {
+        const longer = `${key}_${plain(c.key, '_')}`
+        key = longer
+        for (let n = 2; out.has(key) || own.has(key); n++) key = `${longer}_${n}`
+      }
+      out.set(key, c)
+    })
     if (out.size) this.names.set(id, out)
     return out
   }
@@ -363,26 +370,25 @@ export class Discovery {
   private there(c: Component): boolean | null | undefined {
     if (!c.availability.length) return undefined
     const says = c.availability.map(({ topic, read, there, gone }) => {
-      const payload = this.last.get(topic)
-      if (payload === undefined) return null
-      const said = String(read ? read(payload) : payload)
+      const word = this.last.get(topic)
+      if (!word) return null
+      const said = String(read ? read(word.payload) : word.payload)
       return said === there ? true : said === gone ? false : null
     })
     if (c.mode === 'all') return says.includes(null) ? null : !says.includes(false)
     if (c.mode === 'any') return says.includes(true) ? true : says.includes(null) ? null : false
-    const latest = this.latest.get(`${c.from} ${c.key}`)
-    return says[latest === undefined ? 0 : c.availability.findIndex((a) => a.topic === latest)]
+    const nth = c.availability.map((a) => this.last.get(a.topic)?.nth ?? 0)
+    return says[nth.indexOf(Math.max(...nth))]
   }
 
   private valueOf(c: Component): string | number | boolean | null | undefined {
-    const payload = c.config.state_topic === undefined ? undefined : this.last.get(c.config.state_topic as string)
+    const payload = c.config.state_topic === undefined ? undefined : this.last.get(c.config.state_topic as string)?.payload
     if (payload === undefined) return undefined
     let said: unknown = c.read ? c.read(payload) : payload
     if (c.config.schema === 'json') said = readTemplate('{{ value_json.state }}')!(payload)
     // Nothing of it in this message: it stays as it was.
     if (said === undefined) return undefined
     if (said === null || NONE.has(String(said).trim().toLowerCase())) return null
-    if (typeof said === 'object') return null
     if (c.platform === 'binary_sensor' || SWITCHED.has(c.platform)) {
       const { config } = c
       if (String(said) === String(config.state_on ?? this.switched(config, true))) return true
@@ -401,14 +407,18 @@ export class Discovery {
     for (const id of ids) {
       const values: DeviceMessage['values'] = {}
       const states: (boolean | null | undefined)[] = []
-      for (const [key, c] of this.named(id)) {
+      const names = this.named(id)
+      for (const [key, c] of names) {
         const there = this.there(c)
         states.push(there)
         const value = there === false ? null : this.valueOf(c)
         if (value !== undefined && c.config.state_topic !== undefined) values[key] = value
       }
+      const told = this.told.get(id) ?? new Set()
+      for (const key of told) if (names.get(key)?.config.state_topic === undefined) values[key] = null
       // The broker keeps the last figures of a device that has gone: nothing is told of it before it is known to be there.
       if (!states.includes(true) && (states.includes(null) || (!states.includes(false) && !Object.keys(values).length))) continue
+      this.told.set(id, new Set([...told, ...Object.keys(values)].filter((key) => names.get(key)?.config.state_topic !== undefined)))
       const [first] = [...this.devices.get(id)!].sort()
       out.push({ id, ...this.descriptions.get(first)!.about, online: states.includes(true) || !states.includes(false), values })
     }

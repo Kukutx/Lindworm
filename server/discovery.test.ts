@@ -87,7 +87,10 @@ describe('devices that describe themselves', () => {
     say('homeassistant/sensor/a/t/config', { state_topic: 'a/state', device: { identifiers: ['a'] }, value_template: '{{ value_json.t }}' })
     say('homeassistant/binary_sensor/a/door/config', { state_topic: 'a/door', device_class: 'door', device: { identifiers: ['a'] } })
     expect(say('a/door', 'ON').devices).toMatchObject([{ id: 'a', online: true, values: { door: true } }])
-    expect(say('homeassistant/sensor/a/t/config', '')).toMatchObject({ devices: [{ values: { door: true } }], leave: ['a/state'] })
+    say('a/state', { t: 20 })
+    // The reading goes with what it was a reading of, and is spoken of once.
+    expect(say('homeassistant/sensor/a/t/config', '')).toMatchObject({ devices: [{ values: { t: null, door: true } }], leave: ['a/state'] })
+    expect(say('a/door', 'OFF').devices[0].values).toEqual({ door: false })
     expect(say('homeassistant/binary_sensor/a/door/config', '')).toMatchObject({ devices: [{ id: 'a', online: false, removed: true }], leave: ['a/door'] })
     expect(found.listening).toEqual([])
     expect(say('a/door', 'OFF').devices).toEqual([])
@@ -102,6 +105,41 @@ describe('devices that describe themselves', () => {
     }
     expect(one(['in', 'out'])).toEqual({ temperature: 20, temperature_out: 5 })
     expect(one(['out', 'in'])).toEqual(one(['in', 'out']))
+    // Nor does one of them take the name of a third.
+    const { say } = hearing()
+    for (const [id, name] of [['a', 'Temperature'], ['b', 'Temperature Outside'], ['outside', 'Temperature']]) say(`homeassistant/sensor/x/${id}/config`, { name, state_topic: `x/${id}`, unit_of_measurement: '°C', device: { identifiers: ['x'] } })
+    say('x/a', '1')
+    say('x/b', '2')
+    expect(say('x/outside', '3').devices[0].values).toEqual({ temperature: 1, temperature_outside: 2, temperature_outside_2: 3 })
+  })
+
+  it('are there by the last word on it, also where they describe themselves again or later', () => {
+    const { found, say } = hearing()
+    const config = (id: string) => ({ name: 'Go', command_topic: `${id}/go`, availability: [{ topic: 'bridge' }, { topic: `${id}/up` }], device: { identifiers: id } })
+    say('homeassistant/button/a/go/config', config('a'))
+    say('bridge', 'online')
+    expect(say('a/up', 'offline').devices).toMatchObject([{ online: false }])
+    expect(say('homeassistant/button/a/go/config', config('a')).devices).toMatchObject([{ online: false }])
+    expect(found.command('a', 'go', null)).toEqual({ refused: 'unavailable' })
+    expect(say('bridge', 'online').devices).toMatchObject([{ online: true }])
+  })
+
+  it('cannot stop it with what is no figure', () => {
+    const odd = { toString: null, valueOf: null }
+    const { found, say } = hearing()
+    for (const filter of ['', ' | float', ' | int', ' | round(1)', ' | string', ' | lower', ' | trim']) {
+      say('homeassistant/sensor/a/t/config', { state_topic: 'a/t', value_template: `{{ value_json.t${filter} }}`, availability: { topic: 'a/up', value_template: `{{ value_json.up${filter} }}` }, device: { identifiers: 'a' } })
+      for (const t of [odd, [odd], [], {}]) {
+        expect(() => say('a/up', { up: t }), filter).not.toThrow()
+        expect(() => say('a/t', { t }), filter).not.toThrow()
+      }
+    }
+    for (const [platform, value] of [['switch', true], ['number', 1], ['select', 'x'], ['text', 'x'], ['button', null]] as const) {
+      const all = Object.fromEntries(['name', 'device_class', 'state_on', 'state_off', 'payload_on', 'payload_off', 'payload_press', 'min', 'max', 'command_template', 'unit_of_measurement', 'schema', 'retain'].map((k) => [k, odd]))
+      say(`homeassistant/${platform}/b/${platform}/config`, { ...all, options: [odd, 'x'], state_topic: 'b/s', command_topic: 'b/set', device: { identifiers: 'b' } })
+      expect(() => say('b/s', 'ON'), platform).not.toThrow()
+      expect(found.command('b', platform, value), platform).toMatchObject({ topic: 'b/set' })
+    }
   })
 
   it('cannot make it run a program, listen to everything or write to a pattern', () => {
