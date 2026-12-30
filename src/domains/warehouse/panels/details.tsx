@@ -9,6 +9,7 @@ import { t } from '../../../i18n'
 import { departNow, toggleBay, toggleHold, toggleRest } from '../sim/actions'
 import { ALERT_RULES, computeAlerts } from '../sim/alerts'
 import {
+  bayName,
   chargerStatus,
   dockStatus,
   distanceText,
@@ -256,7 +257,7 @@ export function TruckDetail({ truck: tr }: { truck: Truck }) {
       )}
       <Row label={t('Speed')}>{speedText(truckSpeedKmh(tr))}</Row>
       <Row label={t('Bay')}>
-        <Link to={{ kind: 'dock', id: tr.dockId }}>{tr.dockId.split(':')[1]}</Link> · {tr.siteId}
+        <Link to={{ kind: 'dock', id: tr.dockId }}>{bayName(tr.dockId.split(':')[1])}</Link> · {tr.siteId}
       </Row>
       <Row label={t('Cargo')}>{truckCargo(tr)}</Row>
       {(tr.phase === 'enroute' || tr.phase === 'gate') && (
@@ -335,7 +336,7 @@ export function DockDetail({ dock: d }: { dock: Dock }) {
   const truck = dockTruck(d)
   return (
     <>
-      <Header thumb="dock" eyebrow={t('Dock bay · {site}', { site: d.siteId })} title={d.label} sub={t('Dock door with leveller')} />
+      <Header thumb="dock" eyebrow={t('Dock bay · {site}', { site: d.siteId })} title={bayName(d.label)} sub={t('Dock door with leveller')} />
       <StatusLine status={dockStatus(d)}>{dockSummary(d)}</StatusLine>
       <Concerns of={{ kind: 'dock', id: d.id }} />
       <Row label={t('Truck')}>

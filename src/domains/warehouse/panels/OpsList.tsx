@@ -2,7 +2,7 @@ import { Dot, Line, Progress } from '../../../components/ui/ListRow'
 import { useSideSheet } from '../../../hooks/usePhone'
 import { t } from '../../../i18n'
 import { CARRIERS } from '../data/catalog'
-import { dockLabel, dockStatus, dockTruck, fmtPct, forkliftActivity, forkliftStatus, palletCount, palletFraction, truckMinutesLeft, truckMinutesToBay, truckStatus } from '../sim/view'
+import { bayName, dockLabel, dockStatus, dockTruck, fmtPct, forkliftActivity, forkliftStatus, palletCount, palletFraction, truckMinutesLeft, truckMinutesToBay, truckStatus } from '../sim/view'
 import { DockTimeline, TimelineKey } from './DockTimeline'
 import { yardOf } from './opsTabs'
 
@@ -46,7 +46,7 @@ export function OpsList({ tab, sites, legend = true }: { tab: string; sites: rea
               <Line
                 key={d.id}
                 to={{ kind: 'dock', id: d.id }}
-                head={d.label}
+                head={bayName(d.label)}
                 sub={several ? d.siteId : undefined}
                 status={dockStatus(d)}
                 stack={stack}

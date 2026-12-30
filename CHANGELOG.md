@@ -156,6 +156,8 @@ from a model file. Nothing here is connected to a real site: out of the box ever
 
 ### Fixed
 
+- Bays that nobody named are named in the reader's language ("车位 2", "Baia 2"), in lists, cards, messages and the search, which still finds "Bay 2".
+  Ids and the plates over the doors stay as they are. The names on the network map are over the outline of what is in view, no longer under it.
 - A phone turned, or a window resized, leaves the view where the reader took it when that is right off what is picked; it used to go back to the pick.
 - Forklifts let one another by before a bay and on their lanes, keep to one lane out and another back, and back in at their chargers. A dozen at work used to stand in
   one another for six to twenty minutes in half an hour, depending on the site; now for less than three.

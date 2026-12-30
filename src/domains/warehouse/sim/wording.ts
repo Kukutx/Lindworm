@@ -6,7 +6,7 @@ import type { DelayReason } from '../protocol/contract'
 import type { Alert } from './alerts'
 import type { Visit } from './history'
 import type { Charger, Dock, EntityRef, Forklift, OpsEvent, ProductKey, SiteId, Truck } from '../types'
-import { dockLabel, dockTruck, fmtInt, fmtNum, fmtTime, truckMinutesLeft, truckMinutesToBay } from './view'
+import { dockTruck, fmtInt, fmtNum, fmtTime, truckMinutesLeft, truckMinutesToBay } from './view'
 import { findCharger, findContainer, findDock, findForklift, findPallet, findTruck, isCharged, truckLateness, world } from './world'
 
 /**
@@ -57,6 +57,19 @@ export const distanceText = (metres: number) => {
 /* ---------------------------------------------------------------- */
 /*  Trucks                                                            */
 /* ---------------------------------------------------------------- */
+/**
+ * A bay's name in the reader's language, where it is one of those bays have unless somebody names them: "Bay 2", "In 1", "Out 1". A
+ * name of its own stays as it was given, and so do the ids and the plates over the doors.
+ */
+export function bayName(label: string) {
+  const [, word, n] = /^(Bay|In|Out) (\d+)$/.exec(label) ?? []
+  return word === 'Bay' ? t('Bay {n}', { n }) : word === 'In' ? t('In {n}', { n }) : word === 'Out' ? t('Out {n}', { n }) : label
+}
+export function dockLabel({ dockId }: Truck) {
+  const dock = findDock(dockId)
+  return dock ? bayName(dock.label) : '—'
+}
+
 export function truckStatus(tr: Truck): Status {
   switch (tr.phase) {
     case 'working':
@@ -221,7 +234,7 @@ export function labelOf(ref: EntityRef): [string, string] | null {
     }
     case 'dock': {
       const d = findDock(ref.id)
-      return d ? [d.label, dockStatus(d).label] : null
+      return d ? [bayName(d.label), dockStatus(d).label] : null
     }
     case 'charger': {
       const c = findCharger(ref.id)
@@ -238,9 +251,12 @@ export function labelOf(ref: EntityRef): [string, string] | null {
   }
 }
 
+/** The parameters of a line as they are read: a bay by its name in the reader's language. */
+const named = <P extends { dock?: unknown }>(params: P): P => (typeof params.dock === 'string' ? { ...params, dock: bayName(params.dock) } : params)
+
 /** Words an activity-feed entry from its code and parameters. */
 export function eventText(e: OpsEvent): string {
-  const p = e.params
+  const p = named(e.params)
   switch (e.code) {
     case 'truck.inbound':
       return t('{truck} ({carrier}) is inbound to {site} · {dock}', { ...p, carrier: isCarrier(p.carrier) ? CARRIERS[p.carrier].name : p.carrier })
@@ -276,7 +292,7 @@ const lowStock = (p: Record<string, string | number>) =>
 
 /** Words an alert from its code and parameters. */
 export function alertText(a: Alert): string {
-  const p = a.params
+  const p = named(a.params)
   switch (a.code) {
     case 'link.offline':
       return t('Connection to the backend is down — the view may be out of date')

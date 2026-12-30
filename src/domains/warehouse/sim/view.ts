@@ -48,7 +48,6 @@ export function truckMinutesLeft(t: Truck) {
 
 export const truckSpeedKmh = (t: Truck) => Math.round(t.speed * 3.5)
 export const carrierOf = (t: Truck) => CARRIERS[t.carrier]
-export const dockLabel = (t: Truck) => findDock(t.dockId)?.label ?? '—'
 
 /* ---------------------------------------------------------------- */
 /*  Docks and forklifts                                               */

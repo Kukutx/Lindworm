@@ -3,7 +3,7 @@ import { Fragment, useEffect, useId, useRef, useState, type KeyboardEvent } from
 import { CARRIERS } from '../data/catalog'
 import { t } from '../../../i18n'
 import { visitsOf } from '../sim/history'
-import { fmtTime, visitText } from '../sim/view'
+import { bayName, fmtTime, visitText } from '../sim/view'
 import { findTruck, world } from '../sim/world'
 import { useStore } from '../../../store/useStore'
 import type { Dock } from '../types'
@@ -113,9 +113,9 @@ export function DockTimeline({ docks, legend = true }: { docks: Dock[]; legend?:
               className={cx('tnum h-fit truncate text-left text-[10.5px] font-bold phone:text-[11.5px]', ON_ROW, above, on ? 'text-brand-ink' : dock.closed ? 'text-mute line-through' : 'text-ink')}
               style={{ left: -LABEL_W, width: LABEL_W - 4 }}
               onClick={() => select({ kind: 'dock', id: dock.id })}
-              title={dock.closed ? t('Closed to new trucks') : dock.label}
+              title={dock.closed ? t('Closed to new trucks') : bayName(dock.label)}
             >
-              {dock.label}
+              {bayName(dock.label)}
             </button>
           )
           const bar = (b: Bar) => {

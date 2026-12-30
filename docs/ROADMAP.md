@@ -78,9 +78,6 @@ reader sees, then where the code is and when it was found. In what order to take
 
 ## Words and numbers
 
-- In Chinese, bay names stay English ("Bay 1", "Bay 2") in the lists, cards, timeline and messages, while
-  everything around them is Chinese. The names are data from the site definitions, as door labels are; a
-  translated label would need the contract or the site data to carry one. (`src/domains/warehouse/data/sites.ts`; found 2026-12-10)
 - A deployment that rewords an English count and later puts the original wording back does not get the built-in
   singular back ("1 units"); listing the `|one` form again restores it. (`registerLanguage` in
   `src/i18n/index.ts`; found 2026-12-11)
@@ -99,12 +96,6 @@ reader sees, then where the code is and when it was found. In what order to take
 
 - Forklifts wait for one another before a bay and on the lanes, but not everywhere: two that leave neighbouring chargers together, or that have waited
   twelve seconds for each other, still drive through one another, for one to three minutes in half an hour of a dozen at work. (`heldUp` in `src/domains/warehouse/sim/simulation.ts`)
-- To check: inside a hall, the tail of a picked item's name pill disappears against the blue racking behind it.
-  Screenshot inside WH-01 with a forklift picked in front of the racks, light theme, 1440 × 900. (found 2026-12-10)
-- To check: in the dark theme the amber status chips look muted and low in contrast, though they pass the WCAG
-  contrast check. Compare with a mature dashboard's chips. (found 2026-12-10)
-- To check: on the open network map the outline of the area in view crosses the "WH-01" label; it stays readable.
-  (`src/components/ui/MiniMap.tsx`, the outline is drawn after the labels; found 2026-12-10)
 - To check: a forklift standing at a rack face once showed a white patch where part of the hall's see-through shell
   lay inside the rack; not reproduced since. Watch WH-01 with a forklift picked at a rack face, zoom 4,
   perspective. (found 2026-12-10)

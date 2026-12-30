@@ -148,7 +148,7 @@ describe('the operations list on a desktop', () => {
     expect(bay.text).toBeGreaterThanOrEqual(125.7 + 6 + 7)
     // And never over two lines, whatever a backend's figures (it may spill into the gap before the chevron).
     expect(bay.cells).toMatch(/<span class="mt-\[3px\] block leading-\[1\.1\] whitespace-nowrap">/)
-    // A forklift's charge ("100%", 30.8 px) leaves its task the room it had: "在 Bay 1 为 TRK-2051 装车" is 148 px.
+    // A forklift's charge ("100%", 30.8 px) leaves its task the room it had: "出库 2：TRK-2229 装车" is some 140 px, and 148 was asked for before.
     const forklift = columns('forklifts', 'forklift', '%')
     expect(forklift.figure).toBeGreaterThanOrEqual(30.8)
     expect(forklift.text).toBeGreaterThanOrEqual(148)

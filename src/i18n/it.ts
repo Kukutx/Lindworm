@@ -279,6 +279,10 @@ export const it: Record<string, string> = {
   'Charging at {charger}': 'In ricarica a {charger}',
   'Returning to {charger}': 'Rientra a {charger}',
   'Awaiting task': 'In attesa di un incarico',
+  'Bay {n}': 'Baia {n}',
+  // Short, as the timeline has room for no more.
+  'In {n}': 'Ent. {n}',
+  'Out {n}': 'Usc. {n}',
   'Unloading {truck} at {bay}': 'Scarica {truck} a {bay}',
   'Loading {truck} at {bay}': 'Carica {truck} a {bay}',
 
@@ -453,7 +457,7 @@ export const it: Record<string, string> = {
   // Attività
   '{truck} ({carrier}) is inbound to {site} · {dock}': '{truck} ({carrier}) è in arrivo a {site} · {dock}',
   '{truck} is checking in at the {site} gate': '{truck} si registra al cancello di {site}',
-  '{truck} docked at {dock} · {site}': '{truck} è alla baia {dock} · {site}',
+  '{truck} docked at {dock} · {site}': '{truck} è in banchina · {dock} · {site}',
   '{truck} left {dock} · {site} — {done} pallets loaded': '{truck} ha lasciato {dock} · {site}: {done} pallet caricati',
   '{truck} left {dock} · {site} — {done} pallets loaded|one': '{truck} ha lasciato {dock} · {site}: {done} pallet caricato',
   '{truck} left {dock} · {site} — {done} pallets unloaded': '{truck} ha lasciato {dock} · {site}: {done} pallet scaricati',
