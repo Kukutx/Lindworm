@@ -68,6 +68,21 @@ describe('a recording', () => {
     expect(first).toBe(r.span!.from)
   })
 
+  it('knows every key there has been under a path, also of what came and went between two whole states', () => {
+    const r = new Recorder({ every: 0, keep: Infinity, keyEvery: 100 })
+    const take = (at: number, ...ids: string[]) => r.take(at, { state: { things: Object.fromEntries(ids.map((id) => [id, { x: at, name: `${id}${at}` }])) } })
+    take(0, 'a')
+    take(1, 'a', 'b')
+    take(2, 'a')
+    take(3, 'c')
+    expect(r.keysUnder(['state', 'things']).sort()).toEqual(['a', 'b', 'c'])
+    expect(r.keysUnder(['state', 'things', 'b'])).toEqual(['x', 'name'])
+    expect(r.keysUnder(['state', 'nothing'])).toEqual([])
+    const seen: unknown[] = []
+    r.read([['state', 'things', 'b', 'x'], ['state', 'things', 'a', 'x'], ['state', 'things', 'a', 'x']], 0, 3, (at, values) => seen.push([at, ...values]))
+    expect(seen).toEqual([[0, undefined, 0, 0], [1, 1, 1, 1], [2, undefined, 2, 2], [3, undefined, undefined, undefined]])
+  })
+
   it('lets go of what is too old, and still gives back what it keeps', () => {
     const r = made(100, { keep: 25 })
     const { from, to } = r.span!

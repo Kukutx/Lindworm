@@ -433,29 +433,72 @@ export class Recorder {
    * to `each` is used again for the next frame.
    */
   read(paths: readonly Path[], from: number, to: number, each: (at: number, values: readonly (Json | undefined)[]) => void) {
+    for (const { at, values } of this.reading(paths, from, to)) each(at, values)
+  }
+  /** The same, a frame each time it is asked: for so much that it is read over many drawn frames. It is of what is kept now. */
+  *reading(paths: readonly Path[], from: number, to: number): Generator<{ at: number; values: readonly (Json | undefined)[] }> {
     if (!this.frames.length) return
-    const first = this.indexAt(from)
-    let i = first
-    while ('packed' in this.frames[i]) i--
+    let start = this.indexAt(from)
+    const first = this.frames[start].at
+    while ('packed' in this.frames[start]) start--
+    const frames = this.frames.slice(start)
     const values: (Json | undefined)[] = paths.map(() => undefined)
-    const ids = paths.map((path) => this.spots.find(path))
-    for (; i < this.frames.length && this.frames[i].at <= to; i++) {
-      const frame = this.frames[i]
+    // Whose numbers are asked for, by spot: one more than their place in `asked`.
+    const asked: number[][] = []
+    const slots = new Int32Array(this.spots.list.length)
+    paths.forEach((path, p) => {
+      const id = this.spots.find(path)
+      if (id === undefined) return
+      if (!slots[id]) slots[id] = asked.push([])
+      asked[slots[id] - 1].push(p)
+    })
+    /** Where in a list those stand, and which they are: found once for all the frames in a row that share it. */
+    const finder = () => {
+      let known: Uint32Array | null = null
+      let found: number[] = []
+      return (list: Uint32Array) => {
+        if (list === known) return found
+        known = list
+        found = []
+        for (let n = 0; n < list.length; n++) if (slots[list[n]]) for (const p of asked[slots[list[n]] - 1]) found.push(n, p)
+        return found
+      }
+    }
+    const [among4, among8] = [finder(), finder()]
+    for (const frame of frames) {
+      if (frame.at > to) return
       if ('state' in frame) paths.forEach((path, p) => (values[p] = valueAt(frame.state, path)))
       else {
         const { at4, in4, at8, in8, rest } = frame.packed
-        for (let p = 0; p < paths.length; p++) {
-          const id = ids[p]
-          if (id !== undefined) {
-            let n = at4.indexOf(id)
-            if (n >= 0) values[p] = in4[n] / SCALE
-            else if ((n = at8.indexOf(id)) >= 0) values[p] = in8[n]
-          }
-          if (rest) values[p] = changedAt(values[p], rest, paths[p])
-        }
+        const four = among4(at4)
+        for (let i = 0; i < four.length; i += 2) values[four[i + 1]] = in4[four[i]] / SCALE
+        const eight = among8(at8)
+        for (let i = 0; i < eight.length; i += 2) values[eight[i + 1]] = in8[eight[i]]
+        if (rest) paths.forEach((path, p) => (values[p] = changedAt(values[p], rest, path)))
       }
-      if (i >= first) each(frame.at, values)
+      if (frame.at >= first) yield { at: frame.at, values }
     }
+  }
+
+  /** Every key there has been under a path in what is kept: also of what has left since. */
+  keysUnder(path: Path): string[] {
+    const keys = new Set<string>()
+    const add = (value: Json | undefined) => {
+      if (isObject(value)) for (const key of Object.keys(value)) keys.add(key)
+    }
+    for (const frame of this.frames) {
+      if ('state' in frame) {
+        add(valueAt(frame.state, path))
+        continue
+      }
+      let change: Patch | null | undefined = frame.packed.rest
+      for (let i = 0; i <= path.length && change; i++) {
+        if ('v' in change) add(valueAt(change.v, path, i))
+        else if (i === path.length) for (const key of Object.keys(change.k)) keys.add(key)
+        change = 'v' in change || i === path.length || !Object.hasOwn(change.k, path[i]) ? null : change.k[path[i]]
+      }
+    }
+    return [...keys]
   }
 
   private *fileFrames(frames: readonly Frame[]): Generator<FileFrame> {

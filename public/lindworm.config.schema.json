@@ -140,6 +140,10 @@
           "type": "boolean",
           "description": "The way a picked thing has come in the last half hour, on the ground behind it. Needs replay."
         },
+        "busy": {
+          "type": "boolean",
+          "description": "Where it has been busy: how often and for how long something was where, on the ground. Needs replay."
+        },
         "whatIf": {
           "type": "boolean",
           "description": "Trying out changed assumptions on a projection from now."

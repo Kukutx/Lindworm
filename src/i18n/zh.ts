@@ -494,6 +494,24 @@ export const zh: Record<string, string> = {
   'Bologna, from open maps': '博洛尼亚（开放地图）',
   '{n} more': '还有 {n} 个',
 
+  // 繁忙区域
+  'Where it has been busy': '繁忙区域',
+  'Where it has been busy (B)': '繁忙区域（B）',
+  'Show or hide where it has been busy': '显示或隐藏繁忙区域',
+  'What is counted': '统计内容',
+  'Times passed': '经过次数',
+  'Time spent': '停留时间',
+  'What moves': '移动对象',
+  Everything: '全部',
+  'Nothing has moved here yet.': '这里目前还没有任何移动。',
+  seldom: '很少',
+  '{figure} and more': '≥ {figure}',
+  'Busiest spots': '最繁忙的地点',
+  'Show on the ground': '在地面上查看',
+  'Counted from what this view has watched. Open a recording to count a longer time.': '根据本视图观察到的移动统计。打开记录文件可统计更长时间。',
+  'Counted from the recording on screen.': '根据当前播放的记录统计。',
+  '{n} times': '{n} 次',
+
   // 日照与阴影
   'Sun and shade': '日照与阴影',
   'Sun and shade (S)': '日照与阴影（S）',

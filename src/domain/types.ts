@@ -263,6 +263,16 @@ export interface Recordable {
    * is only drawn somewhere: a trail says where a thing has been, so it is never made of a guess.
    */
   trace?(ref: Ref): Trace | null
+  /**
+   * The same of everything that moves, for where it has been busy; none, where nothing ever does. `kept` gives the keys there
+   * have been under a path in any frame, so that what has left since is counted too.
+   */
+  tracks?(kept: (path: readonly string[]) => readonly string[]): readonly Track[]
+}
+
+/** How the place of one of all that move is read: with what it is, and how many metres of ground it takes across. */
+export interface Track extends Trace {
+  at(values: readonly (Json | undefined)[]): { x: number; y: number; z: number; run: string; kind: string; wide: number } | null
 }
 
 /** How the place of one thing is read from recorded frames. */

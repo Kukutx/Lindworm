@@ -1,5 +1,5 @@
-import type { Json, Ref, Trace } from '../../../domain'
-import { groundY } from '../data/sites'
+import type { Json, Ref, Trace, Track } from '../../../domain'
+import { TRUCK, groundY } from '../data/sites'
 import type { CarrierId, Forklift, PathLeg, Shipment, Truck } from '../types'
 import { seenSince } from './alerts'
 import { allVisits, type Visit } from './history'
@@ -174,6 +174,23 @@ export function trace(ref: Ref): Trace | null {
       return { x, y: groundY(siteId, x, z), z, run: '' }
     },
   }
+}
+
+/** Every truck that has come, and every forklift: a truck's place in the list is another's after it. */
+export function tracks(): Track[] {
+  const of = (list: 'trucks' | 'forklifts', kind: string, wide: number) =>
+    world[list].map(({ siteId }, i): Track => {
+      const follow = world.authority === 'remote'
+      const at = (...keys: string[]) => [list, String(i), ...keys]
+      return {
+        paths: [at('x'), at('z'), at('id'), at('phase'), at('fix', 'x')],
+        at([x, z, id, phase, fix]) {
+          if (typeof x !== 'number' || typeof z !== 'number' || phase === 'scheduled' || (follow && typeof fix !== 'number')) return null
+          return { x, y: groundY(siteId, x, z), z, run: String(id), kind, wide }
+        },
+      }
+    })
+  return [...of('trucks', 'truck', TRUCK.width), ...of('forklifts', 'forklift', 1.3)]
 }
 
 function glide(it: { x: number; z: number; heading: number; speed: number }, to: { x: number; z: number; heading: number; speed: number }, k: number) {

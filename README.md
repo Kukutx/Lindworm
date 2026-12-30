@@ -111,6 +111,8 @@ In the warehouse; a model has the same but for halls, the dock timeline and the 
   next.
 - **Go back in time.** The view keeps what it has watched, about half an hour of it. Replay it with `R`, at any speed,
   save it as a file and open it elsewhere. A model's gateway keeps a day by default, over restarts too.
+- **See where it has been busy.** `B` lays on the ground how often something came by each spot, or for how long something was there,
+  of all that moves or of one kind, and names the busiest spots. Open a gateway's record first, and it is of the whole day.
 - **Ask what if.** Change an assumption (arrivals, forklifts, line speed, sunshine) with `W` and see the figures run
   forward from now beside those with everything as it is. An estimate, and the card says what it rests on.
 - **Look at the sun.** Where the place on the earth is known, `S` shows light and shadow at any hour of any day, counts the hours of
@@ -263,8 +265,8 @@ Save it beside `index.html`; `public/lindworm.config.example.json` is a starting
 `public/lindworm.config.schema.json` describes every field.
 
 - **Features.** `topbar`, `search`, `notifications`, `account`, `kpi`, `detail`, `controls`, `minimap`,
-  `tracker`, `operations`, `timeline`, `interior`, `tour`, `capture`, `replay`, `trail`,
-  `whatIf` and `actions` can each be switched off.
+  `tracker`, `operations`, `timeline`, `interior`, `tour`, `capture`, `replay`, `trail`, `busy`,
+  `whatIf`, `sun` and `actions` can each be switched off.
   `?ui=compact` and `?ui=none` are presets that leave only a few on.
 - **Read-only.** With `actions` off, the action buttons are hidden and every command, from a button, the
   host API or a tool, answers `{ ok: false, reason: 'forbidden' }` without being sent. This is a setting of

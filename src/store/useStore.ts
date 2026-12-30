@@ -66,6 +66,8 @@ interface UIState {
   whatIf: boolean
   /** Whether the sun is being looked at (`sunStudy.ts`): its card stands in the detail card's place, and it lights the scene. */
   sunStudy: boolean
+  /** Whether it is being looked at where it has been busy (`busy.ts`): its card stands in the detail card's place. */
+  busy: boolean
   /** On a phone: the bottom sheet is open rather than collapsed. */
   sheet: boolean
   toasts: Toast[]
@@ -99,6 +101,7 @@ interface UIState {
   setTour: (tour: boolean) => void
   setWhatIf: (open: boolean) => void
   setSunStudy: (open: boolean) => void
+  setBusy: (open: boolean) => void
   setSheet: (open: boolean) => void
   /** The layout changed under the view: it takes the hold the panels ask for now. */
   settleSheet: () => void
@@ -525,6 +528,7 @@ export const useStore = create<UIState>((set, get) => ({
   replay: null,
   whatIf: false,
   sunStudy: false,
+  busy: false,
   sheet: false,
   toasts: [],
   tick: 0,
@@ -548,7 +552,7 @@ export const useStore = create<UIState>((set, get) => ({
       // or container out in this yard, or a truck of this site on the road or at the gate) means stepping out to it.
       if (site === inside && domain().interior?.shows(ref)) {
         followOnly(null)
-        set({ selection: ref, follow: false, whatIf: false, sunStudy: false })
+        set({ selection: ref, follow: false, whatIf: false, sunStudy: false, busy: false })
         // The pick is brought into view as soon as the hall knows where it stands, as in the yard:
         // clear of the panels, or on a phone above the sheet that opens on it.
         if (fly) {
@@ -565,7 +569,7 @@ export const useStore = create<UIState>((set, get) => ({
     followOnly(follow ? ref : null)
     // What is picked is drawn, though its kind was left out.
     const hidden = get().hidden.includes(ref.kind) ? { hidden: get().hidden.filter((kind) => kind !== ref.kind) } : {}
-    set({ selection: ref, follow, overview: false, whatIf: false, sunStudy: false, ...hidden, ...floorsFor(ref), ...(site ? { activeSite: site } : {}) })
+    set({ selection: ref, follow, overview: false, whatIf: false, sunStudy: false, busy: false, ...hidden, ...floorsFor(ref), ...(site ? { activeSite: site } : {}) })
     if (fly && domain().poseOf(ref, pose)) {
       // Glide over at the current zoom, clear of the panels or above the sheet the pick opens; only move in when the view is far out.
       const near = focusZoom(ref)
@@ -691,7 +695,7 @@ export const useStore = create<UIState>((set, get) => ({
       cam.gx = cam.x = f.x + dx
       cam.gz = cam.z = f.z + dz
       markWhole()
-      set({ inside: id, activeSite: id, overview: false, selection: null, hover: null, follow: false, veil: false, sunStudy: false })
+      set({ inside: id, activeSite: id, overview: false, selection: null, hover: null, follow: false, veil: false, sunStudy: false, busy: false })
     }
     if (now) {
       set({ tour: false })
@@ -741,7 +745,7 @@ export const useStore = create<UIState>((set, get) => ({
     if (get().whatIf === whatIf) return
     // The card takes the place of the pick's.
     if (whatIf) get().select(null)
-    set({ whatIf, sunStudy: false })
+    set({ whatIf, sunStudy: false, busy: false })
     if (whatIf && inPhoneLayout()) get().setSheet(true)
   },
 
@@ -749,8 +753,16 @@ export const useStore = create<UIState>((set, get) => ({
     if (sunStudy && (!has('sun') || !domain().sun || get().inside)) return
     if (get().sunStudy === sunStudy) return
     if (sunStudy) get().select(null)
-    set({ sunStudy, whatIf: false })
+    set({ sunStudy, whatIf: false, busy: false })
     if (sunStudy && inPhoneLayout()) get().setSheet(true)
+  },
+
+  setBusy: (busy) => {
+    if (busy && (!has('busy') || !has('replay') || !domain().recording.tracks || get().inside)) return
+    if (get().busy === busy) return
+    if (busy) get().select(null)
+    set({ busy, whatIf: false, sunStudy: false })
+    if (busy && inPhoneLayout()) get().setSheet(true)
   },
 
   setSheet: (sheet) => {
@@ -852,7 +864,7 @@ cam.perspective = useStore.getState().projection === 'perspective'
 /** Starts the view on the first place there is, with nothing picked: as a domain becomes the one shown, and once its places are settled. */
 export function openFirst() {
   const { places, place, tabs } = domain()
-  useStore.setState({ activeSite: places[0] ?? '', tab: tabs(places)[0]?.key ?? '', selection: null, hover: null, follow: false, floors: {}, hidden: [], only: null, inside: null, whatIf: false, sunStudy: false })
+  useStore.setState({ activeSite: places[0] ?? '', tab: tabs(places)[0]?.key ?? '', selection: null, hover: null, follow: false, floors: {}, hidden: [], only: null, inside: null, whatIf: false, sunStudy: false, busy: false })
   if (!places.length) return
   const home = place(places[0])
   // Opens a touch wide, and settles in.
