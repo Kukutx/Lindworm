@@ -16,7 +16,7 @@ npm run dev        # http://localhost:5173/  and  http://localhost:5173/?source=
 Before you open a pull request:
 
 ```bash
-npm run check      # type-check, lint, test, build (the app, the demo host page and the SDK)
+npm run check      # type-check, lint, test, build (the app, the demo host page and the SDK), and the size of the download
 npm run build:api  # if you touched server/, src/twin/ or src/domains/warehouse/backend/
 npm run build:mcp  # if you touched server/mcp*.ts or src/domains/warehouse/protocol/
 npm run check:browsers  # if you changed what the interface shows or how it is used (see below)
@@ -50,6 +50,8 @@ PC, more while the computer is busy, and ends with a line per browser and screen
 - The accessibility test runs axe-core with the WCAG 2.0 to 2.2 A and AA rules on the main states and fails on
   any finding. `ALLOWED` in `e2e/axe.ts` lists the findings that are not defects, each with its reason;
   never add a real defect there to make the check pass.
+- `e2e/words.spec.ts` opens every example in every language, its lists and a card of each kind, and fails on a text that runs
+  past its box, is cut through at its side or lies over another. It runs in Chromium: `npm run check:browsers -- words --project=chromium-*`.
 - A failure leaves a screenshot, and axe's full findings, under `test-results/`.
 - On a machine without a display or a GPU, Firefox has WebGL only with a window: run
   `CHECK_GL=system xvfb-run -a -s "-screen 0 1600x1000x24" npm run check:browsers -- --headed`; with `CHECK_GL=system`
@@ -377,7 +379,7 @@ Contract version 2 is in `src/twin/protocol.ts`: its publisher is `server/twin.t
 - New logic comes with a test. New interface text comes with its Chinese entry.
 - Update `CHANGELOG.md` under an "Unreleased" heading, and the documents in `docs/` when behaviour they
   describe changes.
-- `npm run check` must pass.
+- `npm run check` must pass. Where the download outgrows its limit for a good reason, raise it in `e2e/check-size.mjs` in the same change.
 
 ## Reporting bugs
 

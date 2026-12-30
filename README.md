@@ -380,7 +380,7 @@ A sketch of an assistant loop, the tool tables and the MCP details are in
 | `npm run lint` | oxlint |
 | `npm test` | Vitest, once |
 | `npm run test:watch` | Vitest in watch mode |
-| `npm run check` | Type-check, lint, test and build, in that order |
+| `npm run check` | Type-check, lint, test, build and the size of the download, in that order |
 | `npm run preview` | Serve the built app with Vite's preview server (no API) |
 
 The standalone server takes `--port` (or `PORT`, default 8787), `--host` (or `LINDWORM_HOST`, default

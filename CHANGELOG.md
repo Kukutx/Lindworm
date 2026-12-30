@@ -138,7 +138,9 @@ from a model file. Nothing here is connected to a real site: out of the box ever
 - In the demo a truck's ETA is when it reaches the gate, as it is with a backend; the dock timeline still books a bay from
   when the truck is on it.
 - The servers compress text and streams, and a view that falls far behind no longer holds up the others.
-- Contributors: a pull request is checked in Chromium, Firefox and WebKit, and the Docker image is built and started.
+- Contributors: a pull request is checked in Chromium, Firefox and WebKit, and the Docker image is built and started. Every text of
+  every example is measured against its box in each language, and what a visitor downloads and what a step of the simulation
+  takes are held to a limit.
 - Contributors: warehouse code moved to `src/domains/warehouse/`, and `src/domain/domain.test.ts` keeps the layers
   apart. The config file, the URL, the host API, the SDK and contract version 1 work as before.
 
@@ -152,6 +154,9 @@ from a model file. Nothing here is connected to a real site: out of the box ever
 - A phone's or tablet's sheet stands as it was left after the window went over to the desktop layout and back.
 - A click on the floor of a model's place lets go of what is picked, as one on open ground does.
 - The site's name on the operations panel no longer pushes its tabs out of sight.
+- On a desktop the lists that do not fit beside one another can be reached with a mouse: the row fades where it goes on, and
+  scrolls by the wheel or by an arrow at its ends. The list that shows is always in view, whatever chose it.
+- The last hour above the dock timeline is no longer cut off at the panel's edge.
 
 ### Security
 

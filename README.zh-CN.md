@@ -353,7 +353,7 @@ claude mcp add lindworm -- node /absolute/path/to/dist-mcp/mcp.js
 | `npm run lint` | oxlint |
 | `npm test` | 运行一次 Vitest |
 | `npm run test:watch` | 以监听模式运行 Vitest |
-| `npm run check` | 依次执行类型检查、lint、测试和构建 |
+| `npm run check` | 依次执行类型检查、lint、测试、构建和下载体积检查 |
 | `npm run preview` | 用 Vite 的预览服务器提供构建产物（不含 API） |
 
 独立服务器支持 `--port`（或 `PORT`，默认 8787）、`--host`（或 `LINDWORM_HOST`，默认 `127.0.0.1`，只有本机
