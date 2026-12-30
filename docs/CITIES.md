@@ -1,0 +1,58 @@
+# For a town or a city
+
+What Lindworm does for a municipality today, what it does not, and how to show a town of your own.
+
+`/?domain=bologna` is the example: the middle of Bologna, a disc of 1.8 km around the Piazza Maggiore, from open maps.
+**Nothing in it is invented and nothing is simulated.** It says so in the top bar (“Static data”), as no system of the
+city's reports to it. `/?domain=city` is the other way round: an invented district whose traffic, parking, buses and air
+are simulated, for trying what-ifs.
+
+## What is there
+
+| Work | What the view gives |
+| --- | --- |
+| Urban planning | The town in 3D with its streets, parks and trees. A building of any size can be put anywhere, dragged and turned; the view shows its shadow at any hour of any day, the hours of sun at a point, and how many of them the building takes from the ground around it |
+| Public services | Schools, parks, hospitals, stations, car parks and charging points in lists, on the map and in the search. Formulas ask what is where: how far each school is from a park of half a hectare, which it is that has none within 300 m |
+| Running the city | The same shell as for any other twin: figures that systems report, alerts, commands, replay and what-if. Existing systems are read by a [gateway](MODELS.md#connect-it-to-real-systems), and open data by the view itself ([Open data](MODELS.md#open-data)) |
+| Informing residents | One page that runs in a browser, on a phone too, in Chinese, English and Italian, embedded in the city's own site |
+
+The 300 m and the half hectare are the example's rule and not the program's: they stand in the model file. They follow what
+the World Health Organization's Regional Office for Europe suggests for homes
+([Urban green spaces: a brief for action](https://www.who.int/europe/publications/i/item/9789289052498)).
+
+## What the figures rest on
+
+- **Heights.** Of the 16,113 buildings of the example 2,062 have a measured height in the map data and 382 a number of
+  storeys. The others are drawn 9 m high. The card of a building says which it is, and the sun card how many are guessed.
+  For shadows that count for something, give the town file the city's own survey (`--height-from`).
+- **The ground is flat**, roofs count as flat, and trees and clouds cast no shadow. The south of Bologna climbs into the hills: there
+  the shadows are off.
+- **The sun** is right to about a hundredth of a degree in this century; the hours are counted every five minutes, from sunrise to sunset
+  as geometry has them, without the refraction of the air.
+- **What is not on the map is not known.** Only 7 of 18 car parks say how many spaces they have, and the list shows which. A school near the edge whose nearest park
+  could lie outside the map is left out.
+
+This is enough to look at a proposal together. It is no daylight report for a permit.
+
+## What is missing for a municipality's own use
+
+- **Who may do what.** There is no sign-in and there are no roles: both are a proxy's part today ([SECURITY.md](../SECURITY.md)).
+- **Calibration.** What-ifs run by the formulas in the model file. None is fitted to a city's records, so a traffic what-if says which
+  way a figure moves and not by how much.
+- **City models in CityGML, CityJSON or 3D Tiles** are not read. A town is made of outlines and heights.
+- **Terrain.**
+- **Certificates and public procurement**: an accessibility statement, a security audit, support. The interface is checked against WCAG 2.2 AA
+  by a program in three browsers; no person has audited it.
+
+## Standards
+
+Context brokers and sensor servers answer in JSON that a mapping reads. `src/twin/publicFeed.test.ts` has one of each: NGSI-LD
+(ETSI GS CIM 009, FIWARE) and OGC SensorThings. Neither has been tried against a running city platform. GeoJSON goes in through `npm run town` and `npm run plan`.
+
+## A town of your own
+
+1. Get the maps: buildings, roads, land use and trees as GeoJSON, from [Overture Maps](https://docs.overturemaps.org/getting-data/) or OpenStreetMap, or from the city's own survey.
+2. Make the town file with `npm run town` ([A town around it](MODELS.md#a-town-around-it)).
+3. Write a model with `geo` and `surroundings`, and the things that matter in it. `npm run plan` turns areas and points of a map into things.
+4. Name whose data it is. OpenStreetMap's is under the ODbL: a file made of it stays under that licence, and its source is named wherever it is shown. The view
+   shows the town file's `credit` in its corner and has no setting to hide it.

@@ -125,7 +125,8 @@ export function mapOf(twin: Twin, around: Around): MiniMapSpec {
             </g>
           ))}
           {plans.filter(({ type }) => !hidden.includes(type)).map(({ type, colors }, i) => (
-            <path key={i} d={shapesOf(type)} fill={colors[colors.length >> 1]} />
+            // Pale by day, over a town drawn for the night they would be the brightest thing on it.
+            <path key={i} d={shapesOf(type)} fill={colors[colors.length >> 1]} opacity={picture && theme === 'dark' ? 0.35 : undefined} />
           ))}
         </>
       )

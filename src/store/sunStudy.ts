@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { domain, onDomain } from '../domain'
 import { clockAt, momentOf, sunAt, sunWay, type SunAt } from '../twin/sun'
 import { SunMap, daily, type Daily, type Trial } from '../twin/sunlight'
-import { cam, holdAt } from '../scene/camera'
+import { cam, flyTo, holdAt } from '../scene/camera'
 import { useStore } from './useStore'
 
 /**
@@ -95,10 +95,15 @@ export function settleTrial() {
   if (Math.max(Math.abs(trial.x - map.middle[0]), Math.abs(trial.z - map.middle[1])) > half * 0.45) drawMap([trial.x, trial.z])
 }
 
+/** As close as one has to be to take a building of thirty metres by the hand. */
+const CLOSE = 3
 export function tryBuilding() {
   const [x, z] = middle()
   setTrial({ x, z, width: 24, depth: 16, height: 30, turn: 0 })
   settleTrial()
+  if (cam.gzoom >= CLOSE) return
+  const [beside, above] = holdAt(cam.hold, CLOSE)
+  flyTo(x + beside, z + above, CLOSE)
 }
 
 let known: { date: string; daily: Daily } | null = null
@@ -109,6 +114,8 @@ export function dayOfNow(): Daily {
   return known.daily
 }
 
+/** When it last went on with the map. */
+let worked = 0
 /** Goes on with what there is to do, a frame's worth of it. */
 export function runSun(dt: number) {
   if (!useStore.getState().sunStudy) return
@@ -120,7 +127,11 @@ export function runSun(dt: number) {
     const next = minutes + dt * PACE
     useSun.setState({ minutes: next > to || next < from ? Math.max(0, from) : next })
   }
-  if (map?.work(6)) {
+  // A quarter of the time there is, so that where frames are slow the map does not take as many of them.
+  const now = performance.now()
+  const share = Math.min(60, Math.max(6, (now - worked) / 4))
+  worked = now
+  if (map?.work(share)) {
     map.try(trial)
     useSun.setState({ drawn: drawn + 1 })
   }

@@ -5,7 +5,7 @@ import { readTown, type Town, type TownBuilding } from '../../twin/town'
 import { boxOf } from '../../twin/outline'
 import type { Hit, Pose, Ref } from '../../domain'
 import { t } from '../../i18n'
-import { fmtNum } from '../../i18n/format'
+import { fmtNum, sentences } from '../../i18n/format'
 
 /** The town around a model's things (`surroundings`), fetched once the view is up: without it there is still the model. */
 
@@ -92,7 +92,10 @@ export class Around {
     if (!this.now) return ''
     const { buildings } = this.now.town
     const share = Math.round((buildings.filter((b) => b.known === 'guessed').length / Math.max(1, buildings.length)) * 100)
-    return `${t('Buildings count as blocks with flat tops.')}${share ? ` ${t('The heights of {share}% of them are not in the map data and are taken as {n} m.', { share, n: Math.round(this.now.town.buildings.find((b) => b.known === 'guessed')!.height) })}` : ''}`
+    return sentences(
+      t('Buildings count as blocks with flat tops.'),
+      share > 0 && t('The heights of {share}% of them are not in the map data and are taken as {n} m.', { share, n: Math.round(buildings.find((b) => b.known === 'guessed')!.height) }),
+    )
   }
 
   subscribe = (tell: () => void) => {

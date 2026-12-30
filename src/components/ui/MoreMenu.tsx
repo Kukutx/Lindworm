@@ -1,7 +1,8 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { Ellipsis, FlaskConical, History, Moon, Play, Square, Sun } from 'lucide-react'
-import { config, has } from '../../app/config'
+import { has } from '../../app/config'
 import { domain } from '../../domain'
+import { signedIn } from './account'
 import { markRunsOn } from '../../hooks/markRunsOn'
 import { usePopover } from '../../hooks/usePopover'
 import { languages, t } from '../../i18n'
@@ -71,7 +72,7 @@ export function MenuItems({ onDone, desk = false }: { onDone: () => void; desk?:
   const setLang = useStore((s) => s.setLang)
   const tour = useStore((s) => s.tour)
   const replaying = useStore((s) => s.replay !== null)
-  const user = has('account') ? config.user : null
+  const user = signedIn()
   // What the phone's camera controls leave out.
   const items = [
     ...(keepsPast() ? [{ key: 'replay', label: replaying ? t('Back to now') : t('Replay the past'), icon: <History size={14} strokeWidth={2.3} />, act: toggleReplay }] : []),

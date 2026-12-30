@@ -8,7 +8,7 @@ import { runSun, setTrial, settleTrial, useSun } from '../store/sunStudy'
 import { useLang, useStore } from '../store/useStore'
 import { blockOf } from '../twin/sunlight'
 import { cam, groundAt } from './camera'
-import { syncCursor } from './interaction'
+import { pointCursor, syncCursor } from './interaction'
 import { SceneHtml } from './SceneHtml'
 import { MOST_TAKEN, hoursColor, takenColor } from './sunColors'
 
@@ -53,7 +53,9 @@ function Catch() {
     e.stopPropagation()
     useSun.setState({ point: [e.point.x, e.point.y + 0.1, e.point.z] })
   }
-  return <primitive object={object} onClick={put} />
+  // Nothing behind it lights up either, as nothing there can be picked now.
+  const stop = (e: ThreeEvent<PointerEvent>) => e.stopPropagation()
+  return <primitive object={object} onClick={put} onPointerOver={stop} onPointerMove={stop} />
 }
 
 const pin = new THREE.MeshBasicMaterial({ color: '#2f5cea', depthTest: false, transparent: true })
@@ -103,6 +105,7 @@ function Trial() {
     }
     const move = (e: PointerEvent) => {
       const now = useSun.getState().trial
+      if (!grip && !cam.dragging && e.target === canvas) pointCursor(!!now && !!mesh.current && under(e, canvas, mesh.current))
       if (!grip || !now) return
       const at = groundAt(e.clientX, e.clientY)
       setTrial({ ...now, x: at.x + grip.x, z: at.z + grip.z })
@@ -182,19 +185,19 @@ function Hours() {
     for (let i = 0; i < map.hours.length; i++) {
       // It ends softly: past its edge nothing has been looked at.
       const edge = Math.min(1, (1 - Math.max(Math.abs((i % map.size) - half), Math.abs(Math.floor(i / map.size) - half)) / half) * 7)
-      const from = map.standsFor(i)
-      const hours = map.hours[from]
+      const hours = map.hours[i]
       const known = !Number.isNaN(hours)
-      const [r, g, b] = trying ? takenColor(map.taken[from] / MOST_TAKEN) : hoursColor(hours / most)
+      const [r, g, b] = trying ? takenColor(map.taken[i] / MOST_TAKEN) : hoursColor(hours / most)
       // Nothing taken, nothing drawn.
-      data.set([r, g, b, !known ? 0 : (trying ? (map.taken[from] > 0.04 ? 215 : 0) : 205) * edge], i * 4)
+      data.set([r, g, b, !known ? 0 : (trying ? (map.taken[i] > 0.04 ? 215 : 0) : 205) * edge], i * 4)
     }
     made.texture.needsUpdate = true
   }, [map, made, drawn, trying])
   if (!map || !made) return null
   const side = map.size * map.cell
   return (
-    <mesh position={[map.middle[0], 0.2, map.middle[1]]} rotation-x={-Math.PI / 2} scale-y={-1} material={made.material} renderOrder={2} raycast={() => {}}>
+    // Over the slabs a model lays on the ground, half a metre at most, under the one of what is picked.
+    <mesh position={[map.middle[0], 0.55, map.middle[1]]} rotation-x={-Math.PI / 2} scale-y={-1} material={made.material} renderOrder={2} raycast={() => {}}>
       <planeGeometry args={[side, side]} />
     </mesh>
   )

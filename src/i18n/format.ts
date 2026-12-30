@@ -24,3 +24,5 @@ export const fmtPct = (n: number, digits = 0) => formatPercent(n, digits)
 /** "+12", "−3", "+0.4%": the sign always shown, with a true minus sign; a `percent` change as a percentage. */
 export const fmtChange = (n: number, digits = 0, percent = false) =>
   `${n > 0 ? '+' : n < 0 ? '−' : ''}${percent ? formatPercent(Math.abs(n), digits) : formatNumber(Math.abs(n), digits)}`
+/** Sentences one after the other; after a full-width stop comes no space. */
+export const sentences = (...parts: (string | null | undefined | false)[]) => parts.filter(Boolean).join(' ').replace(/([。！？]) /g, '$1')

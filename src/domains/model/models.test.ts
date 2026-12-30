@@ -64,7 +64,8 @@ describe.each(Object.keys(MODELS))('the model %s', (name) => {
       for (const kpi of kpis(ids)) expect(`${kpi.value} ${kpi.sub}`, kpi.key).not.toMatch(/—|NaN|undefined|Infinity/)
     }
     const where = kpis([places[0]]).map((k) => k.sub)
-    expect(where.every((sub) => sub.includes(shown.place(places[0]).name) || /\d sites/.test(sub))).toBe(true)
+    if (places.length > 1) expect(where.every((sub) => sub.includes(shown.place(places[0]).name) || /\d sites/.test(sub))).toBe(true)
+    else expect(where.every(Boolean)).toBe(true)
   })
 
   it.each(['en', 'zh', 'it'])('draws each place, each list and a card of each type in %s', (lang) => {

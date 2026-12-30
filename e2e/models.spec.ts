@@ -183,6 +183,75 @@ for (const [model, type] of [
     expect(found, `axe found WCAG violations:\n${report(found)}`).toEqual([])
   })
 
+// A real town around real things: nothing of it is simulated, and the sun over it can be looked at.
+test('bologna: its town, a building of it, and the sun over a building tried out, with no WCAG A or AA violations', async ({ page }, info) => {
+  test.setTimeout(150_000)
+  const phone = isPhone(info)
+  const found: Finding[] = []
+  await openApp(page, '/?domain=bologna')
+  await expectSceneDrawn(page, 0.92)
+  const credit = page.getByRole('link', { name: /OpenStreetMap/ })
+  await expect(credit).toBeVisible({ timeout: 30_000 })
+  await audit(page, info, 'bologna', found)
+
+  await test.step('says that nothing reports, and offers no past, pace or what-if', async () => {
+    if (phone) await press(page.getByRole('button', { name: 'More', exact: true }), info)
+    await expect(page.getByText('Static data').filter({ visible: true }).first()).toBeVisible()
+    await expect(page.getByRole('button', { name: /^(What if|Replay the past|Pause)/ }).filter({ visible: true })).toHaveCount(0)
+    if (phone) await page.keyboard.press('Escape')
+  })
+
+  await test.step('a building of the town is found by its name and has a card', async () => {
+    if (phone) await press(page.getByRole('button', { name: 'Search', exact: true }), info)
+    else await page.keyboard.press('/')
+    await page.keyboard.type('prendiparte')
+    await press(page.getByText('Torre dei Prendiparte').first(), info)
+    await expect.poll(async () => (await state(page)).view.selection?.kind).toBe('town-building')
+    await expect(page.locator('[data-card-head]').first()).toContainText('Torre dei Prendiparte')
+    await audit(page, info, 'bologna, a building', found)
+  })
+
+  await test.step('the sun is looked at from it, on another day, with a building tried out', async () => {
+    const open = page.getByRole('button', { name: 'Sun on this building' })
+    await open.scrollIntoViewIfNeeded()
+    await press(open, info)
+    await press(page.getByRole('button', { name: 'Jun 21' }), info)
+    const time = page.getByRole('slider', { name: 'Time of day' })
+    await time.focus()
+    await time.press('End')
+    await expect(page.getByText('Below the horizon')).toBeVisible()
+    const put = page.getByRole('button', { name: 'Put one here' })
+    await put.scrollIntoViewIfNeeded()
+    await press(put, info)
+    await expect(page.getByRole('slider', { name: 'Height' })).toBeVisible()
+    if (!phone) {
+      // By hand: the building goes with the pointer.
+      const pill = page.locator('.world-pill', { hasText: 'New building' })
+      const from = (await pill.boundingBox())!
+      const [x, y] = [from.x + from.width / 2, from.y + from.height + 25]
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      await page.mouse.move(x - 40, y + 20, { steps: 4 })
+      await page.mouse.move(x - 80, y + 40, { steps: 4 })
+      await page.mouse.up()
+      await expect.poll(async () => Math.round((await pill.boundingBox())!.x - from.x)).toBeLessThan(-50)
+    }
+    const map = page.getByRole('switch', { name: 'Hours of sun on the ground' })
+    await map.scrollIntoViewIfNeeded()
+    await press(map, info)
+    await expect(map).toHaveAttribute('aria-checked', 'true')
+    await expect(page.getByText('Working it out')).toBeHidden({ timeout: 60_000 })
+    await audit(page, info, 'bologna, the sun', found)
+    await page.keyboard.press('Escape')
+    await expect(time).toBeHidden()
+  })
+
+  await page.evaluate(() => (window as unknown as { Lindworm: Api }).Lindworm.setTheme('dark'))
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await audit(page, info, 'bologna, dark', found)
+  expect(found, `axe found WCAG violations:\n${report(found)}`).toEqual([])
+})
+
 // A deployment's own file: found at the address its settings name, with what the built-in models do not use.
 test('a model of one’s own: an alert leads to what its cause has a hold on', async ({ page }, info) => {
   test.setTimeout(90_000)

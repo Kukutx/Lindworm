@@ -569,7 +569,7 @@ Every field is optional:
 | Field | Value | Effect |
 | --- | --- | --- |
 | `brand.name` | string | Product name in the top bar and the page title. The logo mark and the lettering painted in the scene do not change |
-| `user` | `{ name, role? }` or `null` | Who the account chip in the top bar shows. `null` hides the chip. The default is a placeholder |
+| `user` | `{ name, role? }` or `null` | Who the account chip in the top bar shows. `null` hides the chip. The default is a placeholder, shown in a demo only |
 | `language` | `en`, `zh`, `it`, or a code added under `languages` | Starting language. Used only if the reader has not already chosen one in this browser |
 | `theme` | `light`, `dark` | Starting theme, on the same condition |
 | `domain` | `warehouse`, `model`, or a built-in model's name | The business the view shows. The warehouse, without one |
@@ -583,7 +583,7 @@ Every field is optional:
 | `embedOrigins` | string array | Origins allowed to drive the view from a frame, added to those in `VITE_EMBED_ORIGINS` |
 | `quality` | `auto`, `high`, `medium`, `low` | Rendering tier. `auto`, the default, adapts to the device; a tier name pins it. `?quality=` overrides it for one page load. See [PERFORMANCE.md](PERFORMANCE.md) |
 | `catalog` | `{ carriers: { id: {...} }, products: { key: {...} } }` | Carriers and products of the deployment's own, beside the built-in ones |
-| `languages` | `{ code: { label?, locale?, messages? } }` | Languages beyond English and Chinese. `locale` also decides how numbers and times are written (`7.200 kg` for `de-DE`) |
+| `languages` | `{ code: { label?, locale?, messages? } }` | Languages beyond English, Chinese and Italian. `locale` also decides how numbers and times are written (`7.200 kg` for `de-DE`) |
 | `messages` | `{ code: { "English string": "replacement" } }` | Rewording for a language that exists |
 | `alerts` | `{ name: number }` | Thresholds of the built-in alert rules |
 | `extensions` | array of URLs | ES modules loaded at start-up, each default-exporting an extension function. See [EXTENDING.md](EXTENDING.md#loading-a-script) |
@@ -653,6 +653,7 @@ Every part of the interface and every capability that can be switched off has a 
 | `replay` | Going back through what the view has watched, saving that as a file and opening one; in live mode of a model, also what its gateway has kept |
 | `trail` | The way a picked thing has come in the last half hour, and where it stood on it. Needs `replay`, which keeps what it is read from |
 | `whatIf` | Trying out changed assumptions on a projection from now |
+| `sun` | The study of sun and shade, where the domain knows where on the earth it lies |
 | `actions` | Operator commands. Off makes the view [read-only](#read-only-mode) |
 
 Some features live inside others: `search`, `notifications` and `account` are in the top bar, `timeline` is

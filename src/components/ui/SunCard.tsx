@@ -2,7 +2,7 @@ import { Box, Crosshair, Pause, Play, Sun, X } from 'lucide-react'
 import { useId, useMemo, type ReactNode } from 'react'
 import { domain } from '../../domain'
 import { t } from '../../i18n'
-import { fmtDay, fmtInt, fmtNum, fmtTime } from '../../i18n/format'
+import { fmtDay, fmtInt, fmtNum, fmtTime, sentences } from '../../i18n/format'
 import { HOURS, MOST_TAKEN, TAKEN } from '../../scene/sunColors'
 import { TRIAL, dayOf, drawMap, lookAt, middle, setDate, setTrial, settleTrial, sunNow, today, tryBuilding, useSun } from '../../store/sunStudy'
 import { useLang, useStore } from '../../store/useStore'
@@ -57,7 +57,7 @@ export function SunCard() {
       <Building />
       <Ground />
       <p className="border-t border-line pt-[8px] pb-[2px] text-[10.5px] leading-[1.4] text-mute phone:text-[11.5px]">
-        {[place.basis?.(), t('Slopes, trees and clouds are not counted.')].filter(Boolean).join(' ')}
+        {sentences(place.basis?.(), t('Slopes, trees and clouds are not counted.'))}
       </p>
     </>
   )

@@ -8,6 +8,7 @@ import { usePhone, useSideSheet } from '../../hooks/usePhone'
 import { usePopover } from '../../hooks/usePopover'
 import { languages, t, type Lang } from '../../i18n'
 import { useLang, useStore, useTick } from '../../store/useStore'
+import { signedIn } from './account'
 import { Avatar, Logo } from './icons'
 import { MoreMenu } from './MoreMenu'
 import { Notifications } from './Notifications'
@@ -21,6 +22,7 @@ export function TopBar() {
   useLang()
   const phone = usePhone()
   if (phone) return <PhoneBar />
+  const user = signedIn()
   return (
     <header className="pointer-events-auto absolute inset-x-0 top-0 z-30 top-bar flex h-16 items-center border-b border-edge pr-[30px] pl-[48px] @max-[930px]:pr-[16px] @max-[930px]:pl-[20px] shadow-[0_1px_0_rgb(26_40_92/0.04),0_6px_22px_-12px_rgb(31_50_120/0.28)]">
       <div className="flex w-[222px] shrink-0 items-center gap-[11px] @max-[1100px]:w-auto @max-[1100px]:pr-[22px] @max-[930px]:pr-[14px]">
@@ -40,17 +42,17 @@ export function TopBar() {
         <div className="ml-[6px] hidden @max-[1300px]:block touch:block">
           <MoreMenu desk />
         </div>
-        {has('account') && config.user && (
+        {user && (
           <>
             <span className="mx-[14px] h-7 w-px bg-line @max-[1300px]:hidden touch:hidden" />
             {/* Who is signed in, shown, not a menu: there is nothing behind it to open. */}
-            <div className="flex items-center gap-[10px] py-1 pr-1 pl-1 @max-[1300px]:hidden touch:hidden" title={config.user.name}>
+            <div className="flex items-center gap-[10px] py-1 pr-1 pl-1 @max-[1300px]:hidden touch:hidden" title={user.name}>
               <Avatar size={36} />
               {/* Without room for it, the name is still read out, and shown on pointing at the picture. */}
               <span className="w-[118px] leading-tight @max-[1440px]:sr-only">
-                <span className="block truncate text-[13px] font-semibold text-ink">{config.user.name}</span>
+                <span className="block truncate text-[13px] font-semibold text-ink">{user.name}</span>
                 {/* The built-in role is ours to translate; a deployment's own is shown as given. */}
-                {config.user.role && <span className="block truncate text-[11px] text-mute">{config.user.role === 'Operations Manager' ? t('Operations Manager') : config.user.role}</span>}
+                {user.role && <span className="block truncate text-[11px] text-mute">{user.role === 'Operations Manager' ? t('Operations Manager') : user.role}</span>}
               </span>
             </div>
           </>

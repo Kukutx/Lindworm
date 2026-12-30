@@ -24,7 +24,7 @@ Two domains ship:
 
 - **`warehouse`** is written in code. Its yard, halls, trucks and docks are its own scene and its own simulation, and
   most of this document's detail about vehicles, bays and halls is about it.
-- **`model`** draws whatever a model file describes (`docs/MODELS.md`): the factory, the microgrid, the hospital and the city that
+- **`model`** draws whatever a model file describes (`docs/MODELS.md`): the six that
   come with the build (`src/domains/model/models/`), or a deployment's own file. It has no code about any business.
 
 A new business is a model file. One that needs a scene or a behaviour no file can describe is a folder in
@@ -462,7 +462,7 @@ an entry under the key, a bar and the category (`'{n} pallets would stay behind|
 English's key is its plural; its singulars are in `src/i18n/en.ts`. Chinese has one form. Only text is
 taken: an entry of another type in a deployment's file changes nothing, as if it were not there.
 
-English and Chinese are built in (`src/i18n/zh.ts`). Languages are held in a registry: `registerLanguage`
+English, Chinese and Italian are built in (`src/i18n/zh.ts`, `src/i18n/it.ts`). Languages are held in a registry: `registerLanguage`
 adds one, or lays more entries over one that exists, and the language switch lists whatever is registered.
 A deployment registers its own through the config file, so `Lang` is an open string type and `isLang` is
 the test for "a language this page has".
@@ -634,6 +634,9 @@ model's, so a projection is as good as those rules are; nothing calibrates them 
 | `motion.ts` | How fast a reported thing moves and which way, by where it was, past what its position may be off |
 | `outline.ts` | A thing's own form: the strip round a line, the box round an outline, whether a point is inside |
 | `plan.ts` | Reads a map (GeoJSON) or a drawing (DXF) into the entities or structures of a model, once; `server/plan.ts` is its command |
+| `town.ts` | The town around a model: packed into a small file by `server/town.ts` and read back, with what is at a point and what is called what |
+| `sun.ts`, `shade.ts`, `sunlight.ts` | Where the sun stands; what throws a shadow on a point, by a ray through a grid of blocks; hours of sun at a point, and on the ground as a picture made of each look's shadows |
+| `publicFeed.ts` | A `Feed` that asks a model's `feeds` by itself and reads the answers by their mappings |
 | `rules.ts` | What the model's rules find, for as long as it lasts, and what is tied to it |
 | `memory.ts`, `forecast.ts` | Readings kept behind charts and changes; the line through them and when it meets a limit, only where the readings bear it out |
 | `protocol.ts`, `follow.ts`, `httpFeed.ts` | Contract version 2, following a backend, and both over HTTP with server-sent events |
@@ -658,6 +661,15 @@ The rows that set both are `Kinds` in `src/domains/model/panels/details.tsx`.
 **Size.** A place may be a pump room or a quarter of a town. The limits of the zoom, the lens's reach, the light and its
 shadows and the plates over the sites go by the size of the network (`zoomMin()`, `networkScale()`), and a pick is framed no closer
 than its own size allows (`Domain.zoomOf`); `Domain.outlineOf` gives the marker round it its form.
+
+**A town and the sun.** `src/domains/model/surroundings.ts` fetches the town file once the view is up; without it the model is still
+there. Its buildings, streets and grounds are a few merged meshes, not things: a pick asks the town what is at the point, and the card is
+made from the answer. `Domain.sun` says where on the earth a place lies and what stands there, and that alone makes the shell offer the
+study of the sun (`src/store/sunStudy.ts`, `src/scene/SunStudy.tsx`, `src/components/ui/SunCard.tsx`). The picture of the hours of sun is worked out in slices
+between frames, coarse first: the hours of a few looks at the sun across the day, then more in between.
+
+**Nothing goes on.** Where a model has nothing to simulate and nothing to operate, `Runtime.still` is true: the shell shows the clock of
+the place and leaves out pause, replay and what-if.
 
 ## The gateway
 

@@ -121,7 +121,8 @@ export function modelDomain(model: TwinModel): Domain {
         shortBeside: true,
         value: now.text,
         change: by ? { by, text: fmtChange(by, decimals, kpi.percent), since: before.at, better: kpi.better } : undefined,
-        sub: [kpi.sub && lineKnown(twin, kpi.sub, scope), where].filter(Boolean).join(' · '),
+        // Where there is one place only, it need not be said which.
+        sub: [kpi.sub && lineKnown(twin, kpi.sub, scope), places.length > 1 || !kpi.sub ? where : null].filter(Boolean).join(' · '),
       }
     })
   }

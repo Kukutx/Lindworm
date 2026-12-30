@@ -144,12 +144,15 @@ const origins = (value: unknown): string[] => (Array.isArray(value) ? value : St
 
 const text = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined)
 
+/** Who a demo shows as signed in. Nobody real: left out where the rest of the view is (`signedIn`). */
+export const DEMO_USER: NonNullable<AppConfig['user']> = { name: 'Alex Chen', role: 'Operations Manager' }
+
 /** The signed-in person a deployment names: `null` for nobody, anything unreadable for the default. */
 function userOf(value: unknown): AppConfig['user'] {
   if (value === null) return null
   const user = record(value as { name?: unknown; role?: unknown } | undefined)
   const name = text(user.name)?.trim()
-  if (!name) return { name: 'Alex Chen', role: 'Operations Manager' }
+  if (!name) return DEMO_USER
   const role = text(user.role)?.trim()
   return role ? { name, role } : { name }
 }

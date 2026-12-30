@@ -534,7 +534,7 @@
       "value": "sum('park.area') / 10000",
       "unit": "ha",
       "decimals": 1,
-      "sub": "{count('park')}, {count('park', 'large')} of half a hectare or more"
+      "sub": "{count('park', 'large')} of {count('park')} over 0.5 ha"
     }
   ],
   "rules": [
@@ -548,6 +548,7 @@
   ],
   "messages": {
     "zh": {
+      "Bologna": "博洛尼亚",
       "City centre": "中心城区",
       "of schools near a park": "的学校附近有公园",
       "{count('school')} schools · {count('park')} parks": "学校 {count('school')} · 公园 {count('park')}",
@@ -594,7 +595,7 @@
       "Schools near a park": "附近有公园的学校",
       "{count('school', 'near')} of {count('school')} within 300 m": "{count('school')} 所中 {count('school', 'near')} 所在 300 米内",
       "Parks and gardens": "公园与花园",
-      "{count('park')}, {count('park', 'large')} of half a hectare or more": "共 {count('park')} 处，半公顷及以上 {count('park', 'large')} 处",
+      "{count('park', 'large')} of {count('park')} over 0.5 ha": "{count('park')} 处中 {count('park', 'large')} 处达 0.5 公顷",
       "{name}: the nearest park of half a hectare is {distance('park', 'large') | 0} m away": "{name}：最近的半公顷以上公园在 {distance('park', 'large') | 0} 米外"
     },
     "it": {
@@ -640,11 +641,11 @@
       "Sockets": "Prese",
       "Parking spaces known": "Posti auto noti",
       "Parking": "Posti auto",
-      "{count('parking', 'known')} of {count('parking')} car parks say": "indicati per {count('parking', 'known')} parcheggi su {count('parking')}",
+      "{count('parking', 'known')} of {count('parking')} car parks say": "noti per {count('parking', 'known')} parcheggi su {count('parking')}",
       "Schools near a park": "Scuole vicino a un parco",
       "{count('school', 'near')} of {count('school')} within 300 m": "{count('school', 'near')} su {count('school')} entro 300 m",
       "Parks and gardens": "Parchi e giardini",
-      "{count('park')}, {count('park', 'large')} of half a hectare or more": "{count('park')}, di cui {count('park', 'large')} di almeno mezzo ettaro",
+      "{count('park', 'large')} of {count('park')} over 0.5 ha": "{count('park', 'large')} su {count('park')} oltre 0,5 ha",
       "{name}: the nearest park of half a hectare is {distance('park', 'large') | 0} m away": "{name}: il parco di mezzo ettaro più vicino è a {distance('park', 'large') | 0} m"
     }
   }

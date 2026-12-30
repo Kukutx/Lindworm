@@ -1,5 +1,5 @@
-import type { Point } from './outline'
-import { meet, type Block, type Shade } from './shade'
+import { boxOf, type Point } from './outline'
+import type { Block, Shade } from './shade'
 import { daylight, momentOf, sunAt, sunWay, type Day } from './sun'
 import type { Anchor } from './town'
 
@@ -7,6 +7,8 @@ import type { Anchor } from './town'
 
 /** Minutes between two looks at the sun. */
 export const LOOK = 5
+/** How high over the ground a point is looked at from, in metres. */
+const EYE = 0.1
 type Vec = readonly [number, number, number]
 
 export interface Daily {
@@ -62,42 +64,54 @@ export function blockOf({ x, z, width, depth, height, turn }: Trial): Block {
 }
 
 /**
- * Hours of sun on the ground over a square of it, cell by cell: worked out a little at a time, coarse first, so that a
- * view stays at its frame rate and shows something at once. What stands there is looked at once; a building that is
- * tried out is then a matter of moments, wherever it is put.
+ * Hours of sun on the ground over a square of it, cell by cell. For each look at the sun the shadow of everything about is
+ * laid over the square, which is what a line of sight from every cell would find, some hundred times as fast. The looks
+ * come from all over the day, so that after a few of them the picture is there, and gets finer. What stands there is
+ * looked at once; a building that is tried out is then a matter of moments, wherever it is put.
  */
 export class SunMap {
   readonly size: number
   readonly cell: number
   readonly middle: Point
-  /** Hours for each cell, row by row; NaN where a building stands, or while it is not known. */
+  /** Hours for each cell, row by row, as far as the looks so far tell; NaN where a building stands, or before the first. */
   readonly hours: Float32Array
   /** And the hours of them a tried building takes away. */
   readonly taken: Float32Array
   private readonly shade: Shade
-  private readonly day: Daily
+  private readonly looks: Daily['looks']
+  /** For each look, one after another, whether the sun reaches each cell. */
   private readonly lit: Uint8Array
-  private readonly order: Uint32Array
-  private readonly seen: Uint8Array
+  private readonly count: Uint16Array
+  private readonly under: Uint8Array
+  private readonly dark: Uint8Array
+  /** The looks, in the order they are gone through. */
+  private readonly order: number[]
+  /** The box round each block: from, to, from, to. */
+  private readonly boxes: Float64Array
   private next = 0
 
-  constructor(shade: Shade, day: Daily, middle: Point, size = 96, cell = 4) {
+  constructor(shade: Shade, day: Daily, middle: Point, size = 128, cell = 3) {
     this.size = size
     this.cell = cell
     this.middle = middle
     this.shade = shade
-    this.day = day
-    this.hours = new Float32Array(size * size).fill(NaN)
-    this.taken = new Float32Array(size * size)
-    this.lit = new Uint8Array(size * size * day.looks.length)
-    this.seen = new Uint8Array(size * size)
-    // Every eighth cell of every eighth row first, then those between.
-    const cells = Array.from({ length: size * size }, (_, i) => i)
-    const rank = (i: number) => {
-      const both = (i % size) | Math.floor(i / size)
-      return both % 8 === 0 ? 0 : both % 4 === 0 ? 1 : both % 2 === 0 ? 2 : 3
-    }
-    this.order = new Uint32Array(cells.map((i) => [rank(i), i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([, i]) => i))
+    this.looks = day.looks
+    const cells = size * size
+    this.hours = new Float32Array(cells).fill(NaN)
+    this.taken = new Float32Array(cells)
+    this.lit = new Uint8Array(cells * day.looks.length)
+    this.count = new Uint16Array(cells)
+    this.dark = new Uint8Array(cells)
+    this.under = new Uint8Array(cells)
+    for (let i = 0; i < cells; i++) this.under[i] = shade.over(...this.at(i)).length ? 1 : 0
+    // Every sixteenth first, then those half way between, and so on.
+    const rank = (k: number) => [16, 8, 4, 2, 1].findIndex((step) => k % step === 0)
+    this.order = day.looks.map((_, k) => k).sort((a, b) => rank(a) - rank(b) || a - b)
+    this.boxes = new Float64Array(shade.blocks.length * 4)
+    shade.blocks.forEach(({ outline }, i) => {
+      const box = boxOf(outline)
+      this.boxes.set([box.middle[0] - box.size[0] / 2, box.middle[0] + box.size[0] / 2, box.middle[1] - box.size[1] / 2, box.middle[1] + box.size[1] / 2], i * 4)
+    })
   }
 
   get done() {
@@ -105,66 +119,109 @@ export class SunMap {
   }
   /** 0 to 1. */
   get share() {
-    return this.next / this.order.length
+    return this.order.length ? this.next / this.order.length : 1
   }
   at(i: number): Point {
     const half = (this.size - 1) / 2
     return [this.middle[0] + ((i % this.size) - half) * this.cell, this.middle[1] + (Math.floor(i / this.size) - half) * this.cell]
   }
+  /** What so many of the looks so far are of the whole day, in hours. */
+  private hoursIn = (n: number) => (((n / this.next) * this.order.length) * LOOK) / 60
 
-  /** The cell whose figure is shown for one: its own, or a coarser one's until it has been looked at. */
-  standsFor(i: number): number {
-    const [column, row] = [i % this.size, Math.floor(i / this.size)]
-    for (const step of [1, 2, 4, 8]) {
-      const from = (row - (row % step)) * this.size + column - (column % step)
-      if (this.seen[from]) return from
-    }
-    return i
-  }
-
-  /** Goes on for so many ms. Says whether there was anything to do. */
+  /** Goes on for so many ms, one look at least. Says whether there was anything to do. */
   work(ms: number, now: () => number = () => performance.now()): boolean {
     if (this.done) return false
     const until = now() + ms
-    const { looks } = this.day
-    while (!this.done && now() < until) {
-      const i = this.order[this.next++]
-      this.seen[i] = 1
-      const [x, z] = this.at(i)
-      if (this.shade.over(x, z).length) continue
-      let n = 0
-      for (let k = 0; k < looks.length; k++) {
-        const lit = this.shade.reaches([x, 0.1, z], looks[k].way)
-        this.lit[i * looks.length + k] = lit ? 1 : 0
-        if (lit) n++
+    const { size, cell, lit, count, dark, under, boxes } = this
+    const cells = size * size
+    const { blocks } = this.shade
+    const half = (size * cell) / 2
+    const [x0, x1, z0, z1] = [this.middle[0] - half, this.middle[0] + half, this.middle[1] - half, this.middle[1] + half]
+    do {
+      const k = this.order[this.next++]
+      const { way } = this.looks[k]
+      const [sx, sz] = [-way[0] / way[1], -way[2] / way[1]]
+      dark.fill(0)
+      for (let b = 0; b < blocks.length; b++) {
+        // The shadow lies between the block and the block moved by its height: no part of it here, no more to do.
+        const { height } = blocks[b]
+        const [dx, dz] = [sx * height, sz * height]
+        const at = b * 4
+        if (boxes[at] + Math.min(0, dx) > x1 || boxes[at + 1] + Math.max(0, dx) < x0 || boxes[at + 2] + Math.min(0, dz) > z1 || boxes[at + 3] + Math.max(0, dz) < z0) continue
+        this.darken(blocks[b], sx, sz)
       }
-      this.hours[i] = (n * LOOK) / 60
-    }
+      for (let i = 0, at = k * cells; i < cells; i++, at++) if (!dark[i] && !under[i]) count[i] += lit[at] = 1
+    } while (!this.done && now() < until)
+    for (let i = 0; i < cells; i++) if (!under[i]) this.hours[i] = this.hoursIn(count[i])
     return true
   }
 
   /** Works out what a building takes away of what is known so far; nothing, without one. */
   try(trial: Trial | null) {
-    this.taken.fill(0)
-    if (!trial) return
-    const { looks } = this.day
+    const { taken, dark, lit } = this
+    taken.fill(0)
+    if (!trial || !this.next) return
     const block = blockOf(trial)
-    const reach = Math.hypot(trial.width, trial.depth) / 2
-    for (let i = 0; i < this.hours.length; i++) {
-      if (!(this.hours[i] > 0)) continue
-      const [x, z] = this.at(i)
-      const [dx, dz] = [trial.x - x, trial.z - z]
-      const far = Math.hypot(dx, dz)
-      let n = 0
-      for (let k = 0; k < looks.length; k++) {
-        if (!this.lit[i * looks.length + k]) continue
-        const { way } = looks[k]
-        // Only what the sun stands behind, and low enough: most looks go past it.
-        const flat = Math.hypot(way[0], way[2])
-        if (Math.abs(dx * way[2] - dz * way[0]) > reach * flat || (dx * way[0] + dz * way[2] < 0 && far > reach) || (far - reach) * way[1] > trial.height * flat) continue
-        if (meet(block, [x, 0.1, z], way, 0, Infinity)) n++
+    for (const k of this.order.slice(0, this.next)) {
+      const { way } = this.looks[k]
+      dark.fill(0)
+      this.darken(block, -way[0] / way[1], -way[2] / way[1], true)
+      for (let i = 0, at = k * taken.length; i < taken.length; i++, at++) if (dark[i] && lit[at]) taken[i]++
+    }
+    for (let i = 0; i < taken.length; i++) if (taken[i]) taken[i] = this.hoursIn(taken[i])
+  }
+
+  /**
+   * Marks the cells in a block's shadow, `sx` and `sz` metres of it for each metre of height. Upright walls shade what each
+   * of their sides passes over on its way from the foot's shadow to the roof's; what stands off the ground, its floor too. `within`: the ground
+   * it stands on as well, where that is not left out anyway.
+   */
+  private darken({ outline, holes = [], height, foot = 0 }: Block, sx: number, sz: number, within = false) {
+    const { cell } = this
+    const half = (this.size - 1) / 2
+    // In cells, from the first one's middle; seen from as high over the ground as a point that is looked at.
+    const [low, high] = [Math.max(0, foot - EYE), height - EYE]
+    if (high <= 0) return
+    const [ox, oz] = [half - this.middle[0] / cell, half - this.middle[1] / cell]
+    const [ax, az, bx, bz] = [ox + (sx * low) / cell, oz + (sz * low) / cell, ox + (sx * high) / cell, oz + (sz * high) / cell]
+    const rings = holes.length ? [outline, ...holes] : [outline]
+    for (const ring of rings)
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const [px, pz, qx, qz] = [ring[j][0] / cell, ring[j][1] / cell, ring[i][0] / cell, ring[i][1] / cell]
+        this.span([px + ax, qx + ax, qx + bx, px + bx], [pz + az, qz + az, qz + bz, pz + bz])
       }
-      this.taken[i] = (n * LOOK) / 60
+    if (low > 0 || within) this.fill(rings, ax, az)
+  }
+
+  /** Marks the cells whose middles lie in a convex shape of four corners. */
+  private span(x: readonly number[], z: readonly number[]) {
+    const { size, dark } = this
+    const from = Math.max(0, Math.ceil(Math.min(z[0], z[1], z[2], z[3])))
+    const to = Math.min(size - 1, Math.floor(Math.max(z[0], z[1], z[2], z[3])))
+    for (let row = from; row <= to; row++) {
+      let [left, right] = [Infinity, -Infinity]
+      for (let i = 0, j = 3; i < 4; j = i++) {
+        if (z[i] === z[j] ? z[i] !== row : (z[i] < row && z[j] < row) || (z[i] > row && z[j] > row)) continue
+        const at = z[i] === z[j] ? x[i] : x[j] + ((row - z[j]) / (z[i] - z[j])) * (x[i] - x[j])
+        if (at < left) left = at
+        if (at > right) right = at
+      }
+      for (let column = Math.max(0, Math.ceil(left)); column <= Math.min(size - 1, right); column++) dark[row * size + column] = 1
+    }
+  }
+
+  /** Marks the cells whose middles lie in an outline and not in its holes, moved by so many cells. */
+  private fill(rings: readonly (readonly Point[])[], ox: number, oz: number) {
+    const { size, cell, dark } = this
+    for (let row = 0; row < size; row++) {
+      const met: number[] = []
+      for (const ring of rings)
+        for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+          const [pz, qz] = [ring[j][1] / cell + oz, ring[i][1] / cell + oz]
+          if (pz > row !== qz > row) met.push((ring[j][0] + ((row - pz) / (qz - pz)) * (ring[i][0] - ring[j][0])) / cell + ox)
+        }
+      met.sort((a, b) => a - b)
+      for (let i = 0; i + 1 < met.length; i += 2) for (let column = Math.max(0, Math.ceil(met[i])); column <= Math.min(size - 1, met[i + 1]); column++) dark[row * size + column] = 1
     }
   }
 }

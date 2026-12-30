@@ -325,7 +325,7 @@ export function pictureOf(b: TownBuilding, index: number, { walls = WALLS, roofs
 
 /** A round top on a stem: as few faces as still read as a tree. */
 function treeShape() {
-  const crown = new THREE.IcosahedronGeometry(1, 0).toNonIndexed().scale(1, 1.12, 1).translate(0, 1.75, 0)
+  const crown = new THREE.IcosahedronGeometry(1, 0).scale(1, 1.12, 1).translate(0, 1.75, 0)
   const stem = new THREE.CylinderGeometry(0.1, 0.13, 0.9, 4, 1, true).toNonIndexed().translate(0, 0.45, 0)
   const parts = [[crown, '#ffffff'], [stem, '#b98f73']] as const
   const g = new THREE.BufferGeometry()

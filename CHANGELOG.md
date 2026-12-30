@@ -21,6 +21,15 @@ from a model file. Nothing here is connected to a real site: out of the box ever
   microgrid, a hospital, a city and a home: `?domain=factory`, `?domain=microgrid`, `?domain=hospital`, `?domain=city`,
   `?domain=home`. A deployment names its own under `model`. See docs/MODELS.md; the
   file has a JSON Schema, and a view that cannot use a file says on screen everything that is wrong with it, and where.
+- **The middle of Bologna** (`?domain=bologna`): 16,113 buildings, 4,550 streets and paths and 14,043 trees from open maps, with the city's schools, parks,
+  hospitals, stations, car parks and charging points. Nothing of it is simulated, and the view says so. docs/CITIES.md says what this is good for
+  in a municipality, what its figures rest on and what is missing.
+- **A town around a model** (`geo`, `surroundings`), made from maps by `npm run town`: its buildings can be found and picked, and say how their height is known.
+- **Sun and shade** (`S`): light and shadow at any hour of any day, hours of sun at a point and on the ground, and a building that is tried out and dragged about, with what it
+  takes. The feature `sun` switches it off.
+- **Open data without a gateway** (`feeds`): a view asks public interfaces by itself and shows real figures only.
+- **Italian**, for the interface, the models that come with the build and the map in a conversation.
+- A model in which nothing goes on says “Static data”, and has no pause, replay or what-if.
 - **A gateway** (`npm run api -- --twin plant.json`) between existing systems and the views: it takes reports over
   HTTP, asks existing APIs every so often, reads their JSON by a mapping in a settings file, passes commands on, keeps a
   record and finds it again after a restart. Contract version 2 is the same for every model.
