@@ -58,6 +58,8 @@ export class Twin {
   /** What stands in a place that is switched off, as last told: it is shown once it goes to one that is not. */
   private away = new Map<string, EntityPatch>()
   private elapsed = 0
+  /** The commands the backend takes from whoever is looking, by type; null where it takes any from anybody. */
+  private may: Record<string, string[]> | null = null
   private synced = false
   /** Since when the backend has been heard, in ms: a thing not spoken of since then has been silent as long. */
   private heardSince = 0
@@ -158,6 +160,11 @@ export class Twin {
     settle(this.state, dt / 60)
   }
 
+  /** Whether to offer a command for a thing: it may be given now, and by whoever is looking. */
+  offers(entity: Entity, command: string): boolean {
+    return this.state.allows(entity, command) && (!this.may || !!this.may[entity.type]?.includes(command))
+  }
+
   private setClock(clock: number) {
     if (!Number.isFinite(clock)) return
     // A backend's clock starts again at midnight; the twin's goes on, so that yesterday stays before today.
@@ -190,6 +197,7 @@ export class Twin {
     state.events = []
     for (const e of [...snapshot.events].reverse()) this.tell(e)
     if (snapshot.watch) this.memory.adopt(snapshot.watch, state)
+    this.may = snapshot.may ?? null
   }
 
   private hear(message: TwinMessage) {

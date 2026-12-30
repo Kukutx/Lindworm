@@ -538,7 +538,8 @@ times:
 | --- | --- |
 | `connectors` | The systems it takes its reports from; see [Sources](#sources) |
 | `mappings` | Mappings by name, for systems that send their own JSON: `POST /telemetry?mapping=name` |
-| `commands` | Where an operator's command goes. With a `url` it is posted there, as `{ model, entity, type, command, inputs }`, and the HTTP status is the answer; with `via` it goes through a connector, see [Commands to devices](#commands-to-devices). Without it every command is refused, because nothing could carry it out |
+| `commands` | Where an operator's command goes. With a `url` it is posted there, as `{ model, entity, type, command, inputs }`, with who gave it as `by` where `people` says how to know, and the HTTP status is the answer; with `via` it goes through a connector, see [Commands to devices](#commands-to-devices). Without it every command is refused, because nothing could carry it out |
+| `people` | Who may give which command, by what a proxy says of who is asking; see [Who may give which command](#who-may-give-which-command). Without it, whoever reaches the gateway may give every one |
 | `history` | Minutes between two moments kept, and minutes they reach back (a day by default); `room`, the most memory they may take in MB (256 by default), past which the oldest go |
 | `simulate` | Whether the model's own formulas run it. On by default only when nothing is connected; `/health` and the log say so |
 
@@ -689,7 +690,60 @@ protocol the gateway does not speak can also reach it through a bridge, such as 
 A gateway takes at most 5,000 things, listed and reported together.
 
 Without `LINDWORM_INGEST_TOKEN` only programs on the same machine may send reports. Whoever can reach the gateway can
-read it and send commands; see [SECURITY.md](../SECURITY.md).
+read it and, unless [`people`](#who-may-give-which-command) says who may, send commands; see [SECURITY.md](../SECURITY.md).
+
+### Who may give which command
+
+The gateway signs nobody in. A proxy before it does (oauth2-proxy, Authelia, Authentik, a company's own), and names the person in
+a header. `people` says which header, and who may give each command:
+
+```json
+{
+  "people": {
+    "header": "X-Forwarded-User",
+    "groups": "X-Forwarded-Groups",
+    "may": {
+      "restart": ["group:maintenance", "anna@example.com"],
+      "oven.restart": ["anna@example.com"],
+      "*": ["group:operators"]
+    }
+  }
+}
+```
+
+- A command goes by its name, or by its type and name where one type is to be stricter; `*` is for those not named. The closest
+  one counts alone: above, nobody but Anna restarts an oven.
+- Groups are separated by commas in their header, or by the one character in `separator`.
+- A list holds people exactly as the proxy writes them, `group:` with a group's name, and `*` for whoever is signed in. What no
+  list names can be given by nobody, and neither can anything by somebody the proxy did not name.
+- A view offers each person the buttons they may use, and the tools of the [MCP server](INTEGRATION.md#part-c-use-it-from-an-mcp-client) name only the commands its caller could give
+  when it started. Whoever asks for another is refused all the same.
+- The gateway's log says who gave which command to what, with which inputs, and whether it was accepted or refused.
+- Reports need `LINDWORM_INGEST_TOKEN` then, from this machine too: everybody who comes through a proxy here calls from here.
+
+**The header is believed only from the proxy.** One on the same machine is, and so is whatever else on it passes callers on (an SSH or
+`kubectl` port forward, some container networks): set the token where there is any. One elsewhere has to send `X-Lindworm-Proxy` with the
+value of the gateway's `LINDWORM_PROXY_TOKEN`, and once that is set every proxy has to. The proxy must set these headers itself on
+every request, the groups as well, or a visitor could send their own. With nginx and oauth2-proxy (`--set-xauthrequest`), beside the
+`/oauth2/` locations and the `error_page 401` of [its own guide](https://oauth2-proxy.github.io/oauth2-proxy/configuration/integrations/nginx):
+
+```nginx
+location / {
+  auth_request /oauth2/auth;
+  auth_request_set $user   $upstream_http_x_auth_request_email;
+  auth_request_set $groups $upstream_http_x_auth_request_groups;
+  proxy_set_header X-Forwarded-User   $user;
+  proxy_set_header X-Forwarded-Groups $groups;
+  proxy_set_header X-Lindworm-Proxy   "the value of LINDWORM_PROXY_TOKEN";
+  proxy_set_header X-Forwarded-Host   $host;
+  proxy_pass http://lindworm:8787;
+}
+```
+
+The gateway answers only to names it knows: `ALLOWED_HOSTS` needs both the public name and the one nginx calls it by, here `lindworm`
+([INTEGRATION.md](INTEGRATION.md)).
+
+Who may *look* is for the proxy to say: whoever it lets through sees everything the gateway knows.
 
 **What is measured and what is not.** Behind a gateway, every property that the model's `simulate` or a command would
 change is a *reading*, and is unknown until something reports it. The view says "No data" or "—" and never shows the
@@ -706,6 +760,7 @@ machine it runs on.
 events) and `POST commands` as in `src/twin/protocol.ts` can feed a view directly; `GET history` is optional.
 A snapshot names under `gone` what the model lists and is no longer there: what it simply leaves out is shown with no
 data. `watch` may say for how long the rules have been seeing something; without it a view begins to count when it opens.
+`may` may name, by type, the commands that whoever asked may give; without it a view offers them all.
 
 **What-if.** A projection runs the model's formulas forward from the present state, twice, with and without the
 changes. It is as good as the formulas are. Behind a gateway, readings nobody has reported are taken from the model's

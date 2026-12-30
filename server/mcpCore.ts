@@ -64,7 +64,7 @@ const META = 'io.modelcontextprotocol/'
 /** The extension that shows a tool's page in the conversation, and the one kind of page there is. */
 const APPS = 'io.modelcontextprotocol/ui'
 const PAGE_TYPE = 'text/html;profile=mcp-app'
-/** How long a client may go by a list it was given, in ms: a twin's tools change only as its gateway starts again. */
+/** How long a client may go by a list it was given, in ms: a twin's tools are asked for once, when this server starts. */
 const FRESH_MS = 60_000
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -198,12 +198,22 @@ const hostOf = (url: string) => {
   }
 }
 
+/** `fetch` for a backend behind something that signs callers in: `token` goes with every request. */
+export const signed = (token: string | undefined, fetcher: typeof fetch = fetch): typeof fetch =>
+  !token
+    ? fetcher
+    : (url, init) => {
+        const headers = new Headers(init?.headers)
+        headers.set('Authorization', `Bearer ${token}`)
+        return fetcher(url, { ...init, headers })
+      }
+
 /** Asks a backend over HTTP; `what` names it in the message of an error. */
 export async function askBackend<T>(root: string, path: string, fetcher: typeof fetch): Promise<T> {
   const what = path.slice(1).split('?')[0]
   const res = await fetcher(`${root}${path}`)
   // The reference server refuses a host name it was not told about; say which, and where it goes.
-  if (res.status === 403) throw new Error(`${what} answered 403: a Lindworm server answers so to a host name it does not know, so add ${JSON.stringify(hostOf(root))} to its ALLOWED_HOSTS (or --allowed-hosts)`)
+  if (res.status === 403) throw new Error(`${what} answered 403: a Lindworm server answers so to a host name it does not know, so add ${JSON.stringify(hostOf(root))} to its ALLOWED_HOSTS (or --allowed-hosts). A proxy before it that wants a sign-in takes a token in LINDWORM_API_TOKEN`)
   if (!res.ok) throw new Error(`${what} answered ${res.status}`)
   return (await res.json()) as T
 }

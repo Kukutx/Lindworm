@@ -68,6 +68,11 @@ export interface TwinSnapshot {
    * told of. A view that opens now would otherwise begin to count, and a cause that has to last for hours would be news then.
    */
   watch?: Record<string, { minutes: number; told: boolean }>
+  /**
+   * The commands whoever asked may give, by the type of thing: a view offers no others. Left out by a backend that does not
+   * tell people apart.
+   */
+  may?: Record<string, string[]>
 }
 
 export interface TwinCommand {

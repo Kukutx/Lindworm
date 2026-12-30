@@ -2,7 +2,8 @@ import { createServer, type AddressInfo, type Socket } from 'node:net'
 
 /** A small MQTT broker for the tests: it keeps what is to be kept, answers what has to be answered, and says what it was told. */
 export async function testBroker() {
-  const { generate, parser } = await import('mqtt-packet')
+  // The client as well, though it is not used here: loading it takes longer than a test waits, on a machine with other work.
+  const [{ generate, parser }] = await Promise.all([import('mqtt-packet'), import('mqtt')])
   const clients = new Map<Socket, Set<string>>()
   const kept = new Map<string, string>()
   const asked: { username?: string; password?: string; topics: string[] } = { topics: [] }

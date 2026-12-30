@@ -693,6 +693,7 @@ knows what it runs in:
 | `twin.ts` | The gateway of one model |
 | `sources.ts` | The kinds of sources: each speaks one protocol and says when it is up, down or has a message |
 | `discovery.ts` | Devices that describe themselves over MQTT, in Home Assistant's form: what they can tell and be told. Knows nothing of the connection |
+| `people.ts` | Who is asking, by what a proxy says, and which commands they may give |
 | `api.ts` | The routes of one backend, the warehouse's or a gateway's: `fetch(request, path, caller)` gives a `Response` |
 | `http.ts` | Hosts, origins, headers and which backend an address belongs to |
 | `portable.ts` | All of the above and the core as one module for any runtime (`npm run build:core`) |
@@ -701,8 +702,8 @@ knows what it runs in:
 [WinterTC's common web API](https://www.w3.org/blog/2025/collaborating-across-w3c-and-ecma-for-web-interoperable-server-runtimes-through-wintertc/)
 is what makes that possible: Node, Deno, Bun and hosted workers agree on it.
 
-`server/twins.ts` reads the settings file, and `docs/MODELS.md` describes it. The gateway knows no user: what guards it is
-in [SECURITY.md](../SECURITY.md).
+`server/twins.ts` reads the settings file, and `docs/MODELS.md` describes it. The gateway signs nobody in; it goes by the name a
+proxy gives it. What guards it is in [SECURITY.md](../SECURITY.md).
 
 ## Embedding
 
@@ -783,6 +784,7 @@ module registry and import them afresh. What the files cover:
 | `src/domains/warehouse/sim/project.test.ts` | The yard's what-if: the baseline is what the demo does, each lever has its effect, the page's world untouched |
 | `src/domains/model/scene/shapes.test.ts` | Floor plans that stand up, their holes; glTF bodies fitted, coloured, refused, a box in the place of a missing one |
 | `server/twin.test.ts` | The gateway: telemetry, mappings, sources (HTTP, WebSocket, an MQTT broker, one of a deployment's own), refusals, commands passed on, the record, a restart, the token |
+| `server/people.test.ts` | Who may give which command: by name, by group, by type; whose word is taken for it; what each is offered; that it is logged and passed on |
 | `server/discovery.test.ts` | Devices that describe themselves, by what the firmware of a Wyvern node really publishes (`server/fixtures/`); commands to them, and none carried out late |
 | `server/examples.test.ts` | The settings and models in `examples/`; the flat with Wyvern nodes: who stands where, and what its rules say; frames of a camera system, and the script that plays them |
 | `server/portable.test.ts` | The portable core: every module it leads to names no runtime, and a gateway answers a plain `Request` |

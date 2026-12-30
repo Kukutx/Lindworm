@@ -24,7 +24,8 @@ const { mkdirSync, mkdtempSync, rmSync, writeFileSync } = await import('node:fs'
 const { BodyTooLarge, createApi, readBody, writeAllowed } = await import('./api.ts')
 const { listener } = await import('./node.ts')
 const { staticFiles } = await import('./static.ts')
-const { corsHeaders, createHandler, hostAllowed, noteRefused, parseCors, parseHosts, serverOptions, showHost } = await import('./http.ts')
+const { corsHeaders, createHandler, hostAllowed, noteRefused, parseCors, parseHosts, serverOptions } = await import('./http.ts')
+const { quoted } = await import('./people.ts')
 
 const commands: unknown[] = []
 const backend = {
@@ -182,8 +183,8 @@ describe('the log of refused host names', () => {
       ['line\nbreak', '"line\\nbreak"'],
       ['quote"back\\slash', '"quote\\"back\\\\slash"'],
     ]) {
-      expect(showHost(host)).toBe(shown)
-      expect(JSON.parse(showHost(host))).toBe(host)
+      expect(quoted(host)).toBe(shown)
+      expect(JSON.parse(quoted(host))).toBe(host)
     }
   })
 })

@@ -15,7 +15,7 @@ export function Commands({ twin, entity }: { twin: Twin; entity: Entity }) {
   const [open, setOpen] = useState<string | null>(null)
   /** The command whose form was last closed: the keyboard goes back to its button. */
   const [back, setBack] = useState<string | null>(null)
-  const commands = Object.entries(twin.model.types[entity.type].commands ?? {}).filter(([key]) => twin.state.allows(entity, key))
+  const commands = Object.entries(twin.model.types[entity.type].commands ?? {}).filter(([key]) => twin.offers(entity, key))
   const canAct = useCanAct()
   if (!commands.length || !canAct) return null
   // One that is no longer allowed takes its form with it.

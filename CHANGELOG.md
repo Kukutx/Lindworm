@@ -34,6 +34,8 @@ from a model file. Nothing here is connected to a real site: out of the box ever
 - **A gateway** (`npm run api -- --twin plant.json`) between existing systems and the views: it takes reports over
   HTTP, asks existing APIs every so often, reads their JSON by a mapping in a settings file, passes commands on, keeps a
   record and finds it again after a restart. Contract version 2 is the same for every model.
+- **Who may give which command** (`people` in a gateway's settings), by the name and the groups a sign-in proxy gives. A view shows each person the
+  buttons they may use, an assistant is told only of those commands, and the log says who gave what. An assistant can sign in at such a proxy (`LINDWORM_API_TOKEN`).
 - **Formulas that ask what is where:** `distance('truck')`, `nearest`, `near('truck', 5)`, `inside('person')` and `area('zone')`, by
   the ground things take up. People too close to vehicles, how full an area is, which area something is in.
 - **What is followed as it moves**, by cameras, tags or trackers: a gateway works out how fast it goes and which way it faces where only

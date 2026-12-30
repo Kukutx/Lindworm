@@ -46,16 +46,24 @@ import { readTwin } from './twins.ts'
  *   LINDWORM_INGEST_TOKEN
  *                         what a program has to show to send telemetry (`Authorization: Bearer …`). Without it
  *                         only programs on this machine may.
+ *   LINDWORM_PROXY_TOKEN
+ *                         what a proxy has to show (`X-Lindworm-Proxy: …`) to be believed when it says who is asking
+ *                         (`people` in a gateway's settings, docs/MODELS.md). Without it only one on this machine is.
  *   CORS_ORIGIN   who may read the API from a page on another origin: `*` (the
  *                 default, since this server holds no credentials and no real
  *                 data) or a list of origins. Commands from a page on another
  *                 origin are accepted only from origins named in the list.
  *
- * It does not know who is looking: whoever can reach it can read it and send commands. Put a proxy that signs people
- * in before it (SECURITY.md).
+ * It signs nobody in: whoever can reach it can read it and, unless a gateway's settings say who may, send commands. Put a
+ * proxy that signs people in before it (SECURITY.md).
  */
 const options = serverOptions(process.argv, process.env)
-const { port: PORT, host: HOST, frameAncestors: FRAME_ANCESTORS, cors, allowedHosts, ingestToken } = options
+const { port: PORT, host: HOST, frameAncestors: FRAME_ANCESTORS, cors, allowedHosts, ingestToken, proxyToken } = options
+if (proxyToken !== undefined && !proxyToken.trim()) {
+  // Whoever sets it means a token to be asked for: without one, any proxy on this machine would be believed.
+  console.error('[lindworm] LINDWORM_PROXY_TOKEN is set and empty: give it a value, or leave it out')
+  process.exit(1)
+}
 const STATIC_DIR = options.staticDir ? resolve(options.staticDir) : null
 
 const api = createApi(createMockBackend, { trustedOrigins: cors.origins })
@@ -79,7 +87,7 @@ for (const which of options.twins) {
     const days = Math.ceil((settings.history?.keep ?? 1440) / 1440)
     const gateway = createGateway({ ...settings, model, sources, env: process.env, journal: options.dataDir ? fileJournal(resolve(options.dataDir), model.id, days) : undefined })
     gateways.push(gateway)
-    const own = createApi(() => gateway, { trustedOrigins: cors.origins, ingestToken })
+    const own = createApi(() => gateway, { trustedOrigins: cors.origins, ingestToken, proxyToken })
     twins.set(model.id, own)
     // Not only once someone looks: what is reported meanwhile is part of the record.
     await own.start()
@@ -97,6 +105,10 @@ server.listen(PORT, HOST, () => {
   console.log(`Lindworm reference backend on http://${shown}:${PORT}${BASE}`)
   for (const [i, id] of [...twins.keys()].entries()) console.log(`Model ${id} on http://${shown}:${PORT}${TWINS}/${id}${gateways[i].health().simulated ? ' (a demo: its own formulas run it)' : ''}`)
   if (twins.size && !local && !ingestToken) console.log('Telemetry is taken from this machine only; set LINDWORM_INGEST_TOKEN to take it from others.')
+  if (gateways.some((g) => g.people)) {
+    console.log(`Who may give a command is said by a proxy ${proxyToken ? 'that sends LINDWORM_PROXY_TOKEN in X-Lindworm-Proxy' : 'on this machine; set LINDWORM_PROXY_TOKEN to have it show a token'}.`)
+    if (!ingestToken) console.log('Telemetry is refused where a gateway has "people", unless LINDWORM_INGEST_TOKEN is set.')
+  }
   console.log(local ? 'Reachable from this machine only; start with --host 0.0.0.0 to accept other machines.' : `Listening on ${HOST}: other machines can reach it, and it has no authentication (see SECURITY.md).`)
   if (allowedHosts !== 'any') console.log(`Answers to localhost and IP addresses${allowedHosts.length ? ` and ${allowedHosts.join(', ')}` : ''}; to reach it by another name, add the name to ALLOWED_HOSTS.`)
   if (STATIC_DIR) console.log(`Serving ${STATIC_DIR} — open http://${shown}:${PORT}/?source=live`)

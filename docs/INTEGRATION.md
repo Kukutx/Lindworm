@@ -1381,6 +1381,7 @@ Options, as flags or environment variables:
 | --- | --- | --- | --- |
 | `--api <url>` | `LINDWORM_API` | `http://localhost:8787/api/v1` | Base URL of the warehouse's backend, or of a modelled twin's gateway (`…/api/v2/{model}`) |
 | `--read-only` | `LINDWORM_READ_ONLY=1` | off | Offer the read tools only |
+| | `LINDWORM_API_TOKEN` | none | Sent with every request as `Authorization: Bearer …`, for a backend behind a proxy that signs programs in. Of a modelled twin the assistant is then offered the commands [that caller may give](MODELS.md#who-may-give-which-command) |
 
 `npm run mcp` builds the server and runs it, which is convenient for trying it by hand. Do not use it as the
 command in an MCP client: npm prints its own lines on stdout, and stdout is the protocol. Point the client at
