@@ -2,12 +2,13 @@ import { Box3, type BufferAttribute } from 'three'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readModel, type TwinModel } from '../../twin/model'
 import { cutTown, readCity, type CityFile } from '../../twin/cityTiles'
+import type { Shade } from '../../twin/shade'
 import type { TownFile } from '../../twin/town'
 import { setDomain, domain } from '../../domain'
 import { setLang } from '../../i18n'
 import { MODELS } from './load'
 import { modelDomain } from './index'
-import { crossed, Faces, inset } from './scene/town'
+import { crossed, Faces, inset, TownView } from './scene/town'
 import { Around, BUILDING, heightText } from './surroundings'
 import bologna from '../../../public/towns/bologna.json?raw'
 
@@ -129,6 +130,50 @@ describe('a town in squares', () => {
     expect(shade.over(20, 20)).toEqual([0])
   })
 
+  it('looks at two places in turn without beginning anew, and tells one far outside from another', async () => {
+    const asked = serving()
+    const around = new Around(model())
+    await around.load()
+    const [here, there]: [number, number][] = [[20, 20], [700, 20]]
+    for (let i = 0; i < 4; i++) {
+      around.shade(here)
+      around.shade(there)
+      await settled()
+    }
+    const [a, b] = [around.shade(here), around.shade(there)]
+    expect([a, b]).not.toContain('soon')
+    expect(a).not.toBe(b)
+    for (let i = 0; i < 5; i++) expect([around.shade(here), around.shade(there)]).toEqual([a, b])
+    expect(around.shade(here)).toBe(a)
+    expect(asked).toHaveLength(3)
+    // Beyond opposite edges other buildings throw their shadow, or none.
+    const [west, east] = [around.shade([-3700, 0]), around.shade([4500, 0])]
+    expect([west, east].map((shade) => (shade as { blocks: readonly { height: number }[] }).blocks.map((block) => block.height))).toEqual([[12], [30]])
+  })
+
+  it('is met by a line as it is drawn: from afar where a square is not there', async () => {
+    serving()
+    const around = new Around(model())
+    await around.load()
+    expect(around.meetAll([20, 50, 20], [0, -1, 0.001])).toMatchObject({ roof: true })
+    expect(around.meetAll([20, 50, 20], [0, -1, 0.001])!.t).toBeCloseTo(38, 1)
+    expect(around.meetAll([20, 50, 500], [0, -1, 0.001])).toBeNull()
+  })
+
+  it('has a building without a name on its way once it is asked for, and none that cannot be', async () => {
+    serving(['3_0'])
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const around = new Around(model())
+    const [ref, never, broken] = ['0_0/0', '7_7/0', '3_0/1'].map((id) => ({ kind: BUILDING, id }))
+    expect(around.coming(ref)).toBe(true)
+    await around.load()
+    expect([around.coming(ref), around.coming(never), around.coming(broken), around.coming({ kind: 'tree', id: '0_0/0' })]).toEqual([true, false, true, false])
+    await settled()
+    expect(around.building(ref)).toMatchObject({ height: 12 })
+    expect([around.coming(ref), around.coming(broken)]).toEqual([false, false])
+    vi.restoreAllMocks()
+  })
+
   it('goes on without a square that cannot be had, says so once and tries it again later', async () => {
     const said = vi.spyOn(console, 'error').mockImplementation(() => {})
     const now = vi.spyOn(performance, 'now').mockReturnValue(1000)
@@ -141,12 +186,53 @@ describe('a town in squares', () => {
     await settled()
     expect(asked).toHaveLength(2)
     expect(said).toHaveBeenCalledTimes(1)
+    // The sun is looked at with what is known of it, as it is drawn.
+    around.shade([20, 20])
+    await settled()
+    expect((around.shade([20, 20]) as Shade).blocks.map((b) => b.height)).toEqual([12, 30])
+    asked.splice(2)
     now.mockReturnValue(12_000)
     around.look(view(0), [0, 0], 10)
     await settled()
     expect(asked).toHaveLength(3)
     expect(said).toHaveBeenCalledTimes(1)
     vi.restoreAllMocks()
+  })
+
+  it('is drawn once, near or from afar, and again after it was let go of', async () => {
+    serving()
+    const around = new Around(model())
+    await around.load()
+    // The windows are painted on a canvas, which only a page has.
+    const pen = new Proxy({}, { get: () => () => {}, set: () => true })
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => pen }) })
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    const drawn = new TownView()
+    const shown = () => drawn.group.children.map((group) => [group.visible, group.children.length > 0])
+    const draw = () => {
+      for (let i = 0; i < 300 && !drawn.done; i++) drawn.update(0.1)
+      expect(drawn.done).toBe(true)
+    }
+    drawn.show(around.now!.city!)
+    draw()
+    expect(shown()).toEqual([[true, true], [true, true]])
+    around.look(view(0), [0, 0], 10)
+    await settled()
+    drawn.keep(around.now!.pieces)
+    draw()
+    // The far part of the square that is there makes way for it.
+    expect(shown()).toEqual(expect.arrayContaining([[false, true], [true, true], [true, true]]))
+    drawn.keep(new Map())
+    expect(shown()).toEqual([[true, true], [true, true]])
+    // As where effects run twice: let go of, then shown again.
+    drawn.keep(around.now!.pieces)
+    drawn.dispose()
+    expect(drawn.group.children).toHaveLength(0)
+    drawn.show(around.now!.city!)
+    drawn.keep(around.now!.pieces)
+    draw()
+    expect(shown().filter(([visible]) => visible)).toHaveLength(2)
+    drawn.dispose()
   })
 
   it('lets go of what was left longest ago', async () => {

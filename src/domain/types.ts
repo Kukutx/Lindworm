@@ -201,7 +201,9 @@ export interface SunPlace {
   zone?: string
   /** What stands in the way of the sun to a point on the plan, the same while nothing there changes; 'soon' while that is on its way, null while nothing is known or where it never will be. */
   shade(at: readonly [number, number]): Shade | 'soon' | null
-  /** What a line first meets, `beside` what stands here too. */
+  /** Whether anything is known of what stands there; asked many times a second. */
+  known(): boolean
+  /** What a line first meets of what is drawn there, `beside` what stands here too. */
   meet(from: readonly [number, number, number], way: readonly [number, number, number], beside?: readonly Block[]): Met | null
   /** What the shadows rest on, said beside them. */
   basis?(): string
@@ -380,6 +382,8 @@ export interface Domain {
   /** Its shape on the ground, from where it stands, where that is not the box round it: what marks a pick follows it. */
   outlineOf?(ref: Ref): readonly (readonly [number, number])[] | undefined
   exists(ref: Ref): boolean
+  /** Whether something that does not exist may before long: what is asked for is then on its way. */
+  coming?(ref: Ref): boolean
   poseOf(ref: Ref, out: Pose): boolean
   siteOf(ref: Ref): string | undefined
   /** The pill over it: its code, and what it is doing. */

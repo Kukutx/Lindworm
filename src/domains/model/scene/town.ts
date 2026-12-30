@@ -561,8 +561,12 @@ export class TownView {
     }
   }
 
+  /** Lets go of everything; shown and kept again, it is there again, as where effects run twice. */
   dispose() {
-    this.drop(this.group)
+    this.choose(undefined)
+    for (const group of [...this.near.values(), ...this.afar.values()]) this.drop(group)
+    this.near.clear()
+    this.afar.clear()
     this.tree.dispose()
     this.left = []
     this.rising = []

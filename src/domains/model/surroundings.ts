@@ -24,6 +24,8 @@ const SHADED = 500
 const SHADED_AT_ALL = 4000
 /** How long after somebody last asked for the sun at a point its squares stay. */
 const HELD_MS = 5000
+/** How many places are looked at in turn at a time: a point, the middle of a map, and one that is being asked for. */
+const PLACES = 3
 
 /** A part of the town that is there with all there is to it: a square, or the whole of one that is not in squares. */
 export interface Piece {
@@ -59,6 +61,8 @@ export const buildingName = ({ name, kind }: TownBuilding) => name ?? (kind === 
 export class Around {
   now: Surroundings | null = null
   private asked = false
+  /** The file could not be had: there will be no town. */
+  private lost = false
   private made = 0
   private readonly model: TwinModel
   private readonly listeners = new Set<() => void>()
@@ -85,6 +89,7 @@ export class Around {
       }
       this.tell()
     } catch (error) {
+      this.lost = true
       console.error(`[lindworm] the surroundings ${surroundings.file} cannot be used, so none are drawn: ${(error as Error).message}`)
     }
   }
@@ -97,11 +102,11 @@ export class Around {
   /* -------------------------------------------------------------- */
   /*  Squares that come and go                                        */
   /* -------------------------------------------------------------- */
-  /** The squares looked at, the nearest first, those of a building that is picked, and those the sun is looked at in, until when. */
+  /** The squares looked at, the nearest first, that of a building that is picked, and those somebody else asked for lately, each time with until when. */
   private seen: readonly string[] = []
   private picked = ''
-  private held = { keys: [] as readonly string[], until: 0 }
-  private readonly coming = new Set<string>()
+  private readonly held = new Map<string, { keys: readonly string[]; until: number }>()
+  private readonly asking = new Set<string>()
   private readonly failed = new Map<string, number>()
 
   /** Has the squares there that reach into a shape on the plan, `most` of them at the most, the nearest to `from` first. */
@@ -118,9 +123,31 @@ export class Around {
     this.fetchSquares()
   }
 
+  /** Keeps squares for a while, those asked for longest ago making way. */
+  private hold(keys: readonly string[]) {
+    const name = keys.join()
+    this.held.delete(name)
+    this.held.set(name, { keys, until: performance.now() + HELD_MS })
+    for (const [old] of [...this.held].slice(0, -PLACES)) this.held.delete(old)
+    this.fetchSquares()
+  }
+
+  /**
+   * Whether something that is not there may be before long: a building without a name, whose square is fetched for that,
+   * or any of them while the town itself is on its way.
+   */
+  coming(ref: Ref): boolean {
+    if (ref.kind !== BUILDING || this.lost || !this.model.surroundings) return false
+    if (!this.now) return true
+    const [key] = placeIn(ref.id)
+    if (!this.now.city?.squares.has(key) || this.now.pieces.has(key) || this.failed.has(key)) return false
+    this.hold([key])
+    return true
+  }
+
   private wanted(): Set<string> {
     const { squares } = this.now!.city!
-    const held = performance.now() < this.held.until ? this.held.keys : []
+    const held = [...this.held.values()].flatMap(({ keys, until }) => (performance.now() < until ? keys : []))
     return new Set([this.picked, ...held, ...this.seen].filter((key) => squares.has(key)))
   }
 
@@ -129,9 +156,9 @@ export class Around {
     if (!now?.city) return
     const wanted = this.wanted()
     for (const key of wanted) {
-      if (this.coming.size >= AT_ONCE) break
-      if (now.pieces.has(key) || this.coming.has(key) || performance.now() < (this.failed.get(key) ?? 0)) continue
-      this.coming.add(key)
+      if (this.asking.size >= AT_ONCE) break
+      if (now.pieces.has(key) || this.asking.has(key) || performance.now() < (this.failed.get(key) ?? 0)) continue
+      this.asking.add(key)
       void fetched(fileOf(model.surroundings!.file, key))
         .then((file) => {
           this.failed.delete(key)
@@ -142,7 +169,7 @@ export class Around {
           this.failed.set(key, performance.now() + AGAIN_MS)
         })
         .finally(() => {
-          this.coming.delete(key)
+          this.asking.delete(key)
           this.fetchSquares()
         })
     }
@@ -174,6 +201,19 @@ export class Around {
     return this.now.pieces.get(key)?.town.buildings[index] ?? this.now.city?.named.get(ref.id)
   }
 
+  private readonly outlined = new Map<string, Shade>()
+  /** What a line first meets of the town as it is drawn: where a square is not there, as it looks from afar. */
+  meetAll(from: readonly [number, number, number], way: readonly [number, number, number], beside: readonly Block[] = []): Met | null {
+    let best: Met | null = this.meet(from, way, beside)
+    for (const [key, { far }] of this.now?.city?.squares ?? []) {
+      if (this.now!.pieces.has(key)) continue
+      let shade = this.outlined.get(key)
+      if (!shade) this.outlined.set(key, (shade = new Shade(far.buildings)))
+      best = shade.cast(from, way, best?.t) ?? best
+    }
+    return best
+  }
+
   /** What a line first meets of the town as far as it is there, and what that is picked as. */
   meet(from: readonly [number, number, number], way: readonly [number, number, number], beside: readonly Block[] = []): (Met & { piece: Piece | null }) | null {
     let best: (Met & { piece: Piece | null }) | null = null
@@ -188,28 +228,29 @@ export class Around {
     return best
   }
 
-  private shaded: { key: string; shade: Shade } | null = null
+  /** The last few that were made, by what they were made of. */
+  private readonly shades = new Map<string, Shade>()
   /**
    * What takes the sun of a point on the plan: the buildings about it as they are, and those far off as they look from
-   * there, whose shadows reach it only when the sun is low. 'soon' while the squares about it are on their way.
+   * there, whose shadows reach it only when the sun is low. 'soon' while the squares about it are on their way; one that
+   * cannot be had counts as it looks from afar, as it is drawn.
    */
   shade(at: Readonly<Point>): Shade | 'soon' | null {
     const { now } = this
     if (!now) return null
     if (!now.city) return now.pieces.get('')!.shade
     const near = squaresNear(now.city, at, SHADED)
-    this.held = { keys: near, until: performance.now() + HELD_MS }
-    if (near.some((key) => !now.pieces.has(key))) {
-      this.fetchSquares()
-      return 'soon'
-    }
-    const key = near.map((k) => now.pieces.get(k)!.no).join()
-    if (this.shaded?.key !== key) {
-      const about = new Set(near)
-      const beyond = squaresNear(now.city, at, SHADED_AT_ALL).filter((k) => !about.has(k))
-      this.shaded = { key, shade: new Shade([...near.flatMap((k) => now.pieces.get(k)!.town.buildings), ...beyond.flatMap((k) => now.city!.squares.get(k)!.far.buildings)]) }
-    }
-    return this.shaded.shade
+    this.hold(near)
+    if (near.some((key) => !now.pieces.has(key) && !this.failed.has(key))) return 'soon'
+    const about = new Set(near.filter((key) => now.pieces.has(key)))
+    const beyond = squaresNear(now.city, at, SHADED_AT_ALL).filter((key) => !about.has(key))
+    const name = `${[...about].map((key) => now.pieces.get(key)!.no).join()} ${beyond.join()}`
+    let shade = this.shades.get(name)
+    if (shade) this.shades.delete(name)
+    else shade = new Shade([...[...about].flatMap((key) => now.pieces.get(key)!.town.buildings), ...beyond.flatMap((key) => now.city!.squares.get(key)!.far.buildings)])
+    this.shades.set(name, shade)
+    for (const old of [...this.shades.keys()].slice(0, -PLACES)) this.shades.delete(old)
+    return shade
   }
 
   poseOf(building: TownBuilding, out: Pose) {

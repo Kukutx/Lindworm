@@ -82,11 +82,11 @@ export function parseView(search: string): ViewState {
  * One try at a linked selection, on a change of the store: held while a hall
  * is entered behind its curtain (stepping in clears any pick), then made; one
  * the world does not hold yet is tried again for the first `TRIES` ticks, as
- * a live world arrives a moment after the page. Returns what is still waiting.
+ * a live world arrives a moment after the page, and for as long as it is on its way. Returns what is still waiting.
  */
 export function trySelect(wanted: Ref, state: { veil: boolean; tick: number }, select: (ref: Ref) => boolean): Ref | null {
   if (state.veil) return wanted
-  return !select(wanted) && state.tick < TRIES ? wanted : null
+  return !select(wanted) && (domain().coming?.(wanted) || state.tick < TRIES) ? wanted : null
 }
 const TRIES = 40
 

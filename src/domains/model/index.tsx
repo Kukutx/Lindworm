@@ -303,6 +303,7 @@ export function modelDomain(model: TwinModel): Domain {
     },
     hides: Object.keys(model.types),
     exists: (ref) => (ref.kind === SITE ? places.includes(ref.id) : !!find(ref) || !!around.building(ref)),
+    coming: (ref) => around.coming(ref),
     poseOf(ref, out) {
       if (ref.kind === SITE) {
         const place = known.get(ref.id)
@@ -358,7 +359,7 @@ export function modelDomain(model: TwinModel): Domain {
       ...(around.now?.credit ? [{ text: around.now.credit, link: around.now.link }] : []),
       ...(config.live ? [] : (model.feeds ?? []).flatMap(({ credit, link }) => (credit ? [{ text: say(twin, credit), link }] : []))).filter(({ text }, i, all) => all.findIndex((c) => c.text === text) === i),
     ],
-    sun: model.geo && { ...model.geo, shade: (at) => around.shade(at), meet: (from, way, beside) => around.meet(from, way, beside), basis: () => around.basis() },
+    sun: model.geo && { ...model.geo, shade: (at) => around.shade(at), known: () => around.now !== null, meet: (from, way, beside) => around.meetAll(from, way, beside), basis: () => around.basis() },
     portrait,
     palette: () => places.map((id) => accentOf(twin, id)),
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { domain, setDomain } from '../domain'
 import { formatView, linkedPick, parseView, trySelect } from './urlState'
 
 describe('view in the URL', () => {
@@ -54,6 +55,16 @@ describe('a linked selection', () => {
   it('one the world does not hold yet is tried again for a while, then given up', () => {
     expect(trySelect(truck, { veil: false, tick: 39 }, () => false)).toBe(truck)
     expect(trySelect(truck, { veil: false, tick: 40 }, () => false)).toBeNull()
+  })
+
+  it('is waited for as long as it is on its way', () => {
+    const before = domain()
+    let coming = true
+    setDomain({ ...before, coming: () => coming })
+    expect(trySelect(truck, { veil: false, tick: 400 }, () => false)).toBe(truck)
+    coming = false
+    expect(trySelect(truck, { veil: false, tick: 400 }, () => false)).toBeNull()
+    setDomain(before)
   })
 
   it('is made once, though making it changes the store, which asks again at once', () => {

@@ -68,7 +68,12 @@ export function createHostApi(): { api: HostApi; emit: <K extends keyof BridgeEv
         store().select(null)
         return true
       }
-      if (!ref || typeof ref.kind !== 'string' || typeof ref.id !== 'string' || !domain().exists(ref)) return false
+      if (!ref || typeof ref.kind !== 'string' || typeof ref.id !== 'string') return false
+      // One on its way is there the next time it is asked for.
+      if (!domain().exists(ref)) {
+        domain().coming?.(ref)
+        return false
+      }
       store().select({ kind: ref.kind, id: ref.id })
       return true
     },

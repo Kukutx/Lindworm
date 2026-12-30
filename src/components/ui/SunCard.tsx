@@ -169,12 +169,13 @@ const small = 'inline-flex h-[26px] items-center gap-[6px] rounded-[8px] bg-bran
 function PointHours({ day, minutes }: { day: Daily; minutes: number }) {
   const point = useSun((s) => s.point)
   const trial = useSun((s) => s.trial)
-  const known = domain().sun!.shade(point ? [point[0], point[2]] : middle())
+  const waiting = useSun((s) => s.soon.point !== null)
+  const known = point && domain().sun!.shade([point[0], point[2]])
   const shade = known === 'soon' ? null : known
   const before = useMemo(() => (shade && point ? litAt(shade, point, day) : null), [shade, point, day])
   const after = useMemo(() => (shade && point && before && trial ? litAt(shade, point, day, [blockOf(trial)]) : before), [shade, point, day, before, trial])
-  if (!known) return null
-  if (point && known === 'soon')
+  if (!domain().sun!.known()) return null
+  if (waiting || known === 'soon')
     return <Section title={t('Hours of sun at the point')} value={<span role="status" className="text-mute">{t('Working it out')}</span>} />
   if (!point || !before || !after)
     return (
@@ -279,17 +280,20 @@ function Ground() {
   const trying = useSun((s) => s.trial !== null)
   useSun((s) => s.drawn)
   const id = useId()
-  if (!domain().sun!.shade(map?.middle ?? middle())) return null
+  const waiting = useSun((s) => s.soon.map !== null)
+  if (!domain().sun!.known()) return null
+  const on = map !== null || waiting
   const most = map ? [...map.hours].reduce((a, h) => (h > a ? h : a), 0) : 0
   return (
     <Section
       title={trying ? t('Sun taken from the ground') : t('Hours of sun on the ground')}
       value={
-        <button id={id} role="switch" aria-checked={!!map} aria-label={t('Hours of sun on the ground')} onClick={() => { const { trial } = useSun.getState(); drawMap(map ? null : trial ? [trial.x, trial.z] : middle()) }} className={cx('relative h-[20px] w-[34px] shrink-0 rounded-full transition-colors touch:hit-area', map ? 'bg-brand' : 'bg-track')}>
-          <span className={cx('absolute top-[3px] left-[3px] h-[14px] w-[14px] rounded-full bg-white shadow-seg transition-transform', map && 'translate-x-[14px]')} />
+        <button id={id} role="switch" aria-checked={on} aria-label={t('Hours of sun on the ground')} onClick={() => { const { trial } = useSun.getState(); drawMap(on ? null : trial ? [trial.x, trial.z] : middle()) }} className={cx('relative h-[20px] w-[34px] shrink-0 rounded-full transition-colors touch:hit-area', on ? 'bg-brand' : 'bg-track')}>
+          <span className={cx('absolute top-[3px] left-[3px] h-[14px] w-[14px] rounded-full bg-white shadow-seg transition-transform', on && 'translate-x-[14px]')} />
         </button>
       }
     >
+      {waiting && !map && <p role="status" className="mt-[6px] text-right text-[10.5px] text-mute phone:text-[11.5px]">{t('Working it out')}</p>}
       {map && (
         <div className="mt-[6px]">
           <span className="block h-[8px] rounded-[4px]" style={{ background: `linear-gradient(90deg, ${(trying ? TAKEN : HOURS).join(', ')})` }} />
