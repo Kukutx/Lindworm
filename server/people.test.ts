@@ -51,7 +51,7 @@ describe('who may give a command', () => {
     // Another kind of space makes another name of it, and another group.
     for (const space of ['\u00a0', '\u3000', '\ufeff']) {
       const bytes = (name: string) => String.fromCharCode(...new TextEncoder().encode(name))
-      const like = read({ 'x-forwarded-user': bytes(`${space}anna${space}`), 'x-forwarded-groups': bytes(`heat${space}`) })
+      const like = read({ 'x-forwarded-user': bytes(`${space}anna`), 'x-forwarded-groups': bytes(`heat${space}`) })
       expect(mayGive(people, like, 'pump', 'stop')).toBe(false)
       expect(mayGive(people, like, 'oven', 'restart')).toBe(false)
     }
