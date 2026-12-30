@@ -22,7 +22,7 @@ describe('where it has been busy', () => {
     const still = new BusyGround(area)
     for (let i = 0; i < 9; i++) still.take(1, i, { ...cart, x: 5, z: 5 }, 5)
     expect([at(still, 'passes', 5, 5), at(still, 'minutes', 5, 5)]).toEqual([0, 8])
-    expect(still.moved).toEqual([])
+    expect([still.kindsOf('passes'), still.kindsOf('minutes')]).toEqual([[], ['cart']])
   })
 
   it('shares the minutes out over the way, as wide as the thing is', () => {
@@ -46,10 +46,10 @@ describe('where it has been busy', () => {
     ground.take(3, 0, a, 5)
     ground.take(3, 1, null, 5)
     ground.take(3, 2, b, 5)
-    expect(ground.moved).toEqual([])
+    expect(ground.kindsOf('passes')).toEqual([])
     ground.take(4, 0, { ...cart, x: -50, z: 5 }, 5)
     ground.take(4, 1, { ...cart, x: -10, z: 5 }, 5)
-    expect(ground.moved).toEqual([])
+    expect(ground.kindsOf('passes')).toEqual([])
   })
 
   it('goes round the corners of a way that is known', () => {
@@ -63,7 +63,7 @@ describe('where it has been busy', () => {
     const ground = new BusyGround(area)
     for (let i = 0; i < 12; i++) ground.take(1, i, { ...cart, x: i % 2 ? 20 : 10, z: 10 }, 5)
     for (let i = 0; i < 3; i++) ground.take(2, i, { ...cart, kind: 'bus', wide: 3, x: 10 + i * 20, z: 50 }, 5)
-    expect(ground.moved).toEqual(['bus', 'cart'])
+    expect(ground.kindsOf('passes')).toEqual(['bus', 'cart'])
     expect(at(ground, 'passes', 15, 10, 'bus')).toBe(0)
     expect(at(ground, 'passes', 15, 10, 'cart')).toBe(11)
     const all = ground.sum('passes', null)

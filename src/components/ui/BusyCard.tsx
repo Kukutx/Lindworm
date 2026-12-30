@@ -30,7 +30,7 @@ export function BusyCard() {
   const { ground, from, to, what, kind } = useBusy()
   const theme = useStore((s) => s.theme)
   const file = useStore((s) => s.replay?.file ?? null)
-  const kinds = useMemo(() => ground?.moved ?? [], [ground])
+  const kinds = useMemo(() => ground?.kindsOf(what) ?? [], [ground, what])
   const { most = 0, tops = [] } = useBusyView() ?? {}
   const chip = (on: boolean) => cx('h-[26px] rounded-[8px] px-[9px] text-[11px] font-semibold whitespace-nowrap phone:h-[40px] phone:px-[12px] phone:text-[12.5px] touch:min-h-[40px]', on ? 'bg-brand-50 text-brand-ink' : 'bg-seg text-ink-2 hover:text-ink')
   return (
@@ -56,7 +56,7 @@ export function BusyCard() {
             { value: 'passes', label: t('Times passed') },
             { value: 'minutes', label: t('Time spent') },
           ]}
-          onChange={(value: Measure) => useBusy.setState({ what: value })}
+          onChange={(value: Measure) => useBusy.setState({ what: value, ...(kind !== null && !ground?.kindsOf(value).includes(kind) && { kind: null }) })}
         />
       </div>
       {kinds.length > 1 && (

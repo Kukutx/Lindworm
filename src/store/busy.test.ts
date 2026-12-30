@@ -34,7 +34,7 @@ describe('a look at where it has been busy', () => {
     run(60)
     useStore.getState().setBusy(true)
     const { ground, from, to } = count()
-    expect(ground!.moved.sort()).toEqual(['forklift', 'truck'])
+    expect(ground!.kindsOf('passes').sort()).toEqual(['forklift', 'truck'])
     expect(to).toBeCloseTo(world.clock, 0)
     expect(to - from).toBeGreaterThan(8)
     // The busiest spot of the trucks is on the ground of a site or a road by it.
@@ -89,7 +89,7 @@ describe('a look at where it has been busy', () => {
     expect(domain().kinds[routed].follows).toBe(true)
     run(60)
     useStore.getState().setBusy(true)
-    expect(count().ground!.moved).toContain(routed)
+    expect(count().ground!.kindsOf('passes')).toContain(routed)
   })
 
   it('takes the card in turn with a pick and the other looks', () => {
@@ -116,6 +116,6 @@ describe('a look at where it has been busy', () => {
     run(60)
     useStore.getState().setBusy(true)
     const { ground } = count()
-    expect(ground!.moved.map((kind) => domain().kinds[kind].label())).toEqual(['Vehicle'])
+    expect(ground!.kindsOf('passes').map((kind) => domain().kinds[kind].label())).toEqual(['Vehicle'])
   })
 })

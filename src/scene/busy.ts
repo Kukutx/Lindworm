@@ -68,10 +68,10 @@ export class BusyGround {
     this.height = new Float32Array(this.across * this.down).fill(Infinity)
   }
 
-  /** The kinds that have moved, those with the most squares gone through first. */
-  get moved(): string[] {
-    const through = ({ passes }: Counts) => passes.reduce((n, v) => n + (v > 0 ? 1 : 0), 0)
-    return [...this.kinds].map(([kind, counts]) => ({ kind, n: through(counts) })).filter(({ n }) => n).sort((a, b) => b.n - a.n).map(({ kind }) => kind)
+  /** The kinds there is a figure of, those on the most squares first: what stood all the time took minutes and came through nowhere. */
+  kindsOf(what: Measure): string[] {
+    const on = (counts: Counts) => counts[what].reduce((n, v) => n + (v > 0 ? 1 : 0), 0)
+    return [...this.kinds].map(([kind, counts]) => ({ kind, n: on(counts) })).filter(({ n }) => n).sort((a, b) => b.n - a.n).map(({ kind }) => kind)
   }
 
   /**
