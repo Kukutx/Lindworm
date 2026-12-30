@@ -402,6 +402,8 @@ docs/             下列文档、OpenAPI 描述、截图
 | [docs/INTEGRATION.md](docs/INTEGRATION.md) | 后端协议、配置、嵌入、工具、MCP 服务器 |
 | [docs/EXTENDING.md](docs/EXTENDING.md) | 不改源码时部署能加入什么，不能加入什么 |
 | [docs/PERFORMANCE.md](docs/PERFORMANCE.md) | 一帧的开销、渲染档位、测过什么以及怎么自己测 |
+| [docs/CITIES.md](docs/CITIES.md) | 对城市能做什么，市政自用还缺什么 |
+| [docs/HANDOVER.md](docs/HANDOVER.md) | 项目现状、还没验证的、接下来做什么和理由 |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | 已知缺陷、待定问题和还没做的想法 |
 | [docs/openapi.yaml](docs/openapi.yaml) | 参考 API 的 OpenAPI 3.1 描述 |
 
