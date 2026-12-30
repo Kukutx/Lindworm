@@ -1,6 +1,7 @@
 import { carryOut, advance, canRun, dependsOnOthers, prime, tell, tellRest } from '../src/twin/simulate'
 import { settle } from '../src/twin/hosts'
 import { Memory } from '../src/twin/memory'
+import { mapOf, type MapAsked, type TwinMap } from './map'
 import { hasItems, mapMessage, type Mapping } from '../src/twin/mapping'
 import { compile, fill, type Formula } from '../src/twin/expression'
 import { commandWords, MAX_ENTITIES, type KpiModel, type TwinModel } from '../src/twin/model'
@@ -140,6 +141,7 @@ export interface Gateway extends Backend {
   history(): Iterable<string>
   overview(): TwinOverview
   things(asked: { type?: string; place?: string; status?: string }): Thing[]
+  map(asked: MapAsked): TwinMap
   health(): Record<string, unknown>
   /** Asks every API once, now. */
   ask(): Promise<void>
@@ -430,6 +432,8 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
       .filter((e) => (type === undefined || e.type === type) && (place === undefined || e.place === place) && (status === undefined || state.statusOf(e) === status))
       .map((e) => ({ id: e.id, type: e.type, place: e.place, status: state.statusOf(e), reported: e.at === null ? null : new Date(e.at).toISOString(), values: propertiesOf(e), position: { x: tidy(e.x), z: tidy(e.z) } }))
 
+  const map: Gateway['map'] = (asked) => mapOf({ model, state, memory, told }, asked, { clock: hhmm(state.clock), simulated, alert: words })
+
   prime(state)
   // The state a restart finds itself in, and what is remembered of the time before it.
   if (journal && !simulated) {
@@ -529,6 +533,7 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
     seq: () => seq,
     overview,
     things,
+    map,
 
     health: () => ({
       model: model.id,

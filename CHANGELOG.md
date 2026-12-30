@@ -43,6 +43,9 @@ from a model file. Nothing here is connected to a real site: out of the box ever
 - The warehouse contract takes a `position` for trucks and forklifts, which are then drawn where they are.
 - Assistants over MCP can be pointed at any model a gateway serves (`--api …/api/v2/{model}`), with the tools
   `get_overview`, `list_things` and `operate`.
+- **The map in the conversation.** An assistant whose client supports MCP Apps can show a model's live map in the chat (`show_map`): things in
+  the colour of their state, open alerts, and the figures of what is picked, which the assistant is told of. It can only look.
+- The MCP server speaks the protocol's revision 2026-07-28, which has no handshake, beside those with one up to 2025-11-25.
 - **The way a pick has come.** Behind a picked vehicle the ground shows where it has been in the last half hour of the clock, and
   where it stood and for how long, now and in a replay. It is read from what the view has recorded; under a backend that reports
   no position there is none, as the picture then only acts out a likely way. The feature `trail` switches it off.

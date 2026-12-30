@@ -322,7 +322,8 @@ claude mcp add lindworm -- node /absolute/path/to/dist-mcp/mcp.js
 
 它提供的工具是 `get_yard_overview`、`list_trucks`、`find_free_docks` 以及同样的四个操作类工具；加上
 `--read-only` 就不提供操作类工具，`--api` 用来指向别的后端。指向模型的网关时
-（`--api http://localhost:8787/api/v2/factory`），提供的是 `get_overview`、`list_things` 和 `operate`。
+（`--api http://localhost:8787/api/v2/factory`），提供的是 `get_overview`、`list_things` 和 `operate`；客户端支持 MCP Apps 时，还有 `show_map`，在对话里
+显示一张实时平面图。
 
 助手循环的示意代码、工具表以及 MCP 的细节，见
 [docs/INTEGRATION.md](docs/INTEGRATION.md#tools-for-an-assistant)。
@@ -418,7 +419,7 @@ docs/             下列文档、OpenAPI 描述、截图
   浏览器自身的地址栏和屏幕键盘在真机上的表现尚未验证。
 - 一个页面里只有一个 world，所以一个 iframe 对应一个视图。同一个宿主页面上要放两个视图，就用两个 iframe。
 - MCP 服务器有单元测试覆盖，并且已经通过标准输入输出对着参考后端实际驱动过；但还没有在 Claude Desktop、
-  Claude Code 或 Codex 里试过。
+  Claude Code 或 Codex 的对话里实际用过。
 - 帧耗时只在一台集成显卡的机器上测过一次，而且是在合并建筑网格、加入渲染档位之前；此后没有重新测过，
   也没有在其他硬件上测过。具体数字以及如何在自己的机器上测量（`?stats`、`__wt.bench()`）见
   [docs/PERFORMANCE.md](docs/PERFORMANCE.md)。

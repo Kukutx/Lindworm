@@ -42,8 +42,8 @@ describe('MCP server', () => {
   it('introduces itself and agrees a protocol version', async () => {
     const hello = await ask('initialize', { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'test', version: '1' } })
     expect(hello.result).toMatchObject({ protocolVersion: '2025-03-26', capabilities: { tools: {} }, serverInfo: { name: 'lindworm', version: '9.9.9' } })
-    // A revision it has never heard of gets its own newest instead.
-    expect((await ask('initialize', { protocolVersion: '2099-01-01' })).result.protocolVersion).toBe('2025-06-18')
+    // A revision it has never heard of, or one that has no handshake, gets the newest that has.
+    for (const protocolVersion of ['2099-01-01', '2026-07-28']) expect((await ask('initialize', { protocolVersion })).result.protocolVersion).toBe('2025-11-25')
     expect((await ask('ping')).result).toEqual({})
   })
 
@@ -52,6 +52,26 @@ describe('MCP server', () => {
     expect(await server.handle({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: 3 } })).toBeNull()
     expect((await ask('resources/list')).error).toMatchObject({ code: -32601 })
     expect(((await server.handle({ id: 4, method: 'ping' })) as Reply).error).toMatchObject({ code: -32600 })
+  })
+
+  it('serves a client that has no handshake: every request says what it is in, every answer what it is', async () => {
+    const meta = (version: string, more = {}) => ({ _meta: { 'io.modelcontextprotocol/protocolVersion': version, 'io.modelcontextprotocol/clientCapabilities': {}, ...more } })
+    const about = { 'io.modelcontextprotocol/serverInfo': { name: 'lindworm', version: '9.9.9' } }
+    const found = (await ask('server/discover', meta('2026-07-28'))).result
+    expect(found).toMatchObject({ resultType: 'complete', supportedVersions: expect.arrayContaining(['2026-07-28', '2025-06-18']), capabilities: { tools: {} }, instructions: expect.stringContaining('logistics yard'), cacheScope: 'private', _meta: about })
+    const listed = (await ask('tools/list', meta('2026-07-28'))).result
+    expect(listed).toMatchObject({ resultType: 'complete', ttlMs: expect.any(Number), cacheScope: 'private', _meta: about })
+    expect(listed.tools).toHaveLength(7)
+    const called = (await ask('tools/call', { name: 'find_free_docks', ...meta('2026-07-28') })).result
+    expect(called).toMatchObject({ resultType: 'complete', content: [{ type: 'text' }], _meta: about })
+    expect(called).not.toHaveProperty('ttlMs')
+
+    expect((await ask('tools/list', meta('2027-01-01'))).error).toMatchObject({ code: -32022, data: { requested: '2027-01-01', supported: expect.arrayContaining(['2026-07-28']) } })
+    expect((await ask('tools/list', { _meta: { 'io.modelcontextprotocol/protocolVersion': '2026-07-28' } })).error).toMatchObject({ code: -32602 })
+    expect((await ask('server/discover')).error).toMatchObject({ code: -32602 })
+    // Gone from this revision, still there for those before it, whose answers are as they were.
+    expect((await ask('ping', meta('2026-07-28'))).error).toMatchObject({ code: -32601 })
+    expect(Object.keys((await ask('tools/list')).result)).toEqual(['tools'])
   })
 
   it('lists its tools with schemas and honest hints', async () => {
@@ -193,7 +213,7 @@ describe('backend over HTTP', () => {
 
 describe('MCP server of a modelled twin', () => {
   /** The gateway of a small plant behind the routes it is asked by. */
-  function plant(options: { simulate?: boolean; readOnly?: boolean } = {}) {
+  function plant(options: { simulate?: boolean; readOnly?: boolean; page?: string } = {}) {
     const { model, problems } = readModel({
       id: 'plant',
       title: 'Plant',
@@ -220,7 +240,7 @@ describe('MCP server of a modelled twin', () => {
       const { pathname } = new URL(url)
       return (await api.fetch(new Request(url, init), pathname.replace('/api/v2/plant', '')))!
     }) as typeof fetch
-    const server = serveMcp(() => twinKit('http://plant.test/api/v2/plant/', { readOnly: options.readOnly, fetcher }))
+    const server = serveMcp(() => twinKit('http://plant.test/api/v2/plant/', { readOnly: options.readOnly, fetcher, page: options.page }))
     const call = async (name: string, args?: unknown) => {
       const { result } = (await server.handle(rpc(1, 'tools/call', { name, arguments: args }))) as Reply
       return { text: result.content[0].text as string, isError: !!result.isError }
@@ -258,6 +278,37 @@ describe('MCP server of a modelled twin', () => {
     expect(JSON.parse((await call('list_things', { id: 'T1' })).text)[0].values.open).toBe(false)
     expect(await call('operate', { id: 'T1', command: 'shut' })).toEqual({ isError: true, text: 'Rejected: invalid_state.' })
     expect((await call('list_things', { colour: 'red' })).isError).toBe(true)
+    close()
+  })
+
+  it('shows its map to a client that can show a page, and to no other', async () => {
+    const { server, close } = plant({ page: '<!doctype html>the page' })
+    const ask = async (method: string, params: object, extensions: object) =>
+      (await server.handle(rpc(1, method, { ...params, _meta: { 'io.modelcontextprotocol/protocolVersion': '2026-07-28', 'io.modelcontextprotocol/clientCapabilities': { extensions } } }))) as Reply
+    const shows = { 'io.modelcontextprotocol/ui': { mimeTypes: ['text/html;profile=mcp-app'] } }
+    const names = async (extensions: object) => (await ask('tools/list', {}, extensions)).result.tools.map((t: { name: string }) => t.name)
+    expect(await names({})).toEqual(['get_overview', 'list_things', 'operate'])
+    expect(await names({ 'io.modelcontextprotocol/ui': { mimeTypes: ['text/other'] } })).not.toContain('show_map')
+    expect((await ask('tools/call', { name: 'show_map' }, {})).result.isError).toBe(true)
+
+    const tool = (await ask('tools/list', {}, shows)).result.tools.find((t: { name: string }) => t.name === 'show_map')
+    expect(tool).toMatchObject({ annotations: { readOnlyHint: true }, _meta: { ui: { resourceUri: 'ui://lindworm/map' } } })
+    const uri = tool._meta.ui.resourceUri
+    expect((await ask('resources/read', { uri }, shows)).result).toMatchObject({ ttlMs: expect.any(Number), contents: [{ uri, mimeType: 'text/html;profile=mcp-app', text: '<!doctype html>the page' }] })
+    expect((await ask('resources/list', {}, shows)).result.resources).toMatchObject([{ uri }])
+    expect((await ask('resources/read', { uri: 'ui://lindworm/other' }, shows)).error).toMatchObject({ code: -32602 })
+
+    const { content, structuredContent } = (await ask('tools/call', { name: 'show_map', arguments: { thing: 'T1' } }, shows)).result
+    // A few words for the model, the shapes for the page.
+    expect(content[0].text).toMatch(/^The map is shown, as of \d\d:\d\d of a simulated demo: 2 things in Hall\. Pointed out: T1 \(Tank\), Full\. Open alerts: T1 is full: 95%\.$/)
+    expect(structuredContent).toMatchObject({ title: 'Plant', things: [{ id: 'T1', tone: 'red' }, { id: 'T2', tone: 'green' }], about: { id: 'T1', readings: [{ label: 'Level', text: '95%' }, { label: 'Open', text: 'yes' }] } })
+    expect((await ask('tools/call', { name: 'show_map', arguments: { thing: 'T9' } }, shows)).result).toMatchObject({ isError: true, content: [{ text: expect.stringContaining('no thing "T9"') }] })
+
+    // With a handshake it is said once.
+    const before = async () => ((await server.handle(rpc(1, 'tools/list'))) as Reply).result.tools.length
+    expect(await before()).toBe(3)
+    await server.handle(rpc(1, 'initialize', { protocolVersion: '2025-11-25', capabilities: { extensions: shows } }))
+    expect(await before()).toBe(4)
     close()
   })
 

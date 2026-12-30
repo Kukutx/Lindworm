@@ -1399,6 +1399,7 @@ For a modelled twin:
 | --- | --- | --- | --- |
 | `get_overview` | none | read | The clock, the figures of the whole and of each place, how many things of each type there are and in what state, open alerts, latest events, and whether it is a demo (`GET /overview`) |
 | `list_things` | optional `type`, `place`, `status`, `id` | read | Things with their state and readings (`GET /things`); a reading nobody has reported is `null` |
+| `show_map` | optional `place`, `thing` | view | Shows the person a live map in the conversation (`GET /map`); the model is told in a sentence what is on it. Offered only to a client that shows pages, see [below](#the-map-in-the-conversation) |
 | `operate` | `id`, `command` | operation | Gives one of the model's commands to one thing. Offered only where the model has commands |
 
 For the warehouse:
@@ -1432,23 +1433,41 @@ With `--read-only` (or `LINDWORM_READ_ONLY=1`) the server lists the read tools o
 operation tool answers "Unknown tool". Like the view's read-only mode, this limits what this server offers.
 It is not access control on the backend.
 
+### The map in the conversation
+
+A client that supports the [MCP Apps extension](https://modelcontextprotocol.io/extensions/apps/overview) can show a page of the server's
+in the conversation. For a modelled twin that page is a map: every thing from above in the colour of its state, the open alerts,
+and the figures of whichever is picked. While it is on screen it asks for the state again every five seconds, through the client.
+It tells the assistant what the person has picked, so that "why is this one red?" can be answered. It gives no commands: those stay
+with `operate`, where the client asks the person first.
+
+- The page is one HTML document inside `dist-mcp/mcp.js` (`server/mapView/`). It declares no outside address, so the client lets it load
+  nothing and reach nothing; what it knows comes from `show_map`.
+- It follows the client's light or dark theme, colours and font, and says its own few words in English or Chinese. Names come from the model.
+- Of a building it shows one storey at a time. A map lists at most 1,000 things, those with an alert first, and says how many are left out.
+- Something nobody has reported yet is drawn as an outline, where the model puts it.
+- The warehouse has no such map: its contract does not say where the bays are.
+
 ### Protocol details
 
 - JSON-RPC 2.0 over stdio, one message per line. A batch is answered as a batch.
-- Methods: `initialize`, `ping`, `tools/list`, `tools/call`. Notifications are accepted and not answered. Any
-  other method answers "Method not found".
-- Protocol revisions `2025-06-18`, `2025-03-26` and `2024-11-05`. The server agrees to the one the client asks
-  for if it is one of these, and otherwise offers the newest.
-- It offers tools only: no resources and no prompts.
+- Protocol revision `2026-07-28`, which has no handshake: every request names it in its `_meta`, with what the client can do. For
+  clients before it, `initialize` with `2025-11-25`, `2025-06-18`, `2025-03-26` or `2024-11-05`; one that asks for another is offered
+  the newest of these. A request shows by itself which of the two it is, so both work side by side.
+- Methods: `server/discover`, `tools/list`, `tools/call`, for a model `resources/list` and `resources/read` as well, and with a handshake
+  `initialize` and `ping`. Notifications are accepted and not answered. Any other method answers "Method not found".
+- Its only resource is the page of the map, and there are no prompts.
 - It sends no credentials to the backend and has no authentication of its own. Run it on the machine of the
   person using it, against a backend that person may use. See [SECURITY.md](../SECURITY.md).
 
 ### What has and has not been verified
 
-- Unit tests (`server/mcp.test.ts`) cover the handshake, the tool list, read-only mode, each read tool,
+- Unit tests (`server/mcp.test.ts`, `server/map.test.ts`) cover requests with and without a handshake, the tool list, read-only mode, each read tool,
   rejected commands, bad arguments, an unreachable backend, and the HTTP client against the contract's status
   codes.
 - The built server has been driven over stdio with JSON-RPC against the reference backend.
-- It has not yet been tried inside Claude Desktop, Claude Code or Codex. The `claude mcp add` line above is
-  the one in the header of `server/mcp.ts`, and the `mcpServers` example is the general shape such
-  configuration takes; neither has been run against a real client.
+- `e2e/conversation.spec.ts` checks the map in Chromium, Firefox and WebKit, in a frame with the restrictions the extension asks of a client.
+- The protocol's own client library (`@modelcontextprotocol/client` 2) has read tools, answers and the page from it in both ways, and
+  the extension's (`@modelcontextprotocol/ext-apps` 2.2) has shown the map. Claude Code 2.1 connects to it (`claude mcp list`); no conversation
+  has been held through it there.
+- It has not yet been tried inside Claude Desktop, claude.ai or Codex, so the map has not been seen in a real conversation.

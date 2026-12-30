@@ -1,0 +1,66 @@
+:root {
+  color-scheme: light dark;
+  --ink: var(--color-text-primary, light-dark(#121a30, #e9edf8));
+  --mute: var(--color-text-secondary, light-dark(#5a637a, #a3adc4));
+  --card: var(--color-background-primary, light-dark(#ffffff, #1a2236));
+  --tile: var(--color-background-secondary, light-dark(#eef1f8, #232c42));
+  --line: var(--color-border-primary, light-dark(#cfd6e6, #3a4562));
+  --green: light-dark(#1fa152, #2fbf6c);
+  --blue: light-dark(#2f5cea, #6f8ff5);
+  --amber: light-dark(#e08a1e, #f0a23c);
+  --red: light-dark(#e04848, #f06464);
+  --grey: light-dark(#9aa2b6, #66718c);
+}
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark'] { color-scheme: dark; }
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--card); color: var(--ink); font: 13px/1.4 var(--font-sans, system-ui, sans-serif); }
+#app { display: flow-root; padding: 12px; }
+:root[data-fill] #app { display: flex; flex-direction: column; height: 100vh; overflow: auto; }
+:root[data-fill] [data-part='stage'] { flex: 1 0 200px; overflow: hidden; }
+:root[data-fill] svg { position: absolute; }
+[data-part='stage'] { position: relative; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 8px; }
+.room { flex: 1; }
+h1 { font-size: 15px; font-weight: 600; }
+h2 { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
+small, [data-part='clock'], .note, dt { color: var(--mute); font-size: 12px; font-weight: 400; }
+[data-part='clock'] b { padding: 1px 6px; border-radius: 5px; background: var(--tile); color: var(--ink); font-weight: 500; }
+[data-part='clock'] b.warn { background: light-dark(#fdebd1, #3d2f16); }
+select, input, button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 7px; padding: 4px 8px; min-height: 30px; max-width: 100%; }
+input { width: 130px; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+svg { display: block; width: 100%; background: var(--tile); border-radius: 9px; user-select: none; }
+text { fill: var(--ink); font-size: 11px; }
+.place { fill: var(--card); stroke: var(--line); }
+.zone { fill: var(--tile); }
+.name { font-size: 12px; font-weight: 600; }
+.faint { fill: var(--mute); }
+.label { text-anchor: middle; fill: #fff; font-weight: 600; pointer-events: none; paint-order: stroke; stroke: rgb(0 0 0 / 0.55); stroke-width: 2.5px; }
+.corner { pointer-events: none; }
+.tag { font-weight: 700; paint-order: stroke; stroke: var(--card); stroke-width: 4px; pointer-events: none; }
+.thing { cursor: pointer; color: var(--grey); }
+.reach { fill: transparent; }
+.body { fill: currentColor; stroke: var(--card); stroke-width: 1; }
+.under .body { fill-opacity: 0.22; stroke: currentColor; }
+.thing:hover .body { stroke: var(--ink); stroke-width: 1.5; }
+.unknown .body { fill: transparent; stroke: var(--mute); stroke-dasharray: 3 2; }
+.alerted .body { stroke: var(--ink); stroke-width: 2; }
+.picked .body { stroke: var(--ink); stroke-width: 3; }
+.green { color: var(--green); }
+.blue { color: var(--blue); }
+.amber { color: var(--amber); }
+.red { color: var(--red); }
+.grey, .none { color: var(--grey); }
+.swatch { display: inline-block; flex: none; width: 9px; height: 9px; margin-right: 6px; border-radius: 3px; background: currentColor; }
+.swatch.unknown { background: none; border: 1px dashed var(--mute); }
+ul { list-style: none; padding: 0; }
+[data-part='legend'] { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 8px; color: var(--mute); font-size: 12px; }
+section:not(:empty) { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.state { font-weight: 400; }
+[data-close] { margin-left: auto; min-width: 30px; }
+dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px 14px; margin-top: 6px; }
+dd { font-weight: 500; overflow-wrap: anywhere; }
+li button { width: 100%; margin-top: 4px; border: 0; background: none; padding: 4px 2px; text-align: left; }
+li button:hover { background: var(--tile); }
