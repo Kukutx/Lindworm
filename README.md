@@ -340,9 +340,9 @@ No assistant ships with Lindworm. Two things make adding one a small job.
 
 **Tools in the view.** `tools()` returns the host API as tool definitions (a name, a description, a JSON
 Schema, and an `effect` of `read`, `view` or `operation`), and `callTool(name, input)` runs one and answers in
-a form that can go straight back to a model. For the warehouse there are fifteen: `get_state`, `find`, `select`,
+a form that can go straight back to a model. For the warehouse there are sixteen: `get_state`, `find`, `select`,
 `clear_selection`, `go_to_site`, `show_network`, `enter_building`, `exit_building`, `show_past`, `back_to_now`,
-`what_if`, and the four operations
+`busiest_spots`, `what_if`, and the four operations
 `set_dock_closed`, `set_truck_held`, `depart_truck_now` and `set_forklift_resting`. A host should ask a person
 before running a tool whose effect is `operation`. A read-only view leaves the operations out of the list,
 and a deployment can add tools of its own.

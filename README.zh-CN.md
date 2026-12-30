@@ -313,8 +313,8 @@ Lindworm 本身不带任何 AI 助手，但有两样东西让接入一个助手�
 
 **视图里的工具。** `tools()` 把宿主 API 以工具定义的形式返回（名称、描述、JSON Schema，以及取值为 `read`、
 `view` 或 `operation` 的 `effect`），`callTool(name, input)` 执行其中一个，返回的结果可以原样交还给模型。
-仓储一共十五个：`get_state`、`find`、`select`、`clear_selection`、`go_to_site`、`show_network`、
-`enter_building`、`exit_building`、`show_past`、`back_to_now`、`what_if`，以及四个操作类工具 `set_dock_closed`、`set_truck_held`、
+仓储一共十六个：`get_state`、`find`、`select`、`clear_selection`、`go_to_site`、`show_network`、
+`enter_building`、`exit_building`、`show_past`、`back_to_now`、`busiest_spots`、`what_if`，以及四个操作类工具 `set_dock_closed`、`set_truck_held`、
 `depart_truck_now` 和 `set_forklift_resting`。对于 `effect` 为 `operation` 的工具，宿主应当先征得人的同意
 再执行。只读视图不会列出操作类工具；部署也可以加入自己的工具。
 
