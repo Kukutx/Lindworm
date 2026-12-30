@@ -205,8 +205,8 @@ test('bologna: its town, a building of it, and the sun over a building tried out
   })
 
   if (!phone)
-    await test.step('more lists than fit are reached with a mouse, and the one that shows is in view', async () => {
-      const [first, last] = [page.locator('[id^="ops-tab-"]').first(), page.locator('[id^="ops-tab-"]').last()]
+    await test.step('more lists than fit are reached with a mouse', async () => {
+      const last = page.locator('[id^="ops-tab-"]').last()
       const more = page.locator('[data-strip-end="right"]')
       await expect(last).not.toBeInViewport({ ratio: 1 })
       while (await more.isVisible()) {
@@ -217,11 +217,6 @@ test('bologna: its town, a building of it, and the sun over a building tried out
       await expect(last).toBeInViewport({ ratio: 1 })
       await expect(page.locator('[data-strip-end="left"]')).toBeVisible()
       await audit(page, info, 'bologna, the last of its lists', found)
-      // Shown by something else than its tab.
-      await page.evaluate(() => (window as unknown as { Lindworm: Api }).Lindworm.select({ kind: 'garage', id: 'Riva Reno' }))
-      await expect(first).toHaveAttribute('aria-selected', 'true')
-      await expect(first).toBeInViewport({ ratio: 1 })
-      await page.evaluate(() => (window as unknown as { Lindworm: Api }).Lindworm.select(null))
     })
 
   await test.step('a building of the town is found by its name and has a card', async () => {

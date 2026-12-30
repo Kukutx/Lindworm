@@ -7,8 +7,10 @@ const at = (scrollLeft: number) => ({ scrollLeft, clientWidth: 300, scrollWidth:
 describe('a strip of tabs wider than its place', () => {
   it('fades out only at an end that has more', () => {
     expect(stripMask({ left: false, right: false })).toBeUndefined()
-    expect(stripMask({ left: false, right: true })).toBe('linear-gradient(to right, #000, #000 calc(100% - 36px), transparent)')
-    expect(stripMask({ left: true, right: false })).toBe('linear-gradient(to right, transparent, #000 36px, #000)')
+    expect(stripMask({ left: false, right: true })).toBe('linear-gradient(to right, #000, #000 calc(100% - 36px), transparent calc(100% - 0px))')
+    expect(stripMask({ left: true, right: false })).toBe('linear-gradient(to right, transparent 0px, #000 36px, #000)')
+    // Under an arrow nothing shows.
+    expect(stripMask({ left: true, right: false }, 20)).toBe('linear-gradient(to right, transparent 20px, #000 36px, #000)')
   })
 
   it('moves no further than the tab that shows needs to stand clear of the fades', () => {

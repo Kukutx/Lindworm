@@ -2,6 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 
 /** The fade at an end past which there is more, in px. */
 const FADE = 36
+/** What an arrow at that end takes of it: the fade is over there, so that no letter lies under the arrow. */
+const ARROW = 20
 
 interface Extent {
   scrollLeft: number
@@ -13,9 +15,10 @@ interface Extent {
  * A row of tabs that scrolls sideways when it is wider than its place: which of its ends have more past them, the mask
  * that fades the tabs out there, so the row reads as one that goes on, and the handler that keeps both as it scrolls.
  * The tab `shown` is brought into view however it came to show: by a click, a key, an address or an alert. `words` is what
- * the tabs say: the row is measured again when that changes, not on every tick, and as its place changes size.
+ * the tabs say: the row is measured again when that changes, not on every tick, and as its place changes size. `arrows`:
+ * there is one at an end that has more.
  */
-export function useStripEnds<T extends HTMLElement>(shown: string, words: string) {
+export function useStripEnds<T extends HTMLElement>(shown: string, words: string, arrows = false) {
   const strip = useRef<T>(null)
   const [ends, setEnds] = useState({ left: false, right: false })
   const measure = useCallback(() => {
@@ -38,12 +41,12 @@ export function useStripEnds<T extends HTMLElement>(shown: string, words: string
     watch.observe(el)
     return () => watch.disconnect()
   }, [measure, words])
-  return { strip, ends, measure, maskImage: stripMask(ends) }
+  return { strip, ends, measure, maskImage: stripMask(ends, arrows ? ARROW : 0) }
 }
 
-/** The mask over a strip with more past these ends; none where all of it shows. */
-export const stripMask = ({ left, right }: { left: boolean; right: boolean }) =>
-  left || right ? `linear-gradient(to right, ${left ? `transparent, #000 ${FADE}px` : '#000'}, ${right ? `#000 calc(100% - ${FADE}px), transparent` : '#000'})` : undefined
+/** The mask over a strip with more past these ends, nothing left of the tabs in the last `clear` px; none where all of it shows. */
+export const stripMask = ({ left, right }: { left: boolean; right: boolean }, clear = 0) =>
+  left || right ? `linear-gradient(to right, ${left ? `transparent ${clear}px, #000 ${FADE}px` : '#000'}, ${right ? `#000 calc(100% - ${FADE}px), transparent calc(100% - ${clear}px)` : '#000'})` : undefined
 
 /** How far along a strip has to be for what lies `width` wide at `left` to stand clear of the fades: where it is, if that does. */
 export function inView(left: number, width: number, { scrollLeft, clientWidth, scrollWidth }: Extent) {

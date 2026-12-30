@@ -10,7 +10,7 @@ import { tabKeys } from './roving'
  * at an end that has more, and the tab that shows is always in view. `shown` is that tab's key, `words` what the tabs say.
  */
 export function TabStrip({ shown, words, children }: { shown: string; words: string; children: ReactNode }) {
-  const { strip, ends, measure, maskImage } = useStripEnds<HTMLDivElement>(shown, words)
+  const { strip, ends, measure, maskImage } = useStripEnds<HTMLDivElement>(shown, words, true)
   // The page's own listener: React's cannot keep the wheel from what is behind.
   useEffect(() => {
     const el = strip.current

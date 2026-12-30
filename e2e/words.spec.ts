@@ -106,6 +106,9 @@ for (const example of EXAMPLES)
       for (const tab of tabs) {
         await page.locator(`#${tab}`).evaluate((el: HTMLElement) => el.click())
         await look(`${lang}, ${tab}`)
+        // Chosen without a pointer or the focus on it, as an address or an alert does.
+        const [shown, strip] = await page.locator(`#${tab}`).evaluate((el) => [el, el.closest('[role="tablist"]')!].map((e) => e.getBoundingClientRect().toJSON() as DOMRect))
+        if (shown.left < strip.left - 1 || shown.right > strip.right + 1) found.add(`${lang}, ${tab}: the tab that shows is out of view`)
         for (const key of await page.locator('[data-pick]').evaluateAll((all) => all.map((el) => el.getAttribute('data-pick')!))) {
           const kind = key.split(':')[0]
           if (!picks.has(kind)) picks.set(kind, key.slice(kind.length + 1))
