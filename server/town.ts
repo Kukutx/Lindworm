@@ -88,7 +88,7 @@ if (one('cut')) {
   try {
     const town = JSON.parse(readFileSync(need('cut'), 'utf8')) as TownFile
     if (town.form !== 1) fail(`--cut: ${one('cut')} is no town in one piece`)
-    number('tile') ?? fail('--tile is needed with --cut')
+    if (number('tile') === undefined) fail('--tile is needed with --cut')
     write(town)
   } catch (error) {
     fail(`--cut: ${error instanceof Error ? error.message : String(error)}`)
