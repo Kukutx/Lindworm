@@ -27,6 +27,12 @@ reader sees, then where the code is and when it was found.
   to the systems behind. (SECURITY.md)
 - The renderer is WebGL. React Three Fiber's WebGPU support is in the 10.0 beta and drei's in an alpha; the scene uses no
   shader code of its own, so the change waits only for those releases. See [PERFORMANCE.md](PERFORMANCE.md#what-was-looked-at-and-left).
+- Ideas from other digital twins, not started; the first asks most of the platform, as a home or an office block is unlike a
+  warehouse (found 2026-12-29):
+  - floors and rooms: the floors of a building drawn apart, one of them opened, its rooms coloured by use or by a value;
+  - one class at a time: only the lights, only the climate, only the doors, where a site has many things;
+  - a list and the scene that point at each other: the row under the pointer lights up its thing, and the other way round;
+  - the reach of a thing drawn on the ground, such as a camera's field of view, so that what nobody covers is seen.
 
 ## Layout and phone
 
