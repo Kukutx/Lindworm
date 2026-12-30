@@ -642,6 +642,7 @@ model's, so a projection is as good as those rules are; nothing calibrates them 
 | `outline.ts` | A thing's own form: the strip round a line, the box round an outline, whether a point is inside |
 | `plan.ts` | Reads a map (GeoJSON) or a drawing (DXF) into the entities or structures of a model, once; `server/plan.ts` is its command |
 | `town.ts` | The town around a model: packed into a small file by `server/town.ts` and read back, with what is at a point and what is called what |
+| `cityJson.ts`, `crs.ts` | Reads a city model in CityJSON into the outlines and heights a town is made of; a survey's coordinates as latitude and longitude |
 | `cityTiles.ts` | A town cut into squares: a file with the town as it looks from afar, one for each square, and which squares a view shows |
 | `sun.ts`, `shade.ts`, `sunlight.ts` | Where the sun stands; what throws a shadow on a point, by a ray through a grid of blocks; hours of sun at a point, and on the ground as a picture made of each look's shadows |
 | `publicFeed.ts` | A `Feed` that asks a model's `feeds` by itself and reads the answers by their mappings |

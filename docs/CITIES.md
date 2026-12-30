@@ -42,7 +42,8 @@ This is enough to look at a proposal together. It is no daylight report for a pe
   ([MODELS.md](MODELS.md#who-may-give-which-command)); whoever the proxy lets through sees everything.
 - **Calibration.** What-ifs run by the formulas in the model file. None is fitted to a city's records, so a traffic what-if says which
   way a figure moves and not by how much.
-- **City models in CityGML, CityJSON or 3D Tiles** are not read. A town is made of outlines and heights.
+- **City models.** CityJSON is read for its outlines and heights ([A town around it](MODELS.md#a-town-around-it)), CityGML once it is turned into that, 3D Tiles not. A town is drawn from outlines and heights: the
+  form of a roof is the program's own.
 - **Terrain.**
 - **Certificates and public procurement**: an accessibility statement, a security audit, support. The interface is checked against WCAG 2.2 AA
   by a program in three browsers; no person has audited it.
@@ -50,11 +51,11 @@ This is enough to look at a proposal together. It is no daylight report for a pe
 ## Standards
 
 Context brokers and sensor servers answer in JSON that a mapping reads. `src/twin/publicFeed.test.ts` has one of each: NGSI-LD
-(ETSI GS CIM 009, FIWARE) and OGC SensorThings. Neither has been tried against a running city platform. GeoJSON goes in through `npm run town` and `npm run plan`.
+(ETSI GS CIM 009, FIWARE) and OGC SensorThings. Neither has been tried against a running city platform. GeoJSON goes in through `npm run town` and `npm run plan`, CityJSON through the first.
 
 ## A town of your own
 
-1. Get the maps: buildings, roads, land use and trees as GeoJSON, from [Overture Maps](https://docs.overturemaps.org/getting-data/) or OpenStreetMap, or from the city's own survey.
+1. Get the maps: buildings, roads, land use and trees as GeoJSON, from [Overture Maps](https://docs.overturemaps.org/getting-data/) or OpenStreetMap, or from the city's own survey or city model.
 2. Make the town file with `npm run town` ([A town around it](MODELS.md#a-town-around-it)), in squares (`--tile 500`) where it is more than a quarter.
 3. Write a model with `geo` and `surroundings`, and the things that matter in it. `npm run plan` turns areas and points of a map into things.
 4. Name whose data it is. Bologna's own data is under CC BY 4.0 and asks to be named. OpenStreetMap's is under the ODbL: a file made of it stays under that licence, and its source is named wherever it is shown. The view
