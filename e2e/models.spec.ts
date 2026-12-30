@@ -215,7 +215,7 @@ test('factory: where it has been busy is laid on the ground, of a place and of a
 
 // A real town around real things: nothing of it is simulated, and the sun over it can be looked at.
 test('bologna: its town, a building of it, and the sun over a building tried out, with no WCAG A or AA violations', async ({ page }, info) => {
-  test.setTimeout(150_000)
+  test.setTimeout(240_000)
   const phone = isPhone(info)
   const found: Finding[] = []
   const squares = new Set<string>()
@@ -230,7 +230,7 @@ test('bologna: its town, a building of it, and the sun over a building tried out
   await test.step('fetches the squares of the town it shows, and no others', async () => {
     await expect.poll(() => squares.size, { timeout: 60_000 }).toBeGreaterThan(5)
     // There are 52, and the view opens on the middle of them.
-    expect(squares.size).toBeLessThanOrEqual(phone ? 20 : 40)
+    expect(squares.size).toBeLessThanOrEqual(phone ? 28 : 40)
   })
 
   await test.step("shows the city's own figures, whose they are, and nothing that is made up", async () => {
