@@ -39,9 +39,6 @@ reader sees, then where the code is and when it was found. In what order to take
 
 ## Layout and phone
 
-- Inside a hall on a narrow desktop window (760 to about 800 px wide), the "Back to the yard" banner beside the
-  operations panel shows only about 54 px of the site's name; the badge still names the site. A two-line label, as
-  on the phone, would show more. (`src/components/ui/InsideBanner.tsx`; found 2026-12-10)
 - The site pill in the top bar behaves differently by layout: on a desktop its main part goes to the site and only
   its arrow opens the list of sites; on a phone the whole pill opens the list. Making it the site switcher
   everywhere was proposed. (`src/components/ui/TopBar.tsx`; found 2026-12-10)
