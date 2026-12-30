@@ -148,7 +148,7 @@ export class BusyGround {
     const out: { row: number; from: number; to: number; y: number }[] = []
     const { across, down, height } = this
     for (let row = 0; row < down; row++) {
-      let open: (typeof out)[number] | null = null
+      let open = null as (typeof out)[number] | null
       for (let column = 0; column < across; column++) {
         let [some, y] = [false, height[row * across + column]]
         const own = y < Infinity
