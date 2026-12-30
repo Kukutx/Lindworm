@@ -19,7 +19,7 @@ export default defineConfig({
       // The shell shows a domain, whichever it is; its tests show the warehouse.
       { test: { ...test, name: 'view', include: VIEW, setupFiles: ['src/testing/warehouse.ts'] } },
       // The rest runs without any of it, as it does on a server.
-      { test: { ...test, name: 'logic', include: ['src/**/*.test.ts', 'server/**/*.test.ts', 'sdk/**/*.test.ts', 'e2e/**/*.test.ts'], exclude: VIEW } },
+      { test: { ...test, name: 'logic', setupFiles: ['src/testing/language.ts'], include: ['src/**/*.test.ts', 'server/**/*.test.ts', 'sdk/**/*.test.ts', 'e2e/**/*.test.ts'], exclude: VIEW } },
     ],
   },
 })

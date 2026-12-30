@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { audit, report, type Finding } from './axe'
-import { expect, expectSceneDrawn, isPhone, openApp, press, test } from './fixtures'
+import { answerForBologna, expect, expectSceneDrawn, isPhone, openApp, press, test } from './fixtures'
 
 type Api = {
   getState(): { domain: string; clock: string; replaying: unknown; view: { floor?: string | null; hidden?: string[]; selection: { kind: string; id: string } | null }; entities: { id: string; type: string; status: string | null }[] }
@@ -188,9 +188,7 @@ test('bologna: its town, a building of it, and the sun over a building tried out
   test.setTimeout(150_000)
   const phone = isPhone(info)
   const found: Finding[] = []
-  // The city's own interface, answered here as it answers.
-  const cars = [['VIII Agosto', 28, 625], ['Riva Reno', 205, 470], ['Autostazione', 101, 257]].map(([parcheggio, posti_liberi, posti_totali]) => ({ parcheggio, posti_liberi, posti_totali, ora: '17:29' }))
-  await page.route('https://opendata.comune.bologna.it/**', (route) => route.fulfill({ json: { total_count: 3, results: cars }, headers: { 'Access-Control-Allow-Origin': '*' } }))
+  await answerForBologna(page)
   await openApp(page, '/?domain=bologna')
   await expectSceneDrawn(page, 0.92)
   const credit = page.getByRole('link', { name: /OpenStreetMap/ })
@@ -205,6 +203,26 @@ test('bologna: its town, a building of it, and the sun over a building tried out
     await expect(page.getByText('Alex Chen')).toHaveCount(0)
     if (phone) await page.keyboard.press('Escape')
   })
+
+  if (!phone)
+    await test.step('more lists than fit are reached with a mouse, and the one that shows is in view', async () => {
+      const [first, last] = [page.locator('[id^="ops-tab-"]').first(), page.locator('[id^="ops-tab-"]').last()]
+      const more = page.locator('[data-strip-end="right"]')
+      await expect(last).not.toBeInViewport({ ratio: 1 })
+      while (await more.isVisible()) {
+        await more.click()
+        // It glides there.
+        await page.waitForTimeout(500)
+      }
+      await expect(last).toBeInViewport({ ratio: 1 })
+      await expect(page.locator('[data-strip-end="left"]')).toBeVisible()
+      await audit(page, info, 'bologna, the last of its lists', found)
+      // Shown by something else than its tab.
+      await page.evaluate(() => (window as unknown as { Lindworm: Api }).Lindworm.select({ kind: 'garage', id: 'Riva Reno' }))
+      await expect(first).toHaveAttribute('aria-selected', 'true')
+      await expect(first).toBeInViewport({ ratio: 1 })
+      await page.evaluate(() => (window as unknown as { Lindworm: Api }).Lindworm.select(null))
+    })
 
   await test.step('a building of the town is found by its name and has a card', async () => {
     if (phone) await press(page.getByRole('button', { name: 'Search', exact: true }), info)

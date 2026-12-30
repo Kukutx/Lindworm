@@ -1,3 +1,5 @@
+// First: the words are chosen as the shell is read.
+import './language'
 import { setDomain } from '../domain'
 import { warehouse } from '../domains/warehouse'
 import { useStore } from '../store/useStore'
