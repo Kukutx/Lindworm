@@ -1,4 +1,4 @@
-import { carryOut, advance, canRun, paramsOf, prime } from '../src/twin/simulate'
+import { carryOut, advance, canRun, prime, tell, tellRest } from '../src/twin/simulate'
 import { settle } from '../src/twin/hosts'
 import { Memory } from '../src/twin/memory'
 import { mapMessage, type Mapping } from '../src/twin/mapping'
@@ -232,20 +232,15 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
         if (state.entities.has(report.id)) state.remove(report.id)
         else refused.push(`${report.id}: there is no such thing`)
       } else {
-        const known = state.entities.get(report.id)
-        const before = known && state.statusOf(known)
         if (!state.report(report, t)) {
           refused.push(report.type === undefined ? `${report.id}: the model does not list it, and the report does not say its type` : `${report.id}: the model has no type "${report.type}"`)
           continue
         }
         heard.add(report.id)
-        const entity = state.entities.get(report.id)!
-        const after = state.statusOf(entity)
-        const become = after === null ? undefined : state.typeOf(entity.type)!.status!.states[after]
-        // The first report of a thing says how it is, not that it has changed.
-        if (known && before !== null && after !== before && become?.say) state.log({ text: become.say, tone: become.tone === 'grey' ? 'blue' : become.tone, type: entity.type, entity: entity.id, params: paramsOf(state, entity, become.say) })
+        tell(state, [state.entities.get(report.id)!])
       }
     }
+    tellRest(state)
     return refused
   }
 
@@ -411,6 +406,9 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
       record()
     }
   }
+  // The clock on the wall goes slowly: what lasts a few seconds would be over before the rules were looked at again. Less than
+  // the second its steps are apart, or every other one would be passed over.
+  if (!simulated) memory.pace = 1 / 120
   opened.forEach(listen)
   tick()
   // What is already so is not news: the first poll tells what happened after.
@@ -425,6 +423,7 @@ export function createGateway({ model, connectors = [], mappings = {}, simulate,
       else {
         tick()
         settle(state, dt / 60)
+        tellRest(state)
       }
       record()
     },

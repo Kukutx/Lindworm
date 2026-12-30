@@ -1,7 +1,8 @@
-import { compile, num, readPath, talliesOf, truthy, type Scope, type Tally, type Value } from './expression'
+import { compile, num, readPath, SPACE_FUNCTIONS, talliesOf, truthy, type Scope, type Tally, type Value } from './expression'
 import { readingsOf, type EntityModel, type TwinModel, type TypeModel } from './model'
 import type { EntityPatch } from './protocol'
 import type { Json } from './recorder'
+import { footprintOf, Ground } from './space'
 
 /** One thing of a twin, as it is now. Its position is in metres from its place's origin, its heading in degrees. */
 export interface Entity {
@@ -116,6 +117,7 @@ class View implements Scope {
         return state.next(String(args[0]), String(args[1]), this.here)
     }
     const text = String(args[0])
+    if (Object.hasOwn(SPACE_FUNCTIONS, name)) return this.about && state.around(this.about, name, text, num(args[1]), args.length > SPACE_FUNCTIONS[name] ? String(args[SPACE_FUNCTIONS[name]]) : null)
     // `count('pump', 'running')`: only those in that state, by the type's own status.
     if (name === 'count' && args.length > 1) return this.pick(state.states(text), text, false, 0, (a, b) => a + b, (n) => n.get(String(args[1])) ?? 0)
     const total = name === 'total'
@@ -176,8 +178,16 @@ export class TwinState {
   /** What has been added up since anything last changed (`touch`), by the path it was asked by. */
   private summed = new Map<string, Groups<Sum>>()
   private counted = new Map<string, Groups<Map<string, number>>>()
+  /** Where the things of a type stand, by place and storey, and the state each is in, since anything last changed. */
+  private grounds = new Map<string, Map<string, Ground>>()
+  private standings = new Map<string, Map<string, string | null>>()
   /** What `next` still has to give of a type in a state, since anything last changed. */
   private waiting = new Map<string, Entity[]>()
+  /**
+   * The state each thing was in when the feed was last told what has become of it (`tell`); null where that has to be
+   * looked up before anything changes.
+   */
+  stood: Map<string, string> | null = null
   /** How many have come of each of the model's `arrivals`. */
   arrived: Record<string, number> = {}
   /** The assumptions in force; the model's own `now` for one that is not here. */
@@ -203,6 +213,7 @@ export class TwinState {
   reset() {
     this.entities.clear()
     this.byType.clear()
+    this.stood = null
     this.events = []
     this.lastEvent = 0
     this.arrived = {}
@@ -219,6 +230,8 @@ export class TwinState {
     if (this.summed.size) this.summed.clear()
     if (this.counted.size) this.counted.clear()
     if (this.waiting.size) this.waiting.clear()
+    if (this.grounds.size) this.grounds.clear()
+    if (this.standings.size) this.standings.clear()
   }
 
   /**
@@ -266,6 +279,7 @@ export class TwinState {
     this.entities.delete(id)
     const list = this.byType.get(entity.type)!
     list.splice(list.indexOf(entity), 1)
+    this.stood?.delete(id)
     this.roster++
     this.touch()
     this.onGone?.(entity)
@@ -401,11 +415,66 @@ export class TwinState {
     }
     return groups
   }
+  /** Where the things of a type stand that are known of, by place and storey. */
+  private groundsOf(type: string): Map<string, Ground> {
+    let grounds = this.grounds.get(type)
+    if (grounds) return grounds
+    const lists = new Map<string, Entity[]>()
+    for (const e of this.ofType(type)) {
+      if (!this.known(e)) continue
+      const key = whereOf(e)
+      const list = lists.get(key)
+      if (list) list.push(e)
+      else lists.set(key, [e])
+    }
+    this.grounds.set(type, (grounds = new Map([...lists].map(([key, list]) => [key, new Ground(list.map((e) => this.footprint(e)))]))))
+    return grounds
+  }
+  private footprint(e: Entity) {
+    return footprintOf(e.id, e, this.sizeOf(e), this.outlineOf(e))
+  }
+  /** The state each thing of a type is in. */
+  private standingsOf(type: string) {
+    let states = this.standings.get(type)
+    if (!states) {
+      this.standings.set(type, (states = new Map()))
+      const found = this.ofType(type).map((e) => [e.id, this.statusOf(e)] as const)
+      for (const [id, status] of found) states.set(id, status)
+    }
+    return states
+  }
+  /**
+   * What stands about a thing, on the same storey of the same place, as the formulas of `SPACE_FUNCTIONS` ask. Itself is
+   * never among them, nor for a distance what stands at it or what it stands at: a driver is always near the truck.
+   */
+  around(about: Entity, what: string, type: string, metres: number, status: string | null): Value {
+    const ground = this.groundsOf(type).get(whereOf(about))
+    const states = status === null ? null : this.standingsOf(type)
+    const other = (id: string) => id !== about.id && (states === null || states.get(id) === status)
+    const apart = (id: string) => other(id) && id !== about.host && this.entities.get(id)?.host !== about.id
+    const own = ground && this.footprint(about)
+    switch (what) {
+      case 'near':
+        return own ? ground.within(own, metres, apart) : 0
+      case 'inside':
+        return own ? ground.on(own, other) : 0
+      case 'area':
+        return own ? ground.under(own, other) : null
+      case 'nearest':
+        return (own && ground.nearest(own, apart)?.id) ?? null
+      default:
+        return (own && ground.nearest(own, apart)?.gap) ?? null
+    }
+  }
   /** Adds up what some formulas are about to ask for, as things stand now. */
-  gather(tallies: Iterable<Tally>) {
+  gather(tallies: Iterable<Tally>, whereabouts: Iterable<{ type: string; states: boolean }> = []) {
     for (const { path, states } of tallies) {
       if (states) this.states(path)
       else this.sums(path)
+    }
+    for (const { type, states } of whereabouts) {
+      this.groundsOf(type)
+      if (states) this.standingsOf(type)
     }
   }
 
@@ -422,9 +491,16 @@ export class TwinState {
     return compile(formula)(this.scope(about, within))
   }
 
-  /** Whether anything is known of a thing beyond what the model says of it. */
+  /**
+   * Whether anything is known of a thing. Of one that stays where it is and has no figure left open, such as a marked
+   * area, the model says all there is; of any other, only a report tells.
+   */
   known(entity: Entity) {
-    return !this.measured || entity.at !== null
+    if (!this.measured || entity.at !== null) return true
+    const { speed, stands, silent } = this.typeOf(entity.type)!
+    if (speed !== undefined || stands !== undefined || silent !== undefined || entity.route) return false
+    for (const key in entity.properties) if (entity.properties[key] === null) return false
+    return true
   }
   /** Minutes a thing may go without a report before it counts as silent; 0 where it always may. */
   patience(entity: Entity): number {
@@ -435,7 +511,7 @@ export class TwinState {
   answers(formula: string, places: readonly string[] | null) {
     if (!this.measured) return true
     const tallies = talliesOf(formula)
-    return !tallies.length || tallies.some(({ type, property, everywhere }) => this.ofType(type).some((e) => e.at !== null && (property === null || e.properties[property] !== null) && (everywhere || !places || (e.place !== null && places.includes(e.place)))))
+    return !tallies.length || tallies.some(({ type, property, everywhere }) => this.ofType(type).some((e) => this.known(e) && (property === null || e.properties[property] !== null) && (everywhere || !places || (e.place !== null && places.includes(e.place)))))
   }
 
   /** The name of the state a thing is in, as its type tells them apart; null where it does not, or nothing is known. */
@@ -494,6 +570,7 @@ export class TwinState {
       e.z += (next.z - was.z) * k
       e.heading += turnTo(was.heading, next.heading) * k
     }
+    this.stood = null
     this.touch()
   }
 
@@ -519,6 +596,9 @@ export class TwinState {
     return other
   }
 }
+
+/** Where two things have to be for either to be near the other: one storey of one place. */
+const whereOf = ({ place, floor }: Entity) => `${place ?? ''}\n${floor ?? ''}`
 
 /** The shorter way round from one heading to another, in degrees. */
 export function turnTo(from: number, to: number) {
