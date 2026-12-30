@@ -1,6 +1,6 @@
 import { config } from '../../app/config'
 import { Building2, MapPin } from 'lucide-react'
-import type { Alert, Domain, Hit, Kpi, PlaceCard as Card, Portrait, Ref, Trace } from '../../domain'
+import type { Alert, Domain, Hit, Kpi, PlaceCard as Card, Portrait, Ref, Trace, Track } from '../../domain'
 import { SITE } from '../../domain'
 import type { ToolSpec } from '../../embed/toolSpec'
 import { checkInput } from '../../embed/toolSpec'
@@ -127,10 +127,10 @@ export function modelDomain(model: TwinModel): Domain {
     })
   }
 
+  const trace = (ref: Ref): Trace | null => (find(ref) ? traceOf(ref.id) : null)
   /** Under a backend a thing stands where the model has it until something is heard of it. */
-  function trace(ref: Ref): Trace | null {
-    if (!find(ref)) return null
-    const of = (key: string) => ['state', 'entities', ref.id, key]
+  function traceOf(id: string): Trace {
+    const of = (key: string) => ['state', 'entities', id, key]
     return {
       paths: [of('x'), of('y'), of('z'), of('place'), of('at'), of('route'), of('along'), of('floor')],
       at([x, y, z, place, at, , , floor]) {
@@ -159,6 +159,26 @@ export function modelDomain(model: TwinModel): Domain {
       },
     }
   }
+
+  /** What is on a route goes along it, at a pace of its own where its type gives none. */
+  const routed = new Set(model.entities.flatMap((e) => (e.route ? [e.type] : [])))
+  const moves = (type: string) => model.types[type]?.speed !== undefined || model.types[type]?.stands !== undefined || routed.has(type)
+  /** Everything there has been of a type that moves. */
+  const tracks = (kept: (path: readonly string[]) => readonly string[]): Track[] =>
+    kept(['state', 'entities']).map((id) => {
+      const one = traceOf(id)
+      return {
+        ...one,
+        paths: [...one.paths, ['state', 'entities', id, 'type']],
+        at(values) {
+          const type = values[one.paths.length]
+          if (typeof type !== 'string' || !model.types[type] || !(moves(type) || typeof values[5] === 'string')) return null
+          const at = one.at(values)
+          const [w, , d] = model.types[type].size
+          return at && { ...at, kind: type, wide: Math.min(w, d) }
+        },
+      }
+    })
 
   function search(query: string, limit = 7, kind?: string): Hit[] {
     const needle = query.trim().toLowerCase()
@@ -244,7 +264,7 @@ export function modelDomain(model: TwinModel): Domain {
       command: (command) => twin.command(command),
       history: () => (config.live ? readHistory(base) : Promise.resolve(null)),
     },
-    recording: { capture: () => twin.memory.capture(state), restore: (frame, next, k) => twin.memory.restore(state, frame, next, k), fits: (frame) => twin.memory.fits(frame), past: twin.memory.past, trace },
+    recording: { capture: () => twin.memory.capture(state), restore: (frame, next, k) => twin.memory.restore(state, frame, next, k), fits: (frame) => twin.memory.fits(frame), past: twin.memory.past, trace, ...(Object.keys(model.types).some(moves) && { tracks }) },
     projector: projectorOf(twin),
 
     places,
@@ -264,7 +284,7 @@ export function modelDomain(model: TwinModel): Domain {
       ...Object.fromEntries(
         Object.entries(model.types).map(([key, type]) => [
           key,
-          { icon: iconOf(type.icon), label: () => say(twin, type.label), focusZoom: type.zoom ?? closeTo(type.size), follows: type.speed !== undefined || type.stands !== undefined },
+          { icon: iconOf(type.icon), label: () => say(twin, type.label), focusZoom: type.zoom ?? closeTo(type.size), follows: moves(key) },
         ]),
       ),
     },

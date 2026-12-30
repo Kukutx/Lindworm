@@ -183,6 +183,36 @@ for (const [model, type] of [
     expect(found, `axe found WCAG violations:\n${report(found)}`).toEqual([])
   })
 
+test('factory: where it has been busy is laid on the ground, of a place and of all of them, with no WCAG A or AA violations', async ({ page }, info) => {
+  test.setTimeout(120_000)
+  const phone = isPhone(info)
+  const found: Finding[] = []
+  await openApp(page, '/?domain=factory')
+  if (phone) {
+    await press(page.getByRole('button', { name: 'More', exact: true }), info)
+    await press(page.locator('#more-menu').getByRole('button', { name: 'Where it has been busy' }), info)
+  } else await page.keyboard.press('b')
+  await expect(page.getByText('Where it has been busy', { exact: true }).first()).toBeVisible()
+  // Counted anew every few seconds, and the first vehicle has to have come by somewhere.
+  const spots = page.getByTitle('Show on the ground')
+  await expect(spots.first()).toBeVisible({ timeout: 60_000 })
+  await expect(page.locator('.world-pill').getByText('1', { exact: true })).toBeAttached()
+  await audit(page, info, 'factory, where it has been busy', found)
+  await press(page.getByRole('button', { name: 'Time spent' }), info)
+  await expect(spots.first()).toContainText('min')
+  await press(spots.first(), info)
+  await page.evaluate(() => (window as unknown as { Lindworm: Api }).Lindworm.setTheme('dark'))
+  await audit(page, info, 'factory, where it has been busy, dark', found)
+  if (!phone) {
+    // Of the whole network, each spot says where it is.
+    await page.keyboard.press('0')
+    await expect(spots.first()).toContainText(/Hall|Utilities/)
+    await page.keyboard.press('Escape')
+    await expect(spots).toHaveCount(0)
+  }
+  expect(found, `axe found WCAG violations:\n${report(found)}`).toEqual([])
+})
+
 // A real town around real things: nothing of it is simulated, and the sun over it can be looked at.
 test('bologna: its town, a building of it, and the sun over a building tried out, with no WCAG A or AA violations', async ({ page }, info) => {
   test.setTimeout(150_000)

@@ -208,6 +208,12 @@ export function wayOf(ref: Ref): { samples: Sample[]; to: number; gap: number } 
   return { samples, to, gap: gapOf(past) }
 }
 
+/** The recording there is something to read from: the one on screen, which stays as it is, or else what is being watched. */
+export function pastShown(): { past: Recorder; gap: number; still: boolean } {
+  const past = shown ?? watched
+  return { past, gap: gapOf(past), still: shown !== null }
+}
+
 /** Everything watched so far, as a file's content in parts: of a large world it can be more than one string holds. */
 export const recordingFile = () => [...(shown ?? watched).write(domain().id, domain().recording.past?.read())]
 

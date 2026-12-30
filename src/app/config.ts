@@ -44,6 +44,8 @@ export const FEATURES = [
   'replay',
   /** The way a picked thing has come, on the ground behind it. Needs `replay`, which keeps it. */
   'trail',
+  /** Where it has been busy, on the ground. Needs `replay`, which keeps the ways. */
+  'busy',
   /** Trying out changed assumptions on a projection from now. */
   'whatIf',
   /** Looking at the sun and at the shadows, for a world that says where on the earth it is. */

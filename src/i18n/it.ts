@@ -518,6 +518,25 @@ export const it: Record<string, string> = {
   'Bologna, from open maps': 'Bologna, da mappe aperte',
   '{n} more': 'altri {n}',
 
+  // Dove c’è più movimento
+  'Where it has been busy': 'Dove c’è più movimento',
+  'Where it has been busy (B)': 'Dove c’è più movimento (B)',
+  'Show or hide where it has been busy': 'Mostra o nascondi dove c’è più movimento',
+  'What is counted': 'Che cosa si conta',
+  'Times passed': 'Passaggi',
+  'Time spent': 'Permanenza',
+  'What moves': 'Che cosa si muove',
+  Everything: 'Tutto',
+  'Nothing has moved here yet.': 'Qui finora non si è mosso nulla.',
+  seldom: 'di rado',
+  '{figure} and more': 'da {figure} in su',
+  'Busiest spots': 'I punti più frequentati',
+  'Show on the ground': 'Mostra sul terreno',
+  'Counted from what this view has watched. Open a recording to count a longer time.': 'Contato su ciò che questa vista ha osservato. Apri una registrazione per contare un periodo più lungo.',
+  'Counted from the recording on screen.': 'Contato sulla registrazione a schermo.',
+  '{n} times': '{n} volte',
+  '{n} times|one': '{n} volta',
+
   // Sole e ombre
   'Sun and shade': 'Sole e ombre',
   'Sun and shade (S)': 'Sole e ombre (S)',

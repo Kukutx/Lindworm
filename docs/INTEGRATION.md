@@ -652,6 +652,7 @@ Every part of the interface and every capability that can be switched off has a 
 | `capture` | The screenshot and full-screen buttons |
 | `replay` | Going back through what the view has watched, saving that as a file and opening one; in live mode of a model, also what its gateway has kept |
 | `trail` | The way a picked thing has come in the last half hour, and where it stood on it. Needs `replay`, which keeps what it is read from |
+| `busy` | Where it has been busy, laid on the ground (`B`). Needs `replay` and `detail` |
 | `whatIf` | Trying out changed assumptions on a projection from now |
 | `sun` | The study of sun and shade, where the domain knows where on the earth it lies |
 | `actions` | Operator commands. Off makes the view [read-only](#read-only-mode) |

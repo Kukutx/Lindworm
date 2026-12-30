@@ -602,6 +602,13 @@ half hour of the clock, and `Domain.recording.trace` says which values those are
 null, for a thing or for a moment, where the picture only acts out a way that nobody reported. It is not drawn inside a
 hall, where the forklifts' ways are acted out too.
 
+Where it has been busy (`src/store/busy.ts`, `src/scene/busy.ts`, `BusyLayer.tsx`, `src/components/ui/BusyCard.tsx`) is counted from
+them as well, or from the recording on screen. `Domain.recording.tracks` names the values of everything that moves, and of what has left
+since (`Recorder.keysUnder`). The ground of all places is squares, at most 640 along a side: a thing that comes through one adds a pass, and the
+minutes it is on it. It has to have gone twice its own width before the same square can count it again, so that what stands with a
+position that trembles passes once. The colours and the busiest spots go by the place looked at, by all of them in the overview. Counting takes a
+quarter of the time between frames, so half an hour of a thousand things is there after some seconds and holds nothing up.
+
 ## What-if
 
 `src/twin/scenario.ts` runs a world forward twice, as it stands and with some assumptions changed. Where chance has a
@@ -775,6 +782,7 @@ module registry and import them afresh. What the files cover:
 | `src/domains/model/storeys.test.ts` | Types left out of the scene by a link or the host. Storeys in the shell: which is shown, picks, lists, links, the host API and the tool; a building whole beside the panels at any desktop size |
 | `src/twin/recorder.test.ts` | Recordings: differences, key frames, moments between two, midnight, the limit in bytes, every kind of number to the digit, files of both versions |
 | `src/store/replay.test.ts` | Going back and returning, what is held meanwhile, gaps, files of another setup, the way a thing has come |
+| `src/scene/busy.test.ts`, `src/store/busy.test.ts` | Where it has been busy: what counts as a pass, minutes shared out over a way, no way where none is known, the busiest spots of a place; a recording counted as what was watched, with what has left |
 | `src/scene/way.test.ts` | A trail: where it stood and for how long, breaks where nothing was seen, the ribbon round corners |
 | `src/app/worker.test.ts` | A question to a worker: answered, given up for the next, failing with a reason |
 | `src/domains/model/*.test.ts` | The built-in models run for hours without a problem and say everything in both languages; the domain made of a model, live and as a demo; the schema against the reader |

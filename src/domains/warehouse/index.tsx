@@ -25,7 +25,7 @@ import { computeAlerts } from './sim/alerts'
 import { httpFeed } from '../../twin/httpFeed'
 import { recordHistory, seedHistory } from './sim/history'
 import { projector } from './sim/projector'
-import { capture, fits, restore, trace } from './sim/recording'
+import { capture, fits, restore, trace, tracks } from './sim/recording'
 import { searchWorld } from './sim/search'
 import { createLiveSource, setWorldSource, worldSource } from './sim/source'
 import { changeOf, recordTrend, totalOf } from './sim/trend'
@@ -177,7 +177,7 @@ export const warehouse: Domain = {
     hold: (on) => worldSource().hold?.(on),
     command: (command) => worldSource().command(command as Command),
   },
-  recording: { capture, restore, fits, trace },
+  recording: { capture, restore, fits, trace, tracks },
   projector,
 
   places: SITE_ORDER,

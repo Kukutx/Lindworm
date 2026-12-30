@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react'
 import { has } from '../../app/config'
 import { domain } from '../../domain'
 import { t } from '../../i18n'
+import { showsBusy } from '../../store/busy'
 import { keepsPast } from '../../store/replay'
 import { useLang, useStore } from '../../store/useStore'
 import { modalKey } from './modal'
@@ -51,6 +52,7 @@ export function ShortcutsHelp() {
     ...(has('tour') ? [[['T'], t('Start or stop the tour')] as [string[], string]] : []),
     ...(keepsPast() ? [[['R'], t('Replay the past, or come back')] as [string[], string]] : []),
     ...(has('whatIf') && domain().projector ? [[['W'], t('Try a what-if')] as [string[], string]] : []),
+    ...(showsBusy() ? [[['B'], t('Show or hide where it has been busy')] as [string[], string]] : []),
     ...(has('sun') && domain().sun ? [[['S'], t('Look at the sun and the shadows')] as [string[], string]] : []),
     ...(!domain().runtime.live() && !domain().runtime.still?.() ? [[['Space'], t('Pause or resume')] as [string[], string]] : []),
     ...(has('search') ? [[['/'], t('Search')] as [string[], string]] : []),

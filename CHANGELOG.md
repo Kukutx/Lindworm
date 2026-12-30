@@ -28,6 +28,8 @@ from a model file. Nothing here is connected to a real site: out of the box ever
 - **A town around a model** (`geo`, `surroundings`), made from maps by `npm run town`: its buildings can be found and picked, and say how their height is known.
 - **Sun and shade** (`S`): light and shadow at any hour of any day, hours of sun at a point and on the ground, and a building that is tried out and dragged about, with what it
   takes. The feature `sun` switches it off.
+- **Where it has been busy** (`B`): how often something came by each spot of the ground, or for how long something was there, of all that moves or of one kind,
+  with the busiest spots by number. Of what the view has watched, or of a recording it shows. The feature `busy` switches it off.
 - **Open data without a gateway** (`feeds`): a view asks public interfaces by itself and shows real figures only.
 - **Italian**, for the interface, the models that come with the build and the map in a conversation.
 - A model in which nothing goes on says “Static data”, and has no pause, replay or what-if.

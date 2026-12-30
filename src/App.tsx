@@ -29,7 +29,7 @@ import { Scene } from './scene/Scene'
 import { stopReplay, toggleReplay } from './store/replay'
 import { floorShown, openView, stripMeasured, useStore, viewWaits } from './store/useStore'
 
-/** Keyboard: 1–9 sites, 0 network, arrows pan, PageUp/PageDown storeys, +/− zoom, Q/E turn, H home, F follow, M map, P lens, I inside, T tour, R replay, W what-if, S sun, Space pause, Esc clear, ? this list. */
+/** Keyboard: 1–9 sites, 0 network, arrows pan, PageUp/PageDown storeys, +/− zoom, Q/E turn, H home, F follow, M map, P lens, I inside, T tour, R replay, W what-if, B busy, S sun, Space pause, Esc clear, ? this list. */
 function useShortcuts() {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -45,6 +45,7 @@ function useShortcuts() {
           // First what covers the card, then the selection; with nothing selected, back out of a building, then of the past.
           if (s.whatIf) s.setWhatIf(false)
           else if (s.sunStudy) s.setSunStudy(false)
+          else if (s.busy) s.setBusy(false)
           else if (s.selection) s.select(null)
           else if (s.inside) s.exitSite()
           else if (s.replay) stopReplay()
@@ -79,6 +80,10 @@ function useShortcuts() {
         case 'w':
         case 'W':
           s.setWhatIf(!s.whatIf)
+          break
+        case 'b':
+        case 'B':
+          s.setBusy(!s.busy)
           break
         case 's':
         case 'S':

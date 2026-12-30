@@ -9,6 +9,7 @@ import { FOV, cam } from './camera'
 import { recordFrame, registerCapture } from './capture'
 import { CameraRig } from './CameraRig'
 import { Overlays } from './Overlays'
+import { BusyLayer } from './BusyLayer'
 import { SunStudy } from './SunStudy'
 import { Governor, display, dprRange, onScreenNow } from './quality'
 import { sky } from './sky'
@@ -190,6 +191,7 @@ export function Scene() {
       <SimDriver />
       <CameraRig />
       <SunStudy />
+      <BusyLayer />
       <World />
     </Canvas>
     </div>
