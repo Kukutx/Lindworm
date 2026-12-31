@@ -216,7 +216,7 @@ export class SunMap {
     const [ox, oz] = [half - this.middle[0] / cell, half - this.middle[1] / cell]
     const way = [sx, -1, sz] as const
     /** How many metres further down what is over a point lands, seen from as high over the ground as a point that is looked at. */
-    const down = ([x, z]: Point, y: number) => land.cast([x, y - EYE, z], way) ?? y - EYE - land.low
+    const down = ([x, z]: Point, y: number) => land.drop(x, y - EYE, z, sx, sz) ?? land.cast([x, y - EYE, z], way) ?? y - EYE - land.low
     const [low, high] = [ground + foot, topOf(block)]
     const rings = holes.length ? [outline, ...holes] : [outline]
     for (const ring of rings) {

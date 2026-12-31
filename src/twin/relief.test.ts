@@ -86,6 +86,21 @@ describe('a line over the land', () => {
     expect(land.cast([500, 50, 0], [1, -1, 0])).toBeCloseTo(50 - land.low, 5)
   })
 
+  it('lets a point fall where a line down the same way meets it', () => {
+    let near = 0
+    for (let n = 0; n < 80; n++) {
+      const [x, z] = [Math.cos(n) * 80, Math.sin(n * 1.7) * 80]
+      const [sx, sz] = [Math.cos(n * 0.7) * (0.3 + (n % 5) * 0.3), Math.sin(n * 0.7) * (0.3 + (n % 5) * 0.3)]
+      const y = land.at(x, z) + 1 + (n % 9)
+      const fell = land.drop(x, y, z, sx, sz)
+      if (fell === null) continue
+      near++
+      expect(Math.abs(fell - land.cast([x, y, z], [sx, -1, sz])!)).toBeLessThan(0.3)
+    }
+    expect(near).toBeGreaterThan(50)
+    expect(land.drop(0, land.at(0, 0) - 1, 0, 1, 0)).toBe(0)
+  })
+
   it('has to be as steep as the steepest look over it', () => {
     const from: Corner = [0, land.at(0, 0) + 0.1, 0]
     for (let n = 0; n < 12; n++) {

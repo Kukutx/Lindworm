@@ -24,6 +24,8 @@ export type Corner = [number, number, number]
 /** The shortest and longest side a square of the grid may have, and the most crossings there may be. */
 const CELLS = [5, 500] as const
 const MOST = 1_000_000
+/** How many squares of the grid, each way, are looked at together. */
+const BLOCK = 8
 
 export class Relief {
   readonly cell: number
@@ -214,18 +216,67 @@ export class Relief {
     return dy < 0 && end < reach ? Math.max(0, end) : null
   }
 
+  /**
+   * How many metres further down a point lands that goes `sx` and `sz` along for each of them, where that is near by and
+   * the ground there falls less than the way does: found by asking a few times how high it is. null where a line has to be drawn.
+   */
+  drop(x: number, y: number, z: number, sx: number, sz: number): number | null {
+    let t = y - this.at(x, z)
+    if (t <= 0) return 0
+    const along = Math.hypot(sx, sz)
+    for (let n = 0; n < 8; n++) {
+      if (t * along > this.cell || t < 0) return null
+      const next = y - this.at(x + sx * t, z + sz * t)
+      const step = Math.abs(next - t)
+      t = next
+      // Less than a hand's breadth of shadow.
+      if (step * along < 0.1) return t
+    }
+    return null
+  }
+
   /** Whether the ground is in the way of a line that goes up from a point. */
   hides = (from: Vec, way: Vec) => this.cast(from, way) !== null
+
+  private tops: Float32Array | null = null
+  /** The highest ground of each block of the grid. */
+  private topsOf() {
+    const { wide, deep, heights } = this
+    const [columns, rows] = [Math.ceil((wide - 1) / BLOCK), Math.ceil((deep - 1) / BLOCK)]
+    const tops = new Float32Array(columns * rows).fill(-Infinity)
+    for (let k = 0; k < rows; k++)
+      for (let i = 0; i < columns; i++)
+        for (let q = k * BLOCK; q <= Math.min(deep - 1, (k + 1) * BLOCK); q++)
+          for (let p = i * BLOCK; p <= Math.min(wide - 1, (i + 1) * BLOCK); p++) tops[k * columns + i] = Math.max(tops[k * columns + i], heights[q * wide + p])
+    return tops
+  }
 
   /** How steeply one has to look up from a point to look over all the ground that way: metres up for each along, `least` at the least. */
   rise([x, y, z]: Vec, dx: number, dz: number, least: number): number {
     const long = Math.hypot(dx, dz) || 1
+    const [ux, uz] = [dx / long, dz / long]
+    const [a, b] = [this.a(x, z), this.b(x, z)]
+    const [da, db] = [this.to[0] * ux + this.to[1] * uz, this.to[3] * ux + this.to[4] * uz]
+    const tops = (this.tops ??= this.topsOf())
+    const [columns, rows] = [Math.ceil((this.wide - 1) / BLOCK), Math.ceil((this.deep - 1) / BLOCK)]
     let most = least
-    this.along([x, y, z], [dx / long, 0, dz / long], 0, Infinity, (t, ground) => {
+    const look = (t: number, ground: number) => {
       if (t > 1e-6) most = Math.max(most, (ground - y) / t)
+      return false
+    }
+    // From block to block of the grid: one whose highest ground would not be steeper is passed over whole.
+    let [i, k, t] = [Math.floor(a / BLOCK), Math.floor(b / BLOCK), 0]
+    while (i >= 0 && k >= 0 && i < columns && k < rows) {
+      const ta = da ? ((i + (da > 0 ? 1 : 0)) * BLOCK - a) / da : Infinity
+      const tb = db ? ((k + (db > 0 ? 1 : 0)) * BLOCK - b) / db : Infinity
+      const end = Math.min(ta, tb)
+      if (t < 1e-6 || (tops[k * columns + i] - y) / t > most) this.along([x, y, z], [ux, 0, uz], t, end, look)
       // From here on not even the highest hill would be steeper.
-      return t > 1e-6 && (this.high - y) / t <= most
-    })
+      if ((this.high - y) / end <= most) break
+      t = end
+      if (ta <= tb) i += Math.sign(da)
+      else k += Math.sign(db)
+    }
     return most
   }
 
