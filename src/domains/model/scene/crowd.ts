@@ -5,7 +5,7 @@ import { num, truthy, type Value } from '../../../twin/expression'
 import type { ShadeModel, Tone } from '../../../twin/model'
 import type { Entity } from '../../../twin/state'
 import { useStore } from '../../../store/useStore'
-import { floorAt } from '../storeys'
+import { floorAt, groundUnder } from '../storeys'
 import type { Twin } from '../twin'
 import { statusOf } from '../words'
 import { AT_REST, bodyOf, stand, type Body, type Stance } from './shapes'
@@ -155,7 +155,7 @@ export class Crowd {
       const [ox, oz] = originOf(twin, entity.place)
       const floor = floorAt(twin, entity.place, entity.floor)
       const away = floor === null
-      const [x, y, z] = [ox + entity.x, (floor ?? 0) + entity.y, oz + entity.z]
+      const [x, y, z] = [ox + entity.x, (floor ?? 0) + groundUnder(twin, entity.place, ox + entity.x, oz + entity.z) + entity.y, oz + entity.z]
       const moved = kept.away !== away || kept.x !== x || kept.z !== z || kept.y !== y || kept.heading !== entity.heading
       let posed = false
       const pose = () => {

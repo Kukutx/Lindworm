@@ -16,6 +16,16 @@ export function floorAt(twin: Twin, place: string | null, floor: string | null):
   return shown === floor ? 0 : null
 }
 
+/**
+ * How high the ground is under a point of a place, both on the plan. A place with a floor of its own is level, as its site
+ * was made; what stands on open ground stands on that where it is.
+ */
+export function groundUnder({ land, origins, open }: Twin, place: string | null, x: number, z: number): number {
+  if (!land) return 0
+  const origin = place === null || open.has(place) ? undefined : origins.get(place)
+  return origin ? land.at(...(origin as [number, number])) : land.at(x, z)
+}
+
 /** Whether something is among what a list of its place shows: all of it, or what is on the storey on screen. */
 export function onScreen(twin: Twin, entity: Entity) {
   return floorAt(twin, entity.place, entity.floor) !== null

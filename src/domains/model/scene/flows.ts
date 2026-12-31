@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { reducedMotion } from '../../../app/motion'
 import { num } from '../../../twin/expression'
 import type { FlowModel } from '../../../twin/model'
-import { floorAt } from '../storeys'
+import { floorAt, groundUnder } from '../storeys'
 import type { Twin } from '../twin'
 import { originOf } from './crowd'
 import { band, flatMat } from './ground'
@@ -83,14 +83,15 @@ export class Flows {
       const before = line.now
       line.now += (line.want - line.now) * (1 - Math.exp(-dt * 4))
       if (Math.abs(line.now) < 0.002 && Math.abs(line.want) < 0.002) line.now = 0
-      const floor = floorAt(twin, flow.place ?? null, flow.floor ?? null)
+      const [ox, oz] = originOf(twin, flow.place ?? null)
+      const storey = floorAt(twin, flow.place ?? null, flow.floor ?? null)
+      const floor = storey === null ? null : storey + groundUnder(twin, flow.place ?? null, ox + flow.points[0][0], oz + flow.points[0][1])
       const turned = line.band.visible !== (floor !== null) || (floor !== null && line.band.position.y !== floor)
       line.band.visible = floor !== null
       if (floor !== null) line.band.position.y = floor
       if (line.now === 0 && before === 0 && !look && !turned) continue
       if (!still) line.gone += line.now * FASTEST * dt
       changed = true
-      const [ox, oz] = originOf(twin, flow.place ?? null)
       const apart = line.long / line.marks
       const share = Math.abs(line.now)
       const wide = (flow.width ?? 0.5) * 0.36

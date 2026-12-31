@@ -27,8 +27,11 @@ the World Health Organization's Regional Office for Europe suggests for homes
   ([Carta Tecnica Comunale](https://opendata.comune.bologna.it/explore/dataset/c_a944ctc_edifici_pl/), 1:2000, within 54 cm by its own account). The rest, mostly
   canopies and sheds, are drawn 4 m high. The card of a building says which it is, and the sun card how many are guessed. Open maps alone know far fewer: of
   the same buildings OpenStreetMap has a height or a number of storeys for 15%. So give the town file a survey where there is one.
-- **The ground is flat**, roofs count as flat, and trees and clouds cast no shadow. The south of Bologna climbs into the hills: there
-  the shadows are off, and the hills are not to be seen.
+- **The ground** is that of the city's technical map: 54,976 [heights](https://opendata.comune.bologna.it/explore/dataset/carta-tecnica-comunale-punti-quotati/) and the
+  [contours](https://opendata.comune.bologna.it/explore/dataset/carta-tecnica-comunale-curve-livello-10-metri/) of every ten metres, brought to a grid of 50 m. Of one height in ten, left out to test it, half were
+  within 0.3 m in the plain and 1.3 m in the hills, and nine in ten within 1.6 m and 4.5 m. A cutting, an embankment or a terrace smaller than the grid is not in it. A building stands on the ground at its middle.
+  Hills take the sun as buildings do. Outside the sun study the light makes slopes look steeper than they are, as maps do; no height is drawn larger. Beyond the municipality nobody measured, and the land ends there.
+- **Roofs count as flat**, and trees and clouds cast no shadow.
 - **The sun** is right to about a hundredth of a degree in this century; the hours are counted every five minutes, from sunrise to sunset
   as geometry has them, without the refraction of the air.
 - **What is not on the map is not known.** Of the 16 car parks that are not live only 6 say how many spaces they have, and the list shows which. A school near the edge whose nearest park
@@ -44,7 +47,6 @@ This is enough to look at a proposal together. It is no daylight report for a pe
   way a figure moves and not by how much.
 - **City models.** CityJSON is read for its outlines and heights ([A town around it](MODELS.md#a-town-around-it)), CityGML once it is turned into that, 3D Tiles not. A town is drawn from outlines and heights: the
   form of a roof is the program's own.
-- **Terrain.**
 - **Certificates and public procurement**: an accessibility statement, a security audit, support. The interface is checked against WCAG 2.2 AA
   by a program in three browsers; no person has audited it.
 

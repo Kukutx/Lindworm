@@ -1,4 +1,5 @@
 import { boxOf, simplified, type Point } from './outline'
+import { Relief } from './relief'
 import { GROUNDS, HEIGHTS, WAYS, packed, planOf, readTown, ringOf, type Anchor, type Town, type TownBuilding, type TownFile } from './town'
 
 /**
@@ -41,6 +42,7 @@ export interface City {
   /** All of it, as it looks from afar. */
   far: Town
   named: Map<string, TownBuilding>
+  relief?: Relief
 }
 
 /** What a building of a square is picked as. */
@@ -75,6 +77,8 @@ const largest = (sizes: readonly number[], most: number, least: number, long?: r
 export function cutTown(town: TownFile, side: number): { city: CityFile; squares: Map<string, TownFile> } {
   if (!(side >= SIDES[0] && side <= SIDES[1])) throw new Error(`a square is ${SIDES[0]} to ${SIDES[1]} metres long, not ${side}`)
   const { form: _form, buildings, names = {}, ways = [], grounds = [], trees = [], ...head } = town
+  // The ground is the whole town's: a square stands on it.
+  const { relief: _relief, ...plain } = head
   const { unit } = head
   const points = (list: readonly number[]): Point[] => {
     let [x, z] = [0, 0]
@@ -140,7 +144,7 @@ export function cutTown(town: TownFile, side: number): { city: CityFile; squares
   const far: CityFile['far'] = { unit: FAR.unit, buildings: [], ways: [], grounds: [] }
   const list: CityFile['squares'] = []
   for (const [key, { buildings, names, ways, grounds, trees, far: seen, at }] of [...kept].sort(([, a], [, b]) => a.at[1] - b.at[1] || a.at[0] - b.at[0])) {
-    squares.set(key, { form: 1, ...head, buildings, ...(Object.keys(names).length ? { names } : {}), ways, grounds, trees: packed(trees, unit) })
+    squares.set(key, { form: 1, ...plain, buildings, ...(Object.keys(names).length ? { names } : {}), ways, grounds, trees: packed(trees, unit) })
     list.push([...at, seen.buildings.length, seen.ways.length, seen.grounds.length])
     far.buildings.push(...seen.buildings)
     far.ways.push(...seen.ways)
@@ -159,7 +163,8 @@ export function readCity(file: CityFile, anchor?: Anchor): City {
   if (!Array.isArray(file.squares) || !file.far || !Array.isArray(file.named?.ids)) throw new Error('it lacks "squares", "far" or "named"')
   const { origin, north, title, credit, link } = file
   const head = { form: 1 as const, title, credit, link, origin, north }
-  const far = readTown({ ...head, ...file.far }, anchor)
+  const relief = file.relief && new Relief(file.relief, file, anchor)
+  const far = readTown({ ...head, ...file.far }, anchor, relief)
   const lay = planOf(file, anchor)
   const squares = new Map<string, CitySquare>()
   let [b, w, g] = [0, 0, 0]
@@ -174,7 +179,7 @@ export function readCity(file: CityFile, anchor?: Anchor): City {
     })
   })
   if (b !== far.buildings.length || w !== far.ways.length || g !== far.grounds.length) throw new Error('"squares" and "far" do not agree')
-  const named = readTown({ ...head, unit: file.unit, buildings: file.named.buildings, names: file.named.names }, anchor).buildings
+  const named = readTown({ ...head, unit: file.unit, buildings: file.named.buildings, names: file.named.names }, anchor, relief).buildings
   if (named.length !== file.named.ids.length) throw new Error('"named" has not as many buildings as ids')
   return {
     title: far.title,
@@ -186,12 +191,16 @@ export function readCity(file: CityFile, anchor?: Anchor): City {
     guess: Number(file.guess) || 0,
     squares,
     far,
+    ...(relief && { relief }),
     named: new Map(named.map((building, n) => [String(file.named.ids[n]), building])),
   }
 }
 
-/** The squares that reach into a convex shape on the plan, such as the ground a window shows, the nearest to `from` first. */
-export function squaresIn(city: City, shape: readonly Point[], [x, z]: Readonly<Point>): string[] {
+/**
+ * The squares that reach into a convex shape on the plan, such as the ground a window shows, the nearest to `from` first.
+ * `seen`: where on level ground the middle of one is seen, where the land it lies on is higher or lower.
+ */
+export function squaresIn(city: City, shape: readonly Point[], [x, z]: Readonly<Point>, seen: (middle: Point) => Point = (middle) => middle): string[] {
   const reach = city.side * Math.SQRT1_2
   // The way round it runs: what is inside lies on the one side of all its edges.
   const area = shape.reduce((sum, [ax, az], i) => sum + ax * shape[(i + 1) % shape.length][1] - az * shape[(i + 1) % shape.length][0], 0)
@@ -203,7 +212,7 @@ export function squaresIn(city: City, shape: readonly Point[], [x, z]: Readonly<
       return long < 1e-9 || (side * ((bx - ax) * (pz - az) - (bz - az) * (px - ax))) / long > -reach
     })
   const far = ({ middle }: CitySquare) => Math.hypot(middle[0] - x, middle[1] - z)
-  return [...city.squares.values()].filter((s) => within(s.middle)).sort((a, b) => far(a) - far(b)).map((s) => s.key)
+  return [...city.squares.values()].filter((s) => within(seen(s.middle))).sort((a, b) => far(a) - far(b)).map((s) => s.key)
 }
 
 /** The squares within so many metres of a point. */

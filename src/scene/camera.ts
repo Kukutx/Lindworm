@@ -937,6 +937,8 @@ export const cam = {
    * change of the window or of the sheet moves the goal by the difference.
    */
   hold: NO_HOLD,
+  /** How high the ground is that the view stands over: the level its points on the plan are told on. */
+  y: 0,
   /** The ground point a zoom keeps where it is on screen, while it glides there (`zoomAt`). */
   pivot: null as { x: number; z: number } | null,
   follow: null as Ref | null,
@@ -1034,8 +1036,24 @@ export const zoomBy = (factor: number) => {
   cam.gz += bz - az
 }
 
+/** How high the ground is at a point of the plan; a hall's floor is level. */
+export const landAt = (x: number, z: number) => (cam.bounds ? 0 : (domain().land?.()?.at(x, z) ?? 0))
+
 /** The ground point the lens draws at a point of the window, as the view stands now. */
 export function groundAt(sx: number, sy: number) {
+  let at = levelAt(sx, sy)
+  if (cam.bounds || !domain().land?.()) return at
+  // Where the ground is higher or lower than the level looked at, the line of sight meets it sooner or later: nearer each time.
+  for (let i = 0, high = 0; i < 12; i++) {
+    const next = high + (landAt(at.x, at.z) - cam.y - high) * 0.7
+    if (Math.abs(next - high) < 0.05) break
+    at = levelAt(sx, sy, (high = next))
+  }
+  return at
+}
+
+/** The same on level ground, `high` metres over that the view stands on. */
+function levelAt(sx: number, sy: number, high = 0) {
   const w = window.innerWidth
   const h = window.innerHeight
   const px = cam.zoom * frameScale(w, h)
@@ -1043,11 +1061,12 @@ export function groundAt(sx: number, sy: number) {
   const [sinE, cosE] = [Math.sin(ELEVATION), Math.cos(ELEVATION)]
   if (!cam.perspective) {
     const { x, z } = onGround(a, b, cam.az)
-    return { x: cam.x + x, z: cam.z + z }
+    const nearer = (high * cosE) / sinE
+    return { x: cam.x + x + nearer * Math.sin(cam.az), z: cam.z + z + nearer * Math.cos(cam.az) }
   }
   // From the lens through that point, `distance` before the middle, down to the ground.
   const distance = h / (2 * px * Math.tan((FOV * Math.PI) / 360))
-  const t = (distance * sinE) / (distance * sinE + b * cosE)
+  const t = (distance * sinE - high) / (distance * sinE + b * cosE)
   const toward = distance * cosE + t * (b * sinE - distance * cosE)
   return { x: cam.x + a * t * Math.cos(cam.az) + toward * Math.sin(cam.az), z: cam.z - a * t * Math.sin(cam.az) + toward * Math.cos(cam.az) }
 }

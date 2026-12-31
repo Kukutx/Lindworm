@@ -1,8 +1,9 @@
 import { create } from 'zustand'
 import { domain, onDomain } from '../domain'
 import { clockAt, momentOf, sunAt, sunWay, type SunAt } from '../twin/sun'
+import { topOf } from '../twin/shade'
 import { SunMap, daily, type Daily, type Trial } from '../twin/sunlight'
-import { cam, flyTo, holdAt } from '../scene/camera'
+import { cam, flyTo, holdAt, landAt } from '../scene/camera'
 import { useStore } from './useStore'
 
 /**
@@ -67,7 +68,7 @@ export function lookAt(at: readonly [number, number]) {
   if (shade === 'soon') return useSun.setState({ point: null, soon: { ...useSun.getState().soon, point: at } })
   wait({ point: null })
   const [x, z] = at
-  const roof = Math.max(0, ...(shade?.over(x, z) ?? []).map((i) => shade!.blocks[i].height))
+  const roof = Math.max(landAt(x, z), ...(shade?.over(x, z) ?? []).map((i) => topOf(shade!.blocks[i])))
   useSun.setState({ point: [x, roof + 0.1, z] })
 }
 

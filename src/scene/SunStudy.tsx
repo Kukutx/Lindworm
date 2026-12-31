@@ -6,8 +6,8 @@ import { t } from '../i18n'
 import { fmtNum } from '../i18n/format'
 import { countAt, runSun, setTrial, settleTrial, useSun } from '../store/sunStudy'
 import { useLang, useStore } from '../store/useStore'
-import { blockOf } from '../twin/sunlight'
-import { cam, groundAt } from './camera'
+import { blockOf, type SunMap } from '../twin/sunlight'
+import { cam, groundAt, landAt } from './camera'
 import { pointCursor, syncCursor } from './interaction'
 import { SceneHtml } from './SceneHtml'
 import { MOST_TAKEN, hoursColor, takenColor } from './sunColors'
@@ -37,13 +37,17 @@ function Catch() {
     catcher.raycast = ({ ray }, hits) => {
       const { origin, direction } = ray
       const { trial } = useSun.getState()
-      const found = domain().sun?.meet(origin.toArray(), direction.toArray(), trial ? [blockOf(trial)] : [])
-      const ground = direction.y < 0 ? -origin.y / direction.y : null
+      const found = domain().sun?.meet(origin.toArray(), direction.toArray(), trial ? [blockOf(trial, domain().land?.())] : [])
+      const land = domain().land?.()
+      const ground = land ? land.cast(origin.toArray(), direction.toArray()) : direction.y < 0 ? -origin.y / direction.y : null
       const t = found?.t ?? ground
       if (t === null) return
       // A wall is no place to stand on: what is meant is its foot.
       const point = ray.at(t, new THREE.Vector3())
-      if (found && !found.roof) point.addScaledVector(direction, -0.4 / Math.hypot(direction.x, direction.z)).setY(0)
+      if (found && !found.roof) {
+        point.addScaledVector(direction, -0.4 / Math.hypot(direction.x, direction.z))
+        point.setY(landAt(point.x, point.z))
+      }
       hits.push({ distance: 0.01, point, object: catcher })
     }
     return catcher
@@ -132,9 +136,12 @@ function Trial() {
   }, [])
   if (!trial) return null
   const { x, z, width, depth, height, turn } = trial
+  const ground = landAt(x, z)
+  // On a slope it goes down to the lowest ground it stands on.
+  const sunk = ground - Math.min(ground, ...blockOf(trial).outline.map((p) => landAt(...p)))
   return (
-    <group position={[x, 0, z]}>
-      <group rotation-y={(turn * Math.PI) / 180} scale={[width, height, depth]}>
+    <group position={[x, ground, z]}>
+      <group position-y={-sunk} rotation-y={(turn * Math.PI) / 180} scale={[width, height + sunk, depth]}>
         <mesh ref={mesh} geometry={box} material={volume} castShadow receiveShadow />
         <lineSegments geometry={frame} material={edges} raycast={() => {}} />
       </group>
@@ -193,12 +200,25 @@ function Hours() {
     }
     made.texture.needsUpdate = true
   }, [map, made, drawn, trying])
-  if (!map || !made) return null
-  const side = map.size * map.cell
+  const lying = useMemo(() => map && lyingOf(map), [map])
+  useEffect(() => () => lying?.dispose(), [lying])
+  if (!map || !made || !lying) return null
   return (
     // Over the slabs a model lays on the ground, half a metre at most, under the one of what is picked.
-    <mesh position={[map.middle[0], 0.55, map.middle[1]]} rotation-x={-Math.PI / 2} scale-y={-1} material={made.material} renderOrder={2} raycast={() => {}}>
-      <planeGeometry args={[side, side]} />
-    </mesh>
+    <mesh position={[map.middle[0], 0.55, map.middle[1]]} geometry={lying} material={made.material} renderOrder={2} raycast={() => {}} />
   )
+}
+
+/** The square of ground a map is of, as that lies. */
+function lyingOf({ middle: [x, z], size, cell }: SunMap) {
+  const side = size * cell
+  const parts = domain().land?.() ? 96 : 1
+  const geometry = new THREE.PlaneGeometry(side, side, parts, parts).rotateX(-Math.PI / 2)
+  const { position, uv } = geometry.attributes
+  for (let i = 0; i < position.count; i++) {
+    position.setY(i, landAt(x + position.getX(i), z + position.getZ(i)))
+    // The first row of the map is the furthest: the picture is not turned over for it.
+    uv.setY(i, 1 - uv.getY(i))
+  }
+  return geometry
 }

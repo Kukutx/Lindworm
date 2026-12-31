@@ -643,6 +643,7 @@ model's, so a projection is as good as those rules are; nothing calibrates them 
 | `plan.ts` | Reads a map (GeoJSON) or a drawing (DXF) into the entities or structures of a model, once; `server/plan.ts` is its command |
 | `town.ts` | The town around a model: packed into a small file by `server/town.ts` and read back, with what is at a point and what is called what |
 | `cityJson.ts`, `crs.ts` | Reads a city model in CityJSON into the outlines and heights a town is made of; a survey's coordinates as latitude and longitude |
+| `relief.ts` | The lie of the land: a grid of heights made of points and contours, how high the ground is anywhere, where a line meets it, and faces cut to lie on it |
 | `cityTiles.ts` | A town cut into squares: a file with the town as it looks from afar, one for each square, and which squares a view shows |
 | `sun.ts`, `shade.ts`, `sunlight.ts` | Where the sun stands; what throws a shadow on a point, by a ray through a grid of blocks; hours of sun at a point, and on the ground as a picture made of each look's shadows |
 | `publicFeed.ts` | A `Feed` that asks a model's `feeds` by itself and reads the answers by their mappings |
@@ -680,6 +681,10 @@ A building of a town in squares is called by its square and its number there (`-
 squares about its point (`shade` answers `'soon'`), and what stands farther off throws its shadow as it looks from afar. `Domain.sun` says where on the earth a place lies and what stands there, and that alone makes the shell offer the
 study of the sun (`src/store/sunStudy.ts`, `src/scene/SunStudy.tsx`, `src/components/ui/SunCard.tsx`). The picture of the hours of sun is worked out in slices
 between frames, coarse first: the hours of a few looks at the sun across the day, then more in between.
+
+**The land.** A town file may say how high the ground is (`src/twin/relief.ts`), and then everything asks that one surface: what is drawn of it and lies on it is cut along the edges of its triangles, so that
+nothing sinks in or floats; a building stands on it at its middle, its walls down to the lowest ground round it; a pick and the sun's way are lines over it. `Domain.land` gives it to the shell, whose camera keeps to a level,
+that of the ground it looks at (`cam.y`), and works on that as it does on a hall's floor. A place with a floor of its own is level (`groundUnder` in `src/domains/model/storeys.ts`).
 
 **Nothing goes on.** Where a model has nothing to simulate and nothing to operate, `Runtime.still` is true: the shell shows the clock of
 the place and leaves out pause, replay and what-if.

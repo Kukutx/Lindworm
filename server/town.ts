@@ -22,6 +22,9 @@ const HELP = `npm run -s town -- --origin LAT,LON --buildings file.geojson --out
   --ways FILE          roads and railways
   --grounds FILE       parks, squares, water (again for each file)
   --trees FILE         points; of a map with more in it, those of the class "tree"
+  --relief FILE        points and contours with their height over the sea (again for each file): the ground is not level
+  --relief-from KEY    the property that has that height, where it has a name of its own
+  --relief-cell METRES how far apart the heights are that are kept (50)
   --radius METRES      only what lies within this of the origin
   --within FILE        only what lies in one of these outlines, such as the districts of a municipality
   --height METRES      of a building nobody says the height of (9)
@@ -64,9 +67,10 @@ const lines = (list: readonly unknown[] = []) => `[\n${list.map((row) => JSON.st
 /** Writes a town as one file, or cut into squares. */
 function write(town: TownFile) {
   const out = need('out')
-  const plain = ({ buildings, ways, grounds, ...head }: TownFile) => `${JSON.stringify(head).slice(0, -1)},\n"buildings":${lines(buildings)},\n"ways":${lines(ways)},\n"grounds":${lines(grounds)}}\n`
+  const land = (relief: TownFile['relief']) => (relief ? `"relief":{"cell":${relief.cell},"unit":${relief.unit},"rows":${lines(relief.rows)}},\n` : '')
+  const plain = ({ buildings, ways, grounds, relief, ...head }: TownFile) => `${JSON.stringify(head).slice(0, -1)},\n${land(relief)}"buildings":${lines(buildings)},\n"ways":${lines(ways)},\n"grounds":${lines(grounds)}}\n`
   const known = heightsKnown(town)
-  const said = `${town.buildings.length} buildings (height measured ${known.measured}, from storeys ${known.storeys}, guessed ${known.guessed}), ${town.ways?.length} ways, ${town.grounds?.length} grounds, ${(town.trees?.length ?? 0) / 2} trees`
+  const said = `${town.buildings.length} buildings (height measured ${known.measured}, from storeys ${known.storeys}, guessed ${known.guessed}), ${town.ways?.length} ways, ${town.grounds?.length} grounds, ${(town.trees?.length ?? 0) / 2} trees${town.relief ? `, ground at ${town.relief.rows.reduce((n, row) => n + row.length - 2, 0)} places` : ''}`
   const side = number('tile')
   if (side === undefined) {
     const text = plain(town)
@@ -83,8 +87,8 @@ function write(town: TownFile) {
     most = Math.max(most, text.length)
     writeFileSync(fileOf(out, key), text)
   }
-  const { far, named, squares: list, ...head } = city
-  const text = `${JSON.stringify(head).slice(0, -1)},\n"squares":${JSON.stringify(list)},\n"named":{"ids":${JSON.stringify(named.ids)},"names":${JSON.stringify(named.names)},"buildings":${lines(named.buildings)}},\n"far":{"unit":${far.unit},"buildings":${lines(far.buildings)},\n"ways":${lines(far.ways)},\n"grounds":${lines(far.grounds)}}}\n`
+  const { far, named, squares: list, relief, ...head } = city
+  const text = `${JSON.stringify(head).slice(0, -1)},\n${land(relief)}"squares":${JSON.stringify(list)},\n"named":{"ids":${JSON.stringify(named.ids)},"names":${JSON.stringify(named.names)},"buildings":${lines(named.buildings)}},\n"far":{"unit":${far.unit},"buildings":${lines(far.buildings)},\n"ways":${lines(far.ways)},\n"grounds":${lines(far.grounds)}}}\n`
   writeFileSync(out, text)
   console.error(`${said}; ${squares.size} squares of ${side} m, the largest ${Math.round(most / 1024)} KB; from afar ${far.buildings.length} buildings, ${Math.round(text.length / 1024)} KB`)
 }
@@ -133,7 +137,7 @@ const read = (key: string): Drawn[] =>
 const heightFrom = one('height-from')
 const buildings = read('buildings').map((d) => (heightFrom ? { ...d, properties: { ...d.properties, height: d.properties[heightFrom] ?? null } } : d))
 const town = makeTown(
-  { buildings, names: read('names'), parts: read('parts'), ways: read('ways'), grounds: read('grounds'), trees: read('trees').filter((d) => (d.properties.class ?? d.properties.natural ?? 'tree') === 'tree'), bounds: given.has('within') ? read('within') : undefined },
-  { title: one('title') ?? '', credit: one('credit') ?? '', link: one('link'), licence: one('licence'), origin, north, radius: number('radius'), height: number('height') },
+  { buildings, names: read('names'), parts: read('parts'), ways: read('ways'), grounds: read('grounds'), trees: read('trees').filter((d) => (d.properties.class ?? d.properties.natural ?? 'tree') === 'tree'), bounds: given.has('within') ? read('within') : undefined, relief: given.has('relief') ? read('relief') : undefined },
+  { title: one('title') ?? '', credit: one('credit') ?? '', link: one('link'), licence: one('licence'), origin, north, radius: number('radius'), height: number('height'), reliefCell: number('relief-cell'), reliefKey: one('relief-from') },
 )
 write(town)

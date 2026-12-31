@@ -1,4 +1,5 @@
 import { boxOf, type Point } from './outline'
+import type { Relief } from './relief'
 
 /**
  * What stands in the way of light: outlines that stand up from the ground, and lines of sight through them. It answers
@@ -9,7 +10,13 @@ export interface Block {
   holes?: readonly (readonly Point[])[]
   height: number
   foot?: number
+  /** How high the ground is that both are told from: 0, without one. */
+  ground?: number
 }
+/** How high its roof is. */
+export const topOf = ({ ground = 0, height }: Block) => ground + height
+/** How high its floor is; one that stands on the ground goes on down into it, as deep as that slopes. */
+const floorOf = ({ ground = 0, foot = 0 }: Block) => (foot > 0 ? ground + foot : -Infinity)
 export interface Hit {
   /** How far along the line, in its own lengths. */
   t: number
@@ -44,7 +51,7 @@ function crossings({ outline, holes = [] }: Block, ox: number, oz: number, dx: n
 
 /** Where a line first meets one block, between `from` and `to` of its lengths; null where it does not. */
 export function meet(block: Block, [ox, oy, oz]: Vec, [dx, dy, dz]: Vec, from: number, to: number): Omit<Hit, 'index'> | null {
-  const { height, foot = 0 } = block
+  const [height, foot] = [topOf(block), floorOf(block)]
   const met = crossings(block, ox, oz, dx, dz)
   for (let i = 0; i + 1 < met.length; i += 2) {
     const [into, out] = [Math.max(from, met[i]), Math.min(to, met[i + 1])]
@@ -63,15 +70,18 @@ export function meet(block: Block, [ox, oy, oz]: Vec, [dx, dy, dz]: Vec, from: n
 
 export class Shade {
   readonly blocks: readonly Block[]
+  /** The ground they stand on; level at 0, without one. */
+  readonly land: Relief | null
   /** The highest of them: no line above it meets any. */
   readonly top: number
   private readonly cells = new Map<number, number[]>()
   private readonly seen: Uint32Array
   private round = 0
 
-  constructor(blocks: readonly Block[]) {
+  constructor(blocks: readonly Block[], land: Relief | null = null) {
     this.blocks = blocks
-    this.top = blocks.reduce((most, b) => Math.max(most, b.height), 0)
+    this.land = land
+    this.top = blocks.reduce((most, b) => Math.max(most, topOf(b)), land ? -Infinity : 0)
     this.seen = new Uint32Array(blocks.length)
     blocks.forEach(({ outline }, i) => {
       const { middle, size } = boxOf(outline)
@@ -91,7 +101,7 @@ export class Shade {
     return (this.cells.get(Shade.key(Math.floor(x / CELL), Math.floor(z / CELL))) ?? []).filter((i) => crossings(this.blocks[i], x, z, 1, 0).filter((t) => t > 0).length % 2 === 1)
   }
 
-  /** What a line from a point first meets, `beside` what stands here too: a building that is being tried out. */
+  /** Which of the blocks a line from a point first meets, `beside` what stands here too: a building that is being tried out. */
   cast(from: Vec, way: Vec, reach = Infinity, beside: readonly Block[] = []): Hit | null {
     let best: Hit | null = null
     const [ox, oy, oz] = from
@@ -101,7 +111,7 @@ export class Shade {
       if (hit) best = { ...hit, index: -1 }
     }
     // Past where it leaves the highest roof below it, or meets the ground, there is nothing for it to meet.
-    const end = Math.min(reach, dy > 0 ? (this.top - oy) / dy : dy < 0 ? -oy / dy : Infinity)
+    const end = Math.min(reach, dy > 0 ? (this.top - oy) / dy : dy < 0 ? ((this.land?.low ?? 0) - oy) / dy : Infinity)
     const start = dy < 0 && oy > this.top ? (this.top - oy) / dy : 0
     const flat = Math.hypot(dx, dz)
     if (flat < 1e-9 || end <= start) return best
@@ -132,8 +142,8 @@ export class Shade {
     return best
   }
 
-  /** Whether the sun, `way` from here, reaches a point. */
+  /** Whether the sun, `way` from here, reaches a point: over the hills and past the blocks. */
   reaches(from: Vec, way: Vec, beside: readonly Block[] = []): boolean {
-    return way[1] > 0 && this.cast(from, way, Infinity, beside) === null
+    return way[1] > 0 && !this.land?.hides(from, way) && this.cast(from, way, Infinity, beside) === null
   }
 }

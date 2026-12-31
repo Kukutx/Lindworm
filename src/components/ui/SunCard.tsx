@@ -57,7 +57,7 @@ export function SunCard() {
       <Building />
       <Ground />
       <p className="border-t border-line pt-[8px] pb-[2px] text-[10.5px] leading-[1.4] text-mute phone:text-[11.5px]">
-        {sentences(place.basis?.(), t('Slopes, trees and clouds are not counted.'))}
+        {sentences(place.basis?.(), domain().land?.() ? t('Trees and clouds are not counted.') : t('Slopes, trees and clouds are not counted.'))}
       </p>
     </>
   )
@@ -173,7 +173,7 @@ function PointHours({ day, minutes }: { day: Daily; minutes: number }) {
   const known = point && domain().sun!.shade([point[0], point[2]])
   const shade = known === 'soon' ? null : known
   const before = useMemo(() => (shade && point ? litAt(shade, point, day) : null), [shade, point, day])
-  const after = useMemo(() => (shade && point && before && trial ? litAt(shade, point, day, [blockOf(trial)]) : before), [shade, point, day, before, trial])
+  const after = useMemo(() => (shade && point && before && trial ? litAt(shade, point, day, [blockOf(trial, domain().land?.())]) : before), [shade, point, day, before, trial])
   if (!domain().sun!.known()) return null
   if (waiting || known === 'soon')
     return <Section title={t('Hours of sun at the point')} value={<span role="status" className="text-mute">{t('Working it out')}</span>} />

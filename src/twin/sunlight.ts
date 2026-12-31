@@ -1,5 +1,6 @@
 import { boxOf, type Point } from './outline'
-import type { Block, Shade } from './shade'
+import type { Relief } from './relief'
+import { topOf, type Block, type Shade } from './shade'
 import { daylight, momentOf, sunAt, sunWay, type Day } from './sun'
 import type { Anchor } from './town'
 
@@ -57,10 +58,10 @@ export interface Trial {
   height: number
   turn: number
 }
-export function blockOf({ x, z, width, depth, height, turn }: Trial): Block {
+export function blockOf({ x, z, width, depth, height, turn }: Trial, land?: Relief | null): Block {
   const [sin, cos] = [Math.sin((turn * Math.PI) / 180), Math.cos((turn * Math.PI) / 180)]
   const corner = (i: number, k: number): Point => [x + ((i * width) / 2) * cos + ((k * depth) / 2) * sin, z - ((i * width) / 2) * sin + ((k * depth) / 2) * cos]
-  return { outline: [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)], height }
+  return { outline: [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)], height, ...(land && { ground: land.at(x, z) }) }
 }
 
 /**
@@ -88,6 +89,8 @@ export class SunMap {
   private readonly order: number[]
   /** The box round each block: from, to, from, to. */
   private readonly boxes: Float64Array
+  /** How high the lowest ground of it is. */
+  private readonly low: number = 0
   private next = 0
 
   constructor(shade: Shade, day: Daily, middle: Point, size = 128, cell = 3) {
@@ -104,6 +107,11 @@ export class SunMap {
     this.dark = new Uint8Array(cells)
     this.under = new Uint8Array(cells)
     for (let i = 0; i < cells; i++) this.under[i] = shade.over(...this.at(i)).length ? 1 : 0
+    const { land } = shade
+    if (land) {
+      this.low = Infinity
+      for (let i = 0; i < cells; i++) this.low = Math.min(this.low, land.at(...this.at(i)))
+    }
     // Every sixteenth first, then those half way between, and so on.
     const rank = (k: number) => [16, 8, 4, 2, 1].findIndex((step) => k % step === 0)
     this.order = day.looks.map((_, k) => k).sort((a, b) => rank(a) - rank(b) || a - b)
@@ -142,9 +150,11 @@ export class SunMap {
       const { way } = this.looks[k]
       const [sx, sz] = [-way[0] / way[1], -way[2] / way[1]]
       dark.fill(0)
+      this.hills(way)
       for (let b = 0; b < blocks.length; b++) {
         // The shadow lies between the block and the block moved by its height: no part of it here, no more to do.
-        const { height } = blocks[b]
+        const height = topOf(blocks[b]) - this.low
+        if (height <= 0) continue
         const [dx, dz] = [sx * height, sz * height]
         const at = b * 4
         if (boxes[at] + Math.min(0, dx) > x1 || boxes[at + 1] + Math.max(0, dx) < x0 || boxes[at + 2] + Math.min(0, dz) > z1 || boxes[at + 3] + Math.max(0, dz) < z0) continue
@@ -161,7 +171,7 @@ export class SunMap {
     const { taken, dark, lit } = this
     taken.fill(0)
     if (!trial || !this.next) return
-    const block = blockOf(trial)
+    const block = blockOf(trial, this.shade.land)
     for (const k of this.order.slice(0, this.next)) {
       const { way } = this.looks[k]
       dark.fill(0)
@@ -176,7 +186,9 @@ export class SunMap {
    * of their sides passes over on its way from the foot's shadow to the roof's; what stands off the ground, its floor too. `within`: the ground
    * it stands on as well, where that is not left out anyway.
    */
-  private darken({ outline, holes = [], height, foot = 0 }: Block, sx: number, sz: number, within = false) {
+  private darken(block: Block, sx: number, sz: number, within = false) {
+    if (this.shade.land) return this.fall(this.shade.land, block, sx, sz, within)
+    const { outline, holes = [], height, foot = 0 } = block
     const { cell } = this
     const half = (this.size - 1) / 2
     // In cells, from the first one's middle; seen from as high over the ground as a point that is looked at.
@@ -191,6 +203,61 @@ export class SunMap {
         this.span([px + ax, qx + ax, qx + bx, px + bx], [pz + az, qz + az, qz + bz, pz + bz])
       }
     if (low > 0 || within) this.fill(rings, ax, az)
+  }
+
+  /**
+   * As `darken`, where the ground is not level: the shadow of each corner falls on the ground where a line from it, away
+   * from the sun, meets that. Between two corners it is taken as straight.
+   */
+  private fall(land: Relief, block: Block, sx: number, sz: number, within: boolean) {
+    const { cell } = this
+    const { outline, holes = [], ground = 0, foot = 0 } = block
+    const half = (this.size - 1) / 2
+    const [ox, oz] = [half - this.middle[0] / cell, half - this.middle[1] / cell]
+    const way = [sx, -1, sz] as const
+    /** How many metres further down what is over a point lands, seen from as high over the ground as a point that is looked at. */
+    const down = ([x, z]: Point, y: number) => land.drop(x, y - EYE, z, sx, sz) ?? land.cast([x, y - EYE, z], way) ?? y - EYE - land.low
+    const [low, high] = [ground + foot, topOf(block)]
+    const rings = holes.length ? [outline, ...holes] : [outline]
+    for (const ring of rings) {
+      const met = ring.map((p): [Point, Point] => {
+        const [from, to] = [foot > 0 ? down(p, low) : 0, down(p, high)]
+        const at = (t: number): Point => [(p[0] + sx * t) / cell + ox, (p[1] + sz * t) / cell + oz]
+        return [at(from), at(to)]
+      })
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const [[p, r], [q, s]] = [met[j], met[i]]
+        this.span([p[0], q[0], s[0], r[0]], [p[1], q[1], s[1], r[1]])
+      }
+    }
+    if (foot > 0 || within) {
+      const t = foot > 0 ? down(boxOf(outline).middle, low) : 0
+      this.fill(rings, ox + (sx * t) / cell, oz + (sz * t) / cell)
+    }
+  }
+
+  /** Marks the cells that a hill keeps the sun from: how high the land rises that way is asked every few cells, and taken as even between. */
+  private hills(way: Vec) {
+    const { land } = this.shade
+    if (!land) return
+    const { size, dark } = this
+    const APART = 8
+    const many = Math.ceil((size - 1) / APART) + 1
+    const steep = way[1] / Math.hypot(way[0], way[2])
+    // Not less than a little under the sun, below which it matters to nobody.
+    const rises = Float32Array.from({ length: many * many }, (_, n) => {
+      const [x, z] = this.at(0)
+      const at: Point = [x + (n % many) * APART * this.cell, z + Math.floor(n / many) * APART * this.cell]
+      return land.rise([at[0], land.at(...at) + EYE, at[1]], way[0], way[2], steep - 0.5)
+    })
+    if (rises.every((r) => r < steep)) return
+    for (let row = 0; row < size; row++)
+      for (let column = 0; column < size; column++) {
+        const [i, k] = [Math.floor(column / APART), Math.floor(row / APART)]
+        const [u, v, n] = [column / APART - i, row / APART - k, k * many + i]
+        const [a, b, c, d] = [rises[n], rises[Math.min(rises.length - 1, n + 1)], rises[Math.min(rises.length - 1, n + many)], rises[Math.min(rises.length - 1, n + many + 1)]]
+        if ((a + (b - a) * u) * (1 - v) + (c + (d - c) * u) * v >= steep) dark[row * size + column] = 1
+      }
   }
 
   /** Marks the cells whose middles lie in a convex shape of four corners. */

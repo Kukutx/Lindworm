@@ -8,14 +8,14 @@ import { argv } from 'node:process'
 import { pathToFileURL } from 'node:url'
 import { gzipSync } from 'node:zlib'
 
-/** In kB as they travel, compressed. A few per cent above what they were when last set (2026-12-30). */
+/** In kB as they travel, compressed. A few per cent above what they were when last set (2026-12-31). */
 export const LIMITS = {
   /** What the page names itself: loaded by everybody, before anything shows. 440 measured. */
   start: 455,
   /** Each script fetched later, such as a business with its scene. 58 measured. */
   later: 62,
-  /** A town's file, loaded once the view is up: of a whole city, 62,532 buildings, as it looks from afar. 417 measured. */
-  town: 440,
+  /** A town's file, loaded once the view is up: of a whole city, 62,532 buildings, as it looks from afar, and how high its ground is at 58,295 places, which is 59 of it. 476 measured. */
+  town: 500,
   /** Each square of one, of which a view fetches some thirty. 31 measured. */
   square: 35,
 }

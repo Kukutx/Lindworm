@@ -4,6 +4,7 @@ import { fileOf, idIn, isCity, placeIn, readCity, squaresIn, squaresNear, type C
 import { Shade, type Block, type Hit as Met } from '../../twin/shade'
 import { readTown, type Town, type TownBuilding } from '../../twin/town'
 import { boxOf, type Point } from '../../twin/outline'
+import type { Relief } from '../../twin/relief'
 import type { Hit, Pose, Ref } from '../../domain'
 import { t } from '../../i18n'
 import { fmtNum, sentences } from '../../i18n/format'
@@ -49,6 +50,8 @@ export interface Surroundings {
   pieces: ReadonlyMap<string, Piece>
   /** All of it at once, for a map of it. */
   whole: Town
+  /** The ground it stands on; null where that is level. */
+  land: Relief | null
 }
 
 /** What a building of the town is picked as: no name a model can give a type. */
@@ -81,11 +84,11 @@ export class Around {
       if (isCity(file)) {
         const city = readCity(file, geo)
         const { title, credit, link, count, far } = city
-        this.now = { title, credit, link, count, city, pieces: new Map(), whole: far }
+        this.now = { title, credit, link, count, city, pieces: new Map(), whole: far, land: city.relief ?? null }
       } else {
         const town = readTown(file, geo)
         const { title, credit, link } = town
-        this.now = { title, credit, link, count: town.buildings.length, city: null, pieces: new Map([['', this.piece('', town)]]), whole: town }
+        this.now = { title, credit, link, count: town.buildings.length, city: null, pieces: new Map([['', this.piece('', town)]]), whole: town, land: town.relief ?? null }
       }
       this.tell()
     } catch (error) {
@@ -94,7 +97,7 @@ export class Around {
     }
   }
 
-  private piece = (key: string, town: Town): Piece => ({ key, no: ++this.made, town, shade: new Shade(town.buildings), middle: this.now?.city?.squares.get(key)?.middle })
+  private piece = (key: string, town: Town): Piece => ({ key, no: ++this.made, town, shade: new Shade(town.buildings, town.relief), middle: this.now?.city?.squares.get(key)?.middle })
   private tell() {
     for (const tell of this.listeners) tell()
   }
@@ -110,10 +113,10 @@ export class Around {
   private readonly failed = new Map<string, number>()
 
   /** Has the squares there that reach into a shape on the plan, `most` of them at the most, the nearest to `from` first. */
-  look(shape: readonly Point[], from: Point, most: number) {
+  look(shape: readonly Point[], from: Point, most: number, seen?: (middle: Point) => Point) {
     const city = this.now?.city
     if (!city) return
-    this.seen = most > 0 ? squaresIn(city, shape, from).slice(0, most) : []
+    this.seen = most > 0 ? squaresIn(city, shape, from, seen).slice(0, most) : []
     this.clear()
     this.fetchSquares()
   }
@@ -164,7 +167,7 @@ export class Around {
       void fetched(fileOf(model.surroundings!.file, key))
         .then((file) => {
           this.failed.delete(key)
-          this.take(this.piece(key, readTown(file, model.geo)))
+          this.take(this.piece(key, readTown(file, model.geo, now.city!.relief)))
         })
         .catch((error: Error) => {
           if (!this.failed.has(key)) console.error(`[lindworm] the square ${key} of the surroundings cannot be used and is shown as from afar: ${error.message}`)
@@ -220,11 +223,12 @@ export class Around {
   /** What a line first meets of the town as it is drawn: where a square is not there, as it looks from afar. */
   meetAll(from: readonly [number, number, number], way: readonly [number, number, number], beside: readonly Block[] = []): Met | null {
     let best: Met | null = this.meet(from, way, beside)
+    const ground = best ? undefined : (this.now?.land?.cast(from, way) ?? undefined)
     for (const [key, { far }] of this.now?.city?.squares ?? []) {
       if (this.now!.pieces.has(key)) continue
       let shade = this.outlined.get(key)
-      if (!shade) this.outlined.set(key, (shade = new Shade(far.buildings)))
-      best = shade.cast(from, way, best?.t) ?? best
+      if (!shade) this.outlined.set(key, (shade = new Shade(far.buildings, this.now!.land)))
+      best = shade.cast(from, way, best?.t ?? ground) ?? best
     }
     return best
   }
@@ -232,12 +236,14 @@ export class Around {
   /** What a line first meets of the town as far as it is there, and what that is picked as. */
   meet(from: readonly [number, number, number], way: readonly [number, number, number], beside: readonly Block[] = []): (Met & { piece: Piece | null }) | null {
     let best: (Met & { piece: Piece | null }) | null = null
+    // Nothing is met behind a hill.
+    const ground = this.now?.land?.cast(from, way) ?? undefined
     for (const piece of this.now?.pieces.values() ?? []) {
-      const hit = piece.shade.cast(from, way, best?.t)
+      const hit = piece.shade.cast(from, way, best?.t ?? ground)
       if (hit) best = { ...hit, piece }
     }
     if (beside.length) {
-      const hit = new Shade(beside).cast(from, way, best?.t)
+      const hit = new Shade(beside, this.now?.land).cast(from, way, best?.t ?? ground)
       if (hit) best = { ...hit, index: -1, piece: null }
     }
     return best
@@ -262,7 +268,7 @@ export class Around {
     const name = `${[...about].map((key) => now.pieces.get(key)!.no).join()} ${beyond.join()}`
     let shade = this.shades.get(name)
     if (shade) this.shades.delete(name)
-    else shade = new Shade([...[...about].flatMap((key) => now.pieces.get(key)!.town.buildings), ...beyond.flatMap((key) => now.city!.squares.get(key)!.far.buildings)])
+    else shade = new Shade([...[...about].flatMap((key) => now.pieces.get(key)!.town.buildings), ...beyond.flatMap((key) => now.city!.squares.get(key)!.far.buildings)], now.land)
     this.shades.set(name, shade)
     for (const old of [...this.shades.keys()].slice(0, -PLACES)) this.shades.delete(old)
     return shade
@@ -270,7 +276,7 @@ export class Around {
 
   poseOf(building: TownBuilding, out: Pose) {
     const { middle, size } = boxOf(building.outline)
-    Object.assign(out, { x: middle[0], y: building.foot, z: middle[1], heading: 0, w: size[0], h: building.height - building.foot, d: size[1] })
+    Object.assign(out, { x: middle[0], y: (building.ground ?? 0) + building.foot, z: middle[1], heading: 0, w: size[0], h: building.height - building.foot, d: size[1] })
     return true
   }
 

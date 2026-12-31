@@ -29,7 +29,7 @@ import { floorShown } from '../../store/useStore'
 import { ModelScene } from './scene/ModelScene'
 import { pictureOf } from './scene/town'
 import { Plans } from './scene/plans'
-import { floorAt, onScreen } from './storeys'
+import { floorAt, groundUnder, onScreen } from './storeys'
 import { AT_REST, bodyOf, stand } from './scene/shapes'
 import { boxOf } from '../../twin/outline'
 import { placeIn } from '../../twin/cityTiles'
@@ -50,6 +50,7 @@ const RAD = Math.PI / 180
 export function modelDomain(model: TwinModel): Domain {
   const twin = new Twin(model)
   const around = new Around(model)
+  around.subscribe(() => void (twin.land = around.now?.land ?? null))
   const { state } = twin
   const places = model.places.map((p) => p.id)
   const placeModel = (id: string) => model.places.find((p) => p.id === id)!
@@ -142,7 +143,7 @@ export function modelDomain(model: TwinModel): Domain {
         const lift = floorAt(twin, on, storey)
         if (lift === null) return null
         const [ox, oz] = originOf(twin, on)
-        return { x: ox + x, y: lift + y, z: oz + z, run: `${on ?? ''}/${storey ?? ''}` }
+        return { x: ox + x, y: lift + groundUnder(twin, on, ox + x, oz + z) + y, z: oz + z, run: `${on ?? ''}/${storey ?? ''}` }
       },
       // Only the model's own rules move a thing along its route, and they keep to it.
       corners([, y, , place, , route, from, floor], [, , , , , same, to]) {
@@ -156,7 +157,7 @@ export function modelDomain(model: TwinModel): Domain {
         return [0, length]
           .flatMap((round) => at.map((d, i) => ({ d: d + round, p: points[i] })))
           .filter(({ d }) => d > from && d < end)
-          .map(({ p }) => ({ x: ox + p[0], y: lift + (typeof y === 'number' ? y : 0), z: oz + p[1] }))
+          .map(({ p }) => ({ x: ox + p[0], y: lift + groundUnder(twin, on, ox + p[0], oz + p[1]) + (typeof y === 'number' ? y : 0), z: oz + p[1] }))
       },
     }
   }
@@ -309,7 +310,7 @@ export function modelDomain(model: TwinModel): Domain {
         const place = known.get(ref.id)
         if (!place) return false
         const [w, h, d] = place.bounds.s
-        Object.assign(out, { x: place.origin[0], y: 0, z: place.origin[1], heading: 0, w, h, d })
+        Object.assign(out, { x: place.origin[0], y: groundUnder(twin, ref.id, ...place.origin), z: place.origin[1], heading: 0, w, h, d })
         return true
       }
       const building = around.building(ref)
@@ -318,7 +319,7 @@ export function modelDomain(model: TwinModel): Domain {
       if (!entity) return false
       const [ox, oz] = originOf(twin, entity.place)
       const [w, h, d] = state.sizeOf(entity)
-      Object.assign(out, { x: ox + entity.x, y: (floorAt(twin, entity.place, entity.floor) ?? 0) + entity.y, z: oz + entity.z, heading: entity.heading * RAD, w, h, d })
+      Object.assign(out, { x: ox + entity.x, y: (floorAt(twin, entity.place, entity.floor) ?? 0) + groundUnder(twin, entity.place, ox + entity.x, oz + entity.z) + entity.y, z: oz + entity.z, heading: entity.heading * RAD, w, h, d })
       return true
     },
     siteOf: (ref) => (ref.kind === SITE ? (places.includes(ref.id) ? ref.id : undefined) : (find(ref)?.place ?? undefined)),
@@ -360,6 +361,7 @@ export function modelDomain(model: TwinModel): Domain {
       ...(around.now?.credit ? [{ text: around.now.credit, link: around.now.link }] : []),
       ...(config.live ? [] : (model.feeds ?? []).flatMap(({ credit, link }) => (credit ? [{ text: say(twin, credit), link }] : []))).filter(({ text }, i, all) => all.findIndex((c) => c.text === text) === i),
     ],
+    land: () => twin.land,
     sun: model.geo && { ...model.geo, shade: (at) => around.shade(at), known: () => around.now !== null, meet: (from, way, beside) => around.meetAll(from, way, beside), basis: () => around.basis() },
     portrait,
     palette: () => places.map((id) => accentOf(twin, id)),
