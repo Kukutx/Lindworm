@@ -3,7 +3,7 @@
 What Lindworm does for a municipality today, what it does not, and how to show a town of your own.
 
 `/?domain=bologna` is the example: the whole municipality of Bologna, 140 km² and 62,532 buildings, from open maps and the
-city's own survey. Its lists and figures are those of the middle, 1.8 km around the Piazza Maggiore: the schools, parks and stations further out are drawn and not counted. **Nothing in it is invented and nothing is simulated.** Three car parks are live: the view reads their free spaces from the city's
+city's own survey. Its 173 schools and 284 parks are those of the whole municipality. The hospitals, stations, charging points and the car parks that are not live are those of the centre, 1.8 km around the Piazza Maggiore, and the lists say so. **Nothing in it is invented and nothing is simulated.** Three car parks are live: the view reads their free spaces from the city's
 [open data](https://opendata.comune.bologna.it/explore/dataset/disponibilita-parcheggi-vigente/), where they are counted every ten minutes. The rest is as
 the maps have it, and no internal system of the city's is connected. `/?domain=city` is the other way round: an invented district whose traffic, parking, buses and air
 are simulated, for trying what-ifs.
@@ -34,8 +34,10 @@ the World Health Organization's Regional Office for Europe suggests for homes
 - **Roofs count as flat**, and trees and clouds cast no shadow.
 - **The sun** is right to about a hundredth of a degree in this century; the hours are counted every five minutes, from sunrise to sunset
   as geometry has them, without the refraction of the air.
-- **What is not on the map is not known.** Of the 16 car parks that are not live only 6 say how many spaces they have, and the list shows which. A school near the edge whose nearest park
-  could lie outside the 1.8 km is left out.
+- **What is not on the map is not known.** Of the 16 car parks that are not live only 6 say how many spaces they have, and the list shows which.
+- **A school or a park counts** where the map has it as an area with a name: schools, preschools, nurseries and universities, and what OpenStreetMap calls a park, but for one that says it is private.
+  11 schools without a name are left out, and so are 70 parks of half a hectare or more; with those, 2 more schools would be near one. Parks beyond the municipality would change it for none. The distance is as the crow
+  flies, from the edge of the school's grounds to that of the park.
 
 This is enough to look at a proposal together. It is no daylight report for a permit.
 

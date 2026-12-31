@@ -189,10 +189,11 @@ describe.each(Object.keys(MODELS))('the model %s', (name) => {
   })
 
   it('tells an assistant what it is and what stands in it', () => {
-    const told = shown.summary(shown.alerts()) as { model: { title: string }; sites: unknown[]; entities: unknown[] }
+    const told = shown.summary(shown.alerts()) as { model: { title: string }; sites: unknown[]; entities: unknown[]; more?: number }
     expect(told.model.title).toBe(model.title)
     expect(told.sites).toHaveLength(shown.places.length)
-    expect(told.entities.length).toBeGreaterThanOrEqual(model.entities.length)
+    // Of very many it is told the first, and how many more there are.
+    expect(told.entities.length + (told.more ?? 0)).toBeGreaterThanOrEqual(model.entities.length)
     expect(JSON.parse(JSON.stringify(told))).toEqual(told)
   })
 })
