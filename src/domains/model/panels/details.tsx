@@ -64,7 +64,7 @@ function Likely({ outlook: { weekday, usually, ahead }, write }: { outlook: Outl
     <div className="tnum mt-[3px] text-[10.5px] leading-[1.45] text-ink-2 phone:text-[11.5px]">
       <div>{t('Usually about {value} at this hour on a {day}', { value: write(usually), day: fmtWeekday(weekday) })}</div>
       {told.map(({ hours, value, within }) => (
-        <div key={hours}>{t('Likely about {value} in {n} h, give or take {within}', { value: write(value), n: hours, within: write(within) })}</div>
+        <div key={hours}>{t('Likely about {value} in {hours} h, give or take {within}', { value: write(value), hours, within: write(within) })}</div>
       ))}
     </div>
   )
