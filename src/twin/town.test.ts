@@ -47,6 +47,12 @@ describe('makeTown', () => {
     expect(town.grounds.map((g) => Math.min(...g.outline.map(([x]) => x)))).toEqual([60])
     expect(town.trees).toEqual([[50, 50]])
   })
+  it('cuts a way at bounds however narrow they are, and at a hole in them', () => {
+    const strip = shape([[4, -50], [6, -50], [6, 50], [4, 50]])
+    const pierced = shape([[100, -50], [200, -50], [200, 50], [100, 50]], {}, true, [[[144, -5], [146, -5], [146, 5], [144, 5]]])
+    const { ways } = readTown(makeTown({ bounds: [strip, pierced], buildings: [], ways: [shape([[0, 0], [300, 0]], { class: 'primary' }, false)] }, options))
+    expect(ways.map((w) => w.points.map(([x]) => x)).sort(([a], [b]) => a - b)).toEqual([[4, 6], [100, 144], [146, 200]])
+  })
   it('leaves out what is under the ground', () => {
     const file = makeTown({ buildings: [square(0, 0, 10, { is_underground: true })], ways: [shape([[0, 0], [9, 0]], { class: 'primary', tunnel: 'yes' }, false)] }, options)
     expect([file.buildings.length, file.ways!.length]).toEqual([0, 0])

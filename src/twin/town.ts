@@ -283,35 +283,56 @@ function cutLine(line: readonly Point[], radius: number): Point[][] {
   return out
 }
 
-/** The stretches of a line that lie where `within` says, up to the edge of that. */
-export function stretchesOf(line: readonly Point[], within: (at: Point) => boolean): Point[][] {
-  const out: Point[][] = []
-  let now: Point[] = []
-  // Looked at every so many metres: a long stretch may come in and go out again between its ends.
-  const STEP = 10
-  const steps = line.flatMap((p, i): Point[] => {
-    const [x, z] = line[i - 1] ?? p
-    const n = Math.max(1, Math.ceil(Math.hypot(p[0] - x, p[1] - z) / STEP))
-    return Array.from({ length: n }, (_, k): Point => (k + 1 === n ? p : [x + ((p[0] - x) * (k + 1)) / n, z + ((p[1] - z) * (k + 1)) / n]))
-  })
-  steps.forEach((p, i) => {
-    const here = within(p)
-    if (i && here !== within(steps[i - 1])) {
-      // Halved until it is a centimetre or so off the edge.
-      let [a, b] = [steps[i - 1], p]
-      while (Math.hypot(b[0] - a[0], b[1] - a[1]) > 0.02) {
-        const half: Point = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
-        if (within(half) === here) b = half
-        else a = half
+/** The stretches of a line that lie in one of some outlines, up to where it crosses their edges. */
+function cutTo(bounds: readonly Drawn[], within: (at: Point) => boolean): (line: readonly Point[]) => Point[][] {
+  const CELL = 60
+  const cell = (n: number) => Math.floor(n / CELL)
+  /** The edges that may lie in each cell of a grid: a municipality's have thousands of corners. */
+  const edges = new Map<string, [Point, Point][]>()
+  const over = (a: Point, b: Point, each: (key: string) => void) => {
+    for (let i = cell(Math.min(a[0], b[0])); i <= cell(Math.max(a[0], b[0])); i++) for (let k = cell(Math.min(a[1], b[1])); k <= cell(Math.max(a[1], b[1])); k++) each(`${i},${k}`)
+  }
+  for (const ring of bounds.flatMap((d) => [d.points, ...(d.holes ?? [])]))
+    ring.forEach((a, i) => {
+      const b = ring[(i + 1) % ring.length]
+      over(a, b, (key) => void (edges.get(key)?.push([a, b]) ?? edges.set(key, [[a, b]])))
+    })
+  /** How far along from a to b it crosses an edge, from 0 to 1, in order. */
+  const met = (a: Point, b: Point) => {
+    const found = new Set<number>()
+    over(a, b, (key) => {
+      for (const [p, q] of edges.get(key) ?? []) {
+        const [dx, dz, ex, ez] = [b[0] - a[0], b[1] - a[1], q[0] - p[0], q[1] - p[1]]
+        const across = dx * ez - dz * ex
+        if (!across) continue
+        const t = ((p[0] - a[0]) * ez - (p[1] - a[1]) * ex) / across
+        const u = ((p[0] - a[0]) * dz - (p[1] - a[1]) * dx) / across
+        if (t > 0 && t < 1 && u >= 0 && u <= 1) found.add(t)
       }
-      now.push(here ? b : a)
+    })
+    return [...found].sort((x, y) => x - y)
+  }
+  return (line) => {
+    const out: Point[][] = []
+    let now: Point[] = []
+    for (let i = 1; i < line.length; i++) {
+      const [a, b] = [line[i - 1], line[i]]
+      const at = (t: number): Point => (t === 0 ? a : t === 1 ? b : [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t])
+      const steps = [0, ...met(a, b), 1]
+      for (let k = 1; k < steps.length; k++) {
+        // Between two crossings all of it is on one side: an edge two outlines share is crossed and nothing ends there.
+        if (within(at((steps[k - 1] + steps[k]) / 2))) {
+          if (!now.length) now.push(at(steps[k - 1]))
+          now.push(at(steps[k]))
+        } else if (now.length) {
+          out.push(now)
+          now = []
+        }
+      }
     }
-    if (here) return void now.push(p)
-    if (now.length > 1) out.push(now)
-    now = []
-  })
-  if (now.length > 1) out.push(now)
-  return out
+    if (now.length) out.push(now)
+    return out
+  }
 }
 
 export const areaOf = (ring: readonly Point[]) => Math.abs(ring.reduce((sum, [x, z], i) => sum + x * ring[(i + 1) % ring.length][1] - z * ring[(i + 1) % ring.length][0], 0)) / 2
@@ -377,6 +398,7 @@ export function ringOf(ring: readonly Point[], within: number, unit: number): nu
 export function makeTown(maps: TownMaps, { title, credit, link, licence, origin, north, radius = Infinity, unit = 0.1, height = 9, storey = 3.2, least = 10 }: TownOptions): TownFile {
   const bounds = maps.bounds && overlay(maps.bounds)
   const bounded = (at: Point) => !bounds || !!bounds(at)
+  const cutToBounds = maps.bounds && cutTo(maps.bounds, bounded)
   const here = (points: readonly Point[]) => Math.hypot(...boxOf(points).middle) <= radius && bounded(boxOf(points).middle)
   // Near things near each other in the file, which packs the better for it, and is drawn a piece at a time.
   const byPlace = <T extends { points: Point[] }>(list: readonly T[]) => {
@@ -437,7 +459,7 @@ export function makeTown(maps: TownMaps, { title, credit, link, licence, origin,
     if (['sidewalk', 'crosswalk', 'crossing'].includes(String(said(d, 'subclass', 'footway') ?? ''))) continue
     const width = number(said(d, 'width')) ?? way[1]
     const round = radius === Infinity ? [d.points] : cutLine(d.points, radius)
-    for (const line of bounds ? round.flatMap((part) => stretchesOf(part, bounded)) : round) {
+    for (const line of cutToBounds ? round.flatMap(cutToBounds) : round) {
       const slim = simplified(line, 0.3)
       ways.push([WAYS.indexOf(way[0]), Math.round(width / unit), packed(slim, unit)])
     }

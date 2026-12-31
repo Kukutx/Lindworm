@@ -9,7 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
-- **The whole of Bologna** (`?domain=bologna`): all of the municipality instead of its middle, 62,532 buildings, 22,252 stretches of street and path and 111,350 trees. The lists and figures are still those of the middle.
+- **The whole of Bologna** (`?domain=bologna`): all of the municipality instead of its middle, 62,532 buildings, 22,258 stretches of street and path and 111,350 trees. The lists and figures are still those of the middle.
 - `npm run town -- --within FILE` keeps what lies in given outlines, such as the districts of a municipality.
 
 ### Changed
