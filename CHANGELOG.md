@@ -9,7 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
-- **The whole of Bologna** (`?domain=bologna`): all of the municipality instead of its middle, 62,532 buildings, 22,258 stretches of street and path and 111,350 trees. The lists and figures are still those of the middle.
+- **The whole of Bologna** (`?domain=bologna`): all of the municipality instead of its middle, 62,532 buildings, 22,258 stretches of street and path and 111,350 trees.
 - **Hills.** The ground of a town may be other than level: `npm run town -- --relief FILE` takes heights and contours, and streets, parks, buildings, trees and the model's own things lie and stand on the land. Bologna has its own, from 47 m under the Piazza Maggiore to 328 m over it.
 - The sun study counts what the hills take of the sun, lays its map on the slopes, and stands a building that is tried out on them.
 - `npm run town -- --within FILE` keeps what lies in given outlines, such as the districts of a municipality.
@@ -25,6 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- The states of a kind of thing on a place's card can be told apart by a mouse where they take two lines: each is 24 px high.
 - On a phone with a keyboard, closing a card that was opened from the search gives the focus back to the Search button instead of dropping it.
 
 ## [0.1.10] - 2026-12-30

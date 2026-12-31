@@ -188,10 +188,10 @@ function Kinds({ twin, places }: { twin: Twin; places: readonly string[] }) {
             <button onClick={() => setTab(tab.key)} className={cx('tnum min-w-[72px] flex-1 truncate rounded-[6px] py-[4px] text-left text-[11.5px] hover:text-brand-ink phone:min-h-[44px] phone:text-[12.5px] touch:min-h-[44px]', off ? 'text-mute' : 'text-ink-2')}>
               {tab.label} <b className={cx('font-semibold', !off && 'text-ink')}>{fmtInt(tab.count!)}</b>
             </button>
-            <span className="flex flex-wrap justify-end gap-[4px]">
+            <span className="flex flex-wrap justify-end gap-x-[4px]">
               {twin.model.types[tab.key].status &&
                 list.map(([name, { status, n }]) => (
-                  <button key={name} onClick={() => setTab(tab.key, name)} className="grid place-items-center rounded-md hover:brightness-95 phone:min-h-[40px] touch:min-h-[40px]">
+                  <button key={name} onClick={() => setTab(tab.key, name)} className="grid min-h-[24px] place-items-center rounded-md hover:brightness-95 phone:min-h-[40px] touch:min-h-[40px]">
                     <Chip tone={status.tone} className="!h-[19px] !px-[6px] text-[10.5px]">
                       {status.label} {fmtInt(n)}
                     </Chip>
