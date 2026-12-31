@@ -445,7 +445,7 @@ docs/             the documents below, the OpenAPI description, screenshots
 
 ## Status
 
-Version 0.1.10; see [CHANGELOG.md](CHANGELOG.md). The view works end to end in demo mode and against the
+Version 0.1.11; see [CHANGELOG.md](CHANGELOG.md). The view works end to end in demo mode and against the
 reference backend. What it is not, yet:
 
 - Nothing in it is real. The warehouse, the factory, the microgrid, the hospital, the city and the home are invented, and no real plant, warehouse or
