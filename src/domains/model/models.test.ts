@@ -6,7 +6,7 @@ import { setLang } from '../../i18n'
 import { partsOf, readModel, type TwinModel } from '../../twin/model'
 import { pathOf } from '../../twin/simulate'
 import { MODELS } from './load'
-import { modelDomain } from './index'
+import { firstOf, modelDomain } from './index'
 import { bodyOf } from './scene/shapes'
 
 vi.setConfig({ testTimeout: 20_000 })
@@ -37,6 +37,16 @@ function words(value: unknown, out = new Set<string>()): Set<string> {
 }
 /** A line that is all figures and units has nothing to translate. */
 const wordless = (text: string) => !/[A-Za-z]{2,}/.test(text.replace(/\{[^{}]*\}/g, '').replace(/\b(kW|kWh|bar|m\/s|id)\b/g, ''))
+
+it('tells the first of each type where there are too many to tell', () => {
+  const of = (type: string, n: number) => Array.from({ length: n }, (_, i) => ({ type, id: `${type}${i}` }))
+  const all = [...of('park', 300), ...of('school', 200), ...of('station', 5)]
+  expect(firstOf(all, 505)).toBe(all)
+  const told = firstOf(all, 100)
+  expect(told).toHaveLength(100)
+  expect(['park', 'school', 'station'].map((type) => told.filter((t) => t.type === type).length)).toEqual([48, 47, 5])
+  expect(told[0].id).toBe('park0')
+})
 
 describe.each(Object.keys(MODELS))('the model %s', (name) => {
   let model: TwinModel
@@ -192,7 +202,8 @@ describe.each(Object.keys(MODELS))('the model %s', (name) => {
     const told = shown.summary(shown.alerts()) as { model: { title: string }; sites: unknown[]; entities: unknown[]; more?: number }
     expect(told.model.title).toBe(model.title)
     expect(told.sites).toHaveLength(shown.places.length)
-    // Of very many it is told the first, and how many more there are.
+    // Of very many it is told the first of each type, and how many more there are.
+    expect(new Set((told.entities as { type: string }[]).map((e) => e.type)).size).toBeGreaterThanOrEqual(new Set(model.entities.map((e) => e.type)).size)
     expect(told.entities.length + (told.more ?? 0)).toBeGreaterThanOrEqual(model.entities.length)
     expect(JSON.parse(JSON.stringify(told))).toEqual(told)
   })
