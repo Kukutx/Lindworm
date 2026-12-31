@@ -31,6 +31,8 @@ export interface TwinModel {
   /** Where on the earth its plan lies: what the sun and a town around it go by. */
   geo?: GeoModel
   surroundings?: SurroundingsModel
+  /** The address of a file beside this one that says what its figures usually are, hour by hour of the week (`npm run usual`). */
+  usual?: string
   /**
    * Public interfaces a view asks by itself, where no backend serves the model: its figures are then real ones, and
    * nothing of it is simulated.
@@ -438,7 +440,7 @@ export const partsOf = (type: Pick<TypeModel, 'parts' | 'size'>): readonly PartM
 export const KEYS = {
   part: 'shape size outline holes file at turn color round status shade picked repeat spin level slide lean when glass',
   shade: 'value from to colors label unit',
-  model: '$schema version id title about clock geo surroundings feeds places types routes flows entities arrivals kpis rules levers horizons messages',
+  model: '$schema version id title about clock geo surroundings usual feeds places types routes flows entities arrivals kpis rules levers horizons messages',
   clock: 'start rate step',
   geo: 'at north zone',
   surroundings: 'file walls roofs',
@@ -459,6 +461,9 @@ export const KEYS = {
   rule: 'id type when for until severity text say affects',
   lever: 'key label unit min max step now',
 }
+
+/** The address of a file that lies beside the model's own. */
+const BESIDE = /^(?!\w+:)[^\s]+\.json$/
 
 /** What is wrong with what a command was given, or null: all it asks for has to be there, and nothing else. */
 export function inputProblem({ inputs = {} }: Pick<CommandModel, 'inputs'>, given: unknown): string | null {
@@ -699,10 +704,11 @@ export function readModel(value: unknown): ReadModel {
     if (north !== undefined && !(typeof north === 'number' && Number.isFinite(north))) say('geo.north', 'expected degrees')
     if (zone !== undefined && !isZone(zone)) say('geo.zone', `there is no time zone "${String(zone)}"`)
   }
+  if (model.usual !== undefined && (typeof model.usual !== 'string' || !BESIDE.test(model.usual))) say('usual', 'expected the address of a .json file beside the model, such as "usual/ours.json"')
   if (model.surroundings !== undefined) {
     known('surroundings', model.surroundings, KEYS.surroundings)
     const { file, walls, roofs } = (isObject(model.surroundings) ? model.surroundings : {}) as unknown as SurroundingsModel
-    if (typeof file !== 'string' || !/^(?!\w+:)[^\s]+\.json$/.test(file)) say('surroundings.file', 'expected the address of a .json file beside the model, such as "towns/ours.json"')
+    if (typeof file !== 'string' || !BESIDE.test(file)) say('surroundings.file', 'expected the address of a .json file beside the model, such as "towns/ours.json"')
     if (model.geo === undefined) say('surroundings', 'needs "geo", to know where the model lies in it')
     for (const [key, colors] of [['walls', walls], ['roofs', roofs]] as const) {
       if (colors === undefined) continue

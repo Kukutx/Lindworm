@@ -54,6 +54,7 @@ export async function findModel({ model, sites }: Pick<AppConfig, 'model' | 'sit
   if (!found) throw new ModelError(which, problems)
   const shown = { ...fitted(found, sites) }
   if (shown.surroundings && base) shown.surroundings = { ...shown.surroundings, file: new URL(shown.surroundings.file, base).href }
+  if (shown.usual && base) shown.usual = new URL(shown.usual, base).href
   const { filesOf, loadMeshes } = await import('./scene/meshes')
   if (filesOf(shown).length) await loadMeshes(shown, base)
   return shown

@@ -43,6 +43,11 @@
     "surroundings": {
       "$ref": "#/$defs/surroundings"
     },
+    "usual": {
+      "type": "string",
+      "pattern": "^(?!\\w+:)[^\\s]+\\.json$",
+      "description": "The address of a file beside the model's own that says what its figures usually are, hour by hour of the week, made with npm run usual."
+    },
     "feeds": {
       "type": "array",
       "items": {

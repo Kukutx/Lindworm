@@ -6,15 +6,18 @@ import { Header, Link, Meter, StatusLine } from '../../../components/ui/card'
 import { EYEBROW, HEAD, SUB, TITLE, TUCKED_OFF } from '../../../components/ui/cardHead'
 import { textOn } from '../../../components/ui/contrast'
 import { Bar, Chip, Row } from '../../../components/ui/primitives'
+import { DayLine } from '../../../components/ui/DayLine'
 import { Spark } from '../../../components/ui/Spark'
 import type { Alert, Status, Tone } from '../../../domain'
 import { t } from '../../../i18n'
-import { fmtInt, fmtNum, fmtPct } from '../../../i18n/format'
+import { fmtInt, fmtNum, fmtPct, fmtWeekday } from '../../../i18n/format'
 import { useStore } from '../../../store/useStore'
 import { guestsOf } from '../../../twin/hosts'
 import { partsOf, type ShadeModel } from '../../../twin/model'
 import { num } from '../../../twin/expression'
 import { minutesUntil } from '../../../twin/forecast'
+import { usualAt } from '../../../twin/usual'
+import { outlookOf, type Outlook } from '../outlook'
 import { SHADES } from '../scene/crowd'
 import { kpiKey } from '../../../twin/memory'
 import type { PropertyModel, TypeModel } from '../../../twin/model'
@@ -51,6 +54,22 @@ function Forecasts({ twin, entity, name, p }: { twin: Twin; entity: Entity; name
   )
 }
 
+/** How many hours ahead are put in words; the line of the day goes on for as long as its error is known. */
+const TOLD_AHEAD = 2
+
+/** What it usually is by now, and what it is likely to be. */
+function Likely({ outlook: { weekday, usually, ahead }, write }: { outlook: Outlook; write: (n: number) => string }) {
+  const told = ahead.slice(0, TOLD_AHEAD)
+  return (
+    <div className="tnum mt-[3px] text-[10.5px] leading-[1.45] text-ink-2 phone:text-[11.5px]">
+      <div>{t('Usually about {value} at this hour on a {day}', { value: write(usually), day: fmtWeekday(weekday) })}</div>
+      {told.map(({ hours, value, within }) => (
+        <div key={hours}>{t('Likely about {value} in {n} h, give or take {within}', { value: write(value), n: hours, within: write(within) })}</div>
+      ))}
+    </div>
+  )
+}
+
 function Property({ twin, entity, type, name, p }: { twin: Twin; entity: Entity; type: TypeModel; name: string; p: PropertyModel }) {
   const value = entity.properties[name]
   const label = say(twin, p.label)
@@ -58,6 +77,19 @@ function Property({ twin, entity, type, name, p }: { twin: Twin; entity: Entity;
   if (p.kind === 'ref') {
     const to = twin.state.entities.get(String(value))
     return <Row label={label}>{to ? <Link to={{ kind: to.type, id: to.id }}>{nameOf(twin, to)}</Link> : text}</Row>
+  }
+  const outlook = outlookOf(twin, entity, name)
+  if (outlook) {
+    const { habit, weekday, minutes, ahead } = outlook
+    const write = (n: number) => figure(n, p.decimals ?? 1, p.unit && say(twin, p.unit))
+    // The twin's clock may count on past midnight.
+    const midnight = twin.state.clock - minutes
+    return (
+      <DayLine label={label} value={text} now={minutes} reading={value as number} readings={twin.series.of(`${entity.id}.${name}`, twin.state.clock, minutes).map((r) => ({ at: r.at - midnight, value: r.value }))} usual={(at) => usualAt(habit, weekday, at)} ahead={ahead.map((a) => ({ at: minutes + a.hours * 60, value: a.value }))} write={write}>
+        <Likely outlook={outlook} write={write} />
+        <Forecasts twin={twin} entity={entity} name={name} p={p} />
+      </DayLine>
+    )
   }
   if (typeof value === 'number' && (p.chart || p.forecast)) {
     return (

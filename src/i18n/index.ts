@@ -210,6 +210,10 @@ export function formatDay(date: string): string {
   return cached(timeFormats, `${locale()}|day`, (tag) => new Intl.DateTimeFormat(tag, { day: 'numeric', month: 'short', timeZone: 'UTC' })).format(at)
 }
 
+/** A day of the week, from Monday (0) on: "Thursday". */
+export const formatWeekday = (day: number): string =>
+  cached(timeFormats, `${locale()}|weekday`, (tag) => new Intl.DateTimeFormat(tag, { weekday: 'long', timeZone: 'UTC' })).format(Date.UTC(2001, 0, 1 + day))
+
 /**
  * A time of day, from minutes since midnight, as the reader's language writes it. Always the 24-hour clock, as
  * dispatch and logistics work by it, with the locale's separator ("09:05"; "09.05" in Finnish).

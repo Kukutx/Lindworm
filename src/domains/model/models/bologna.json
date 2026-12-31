@@ -8,6 +8,7 @@
     "at": [44.4938, 11.3426],
     "zone": "Europe/Rome"
   },
+  "usual": "usual/bologna.json",
   "surroundings": {
     "file": "towns/bologna.json",
     "walls": ["#f2d5a8", "#edc193", "#f6e4c8", "#e8b092", "#f0cfae", "#f8ebd6", "#e5a987"],

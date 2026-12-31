@@ -1,4 +1,4 @@
-import { formatDay, formatNumber, formatPercent, formatTime } from './index'
+import { formatDay, formatNumber, formatPercent, formatTime, formatWeekday } from './index'
 
 /**
  * "HH:MM" on the 24-hour clock, the same in every language: for what other programs read (the host API's
@@ -15,6 +15,8 @@ export const fmtClock = (minutes: number) => {
 export const fmtTime = (minutes: number) => formatTime(minutes)
 /** A day for the interface, from "2026-12-21": "21 Dec", in the reader's language. */
 export const fmtDay = (date: string) => formatDay(date)
+/** A day of the week for the interface, from Monday (0) on: "Thursday", in the reader's language. */
+export const fmtWeekday = (day: number) => formatWeekday(day)
 /** A whole number for the interface, grouped as the reader's language groups it: "7,200", "7.200". */
 export const fmtInt = (n: number) => formatNumber(Math.round(n))
 /** A number with a fixed count of decimals for the interface: "32.7", "32,7". */

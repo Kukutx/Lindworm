@@ -9,6 +9,7 @@ import type { EntityPatch, TwinCommand, TwinEventReport, TwinMessage, TwinSnapsh
 import { advance, canRun, carryOut, prime } from '../../twin/simulate'
 import type { Relief } from '../../twin/relief'
 import { TwinState, turnTo, type Entity } from '../../twin/state'
+import type { Usual } from '../../twin/usual'
 
 export type TwinFeed = Feed<TwinSnapshot, TwinMessage, TwinCommand>
 
@@ -47,6 +48,8 @@ export class Twin {
   readonly open: ReadonlySet<string>
   /** The lie of the land they are on, once it is known; level, without it. */
   land: Relief | null = null
+  /** What its figures usually are, once it is known. */
+  usual: Usual | null = null
   /** How high each storey lies, by place and storey, for the places that have them. */
   readonly levels: ReadonlyMap<string, ReadonlyMap<string, number>>
   /** Minutes of the demo that pass in a real second. */

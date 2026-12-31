@@ -33,6 +33,7 @@ import { floorAt, groundUnder, onScreen } from './storeys'
 import { AT_REST, bodyOf, stand } from './scene/shapes'
 import { boxOf } from '../../twin/outline'
 import { placeIn } from '../../twin/cityTiles'
+import { learn, outlookOf } from './outlook'
 import { Around, BUILDING, buildingName, heightText } from './surroundings'
 import { clockOf, Twin } from './twin'
 import { doing, eventText, kpiOf, line, lineKnown, nameOf, placeName, say, statusOf, valueText } from './words'
@@ -282,7 +283,10 @@ export function modelDomain(model: TwinModel): Domain {
       still: () => !twin.live && twin.still,
       link: () => twin.link,
       clock: () => state.clock,
-      start: () => twin.start(config.live ? httpFeed(base) : model.feeds?.length ? publicFeed(model.feeds, () => clockOf(model)) : null, config.live || !model.feeds ? null : toldBy(model.feeds)),
+      start: () => {
+        void learn(twin)
+        twin.start(config.live ? httpFeed(base) : model.feeds?.length ? publicFeed(model.feeds, () => clockOf(model)) : null, config.live || !model.feeds ? null : toldBy(model.feeds))
+      },
       step: (dt) => twin.step(dt),
       observe: () => twin.observe(),
       resync: () => twin.resync(),
@@ -397,7 +401,7 @@ export function modelDomain(model: TwinModel): Domain {
         sites: model.places.map((p) => ({ id: p.id, name: placeName(twin, p.id), kind: p.kind, ...(p.floors ? { floors: p.floors.map((f) => ({ id: f.id, name: say(twin, f.name) })) } : {}), alerts: found.filter((a) => a.siteId === p.id && a.severity !== 'info').length, ...Object.fromEntries((model.kpis ?? []).filter((k) => twin.placesWith(k).includes(p.id)).map((k) => [k.key, tidy(kpiOf(twin, k, [p.id]).value)])) })),
         ...(around.now ? { surroundings: { title: around.now.title, buildings: around.now.count, credit: around.now.credit } } : {}),
         kpis: (model.kpis ?? []).map((k) => ({ key: k.key, label: say(twin, k.label), text: kpiOf(twin, k, null).text })),
-        entities: firstOf(things, TOLD).map((e) => ({ id: e.id, type: e.type, site: e.place, ...(e.floor === null ? {} : { floor: e.floor }), status: state.statusOf(e), doing: doing(twin, e), values: Object.fromEntries(Object.entries(e.properties).map(([key, value]) => [key, typeof value === 'number' ? tidy(value) : value])) })),
+        entities: firstOf(things, TOLD).map((e) => ({ id: e.id, type: e.type, site: e.place, ...(e.floor === null ? {} : { floor: e.floor }), status: state.statusOf(e), doing: doing(twin, e), values: Object.fromEntries(Object.entries(e.properties).map(([key, value]) => [key, typeof value === 'number' ? tidy(value) : value])), ...expected(twin, e) })),
         ...(things.length > TOLD ? { more: things.length - TOLD } : {}),
       }
     },
@@ -419,6 +423,15 @@ export function modelDomain(model: TwinModel): Domain {
 const closeTo = (size: readonly number[]) => {
   const most = Math.max(...size)
   return Math.min(38, Math.max(Math.min(10, 480 / most), 190 / most))
+}
+
+/** What the figures of a thing usually are at this hour, and are likely to be, for an assistant; nothing where that is not known. */
+function expected(twin: Twin, e: Entity) {
+  const known = twin.usual === null ? [] : Object.keys(e.properties).flatMap((name) => {
+    const outlook = outlookOf(twin, e, name)
+    return outlook ? [[name, { usual: Math.round(outlook.usually), ahead: outlook.ahead.map(({ hours, value, within }) => ({ hours, about: Math.round(value), giveOrTake: Math.round(within) })) }] as const] : []
+  })
+  return known.length ? { expected: Object.fromEntries(known) } : {}
 }
 
 const tidy = (n: number | null) => (n === null ? null : Math.round(n * 1000) / 1000 || 0)

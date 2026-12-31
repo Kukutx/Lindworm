@@ -40,6 +40,14 @@ Nothing below is known to be broken. It has not been tried, so do not claim that
 
 ## What to do next
 
+**Under way on the branch `claude/parking-usual`:** what Bologna's three live car parks usually have free, hour by hour of the week, and
+what they are likely to have in the next hours, on their cards and for assistants. It is learnt from the city's own records
+(`disponibilita-parcheggi-storico`, every ten minutes since June 2024, times as the clocks there), so nothing has to be recorded first.
+Written: `src/twin/usual.ts`, `server/habits.ts`, `server/usual.ts` (`npm run usual`), `src/domains/model/outlook.ts`, `DayLine.tsx`,
+`public/usual/bologna.json`. Left: look at the card on a desk and a phone in three languages, a test of `outlook.ts` and of the card,
+docs/MODELS.md and the changelog, the licence note beside the file, the browser checks, and the pull request. On Windows npm puts `^`
+into quoted options: run `node dist-plan/usual.js` after the build. Public holidays count as the day of the week they fall on.
+
 In this order. The first costs little and may change what comes after it.
 
 1. **Settle the table above, phones first.** The demo is shown to people, and a phone is where they open it. Needs somebody with
