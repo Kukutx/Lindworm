@@ -3,7 +3,7 @@ import type { Point } from './outline'
 import type { Drawn } from './plan'
 import { Relief, makeRelief, type Corner, type ReliefFile } from './relief'
 import { Shade } from './shade'
-import { SunMap, daily, litAt } from './sunlight'
+import { SunMap, blockOf, daily, litAt } from './sunlight'
 import { cutTown, readCity } from './cityTiles'
 import { makeTown, readTown } from './town'
 
@@ -108,6 +108,7 @@ describe('a line over the land', () => {
       // The sun is never under the horizon here.
       const rise = land.rise(from, dx, dz, 0)
       expect(land.hides(from, [dx, rise + 0.002, dz])).toBe(false)
+      expect(rise).toBeGreaterThanOrEqual(0)
       if (rise > 0.01) expect(land.hides(from, [dx, rise - 0.002, dz])).toBe(true)
     }
   })
@@ -150,6 +151,22 @@ describe('the sun over hills', () => {
     expect(shade.cast([26, 300, 26], [0.001, -1, 0])!.t).toBeCloseTo(300 - blocks[0].ground - 18, 2)
   })
 
+  it('is hidden by a hill from a point past the edge of the grid too', () => {
+    const hill = landOf((x) => (x > 95 && x < 125 ? 60 : 0))
+    expect(hill.rise([-230, 1, 0], 1, 0, 0)).toBeCloseTo(59 / 330, 1)
+  })
+
+  it('is taken by a building that is tried out on a hill, from there', () => {
+    const hill = landOf((x) => x / 4)
+    const [x, z] = [120, 0]
+    const from: Corner = [x, hill.at(x, z) + 0.1, z]
+    const trial = { x: x + 20, z, width: 10, depth: 10, height: 30, turn: 0 }
+    const over = new Shade([], hill)
+    expect(over.reaches(from, [1, 1, 0], [blockOf(trial, hill)])).toBe(false)
+    expect(over.reaches(from, [1, 4, 0], [blockOf(trial, hill)])).toBe(true)
+    expect(over.reaches(from, [1, 1, 0], [blockOf(trial)])).toBe(true)
+  })
+
   it('is mapped as a line of sight from each place finds it', () => {
     const map = new SunMap(shade, day, [0, 0], 60, 3)
     while (!map.done) map.work(50)
@@ -185,6 +202,7 @@ describe('heights from a map', () => {
   it('need a height, and somebody who wants them', () => {
     expect(() => makeRelief([{ ...points[0], properties: {} }], () => true)).toThrow('how high')
     expect(() => makeRelief(points, () => false)).toThrow('where the town does')
+    expect(() => makeRelief([...points, point(6e5, 6e5, 1)], () => true)).toThrow('too far for squares of 50 m')
     expect(() => makeRelief(points, () => true, { cell: 1 })).toThrow('5 to 500')
   })
 

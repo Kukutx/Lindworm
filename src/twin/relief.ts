@@ -257,6 +257,15 @@ export class Relief {
     const [ux, uz] = [dx / long, dz / long]
     const [a, b] = [this.a(x, z), this.b(x, z)]
     const [da, db] = [this.to[0] * ux + this.to[1] * uz, this.to[3] * ux + this.to[4] * uz]
+    // A point off the grid may still look over it.
+    if (a < 0 || b < 0 || a > this.wide - 1 || b > this.deep - 1) {
+      let over = least
+      this.along([x, y, z], [ux, 0, uz], 0, Infinity, (t, ground) => {
+        if (t > 1e-6) over = Math.max(over, (ground - y) / t)
+        return false
+      })
+      return over
+    }
     const tops = (this.tops ??= this.topsOf())
     const [columns, rows] = [Math.ceil((this.wide - 1) / BLOCK), Math.ceil((this.deep - 1) / BLOCK)]
     let most = least
@@ -407,6 +416,7 @@ export function makeRelief(drawn: readonly Drawn[], wanted: (at: Point) => boole
     const [i, k] = key.split(',').map(Number)
     ;[i0, i1, k0, k1] = [Math.min(i0, i), Math.max(i1, i), Math.min(k0, k), Math.max(k1, k)]
   }
+  if ((i1 - i0 + 4) * (k1 - k0 + 4) > MOST) throw new Error(`the heights reach over ${Math.round(((i1 - i0) * cell) / 1000)} by ${Math.round(((k1 - k0) * cell) / 1000)} km, too far for squares of ${cell} m: give fewer of them, or larger squares`)
   const needed = new Set<string>()
   for (let k = k0 - 1; k <= k1 + 1; k++)
     for (let i = i0 - 1; i <= i1 + 1; i++) {

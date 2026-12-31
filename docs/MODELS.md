@@ -460,6 +460,7 @@ not there, streets end at it.
 **Hills.** `--relief FILE` (again for each file) takes points and contours that say how high the ground is, by the property `ele`, `elevation`, `quota` or a like one, or the one `--relief-from KEY` names.
 The town file then has a height every 50 m (`--relief-cell METRES`), told from that of the origin of the plan, which stays at 0. Without it the ground is level. Things on open ground (`place` none, or one with
 `"bare": true`) stand on the land where they are, and their `plan` parts lie on it; a place with a floor of its own is level, as high as the land at its middle.
+The land is not dug away for such a floor, and `routes`, `flows` and the `structures` of a place do not bend: on a slope they sink in on one side, so give those a place on level ground.
 
 A **city model in CityJSON** (1.0 to 2.0, as one file or a line to each feature) goes in as `--buildings` too: each building's outline where it meets the ground, and as its height
 that of a flat roof with as much room under it. Its roofs themselves, windows and trees are not taken; streets and grounds come from the open maps as before. The UTM grids of WGS 84, ETRS89 and RDN2008, the Dutch

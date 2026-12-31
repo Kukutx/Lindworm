@@ -74,6 +74,9 @@ export class Plans {
   private roster = -1
   /** The ground they were laid on. */
   private land: Relief | null = null
+  /** One of them was moved since: what lies on the land is laid anew once it rests. */
+  private moved = false
+  private still = true
   private since = LOOK_S
   private picked: string | null = null
 
@@ -127,6 +130,7 @@ export class Plans {
 
   private build(list: readonly Entity[]) {
     this.clear()
+    this.moved = false
     this.drawn = list.map((e) => e.id)
     if (!list.length) return
     for (const part of this.parts) {
@@ -142,12 +146,14 @@ export class Plans {
   update(dt: number) {
     const { twin } = this
     const list = twin.state.ofType(this.type)
-    if (this.roster !== twin.state.roster || this.land !== twin.land) {
-      const other = this.land !== twin.land
+    const rests = this.land !== null && this.moved && this.still
+    if (this.roster !== twin.state.roster || this.land !== twin.land || rests) {
+      const other = this.land !== twin.land || rests
       this.roster = twin.state.roster
       this.land = twin.land
       if (other || list.length !== this.drawn.length || list.some((e, i) => e.id !== this.drawn[i])) this.build(list)
     }
+    this.still = true
     this.since += dt
     const { selection } = useStore.getState()
     const picked = selection?.kind === this.type ? selection.id : null
@@ -155,6 +161,7 @@ export class Plans {
     this.picked = picked
     if (look) this.since = 0
     const ease = 1 - Math.exp(-dt * 6)
+    const { speed, stands } = twin.model.types[this.type]
     for (const { part, mesh, kept } of this.meshes) {
       const [px, py, pz] = part.at ?? [0, 0, 0]
       for (let i = 0; i < kept.length; i++) {
@@ -177,6 +184,10 @@ export class Plans {
         if (visible !== k.visible) mesh.show(i, (k.visible = visible))
         const grown = k.want - k.now
         if (!fresh && grown === 0 && Object.is(k.y, y) && k.x === ox + e.x && k.z === oz + e.z && k.heading === e.heading) continue
+        if (!fresh && this.land && speed === undefined && stands === undefined && (k.x !== ox + e.x || k.z !== oz + e.z || k.heading !== e.heading)) {
+          this.moved = true
+          this.still = false
+        }
         k.now = Math.abs(grown) < 1e-4 ? k.want : k.now + grown * ease
         Object.assign(k, { x: ox + e.x, y, z: oz + e.z, heading: e.heading })
         _q.setFromAxisAngle(_up, e.heading * RAD)
