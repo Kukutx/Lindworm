@@ -41,6 +41,24 @@ import { doing, eventText, kpiOf, line, lineKnown, nameOf, placeName, say, statu
 const CHANGE_OVER = 60
 /** Most things `getState()` lists: past it an assistant is to ask for them by name. */
 const TOLD = 500
+/** The first of each type, where there are more than are told: the few of one are not left out for the many of another. */
+export function firstOf<T extends { type: string }>(things: readonly T[], most: number): readonly T[] {
+  if (things.length <= most) return things
+  const count = new Map<string, number>()
+  for (const { type } of things) count.set(type, (count.get(type) ?? 0) + 1)
+  const share = new Map<string, number>()
+  let [room, types] = [most, count.size]
+  for (const [type, n] of [...count].sort((a, b) => a[1] - b[1])) {
+    const own = Math.min(n, Math.floor(room / types--))
+    share.set(type, own)
+    room -= own
+  }
+  return things.filter(({ type }) => {
+    const left = share.get(type)!
+    share.set(type, left - 1)
+    return left > 0
+  })
+}
 /** How far about the spot a place is opened at its small picture reaches, in metres. */
 const PICTURED = 1500
 const RAD = Math.PI / 180
@@ -379,7 +397,7 @@ export function modelDomain(model: TwinModel): Domain {
         sites: model.places.map((p) => ({ id: p.id, name: placeName(twin, p.id), kind: p.kind, ...(p.floors ? { floors: p.floors.map((f) => ({ id: f.id, name: say(twin, f.name) })) } : {}), alerts: found.filter((a) => a.siteId === p.id && a.severity !== 'info').length, ...Object.fromEntries((model.kpis ?? []).filter((k) => twin.placesWith(k).includes(p.id)).map((k) => [k.key, tidy(kpiOf(twin, k, [p.id]).value)])) })),
         ...(around.now ? { surroundings: { title: around.now.title, buildings: around.now.count, credit: around.now.credit } } : {}),
         kpis: (model.kpis ?? []).map((k) => ({ key: k.key, label: say(twin, k.label), text: kpiOf(twin, k, null).text })),
-        entities: things.slice(0, TOLD).map((e) => ({ id: e.id, type: e.type, site: e.place, ...(e.floor === null ? {} : { floor: e.floor }), status: state.statusOf(e), doing: doing(twin, e), values: Object.fromEntries(Object.entries(e.properties).map(([key, value]) => [key, typeof value === 'number' ? tidy(value) : value])) })),
+        entities: firstOf(things, TOLD).map((e) => ({ id: e.id, type: e.type, site: e.place, ...(e.floor === null ? {} : { floor: e.floor }), status: state.statusOf(e), doing: doing(twin, e), values: Object.fromEntries(Object.entries(e.properties).map(([key, value]) => [key, typeof value === 'number' ? tidy(value) : value])) })),
         ...(things.length > TOLD ? { more: things.length - TOLD } : {}),
       }
     },

@@ -16,7 +16,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
-- Bologna's lists and figures take in the schools and parks of the whole municipality, 173 and 284, where they had those of the centre. What is of the centre alone says so.
+- Bologna's lists and figures are those of the whole municipality, where they were those of the centre: 173 schools, 284 parks, 19 hospitals, 18 stations, 94 charging points and 53 car parks.
+- Where a model has more things than an assistant is told of at once (500), it is told the first of each type.
 - The small picture of a city shows what it opens on.
 - The squares of a town are made a little in each frame instead of one whole.
 - The map in the corner shows the whole of a town in squares, not only the places of its model.
