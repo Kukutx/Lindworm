@@ -447,7 +447,7 @@ npm run -s town -- --origin 44.4938,11.3426 --within districts.geojson --title B
   --buildings survey.geojson --height-from altezza_gr --names building.geojson --ways segment.geojson \
   --grounds land_use.geojson --grounds water.geojson --grounds land.geojson --trees land.geojson \
   --credit "© OpenStreetMap contributors, Overture Maps Foundation, Comune di Bologna" --link https://www.openstreetmap.org/copyright --licence ODbL-1.0 \
-  --tile 500 --out public/towns/bologna.json
+  --relief heights.geojson --relief contours.geojson --tile 500 --out public/towns/bologna.json
 ```
 
 It reads the fields of [Overture Maps](https://docs.overturemaps.org/) and of OpenStreetMap's exports. A city's survey knows heights that open maps do not:
@@ -457,6 +457,10 @@ give the open map as `--buildings`, and its `--parts`; `npm run -s town -- --hel
 `--within FILE` keeps what lies in the outlines of a file, such as the districts of a municipality; `--radius METRES` what lies in a circle. Buildings and grounds across the edge are whole or
 not there, streets end at it.
 
+**Hills.** `--relief FILE` (again for each file) takes points and contours that say how high the ground is, by the property `ele`, `elevation`, `quota` or a like one, or the one `--relief-from KEY` names.
+The town file then has a height every 50 m (`--relief-cell METRES`), told from that of the origin of the plan, which stays at 0. Without it the ground is level. Things on open ground (`place` none, or one with
+`"bare": true`) stand on the land where they are, and their `plan` parts lie on it; a place with a floor of its own is level, as high as the land at its middle.
+
 A **city model in CityJSON** (1.0 to 2.0, as one file or a line to each feature) goes in as `--buildings` too: each building's outline where it meets the ground, and as its height
 that of a flat roof with as much room under it. Its roofs themselves, windows and trees are not taken; streets and grounds come from the open maps as before. The UTM grids of WGS 84, ETRS89 and RDN2008, the Dutch
 grid and degrees are known; for another system `--origin-at X,Y` says where the origin lies in it. CityGML becomes CityJSON with
@@ -465,7 +469,7 @@ grid and degrees are known; for another system `--origin-at X,Y` says where the 
 
 `--tile METRES` cuts the town into squares, for more than a few thousand buildings: `--out` is then a small file with the town as it looks from afar, and the squares
 lie in a folder of its name beside it. The view fetches those it looks at and lets go of them later, so a town may be as large as a whole city: the first file
-is held to so many buildings, streets and grounds, and is 0.4 MB compressed for the 62,532 buildings of Bologna. 500 suits most; a square takes about 15 kB. Nothing changes in the model.
+is held to so many buildings, streets and grounds, and is 0.5 MB compressed for the 62,532 buildings of Bologna. 500 suits most; a square takes about 15 kB. Nothing changes in the model.
 `npm run -s town -- --cut town.json --tile 500 --out FILE` cuts a file that is made already.
 
 A place that is a part of a town has `"bare": true`, so that no slab lies over the streets, and a `view` with a `focus` and a `zoom`.

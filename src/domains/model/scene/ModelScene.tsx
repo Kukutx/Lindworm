@@ -6,12 +6,14 @@ import { inPhoneLayout } from '../../../app/layout'
 import { cam } from '../../../scene/camera'
 import { pickable } from '../../../scene/interaction'
 import { idIn } from '../../../twin/cityTiles'
+import type { Point } from '../../../twin/outline'
+import type { Relief } from '../../../twin/relief'
 import type { Twin } from '../twin'
 import { refOf, say } from '../words'
 import { Crowd } from './crowd'
 import { Flows } from './flows'
 import { Plans } from './plans'
-import { floorAt } from '../storeys'
+import { floorAt, groundUnder } from '../storeys'
 import { placeOf } from '../frame'
 import { BUILDING, useAround, type Around } from '../surroundings'
 import { TownView } from './town'
@@ -63,6 +65,7 @@ function Place({ twin, id }: { twin: Twin; id: string }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the words on the floor are the reader's
   const group = useMemo(() => buildPlace(twin.model.places.find((p) => p.id === id)!, (text) => say(twin, text)), [twin, id, lang])
   useFrame(() => {
+    group.position.setY(groundUnder(twin, id, group.position.x, group.position.z))
     if (!twin.levels.has(id)) return
     for (const part of group.children) {
       // The ground and the walls round it all make way for a storey shown by itself.
@@ -96,6 +99,19 @@ const MOST = { desk: 48, phone: 20 }
 /** More buildings than any part of a town has. */
 const A_PIECE = 1e6
 
+/** Where on the level of the view a point of the land is seen: a hill comes into view before the ground it stands on, a valley after. */
+function seenFrom(camera: THREE.Camera, land: Relief | null) {
+  if (!land) return undefined
+  const way = camera instanceof THREE.OrthographicCamera ? camera.getWorldDirection(new THREE.Vector3()) : null
+  const { x: cx, y: cy, z: cz } = camera.position
+  return ([x, z]: Point): Point => {
+    const high = land.at(x, z) - cam.y
+    if (way) return [x - (way.x * high) / way.y, z - (way.z * high) / way.y]
+    const by = (cy - cam.y) / Math.max(1, cy - cam.y - high)
+    return [cx + (x - cx) * by, cz + (z - cz) * by]
+  }
+}
+
 /** The town it stands in, once its file is there. */
 function Town({ twin, around }: { twin: Twin; around: Around }) {
   useEffect(() => void around.load(), [around])
@@ -108,19 +124,21 @@ function Town({ twin, around }: { twin: Twin; around: Around }) {
     return new TownView(twin.model.surroundings, [origin[0] + focus[0], origin[1] + focus[1]])
   }, [there, twin])
   useEffect(() => () => view?.dispose(), [view])
+  const land = found?.land ?? null
+  useEffect(() => void view?.lie(land), [view, land])
   const city = found?.city
   useEffect(() => void (city && view?.show(city)), [view, city])
   const pieces = found?.pieces
   useEffect(() => void (pieces && view?.keep(pieces, city ? [cam.x, cam.z] : undefined)), [view, city, pieces])
   // What is in view is there in full where it is large enough to be told apart, some of it at a time on a phone.
   const looked = useRef(0)
-  useFrame(({ clock }, dt) => {
+  useFrame(({ clock, camera }, dt) => {
     view?.update(Math.min(dt, 0.1))
     if (!city || clock.elapsedTime - looked.current < LOOK_EVERY) return
     looked.current = clock.elapsedTime
     const c = cam.corners
     const most = cam.zoom * cam.scale < LEAST_SCALE ? 0 : inPhoneLayout() ? MOST.phone : MOST.desk
-    around.look([[c[0], c[1]], [c[2], c[3]], [c[4], c[5]], [c[6], c[7]]], [cam.x, cam.z], most)
+    around.look([[c[0], c[1]], [c[2], c[3]], [c[4], c[5]], [c[6], c[7]]], [cam.x, cam.z], most, seenFrom(camera, found.land))
   })
   const chosen = useStore((s) => (s.selection?.kind === BUILDING ? s.selection.id : null))
   useEffect(() => {
@@ -157,6 +175,8 @@ function Town({ twin, around }: { twin: Twin; around: Around }) {
 
 export function ModelScene({ twin, around }: { twin: Twin; around: Around }) {
   const ground = useMemo(() => openGround(twin.model), [twin])
+  // Open ground goes on where the land is not known, under the lowest of it.
+  useFrame(() => void (ground.position.setY((twin.land ? twin.land.low - 2 : 0) - 0.02)))
   const routes = useMemo(() => paintRoutes(twin.model), [twin])
   const hidden = useStore((s) => s.hidden)
   const kinds = Object.keys(twin.model.types).filter((type) => !hidden.includes(type))
@@ -164,7 +184,7 @@ export function ModelScene({ twin, around }: { twin: Twin; around: Around }) {
     for (const line of routes.children) {
       const y = floorAt(twin, line.userData.place, line.userData.floor)
       line.visible = y !== null
-      if (y !== null) line.position.y = y
+      if (y !== null) line.position.y = y + groundUnder(twin, line.userData.place, line.position.x, line.position.z)
     }
   })
   return (

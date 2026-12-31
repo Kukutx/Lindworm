@@ -10,10 +10,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - **The whole of Bologna** (`?domain=bologna`): all of the municipality instead of its middle, 62,532 buildings, 22,258 stretches of street and path and 111,350 trees. The lists and figures are still those of the middle.
+- **Hills.** The ground of a town may be other than level: `npm run town -- --relief FILE` takes heights and contours, and streets, parks, buildings, trees and the model's own things lie and stand on the land. Bologna has its own, from 47 m under the Piazza Maggiore to 328 m over it.
+- The sun study counts what the hills take of the sun, lays its map on the slopes, and stands a building that is tried out on them.
 - `npm run town -- --within FILE` keeps what lies in given outlines, such as the districts of a municipality.
 
 ### Changed
 
+- The squares of a town are made a little in each frame instead of one whole.
 - The map in the corner shows the whole of a town in squares, not only the places of its model.
 - A height of 0 in a city's survey counts as not measured: it then comes from the other map of the same buildings, where the two are about as large.
 

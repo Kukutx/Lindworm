@@ -1,6 +1,9 @@
-import { onPlane } from './mapping'
+import { planOf, type Anchor } from './anchor'
 import { boxOf, inside, simplified, type Point } from './outline'
 import type { Drawn } from './plan'
+import { Relief, makeRelief, type ReliefFile } from './relief'
+
+export { planOf, type Anchor } from './anchor'
 
 /**
  * A town as it stands around a model's things: its buildings, streets, water, green and trees, as open map data has them.
@@ -34,6 +37,8 @@ export interface TownFile {
   grounds?: [number, ...number[][]][]
   /** Where trees stand: each from the one before. */
   trees?: number[]
+  /** How high the ground is (`twin/relief.ts`); level, without it. */
+  relief?: ReliefFile
 }
 
 /** How a height is known: measured by whoever drew the map, worked out from its storeys, or a guess where neither is said. */
@@ -51,6 +56,9 @@ export interface TownBuilding {
   outline: Point[]
   holes: Point[][]
   name?: string
+  /** How high the ground is at its middle, which its height and its foot are told from, and how much lower that is at its lowest corner; both 0 where they are not there. */
+  ground?: number
+  sunk?: number
 }
 export interface TownWay {
   kind: Of<typeof WAYS>
@@ -72,6 +80,7 @@ export interface Town {
   ways: TownWay[]
   grounds: TownGround[]
   trees: Point[]
+  relief?: Relief
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -87,25 +96,19 @@ export const packed = (points: readonly Point[], unit: number): number[] => {
   })
 }
 
-/** Where a model's origin is on the earth, and which way its far side looks. */
-export interface Anchor {
-  at: [number, number]
-  north?: number
+/** Stands a building on the ground: level at its middle, its walls down to where that is lowest. */
+export function stood<B extends TownBuilding>(building: B, relief: Relief | undefined): B {
+  if (!relief) return building
+  const ground = relief.at(...boxOf(building.outline).middle)
+  const lowest = building.outline.reduce((least, [x, z]) => Math.min(least, relief.at(x, z)), ground)
+  return { ...building, ground, sunk: ground - lowest }
 }
 
-/** From a town's own plan, in metres, to that of the model it stands around: turned, and moved. */
-export function planOf({ origin, north = 0 }: Pick<TownFile, 'origin' | 'north'>, anchor?: Anchor): (x: number, z: number) => Point {
-  const RAD = Math.PI / 180
-  const turn = ((anchor?.north ?? north) - north) * RAD
-  const [east, up] = anchor ? onPlane(anchor.at, ...origin) : [0, 0]
-  const far = (anchor?.north ?? 0) * RAD
-  const [ox, oz] = [east * Math.cos(far) - up * Math.sin(far), -(up * Math.cos(far) + east * Math.sin(far))]
-  const [sin, cos] = [Math.sin(turn), Math.cos(turn)]
-  return (x, z) => [ox + x * cos + z * sin, oz - x * sin + z * cos]
-}
-
-/** Reads a town's file, laid on the plan of a model whose origin is at `anchor`; on its own, without one. Throws with what is wrong. */
-export function readTown(value: unknown, anchor?: Anchor): Town {
+/**
+ * Reads a town's file, laid on the plan of a model whose origin is at `anchor`; on its own, without one. A square of a
+ * larger one stands on the `land` of that. Throws with what is wrong.
+ */
+export function readTown(value: unknown, anchor?: Anchor, land?: Relief): Town {
   if (!isObject(value) || !Array.isArray(value.buildings)) throw new Error('this is no town file: it has no "buildings"')
   if (value.form !== 1) throw new Error(`this program reads town files of form 1, not ${String(value.form)}`)
   const file = value as unknown as TownFile
@@ -141,12 +144,13 @@ export function readTown(value: unknown, anchor?: Anchor): Town {
     return n * file.unit
   }
   const names = isObject(file.names) ? file.names : {}
+  const relief = land ?? (file.relief && new Relief(file.relief, file, anchor))
   return {
     title: String(file.title ?? ''),
     credit: String(file.credit ?? ''),
     ...(/^https:\/\//.test(String(file.link)) ? { link: String(file.link) } : {}),
     ...(file.licence ? { licence: String(file.licence) } : {}),
-    buildings: each(file.buildings, 'buildings', ([height, foot, known, what, outline, ...holes], where, i) => ({
+    buildings: each(file.buildings, 'buildings', ([height, foot, known, what, outline, ...holes], where, i) => stood({
       height: metres(height, where),
       foot: metres(foot, where),
       known: kind(HEIGHTS, known, where),
@@ -154,10 +158,11 @@ export function readTown(value: unknown, anchor?: Anchor): Town {
       outline: points(outline, where),
       holes: holes.map((hole) => points(hole, where)),
       ...(Object.hasOwn(names, i) ? { name: String(names[i]) } : {}),
-    })),
+    }, relief)),
     ways: each(file.ways, 'ways', ([what, width, line], where) => ({ kind: kind(WAYS, what, where), width: metres(width, where), points: points(line, where) })),
     grounds: each(file.grounds, 'grounds', ([what, outline, ...holes], where) => ({ kind: kind(GROUNDS, what, where), outline: points(outline, where), holes: holes.map((hole) => points(hole, where)) })),
     trees: file.trees === undefined ? [] : points(file.trees, 'trees'),
+    ...(relief && { relief }),
   }
 }
 
@@ -176,6 +181,8 @@ export interface TownMaps {
   trees?: readonly Drawn[]
   /** The outlines the town is to stay in, such as those of a municipality's districts. */
   bounds?: readonly Drawn[]
+  /** Points and contours whose height over the sea is known. */
+  relief?: readonly Drawn[]
 }
 export interface TownOptions {
   title: string
@@ -193,6 +200,9 @@ export interface TownOptions {
   storey?: number
   /** Buildings smaller than this, in square metres, are left out. */
   least?: number
+  /** Metres between two heights of the ground, and the property that says them where it has a name of its own. */
+  reliefCell?: number
+  reliefKey?: string
 }
 
 const MONUMENTS = new Set(['church', 'cathedral', 'chapel', 'monastery', 'basilica', 'mosque', 'synagogue', 'temple', 'religious', 'castle', 'tower', 'monument', 'palace'])
@@ -395,7 +405,7 @@ export function ringOf(ring: readonly Point[], within: number, unit: number): nu
 }
 
 /** Makes a town's file of open maps. */
-export function makeTown(maps: TownMaps, { title, credit, link, licence, origin, north, radius = Infinity, unit = 0.1, height = 9, storey = 3.2, least = 10 }: TownOptions): TownFile {
+export function makeTown(maps: TownMaps, { title, credit, link, licence, origin, north, radius = Infinity, unit = 0.1, height = 9, storey = 3.2, least = 10, reliefCell, reliefKey }: TownOptions): TownFile {
   const bounds = maps.bounds && overlay(maps.bounds)
   const bounded = (at: Point) => !bounds || !!bounds(at)
   const cutToBounds = maps.bounds && cutTo(maps.bounds, bounded)
@@ -477,7 +487,7 @@ export function makeTown(maps: TownMaps, { title, credit, link, licence, origin,
     grounds.push([GROUNDS.indexOf(what), outline, ...holes])
   }
   const trees = byPlace((maps.trees ?? []).filter((t) => t.points.length === 1 && Math.hypot(...t.points[0]) <= radius && bounded(t.points[0]))).map((t) => t.points[0])
-  return { form: 1, title, credit, ...(link ? { link } : {}), ...(licence ? { licence } : {}), origin, ...(north ? { north } : {}), unit, buildings, ...(Object.keys(names).length ? { names } : {}), ways, grounds, trees: packed(trees, unit) }
+  return { form: 1, title, credit, ...(link ? { link } : {}), ...(licence ? { licence } : {}), origin, ...(north ? { north } : {}), unit, buildings, ...(Object.keys(names).length ? { names } : {}), ways, grounds, trees: packed(trees, unit), ...(maps.relief?.length ? { relief: makeRelief(maps.relief, (at) => Math.hypot(...at) <= radius && bounded(at), { cell: reliefCell, key: reliefKey }) } : {}) }
 }
 
 /** How many of a town's buildings have a height that somebody measured, one worked out from storeys, and a guess. */

@@ -57,7 +57,7 @@ export function SunCard() {
       <Building />
       <Ground />
       <p className="border-t border-line pt-[8px] pb-[2px] text-[10.5px] leading-[1.4] text-mute phone:text-[11.5px]">
-        {sentences(place.basis?.(), t('Slopes, trees and clouds are not counted.'))}
+        {sentences(place.basis?.(), domain().land?.() ? t('Trees and clouds are not counted.') : t('Slopes, trees and clouds are not counted.'))}
       </p>
     </>
   )

@@ -3,6 +3,7 @@ import type { ComponentType, ReactNode } from 'react'
 import type { Object3D } from 'three'
 import type { JsonSchema, ToolSpec } from '../embed/toolSpec'
 import type { Json } from '../twin/recorder'
+import type { Relief } from '../twin/relief'
 import type { Block, Hit as Met, Shade } from '../twin/shade'
 import type { AppConfig } from '../app/config'
 
@@ -429,6 +430,8 @@ export interface Domain {
   storeys?: Storeys
   /** Whose maps and figures are on screen, where their terms ask for them to be named. */
   credits?(): { text: string; link?: string }[]
+  /** The lie of the land, once it is known; null where it is level. */
+  land?(): Relief | null
   /** Where on the earth it lies, for a look at the sun and at what stands in its way; none, where nobody has said. */
   sun?: SunPlace
   portrait(key: string): Portrait | null

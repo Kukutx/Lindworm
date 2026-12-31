@@ -1,8 +1,11 @@
 import * as THREE from 'three'
 import { reducedMotion } from '../../../app/motion'
+import { mats } from '../../../scene/materials'
 import { sky } from '../../../scene/sky'
+import { useStore } from '../../../store/useStore'
 import type { SurroundingsModel } from '../../../twin/model'
 import { boxOf, simplified, stripOf, type Point } from '../../../twin/outline'
+import type { Corner, Relief } from '../../../twin/relief'
 import type { Piece } from '../surroundings'
 import type { City } from '../../../twin/cityTiles'
 import { areaOf, type Town, type TownBuilding, type TownGround, type TownWay } from '../../../twin/town'
@@ -28,6 +31,15 @@ const SHOWN = 8
 const BUDGET = 6
 /** Seconds a square takes to rise. */
 const RISE = 0.9
+/** How many squares of the land's grid are one mesh, each way, and how far its cut edge goes down past the lowest of it, in metres. */
+const LAND = 20
+const UNDER = 4
+/** How much further apart what lies on land that is not level lies than on a level: neither is told from the other at a slant otherwise. */
+const APART = 2.5
+/** How much steeper the land is lit than it is, as maps shade theirs: hills of a few degrees are seen by their light. Heights are drawn as they are, and while the sun is looked at so is the light. */
+const STEEPER = 2.2
+/** Metres a wall may be longer at its foot than its windows are told from, before it stands on a base of its own. */
+const BASE = 0.6
 
 const WALLS = ['#f3f5fc', '#e8ecf8', '#eef0f7', '#e2e8f8', '#f6f5f3']
 const ROOFS = ['#d5dcf1', '#c9d2ec', '#dde2f2']
@@ -109,10 +121,23 @@ function fronts(night: boolean) {
 
 const made = () => ({
   solid: new THREE.MeshLambertMaterial({ vertexColors: true, map: fronts(false), emissive: '#ffffff', emissiveMap: fronts(true), emissiveIntensity: 0 }),
-  flat: new THREE.MeshLambertMaterial({ vertexColors: true }),
+  flat: steeper(new THREE.MeshLambertMaterial({ vertexColors: true })),
   tree: new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }),
 })
 let materials: ReturnType<typeof made> | null = null
+const steep = { value: STEEPER }
+const lit = new WeakSet<THREE.Material>()
+/** Lights what a material covers as if it were steeper; what is level or upright stays as it is. */
+function steeper<M extends THREE.Material>(material: M): M {
+  if (lit.has(material)) return material
+  lit.add(material)
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.steep = steep
+    shader.vertexShader = `uniform float steep;\n${shader.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = normalize(vec3(objectNormal.x * steep, objectNormal.y, objectNormal.z * steep));')}`
+  }
+  material.needsUpdate = true
+  return material
+}
 let chosenMat: THREE.MeshBasicMaterial | null = null
 
 /* ---------------------------------------------------------------- */
@@ -130,12 +155,21 @@ export class Faces {
   private uv: number[] = []
   private index: number[] = []
   private readonly middle: Point
-  constructor(middle: Point) {
+  /** How high its own zero lies, and that of what is being added. */
+  private readonly zero: number
+  base = 0
+  /** Kept to the last digit: what lies on a slope lies less than a step of the packed numbers over it. */
+  private readonly exact: boolean
+  constructor(middle: Point, zero = 0, exact = false) {
     this.middle = middle
+    this.zero = zero
+    this.exact = exact
   }
 
   corner([x, y, z]: Vec, [nx, ny, nz]: Vec, [r, g, b]: Rgb, u = 0, v = 0) {
-    this.position.push(Math.round((x - this.middle[0]) * STEPS), Math.round(y * STEPS), Math.round((z - this.middle[1]) * STEPS), 0)
+    const at = [(x - this.middle[0]) * STEPS, (y + this.base - this.zero) * STEPS, (z - this.middle[1]) * STEPS]
+    if (this.exact) this.position.push(at[0], at[1], at[2], 0)
+    else this.position.push(Math.round(at[0]), Math.round(at[1]), Math.round(at[2]), 0)
     this.normal.push(Math.round(nx * 127), Math.round(ny * 127), Math.round(nz * 127), 0)
     this.color.push(Math.min(255, Math.round(r * 255)), Math.min(255, Math.round(g * 255)), Math.min(255, Math.round(b * 255)), 255)
     this.uv.push(u, v)
@@ -193,11 +227,29 @@ export class Faces {
     }
   }
 
+  /** The same laid on the land, `y` over it: cut where that bends. */
+  lay(outline: readonly Point[], holes: readonly (readonly Point[])[], y: number, color: Rgb, land: Relief) {
+    const vectors = [outline, ...holes].map((ring) => ring.map(([x, z]) => new THREE.Vector2(x, z)))
+    const all = vectors.flat()
+    for (const face of THREE.ShapeUtils.triangulateShape(vectors[0], vectors.slice(1))) {
+      const [p, q, r] = face.map((n): Corner => [all[n].x, 0, all[n].y])
+      const up = (q[0] - p[0]) * (r[2] - p[2]) - (q[2] - p[2]) * (r[0] - p[0]) < 0
+      for (const piece of land.cut(up ? [p, q, r] : [p, r, q])) {
+        // A river that is the bounds of a town goes on past them, where there is no ground for it.
+        const n = piece.length
+        if (!land.has(piece.reduce((sum, [x]) => sum + x, 0) / n, piece.reduce((sum, [, , z]) => sum + z, 0) / n)) continue
+        const from = this.position.length / 4
+        for (const [x, , z] of piece) this.corner([x, land.at(x, z) + y, z], land.normal(x, z), color)
+        for (let i = 2; i < piece.length; i++) this.index.push(from, from + i - 1, from + i)
+      }
+    }
+  }
+
   made(): THREE.BufferGeometry | null {
     if (!this.index.length) return null
     const g = new THREE.BufferGeometry()
     // A road or a park may reach further than the packed numbers do.
-    const far = this.position.some((n) => Math.abs(n) > 32767)
+    const far = this.exact || this.position.some((n) => Math.abs(n) > 32767)
     g.setAttribute('position', new THREE.BufferAttribute(far ? new Float32Array(this.position) : new Int16Array(this.position), 4))
     g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(this.normal), 4, true))
     g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(this.color), 4, true))
@@ -314,8 +366,10 @@ function bulk(to: Faces, b: TownBuilding, seed: number, walls: Rgb[], roofs: Rgb
   // Windows take some of a wall's light.
   const wall = tinted(b.kind === 'monument' || slender ? rgbOf(STONE) : walls[Math.floor(chance(seed) * walls.length)], 0.98)
   to.level(outline, holes, b.height, slender ? wall : b.kind === 'hall' ? HALL : roofs[Math.floor(chance(seed + 0.25) * roofs.length)])
-  for (const ring of [outline, ...holes]) ring.forEach((p, i) => to.wall(p, ring[(i + 1) % ring.length], b.foot, b.height, wall, null))
+  for (const ring of [outline, ...holes]) ring.forEach((p, i) => to.wall(p, ring[(i + 1) % ring.length], footOf(b), b.height, wall, null))
 }
+/** Where its walls begin: on sloping ground, at the lowest of it. */
+const footOf = ({ foot, sunk = 0 }: TownBuilding) => (foot > 0 ? foot : -sunk)
 
 function building(to: Faces, b: TownBuilding, seed: number, walls: Rgb[], roofs: Rgb[]) {
   const outline = wound(b.outline)
@@ -328,7 +382,13 @@ function building(to: Faces, b: TownBuilding, seed: number, walls: Rgb[], roofs:
   const cover = tinted(roofs[Math.floor(chance(seed + 0.25) * roofs.length)], 0.93 + chance(seed + 0.75) * 0.1)
   const eaves = roof(to, b, outline, holes, slender ? tinted(wall, 0.94) : b.kind === 'hall' ? tinted(HALL, 0.94 + dice * 0.1) : cover, wall)
   const windows = stone || b.height < 2.8 || area < 18 ? null : { from: b.kind === 'hall' ? 1 : Math.round(b.foot / BAY), shift: Math.floor(dice * 97) % SHOWN }
-  for (const ring of [outline, ...holes]) ring.forEach((p, i) => to.wall(p, ring[(i + 1) % ring.length], b.foot, eaves, wall, windows))
+  const foot = footOf(b)
+  for (const ring of [outline, ...holes])
+    ring.forEach((p, i) => {
+      const q = ring[(i + 1) % ring.length]
+      if (foot < -BASE) to.wall(p, q, foot, 0, tinted(wall, 0.78), null)
+      to.wall(p, q, foot < -BASE ? 0 : foot, eaves, wall, windows)
+    })
 }
 
 /** One building by itself, for its picture. */
@@ -395,10 +455,66 @@ function squaresOf(of: string, town: Town): Square[] {
   return [...squares.values()]
 }
 
+/** The land itself: its squares in blocks of so many, each a mesh, with an upright edge where nobody knows how it goes on. */
+function landOf(land: Relief): THREE.Group {
+  const group = new THREE.Group()
+  const foot = land.low - UNDER
+  const ground = steeper(mats().ground)
+  for (let k0 = 0; k0 < land.deep - 1; k0 += LAND)
+    for (let i0 = 0; i0 < land.wide - 1; i0 += LAND) {
+      const [mx, mz] = land.crossing(i0 + LAND / 2, k0 + LAND / 2)
+      const position: number[] = []
+      const normal: number[] = []
+      const index: number[] = []
+      const known = new Map<number, number>()
+      const corner = (i: number, k: number) => {
+        const key = k * land.wide + i
+        let at = known.get(key)
+        if (at === undefined) {
+          const [x, z] = land.crossing(i, k)
+          known.set(key, (at = position.length / 3))
+          position.push(x - mx, land.at(x, z), z - mz)
+          normal.push(...land.normal(x, z))
+        }
+        return at
+      }
+      for (let k = k0; k < Math.min(k0 + LAND, land.deep - 1); k++)
+        for (let i = i0; i < Math.min(i0 + LAND, land.wide - 1); i++) {
+          if (!land.whole(i, k)) continue
+          const [a, b, c, d] = [corner(i, k), corner(i + 1, k), corner(i, k + 1), corner(i + 1, k + 1)]
+          index.push(a, d, b, a, c, d)
+          for (const [di, dk, p, q] of [[0, -1, [i + 1, k], [i, k]], [0, 1, [i, k + 1], [i + 1, k + 1]], [-1, 0, [i, k], [i, k + 1]], [1, 0, [i + 1, k + 1], [i + 1, k]]] as const) {
+            if (land.whole(i + di, k + dk)) continue
+            const from = position.length / 3
+            const [[px, pz], [qx, qz]] = [land.crossing(p[0], p[1]), land.crossing(q[0], q[1])]
+            const [nx, nz] = [(px + qx) / 2 - land.crossing(i + 0.5, k + 0.5)[0], (pz + qz) / 2 - land.crossing(i + 0.5, k + 0.5)[1]]
+            const long = Math.hypot(nx, nz)
+            for (const [x, z] of [[px, pz], [qx, qz]]) {
+              position.push(x - mx, land.at(x, z), z - mz, x - mx, foot, z - mz)
+              for (let n = 0; n < 2; n++) normal.push(nx / long, 0, nz / long)
+            }
+            index.push(from, from + 1, from + 3, from, from + 3, from + 2)
+          }
+        }
+      if (!index.length) continue
+      const geometry = new THREE.BufferGeometry()
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+      geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3))
+      geometry.setIndex(index)
+      const mesh = new THREE.Mesh(geometry, ground)
+      mesh.position.set(mx, 0, mz)
+      mesh.castShadow = mesh.receiveShadow = true
+      mesh.raycast = () => {}
+      group.add(mesh)
+    }
+  return group
+}
+
 export class TownView {
   readonly group = new THREE.Group()
-  /** Squares still to be made, the last first. */
+  /** Squares still to be made, the last first, and the one that is being made. */
   private left: Square[] = []
+  private making: { square: Square; steps: Generator<void> } | null = null
   private rising: { object: THREE.Object3D; scale: number; at: number }[] = []
   /** What is drawn of each part, as it is and as it looks from afar. */
   private readonly near = new Map<string, THREE.Group>()
@@ -408,12 +524,23 @@ export class TownView {
   private readonly tree = treeShape()
   private readonly from: Point
   private night = -1
+  /** The land it lies on; level, without it. */
+  private land: Relief | null = null
+  private ground: THREE.Group | null = null
 
   constructor({ walls = WALLS, roofs = ROOFS }: Partial<SurroundingsModel> = {}, from: Point = [0, 0]) {
     this.walls = walls.map(rgbOf)
     this.roofs = roofs.map(rgbOf)
     this.from = from
     this.group.name = 'town'
+  }
+
+  /** Lays the town on the land, which is drawn with it; before any of it is shown. */
+  lie(land: Relief | null) {
+    if (this.ground) this.drop(this.ground)
+    this.land = land
+    this.ground = land && landOf(land)
+    if (this.ground) this.group.add(this.ground)
   }
 
   private queue(squares: Square[], from: Readonly<Point>) {
@@ -433,6 +560,7 @@ export class TownView {
       if (pieces.has(key)) continue
       this.near.delete(key)
       this.left = this.left.filter((square) => square.afar || square.of !== key)
+      if (this.making && !this.making.square.afar && this.making.square.of === key) this.making = null
       this.drop(group)
       const instead = this.afar.get(key)
       if (instead) instead.visible = true
@@ -462,7 +590,7 @@ export class TownView {
   }
 
   get done() {
-    return !this.left.length && !this.rising.length
+    return !this.left.length && !this.making && !this.rising.length
   }
 
   private add(to: THREE.Group, object: THREE.Object3D, rises: boolean) {
@@ -473,7 +601,8 @@ export class TownView {
     this.rising.push({ object, scale, at: 0 })
   }
 
-  private build({ of, afar, middle, town, buildings, grounds, ways, trees }: Square) {
+  /** Makes a square, a little at a time: it is there once all of it is. */
+  private *build({ of, afar, middle, town, buildings, grounds, ways, trees }: Square) {
     materials ??= made()
     let group = (afar ? this.afar : this.near).get(of)
     if (!group) {
@@ -483,20 +612,35 @@ export class TownView {
     const instead = afar ? undefined : this.afar.get(of)
     // What takes the place of something stands as high as that did.
     const still = reducedMotion() || !!instead
-    const solid = new Faces(middle)
-    for (const i of buildings) (afar ? bulk : building)(solid, town.buildings[i], i + 1, this.walls, this.roofs)
-    const lying = new Faces(middle)
-    for (const { kind, outline, holes } of grounds) lying.level(outline, holes, FLAT[kind][1], rgbOf(FLAT[kind][0]))
+    const { land } = this
+    const level = land?.at(...middle) ?? 0
+    const solid = new Faces(middle, level)
+    for (const i of buildings) {
+      solid.base = town.buildings[i].ground ?? 0
+      ;(afar ? bulk : building)(solid, town.buildings[i], i + 1, this.walls, this.roofs)
+      yield
+    }
+    const lying = new Faces(middle, level, !!land)
+    const lay = (kind: keyof typeof FLAT, outline: Point[], holes: Point[][]) => {
+      const [color, y] = FLAT[kind]
+      if (land) lying.lay(outline, holes, y * APART, rgbOf(color), land)
+      else lying.level(outline, holes, y, rgbOf(color))
+    }
+    for (const { kind, outline, holes } of grounds) {
+      lay(kind, outline, holes)
+      yield
+    }
     for (const { kind, points, width } of ways) {
       const strip = stripOf(points, width)
-      if (strip.length > 2) lying.level(strip, [], FLAT[kind][1], rgbOf(FLAT[kind][0]))
+      if (strip.length > 2) lay(kind, strip, [])
+      yield
     }
     for (const [faces, material] of [[solid, materials.solid], [lying, materials.flat]] as const) {
       const geometry = faces.made()
       if (!geometry) continue
       const mesh = new THREE.Mesh(geometry, material)
       // Things that reach out of their square reach out of its middle's 16 bits only past half a kilometre.
-      mesh.position.set(middle[0], 0, middle[1])
+      mesh.position.set(middle[0], level, middle[1])
       mesh.scale.setScalar(1 / STEPS)
       mesh.castShadow = faces === solid
       mesh.receiveShadow = true
@@ -510,11 +654,11 @@ export class TownView {
       trees.forEach(([x, z], i) => {
         const size = 1.7 + chance(x * 0.37 + z * 0.71) * 1.5
         turn.setFromAxisAngle(up, chance(x + z) * 7)
-        matrix.compose(new THREE.Vector3(x - middle[0], 0, z - middle[1]), turn, new THREE.Vector3(size, size * (1 + chance(x - z) * 0.35), size))
+        matrix.compose(new THREE.Vector3(x - middle[0], land ? land.at(x, z) - level : 0, z - middle[1]), turn, new THREE.Vector3(size, size * (1 + chance(x - z) * 0.35), size))
         mesh.setMatrixAt(i, matrix)
         mesh.setColorAt(i, color.set(CROWNS[Math.floor(chance(x * 1.3 - z) * CROWNS.length)]))
       })
-      mesh.position.set(middle[0], 0, middle[1])
+      mesh.position.set(middle[0], level, middle[1])
       mesh.castShadow = mesh.receiveShadow = true
       mesh.raycast = () => {}
       mesh.computeBoundingSphere()
@@ -535,19 +679,24 @@ export class TownView {
     const [middle, outline] = [boxOf(b.outline).middle, wound(b.outline)]
     const faces = new Faces(middle)
     const blue = rgbOf('#3f6df2')
-    for (const ring of [outline, ...b.holes.map((h) => wound(h, true))]) ring.forEach((p, i) => faces.wall(p, ring[(i + 1) % ring.length], b.foot, b.height, blue, null))
+    for (const ring of [outline, ...b.holes.map((h) => wound(h, true))]) ring.forEach((p, i) => faces.wall(p, ring[(i + 1) % ring.length], footOf(b), b.height, blue, null))
     faces.level(outline, b.holes, b.height, blue)
     this.chosen = new THREE.Mesh(faces.made() ?? new THREE.BufferGeometry(), (chosenMat ??= new THREE.MeshBasicMaterial({ color: '#3f6df2', transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })))
-    this.chosen.position.set(middle[0], 0, middle[1])
+    this.chosen.position.set(middle[0], b.ground ?? 0, middle[1])
     this.chosen.scale.setScalar(1 / STEPS)
     this.chosen.raycast = () => {}
     this.group.add(this.chosen)
   }
 
   update(dt: number) {
+    if (this.land) steep.value += ((useStore.getState().sunStudy ? 1 : STEEPER) - steep.value) * (reducedMotion() ? 1 : 1 - Math.exp(-dt * 5))
     const until = performance.now() + BUDGET
     // A square does not take the place of its view from afar while that still rises.
-    while (this.left.length && performance.now() < until && (this.left.at(-1)!.afar || !this.afar.size || !this.rising.length)) this.build(this.left.pop()!)
+    const next = () => {
+      const square = this.left.at(-1)
+      return square && (square.afar || !this.afar.size || !this.rising.length) ? { square: this.left.pop()!, steps: this.build(square) } : null
+    }
+    while ((this.making ??= next()) && performance.now() < until) if (this.making.steps.next().done) this.making = null
     if (this.rising.length) {
       for (const it of this.rising) {
         it.at = Math.min(1, it.at + dt / RISE)
@@ -564,11 +713,13 @@ export class TownView {
   /** Lets go of everything; shown and kept again, it is there again, as where effects run twice. */
   dispose() {
     this.choose(undefined)
+    this.lie(null)
     for (const group of [...this.near.values(), ...this.afar.values()]) this.drop(group)
     this.near.clear()
     this.afar.clear()
     this.tree.dispose()
     this.left = []
+    this.making = null
     this.rising = []
   }
 }

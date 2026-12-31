@@ -7,6 +7,7 @@ import { hostOf, settle } from '../../twin/hosts'
 import type { KpiModel, TwinModel } from '../../twin/model'
 import type { EntityPatch, TwinCommand, TwinEventReport, TwinMessage, TwinSnapshot } from '../../twin/protocol'
 import { advance, canRun, carryOut, prime } from '../../twin/simulate'
+import type { Relief } from '../../twin/relief'
 import { TwinState, turnTo, type Entity } from '../../twin/state'
 
 export type TwinFeed = Feed<TwinSnapshot, TwinMessage, TwinCommand>
@@ -42,6 +43,10 @@ export class Twin {
   readonly state: TwinState
   /** World position of the middle of each place's floor. */
   readonly origins: ReadonlyMap<string, readonly [number, number]>
+  /** The places that are no more than open ground. */
+  readonly open: ReadonlySet<string>
+  /** The lie of the land they are on, once it is known; level, without it. */
+  land: Relief | null = null
   /** How high each storey lies, by place and storey, for the places that have them. */
   readonly levels: ReadonlyMap<string, ReadonlyMap<string, number>>
   /** Minutes of the demo that pass in a real second. */
@@ -68,6 +73,7 @@ export class Twin {
     this.model = model
     this.state = new TwinState(model)
     this.origins = new Map(model.places.map((p) => [p.id, p.origin]))
+    this.open = new Set(model.places.filter((p) => p.bare).map((p) => p.id))
     this.levels = new Map(model.places.flatMap((p) => (p.floors?.length ? [[p.id, new Map(p.floors.map((f) => [f.id, f.y]))]] : [])))
     this.rate = model.clock?.rate ?? 1
     this.still = !canRun(model) && !Object.values(model.types).some((type) => type.speed || type.stands || type.commands)

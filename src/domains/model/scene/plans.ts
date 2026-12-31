@@ -3,9 +3,10 @@ import { Kit } from '../../../scene/kit'
 import { mats } from '../../../scene/materials'
 import { num, truthy } from '../../../twin/expression'
 import { partsOf, type PartModel } from '../../../twin/model'
+import type { Corner, Relief } from '../../../twin/relief'
 import type { Entity } from '../../../twin/state'
 import { useStore } from '../../../store/useStore'
-import { floorAt } from '../storeys'
+import { floorAt, groundUnder } from '../storeys'
 import type { Twin } from '../twin'
 import { statusOf } from '../words'
 import { LAMPS, SHADES, glassMat, originOf, shadeOf } from './crowd'
@@ -20,6 +21,29 @@ const _q = new THREE.Quaternion()
 const _s = new THREE.Vector3()
 const _up = new THREE.Vector3(0, 1, 0)
 const flat = (points: readonly (readonly [number, number])[]) => points.map(([x, z]) => new THREE.Vector2(x, -z))
+
+/** A body cut and bent to lie on the ground at a point of the plan, its own ground staying where it is there. */
+function laid(body: THREE.BufferGeometry, land: Relief, x: number, z: number, heading: number): THREE.BufferGeometry {
+  const { position } = body.index ? body.toNonIndexed().attributes : body.attributes
+  const [sin, cos, level] = [Math.sin(heading), Math.cos(heading), land.at(x, z)]
+  const out: number[] = []
+  const corner = (i: number): Corner => {
+    const [px, pz] = [position.getX(i), position.getZ(i)]
+    return [x + px * cos + pz * sin, position.getY(i), z - px * sin + pz * cos]
+  }
+  const put = ([px, y, pz]: Corner) => {
+    const [dx, dz] = [px - x, pz - z]
+    out.push(dx * cos - dz * sin, y + land.at(px, pz) - level, dx * sin + dz * cos)
+  }
+  for (let i = 0; i < position.count; i += 3)
+    for (const piece of land.cut([corner(i), corner(i + 1), corner(i + 2)]))
+      for (let k = 2; k < piece.length; k++) for (const p of [piece[0], piece[k - 1], piece[k]]) put(p)
+  body.dispose()
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(out, 3))
+  geometry.computeVertexNormals()
+  return geometry
+}
 
 interface Kept {
   entity: Entity
@@ -48,6 +72,8 @@ export class Plans {
   /** The ids drawn, in order: another list is drawn anew. */
   private drawn: readonly string[] = []
   private roster = -1
+  /** The ground they were laid on. */
+  private land: Relief | null = null
   private since = LOOK_S
   private picked: string | null = null
 
@@ -91,7 +117,12 @@ export class Plans {
     const high = part.size[0] * (h / twin.model.types[entity.type].size[1])
     const geometry = new THREE.ExtrudeGeometry(shape, { depth: high, bevelEnabled: false }).rotateX(-Math.PI / 2)
     if (bare) return geometry
-    return new Kit().add(geometry, part.status || part.shade ? '#ffffff' : (part.color ?? DEFAULT_COLOR)).build()
+    const { land } = twin
+    const { speed, stands } = twin.model.types[entity.type]
+    const [ox, oz] = originOf(twin, entity.place)
+    // What stays where it is lies on the ground as that does; on a place's own floor that is level.
+    const lying = land && speed === undefined && stands === undefined && (entity.place === null || twin.open.has(entity.place)) ? laid(geometry, land, ox + entity.x, oz + entity.z, entity.heading * RAD) : geometry
+    return new Kit().add(lying, part.status || part.shade ? '#ffffff' : (part.color ?? DEFAULT_COLOR)).build()
   }
 
   private build(list: readonly Entity[]) {
@@ -111,9 +142,11 @@ export class Plans {
   update(dt: number) {
     const { twin } = this
     const list = twin.state.ofType(this.type)
-    if (this.roster !== twin.state.roster) {
+    if (this.roster !== twin.state.roster || this.land !== twin.land) {
+      const other = this.land !== twin.land
       this.roster = twin.state.roster
-      if (list.length !== this.drawn.length || list.some((e, i) => e.id !== this.drawn[i])) this.build(list)
+      this.land = twin.land
+      if (other || list.length !== this.drawn.length || list.some((e, i) => e.id !== this.drawn[i])) this.build(list)
     }
     this.since += dt
     const { selection } = useStore.getState()
@@ -138,7 +171,7 @@ export class Plans {
         }
         const floor = floorAt(twin, e.place, e.floor)
         const [ox, oz] = originOf(twin, e.place)
-        const y = floor === null ? NaN : floor + e.y
+        const y = floor === null ? NaN : floor + groundUnder(twin, e.place, ox + e.x, oz + e.z) + e.y
         const visible = !Number.isNaN(y) && (k.now > 0 || k.want > 0)
         // Said apart from where it stands: a part that comes or goes at once has not moved.
         if (visible !== k.visible) mesh.show(i, (k.visible = visible))

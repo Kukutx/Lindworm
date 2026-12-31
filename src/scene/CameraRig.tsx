@@ -5,7 +5,7 @@ import { domain } from '../domain'
 import { reducedMotion } from '../app/motion'
 import { noRoom } from '../app/layout'
 import { notePick, trackFollow, useStore, viewWaits } from '../store/useStore'
-import { ELEVATION, FOV, OVERVIEW_LEAVE, ZOOM_MAX, cam, frameScale, holdInHall, keepFinite, networkScale, siteInView, zoomMin } from './camera'
+import { ELEVATION, FOV, OVERVIEW_LEAVE, ZOOM_MAX, cam, frameScale, holdInHall, keepFinite, landAt, networkScale, siteInView, zoomMin } from './camera'
 import { registerCanvas, steer } from './interaction'
 import { TIERS } from './quality'
 import { sky, sunLight, themeLight, towards } from './sky'
@@ -117,6 +117,8 @@ export function CameraRig() {
       cam.z = mz + cos * hu - sin * hs
     }
 
+    cam.y += (landAt(cam.x, cam.z) - cam.y) * k
+
     // Both lenses show the focus point at the same scale: `px` pixels per metre.
     const px = cam.zoom * cam.scale
     const ce = Math.cos(ELEVATION)
@@ -135,8 +137,8 @@ export function CameraRig() {
       camera.zoom = px
       camera.far = Math.max(1600, distance * 3.8)
     }
-    camera.position.set(cam.x + Math.sin(cam.az) * ce * distance, Math.sin(ELEVATION) * distance, cam.z + Math.cos(cam.az) * ce * distance)
-    camera.lookAt(cam.x, 0, cam.z)
+    camera.position.set(cam.x + Math.sin(cam.az) * ce * distance, cam.y + Math.sin(ELEVATION) * distance, cam.z + Math.cos(cam.az) * ce * distance)
+    camera.lookAt(cam.x, cam.y, cam.z)
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
 
@@ -170,7 +172,7 @@ export function CameraRig() {
         origin.set(nx, ny, -1).unproject(camera)
         camera.getWorldDirection(ray)
       }
-      const t = -origin.y / ray.y
+      const t = (cam.y - origin.y) / ray.y
       cam.corners[i * 2] = origin.x + ray.x * t
       cam.corners[i * 2 + 1] = origin.z + ray.z * t
     })
@@ -204,11 +206,11 @@ export function CameraRig() {
       // Move the light in whole shadow-map texels so shadow edges do not crawl while panning.
       const texel = (shadowHalf.current * 2) / (shadowMap || 4096)
       const u = cam.x * lightRight.x + cam.z * lightRight.z
-      const v = cam.x * lightUp.x + cam.z * lightUp.z
+      const v = cam.x * lightUp.x + cam.y * lightUp.y + cam.z * lightUp.z
       const du = Math.round(u / texel) * texel - u
       const dv = Math.round(v / texel) * texel - v
       const tx = cam.x + lightRight.x * du + lightUp.x * dv
-      const ty = lightUp.y * dv
+      const ty = cam.y + lightUp.y * dv
       const tz = cam.z + lightRight.z * du + lightUp.z * dv
       l.target.position.set(tx, ty, tz)
       l.position.set(tx + sky.way.x * off, ty + sky.way.y * off, tz + sky.way.z * off)

@@ -549,6 +549,7 @@ export const it: Record<string, string> = {
   'Below the horizon': 'Sotto l’orizzonte',
   'Play the day': 'Fai scorrere la giornata',
   'Stop the day': 'Ferma la giornata',
+  'Trees and clouds are not counted.': 'Alberi e nuvole non sono considerati.',
   'Slopes, trees and clouds are not counted.': 'Pendenze, alberi e nuvole non sono considerati.',
   north: 'nord',
   'north-east': 'nord-est',

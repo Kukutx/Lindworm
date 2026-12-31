@@ -523,6 +523,7 @@ export const zh: Record<string, string> = {
   'Below the horizon': '太阳在地平线以下',
   'Play the day': '播放这一天',
   'Stop the day': '停止播放',
+  'Trees and clouds are not counted.': '未计入树木和云。',
   'Slopes, trees and clouds are not counted.': '未计入地形坡度、树木和云。',
   north: '北',
   'north-east': '东北',
