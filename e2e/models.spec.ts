@@ -229,7 +229,7 @@ test('bologna: its town, a building of it, and the sun over a building tried out
 
   await test.step('fetches the squares of the town it shows, and no others', async () => {
     await expect.poll(() => squares.size, { timeout: 60_000 }).toBeGreaterThan(5)
-    // There are 52, and the view opens on the middle of them.
+    // There are over 600, and the view opens on the middle of them.
     expect(squares.size).toBeLessThanOrEqual(phone ? 28 : 40)
   })
 

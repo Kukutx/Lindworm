@@ -2,7 +2,7 @@
 
 [简体中文](README.zh-CN.md)
 
-**[Open the live demo](https://kukutx.github.io/Lindworm/)**: the warehouse, [a factory](https://kukutx.github.io/Lindworm/?domain=factory), [a campus microgrid](https://kukutx.github.io/Lindworm/?domain=microgrid), [a hospital](https://kukutx.github.io/Lindworm/?domain=hospital), [a city district](https://kukutx.github.io/Lindworm/?domain=city), [a home](https://kukutx.github.io/Lindworm/?domain=home), [the middle of Bologna](https://kukutx.github.io/Lindworm/?domain=bologna) · [The same
+**[Open the live demo](https://kukutx.github.io/Lindworm/)**: the warehouse, [a factory](https://kukutx.github.io/Lindworm/?domain=factory), [a campus microgrid](https://kukutx.github.io/Lindworm/?domain=microgrid), [a hospital](https://kukutx.github.io/Lindworm/?domain=hospital), [a city district](https://kukutx.github.io/Lindworm/?domain=city), [a home](https://kukutx.github.io/Lindworm/?domain=home), [Bologna](https://kukutx.github.io/Lindworm/?domain=bologna) · [The same
 view inside another product's page](https://kukutx.github.io/Lindworm/embed-demo.html)
 
 Lindworm shows an operation as a live 3D scene: its places, the things in them, what state each is in and what needs
@@ -11,7 +11,7 @@ attention. It runs on a built-in demo or follows the systems that know how thing
 What it shows is a **domain**. The warehouse is the one it comes with in code: sites in one continuous yard, with
 trucks, forklifts, dock bays and stock. Any other business is described by a **model file**, JSON that says what there
 is, how it looks, what is known of each thing, how it behaves and what to watch for; a factory, a campus microgrid,
-a hospital of three storeys, a city district and a home are included, and the middle of Bologna, 17,000 buildings from open maps and the city's survey. The interface, alerts, replay, what-if projections, host API and assistant tools are the same for all of
+a hospital of three storeys, a city district and a home are included, and the whole of Bologna, 62,000 buildings from open maps and the city's survey. The interface, alerts, replay, what-if projections, host API and assistant tools are the same for all of
 them.
 
 It is packaged as a module: configured per deployment, embedded through an SDK, driven through a host API, and offered
@@ -152,7 +152,7 @@ npm run dev
 | --- | --- |
 | `http://localhost:5173/` | The demo: the simulation runs in the browser |
 | `http://localhost:5173/?domain=factory`, `?domain=microgrid`, `?domain=hospital`, `?domain=city`, `?domain=home` | The five models, simulated by their own formulas; add `&source=live` to follow the dev server's gateway |
-| `http://localhost:5173/?domain=bologna` | The middle of Bologna, with three car parks live; nothing of it is simulated |
+| `http://localhost:5173/?domain=bologna` | Bologna, with three car parks live; nothing of it is simulated |
 | `http://localhost:5173/?source=live` | The same view following the reference backend that the dev server mounts at `/api/v1` |
 | `http://localhost:5173/embed-demo.html` | A stand-in host page that embeds the view through the SDK |
 

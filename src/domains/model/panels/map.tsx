@@ -1,8 +1,9 @@
 import { useMemo } from 'react'
-import type { Point } from '../../../twin/outline'
+import type { City } from '../../../twin/cityTiles'
+import { boxOf, type Point } from '../../../twin/outline'
 import type { Town } from '../../../twin/town'
 import { useAround, type Around } from '../surroundings'
-import type { MiniMapSpec } from '../../../domain'
+import type { MapView, MiniMapSpec } from '../../../domain'
 import { useStore } from '../../../store/useStore'
 import type { Twin } from '../twin'
 import { networkOf } from '../frame'
@@ -36,7 +37,7 @@ const INKS = {
   light: { green: '#cfe6d3', sport: '#c4e0d2', square: '#f7f3ec', water: '#a9c8f5', main: '#ffffff', street: '#ffffff', walk: '#ffffff', rail: '#c3c9da', building: '#c6cde2' },
   dark: { green: '#234236', sport: '#24453c', square: '#2c3349', water: '#28477f', main: '#4b587e', street: '#2f3a59', walk: '#2f3a59', rail: '#3d4867', building: '#3c4869' },
 }
-function townPicture(town: Town, view: MiniMapSpec['view'], theme: 'light' | 'dark') {
+function townPicture(town: Town, view: MapView, theme: 'light' | 'dark') {
   const canvas = document.createElement('canvas')
   const k = 640 / view.w
   canvas.width = 640
@@ -72,16 +73,33 @@ function townPicture(town: Town, view: MiniMapSpec['view'], theme: 'light' | 'da
   return canvas.toDataURL()
 }
 
+/** What the map shows of a world this large: some room round it, and never so long and thin that a place is a line. */
+function viewOf({ x, z, w, d }: MapView): MapView {
+  const pad = Math.max(w, d) * 0.06 + 2
+  const [wide, deep] = [Math.max(w + pad * 2, (d + pad * 2) * 0.9), Math.max(d + pad * 2, (w + pad * 2) * 0.55)]
+  return { x: x + w / 2 - wide / 2, z: z + d / 2 - deep / 2, w: wide, d: deep }
+}
+
+/** The ground a model's places take up together with the town they stand in, where that is one to go about in. */
+export function groundOf({ x, z, w, d }: MapView, city: City): MapView {
+  const reach = city.side / 2
+  const corners = [...city.squares.values()].flatMap(({ middle: [mx, mz] }): Point[] => [[mx - reach, mz - reach], [mx + reach, mz + reach]])
+  const { middle, size } = boxOf([[x, z], [x + w, z + d], ...corners])
+  return { x: middle[0] - size[0] / 2, z: middle[1] - size[1] / 2, w: size[0], d: size[1] }
+}
+
 /** The corner map of a model: its places with what is built in them, and a mark for each thing on the move. */
 export function mapOf(twin: Twin, around: Around): MiniMapSpec {
   const { places, types } = twin.model
   const { box } = networkOf(twin.model)
-  const pad = Math.max(box.w, box.d) * 0.06 + 2
-  // Never so long and thin that a place is a line.
-  const w = Math.max(box.w + pad * 2, (box.d + pad * 2) * 0.9)
-  const d = Math.max(box.d + pad * 2, (box.w + pad * 2) * 0.55)
-  const view = { x: box.x + box.w / 2 - w / 2, z: box.z + box.d / 2 - d / 2, w, d }
-  const unit = w / 304
+  const own = viewOf(box)
+  let whole: { city: City; view: MapView } | null = null
+  const useView = () => {
+    const city = useAround(around)?.city
+    if (!city) return own
+    if (whole?.city !== city) whole = { city, view: viewOf(groundOf(box, city)) }
+    return whole.view
+  }
   const moving = Object.keys(types).filter((key) => types[key].speed !== undefined)
   /** What has an outline of its own, one shape for each part of a type: a town's blocks are no more to draw than one. */
   const plans = Object.entries(types).flatMap(([type, model]) =>
@@ -102,12 +120,14 @@ export function mapOf(twin: Twin, around: Around): MiniMapSpec {
   // The map is drawn with the panels, a few times a second.
   const drawn = (type: string) => !useStore.getState().hidden.includes(type)
   return {
-    view,
+    useView,
     Ground({ active }) {
+      const view = useView()
+      const unit = view.w / 304
       const hidden = useStore((s) => s.hidden)
       const theme = useStore((s) => s.theme)
       const town = useAround(around)?.whole
-      const picture = useMemo(() => town && townPicture(town, view, theme), [town, theme])
+      const picture = useMemo(() => town && townPicture(town, view, theme), [town, view, theme])
       return (
         <>
           {picture && <image href={picture} x={view.x} y={view.z} width={view.w} height={view.d} />}

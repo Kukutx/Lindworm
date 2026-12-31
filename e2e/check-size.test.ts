@@ -17,7 +17,7 @@ function build(files: Record<string, number>, named: string[]) {
   writeFileSync(join(root, 'index.html'), named.map((f) => (f.endsWith('.css') ? `<link rel="stylesheet" href="/assets/${f}">` : `<script type="module" src="/assets/${f}"></script>`)).join('\n'))
   return measure(root)
 }
-const limits = { start: 50, later: 20, town: 10 }
+const limits = { start: 50, later: 20, town: 20, square: 10 }
 
 test('what the page names counts together, and each part fetched later by itself', () => {
   const files = { 'index-a.js': 20, 'three-b.js': 20, 'index-c.css': 5, 'factory-d.js': 15, 'hall-e.js': 15 }
@@ -27,11 +27,11 @@ test('what the page names counts together, and each part fetched later by itself
   expect(tooLarge(build({ ...files, 'hall-e.js': 25 }, named), limits)).toEqual(['assets/hall-e.js is 25 kB, over 20'])
 })
 
-test('each file of a town counts, those of its squares too', () => {
+test('each file of a town counts, and a square of it is held to less', () => {
   build({ 'index-a.js': 1 }, ['index-a.js'])
   const root = roots.at(-1)!
   mkdirSync(join(root, 'towns', 'here'), { recursive: true })
-  writeFileSync(join(root, 'towns', 'here.json'), randomBytes(5000))
+  writeFileSync(join(root, 'towns', 'here.json'), randomBytes(15_000))
   writeFileSync(join(root, 'towns', 'here', 's0_0.json'), randomBytes(15_000))
   expect(tooLarge(measure(root), limits)).toEqual(['towns/here/s0_0.json is 15 kB, over 10'])
 })

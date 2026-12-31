@@ -9,6 +9,7 @@ import { setLang } from '../../i18n'
 import { MODELS } from './load'
 import { modelDomain } from './index'
 import { crossed, Faces, inset, TownView } from './scene/town'
+import { groundOf } from './panels/map'
 import { Around, BUILDING, heightText } from './surroundings'
 import bologna from '../../../public/towns/bologna.json?raw'
 
@@ -312,11 +313,18 @@ describe('the example of Bologna', () => {
     expect(town.credit).toContain('OpenStreetMap')
     expect(file.licence).toBe('ODbL-1.0')
     expect(town.credit).toContain('Comune di Bologna')
-    // The Torre degli Asinelli, whose eaves the city's survey has at 89.2 m, is the highest there is.
-    expect(Math.max(...town.far.buildings.map(({ height }) => height))).toBe(89)
-    expect(Math.max(...[...town.named.values()].map(({ height }) => height))).toBeCloseTo(89.2)
-    expect(town.count).toBe(17464)
-    expect(town.guessed / town.count).toBeLessThan(0.06)
+    // The Torre Unipol, 103.7 m in the city's survey, is the highest there is.
+    expect(Math.max(...town.far.buildings.map(({ height }) => height))).toBe(104)
+    expect(Math.max(...[...town.named.values()].map(({ height }) => height))).toBeCloseTo(103.7)
+    expect(town.count).toBe(62532)
+    expect(town.guessed / town.count).toBeLessThan(0.15)
+  })
+  it('is on the map in the corner to its last square, its places among it', () => {
+    const { x, z, w, d } = groundOf({ x: -1750, z: -1750, w: 3500, d: 3500 }, readCity(JSON.parse(bologna) as CityFile))
+    // The municipality is 16 km across and 15 from north to south, and its middle lies east and north of the middle of that.
+    expect([w / 1000, d / 1000].map(Math.round)).toEqual([17, 16])
+    expect([x < -8900, x + w > 7200, z < -6900, z + d > 8000]).toEqual([true, true, true, true])
+    expect(groundOf({ x: -20000, z: -1750, w: 3500, d: 3500 }, readCity(JSON.parse(bologna) as CityFile)).x).toBe(-20000)
   })
 })
 

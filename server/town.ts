@@ -23,6 +23,7 @@ const HELP = `npm run -s town -- --origin LAT,LON --buildings file.geojson --out
   --grounds FILE       parks, squares, water (again for each file)
   --trees FILE         points; of a map with more in it, those of the class "tree"
   --radius METRES      only what lies within this of the origin
+  --within FILE        only what lies in one of these outlines, such as the districts of a municipality
   --height METRES      of a building nobody says the height of (9)
   --height-from KEY    the property of the buildings that has their height, where it has a name of its own
   --north DEGREES      the compass direction the plan's far side looks in
@@ -132,7 +133,7 @@ const read = (key: string): Drawn[] =>
 const heightFrom = one('height-from')
 const buildings = read('buildings').map((d) => (heightFrom ? { ...d, properties: { ...d.properties, height: d.properties[heightFrom] ?? null } } : d))
 const town = makeTown(
-  { buildings, names: read('names'), parts: read('parts'), ways: read('ways'), grounds: read('grounds'), trees: read('trees').filter((d) => (d.properties.class ?? d.properties.natural ?? 'tree') === 'tree') },
+  { buildings, names: read('names'), parts: read('parts'), ways: read('ways'), grounds: read('grounds'), trees: read('trees').filter((d) => (d.properties.class ?? d.properties.natural ?? 'tree') === 'tree'), bounds: given.has('within') ? read('within') : undefined },
   { title: one('title') ?? '', credit: one('credit') ?? '', link: one('link'), licence: one('licence'), origin, north, radius: number('radius'), height: number('height') },
 )
 write(town)

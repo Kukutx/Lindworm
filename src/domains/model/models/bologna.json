@@ -3,7 +3,7 @@
   "version": 1,
   "id": "bologna",
   "title": "Bologna",
-  "about": "The middle of Bologna as open maps and the city's own survey have it: about 17,500 buildings, its streets, parks and trees, and its schools, hospitals, car parks, stations and charging points. Three car parks are live: the city counts their free spaces every ten minutes. Nothing is simulated.",
+  "about": "Bologna as open maps and the city's own survey have it: about 62,500 buildings, its streets, parks and trees, and the schools, hospitals, car parks, stations and charging points of its middle. Three car parks are live: the city counts their free spaces every ten minutes. Nothing is simulated.",
   "geo": {
     "at": [44.4938, 11.3426],
     "zone": "Europe/Rome"
