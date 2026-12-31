@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.11] - 2026-12-31
+
 ### Added
 
 - **The whole of Bologna** (`?domain=bologna`): all of the municipality instead of its middle, 62,532 buildings, 22,258 stretches of street and path and 111,350 trees.

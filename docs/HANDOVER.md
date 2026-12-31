@@ -20,7 +20,7 @@ write a model of something unlike the ones there are, and change the core where 
 - **Real data:** only Bologna. Its buildings and places come from open maps and the city's survey, and three car parks are read live
   from the city's open data ([CITIES.md](CITIES.md)). Everything else is invented and says so on screen. No internal system of any
   company or municipality is connected. Do not present it as more than this.
-- **Release:** 0.1.10 is the first with a tag, and holds the change from a warehouse view to a platform. A release raises the last number only.
+- **Release:** 0.1.11, with the whole of Bologna and its hills. 0.1.10 is the first with a tag, and holds the change from a warehouse view to a platform. A release raises the last number only.
 - **Checks:** types, lint, unit tests, the build, a Docker image that is built, started and probed, security scans, and the built app in
   Chromium, Firefox and WebKit on a desktop and an emulated phone.
 
