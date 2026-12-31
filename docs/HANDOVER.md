@@ -46,7 +46,8 @@ In this order. The first costs little and may change what comes after it.
    the device.
 2. **Connect one real source for some weeks** (a Wyvern node is the cheapest). Fitting the formulas, learning what is normal and
    showing how sure a forecast is all need such a record, and are guesswork before it.
-3. **The rest of Bologna in the lists**: the schools, parks and stations outside the middle are drawn and in no list yet. Schools and parks are in the maps the town was made of.
+3. **The rest of Bologna in the lists**: schools and parks are those of the whole municipality, stations, hospitals, charging points and the other car parks those of the centre. Stations, car parks and charging points are in
+   Overture's `infrastructure` layer, about 18 MB to read, a download somebody has to agree to; hospitals are in the maps at hand, and their cards name the distance to a station.
 4. **Divide the largest files** when a change touches them anyway: `src/scene/camera.ts`, `src/twin/model.ts` and
    `src/store/useStore.ts` have 900 to 1,100 lines each. Not as a project of its own: they are tested, and moving them helps no reader of the view.
 5. **WebGPU**, once React Three Fiber 10 and drei are out of beta. The scene has one line of shader code of its own, which lights hills (`steeper` in `src/domains/model/scene/town.ts`).

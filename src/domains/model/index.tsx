@@ -41,6 +41,8 @@ import { doing, eventText, kpiOf, line, lineKnown, nameOf, placeName, say, statu
 const CHANGE_OVER = 60
 /** Most things `getState()` lists: past it an assistant is to ask for them by name. */
 const TOLD = 500
+/** How far about the spot a place is opened at its small picture reaches, in metres. */
+const PICTURED = 1500
 const RAD = Math.PI / 180
 
 /**
@@ -242,7 +244,11 @@ export function modelDomain(model: TwinModel): Domain {
       const object = buildPlace({ ...placeModel(arg), zones: [] })
       object.position.set(0, 0, 0)
       // A place with no ground of its own is what stands there.
-      const plan = placeModel(arg).bare ? Plans.picture(twin, [...state.entities.values()].filter((e) => e.place === arg)) : null
+      const { bare, view } = placeModel(arg)
+      const [x, z] = view?.focus ?? [0, 0]
+      // Of a whole city, what lies about the spot it is opened at: the rest would be too small to see.
+      const about = (e: Entity) => e.place === arg && (view?.zoom === undefined || Math.hypot(e.x - x, e.z - z) < PICTURED)
+      const plan = bare ? Plans.picture(twin, [...state.entities.values()].filter(about)) : null
       if (plan) object.add(plan)
       return { object, azimuth: HOME_AZIMUTH + (known.get(arg)!.turn ?? 0), elevation: 0.5, pad: 1.02 }
     }
