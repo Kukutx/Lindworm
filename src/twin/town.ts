@@ -174,6 +174,8 @@ export interface TownMaps {
   ways?: readonly Drawn[]
   grounds?: readonly Drawn[]
   trees?: readonly Drawn[]
+  /** The outlines the town is to stay in, such as those of a municipality's districts. */
+  bounds?: readonly Drawn[]
 }
 export interface TownOptions {
   title: string
@@ -281,6 +283,58 @@ function cutLine(line: readonly Point[], radius: number): Point[][] {
   return out
 }
 
+/** The stretches of a line that lie in one of some outlines, up to where it crosses their edges. */
+function cutTo(bounds: readonly Drawn[], within: (at: Point) => boolean): (line: readonly Point[]) => Point[][] {
+  const CELL = 60
+  const cell = (n: number) => Math.floor(n / CELL)
+  /** The edges that may lie in each cell of a grid: a municipality's have thousands of corners. */
+  const edges = new Map<string, [Point, Point][]>()
+  const over = (a: Point, b: Point, each: (key: string) => void) => {
+    for (let i = cell(Math.min(a[0], b[0])); i <= cell(Math.max(a[0], b[0])); i++) for (let k = cell(Math.min(a[1], b[1])); k <= cell(Math.max(a[1], b[1])); k++) each(`${i},${k}`)
+  }
+  for (const ring of bounds.flatMap((d) => [d.points, ...(d.holes ?? [])]))
+    ring.forEach((a, i) => {
+      const b = ring[(i + 1) % ring.length]
+      over(a, b, (key) => void (edges.get(key)?.push([a, b]) ?? edges.set(key, [[a, b]])))
+    })
+  /** How far along from a to b it crosses an edge, from 0 to 1, in order. */
+  const met = (a: Point, b: Point) => {
+    const found = new Set<number>()
+    over(a, b, (key) => {
+      for (const [p, q] of edges.get(key) ?? []) {
+        const [dx, dz, ex, ez] = [b[0] - a[0], b[1] - a[1], q[0] - p[0], q[1] - p[1]]
+        const across = dx * ez - dz * ex
+        if (!across) continue
+        const t = ((p[0] - a[0]) * ez - (p[1] - a[1]) * ex) / across
+        const u = ((p[0] - a[0]) * dz - (p[1] - a[1]) * dx) / across
+        if (t > 0 && t < 1 && u >= 0 && u <= 1) found.add(t)
+      }
+    })
+    return [...found].sort((x, y) => x - y)
+  }
+  return (line) => {
+    const out: Point[][] = []
+    let now: Point[] = []
+    for (let i = 1; i < line.length; i++) {
+      const [a, b] = [line[i - 1], line[i]]
+      const at = (t: number): Point => (t === 0 ? a : t === 1 ? b : [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t])
+      const steps = [0, ...met(a, b), 1]
+      for (let k = 1; k < steps.length; k++) {
+        // Between two crossings all of it is on one side: an edge two outlines share is crossed and nothing ends there.
+        if (within(at((steps[k - 1] + steps[k]) / 2))) {
+          if (!now.length) now.push(at(steps[k - 1]))
+          now.push(at(steps[k]))
+        } else if (now.length) {
+          out.push(now)
+          now = []
+        }
+      }
+    }
+    if (now.length) out.push(now)
+    return out
+  }
+}
+
 export const areaOf = (ring: readonly Point[]) => Math.abs(ring.reduce((sum, [x, z], i) => sum + x * ring[(i + 1) % ring.length][1] - z * ring[(i + 1) % ring.length][0], 0)) / 2
 
 /** A point that is surely inside an outline and in none of its courtyards: the middle of the widest stretch of it along a line through its middle. */
@@ -300,6 +354,18 @@ function within({ points, holes = [] }: Drawn): Point {
     best = [(met[i] + met[i + 1]) / 2, z]
   }
   return best
+}
+
+/** What says how high something is. */
+const HIGH = ['height', 'building:height', 'num_floors', 'building:levels']
+/**
+ * A building with what another map says of it where its own says nothing: a height of 0 is one nobody has measured. How high
+ * it is only where the two are about as large: a shed in a courtyard is not as high as the block the other map has there.
+ */
+function joinedTo(piece: Drawn, area: number, found: Drawn): Drawn {
+  const alike = area > areaOf(found.points) / 2
+  const says = ([key, v]: [string, unknown]) => v !== null && v !== undefined && !(HIGH.includes(key) && !(number(v)! > 0))
+  return { ...piece, properties: { ...Object.fromEntries(Object.entries(found.properties).filter(([key]) => alike || !HIGH.includes(key))), ...Object.fromEntries(Object.entries(piece.properties).filter(says)) } }
 }
 
 /** Finds the outline of a map that a point is in. */
@@ -330,7 +396,10 @@ export function ringOf(ring: readonly Point[], within: number, unit: number): nu
 
 /** Makes a town's file of open maps. */
 export function makeTown(maps: TownMaps, { title, credit, link, licence, origin, north, radius = Infinity, unit = 0.1, height = 9, storey = 3.2, least = 10 }: TownOptions): TownFile {
-  const here = (points: readonly Point[]) => Math.hypot(...boxOf(points).middle) <= radius
+  const bounds = maps.bounds && overlay(maps.bounds)
+  const bounded = (at: Point) => !bounds || !!bounds(at)
+  const cutToBounds = maps.bounds && cutTo(maps.bounds, bounded)
+  const here = (points: readonly Point[]) => Math.hypot(...boxOf(points).middle) <= radius && bounded(boxOf(points).middle)
   // Near things near each other in the file, which packs the better for it, and is drawn a piece at a time.
   const byPlace = <T extends { points: Point[] }>(list: readonly T[]) => {
     const key = ({ points }: T) => {
@@ -358,7 +427,7 @@ export function makeTown(maps: TownMaps, { title, credit, link, licence, origin,
     const area = areaOf(piece.points)
     if (area < least) continue
     const found = other(within(piece))
-    const d = found ? { ...piece, properties: { ...found.properties, ...Object.fromEntries(Object.entries(piece.properties).filter(([, v]) => v !== null && v !== undefined)) } } : piece
+    const d = found ? joinedTo(piece, area, found) : piece
     const outline = ringOf(d.points, 0.25, unit)
     if (!outline) continue
     const holes = ringsOf(d.holes, 6, 0.25)
@@ -389,7 +458,8 @@ export function makeTown(maps: TownMaps, { title, credit, link, licence, origin,
     // A pavement beside its road is part of the road, as wide as that is drawn.
     if (['sidewalk', 'crosswalk', 'crossing'].includes(String(said(d, 'subclass', 'footway') ?? ''))) continue
     const width = number(said(d, 'width')) ?? way[1]
-    for (const line of radius === Infinity ? [d.points] : cutLine(d.points, radius)) {
+    const round = radius === Infinity ? [d.points] : cutLine(d.points, radius)
+    for (const line of cutToBounds ? round.flatMap(cutToBounds) : round) {
       const slim = simplified(line, 0.3)
       ways.push([WAYS.indexOf(way[0]), Math.round(width / unit), packed(slim, unit)])
     }
@@ -399,13 +469,14 @@ export function makeTown(maps: TownMaps, { title, credit, link, licence, origin,
     const kind = String(said(d, 'class', 'leisure', 'landuse', 'natural', 'water', 'highway', 'place', 'subtype') ?? '')
     const sub = String(d.properties.subtype ?? '')
     const what = WATER.has(kind) || WATER.has(sub) ? 'water' : GREEN.has(kind) ? 'green' : SPORT.has(kind) ? 'sport' : SQUARE.has(kind) ? 'square' : null
-    if (!what || inTunnel(d)) continue
+    // One across the bounds is whole, or not there, decided by a point well inside it.
+    if (!what || inTunnel(d) || (bounds && !bounded(within(d)))) continue
     const outline = ringOf(radius === Infinity ? d.points : cut(d.points, radius), 0.5, unit)
     if (!outline || areaOf(d.points) < 25) continue
     const holes = ringsOf(d.holes?.filter((hole) => hole.every((p) => Math.hypot(...p) < radius)), 15, 0.5)
     grounds.push([GROUNDS.indexOf(what), outline, ...holes])
   }
-  const trees = byPlace((maps.trees ?? []).filter((t) => t.points.length === 1 && Math.hypot(...t.points[0]) <= radius)).map((t) => t.points[0])
+  const trees = byPlace((maps.trees ?? []).filter((t) => t.points.length === 1 && Math.hypot(...t.points[0]) <= radius && bounded(t.points[0]))).map((t) => t.points[0])
   return { form: 1, title, credit, ...(link ? { link } : {}), ...(licence ? { licence } : {}), origin, ...(north ? { north } : {}), unit, buildings, ...(Object.keys(names).length ? { names } : {}), ways, grounds, trees: packed(trees, unit) }
 }
 

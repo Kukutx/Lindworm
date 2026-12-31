@@ -46,9 +46,8 @@ In this order. The first costs little and may change what comes after it.
    the device.
 2. **Connect one real source for some weeks** (a Wyvern node is the cheapest). Fitting the formulas, learning what is normal and
    showing how sure a forecast is all need such a record, and are guesswork before it.
-3. **Places larger than one disc.** A town in squares that come and go with the view is there (`npm run town -- --tile`), tried with 157,000 buildings
-   made of nine copies of Bologna's middle. Next: the maps of a whole municipality, which somebody has to agree to download; a published city model in CityJSON (`--buildings` reads them, tried on made-up ones only);
-   then terrain, and with it shadows that know the ground's slope.
+3. **Terrain**, and with it shadows that know the ground's slope: all of Bologna is there, and its south is hills drawn flat. The heights of the ground are one more download
+   somebody has to agree to. Then the schools, parks and stations outside the middle, which are drawn and in no list yet.
 4. **Divide the largest files** when a change touches them anyway: `src/scene/camera.ts`, `src/twin/model.ts` and
    `src/store/useStore.ts` have 900 to 1,100 lines each. Not as a project of its own: they are tested, and moving them helps no reader of the view.
 5. **WebGPU**, once React Three Fiber 10 and drei are out of beta. The scene has no shader code of its own.

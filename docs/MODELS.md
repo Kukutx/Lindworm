@@ -12,7 +12,7 @@ storeys with its patients, beds, nurses and ambulances, who come, wait, are look
 quarters on both banks of a river, two kilometres across: streets and their traffic, blocks, bus lines, car parks, air) and `home`
 (a house of two storeys and its roof: rooms with their heating and air, lights, windows, appliances, solar panels, a battery and a
 car, and one command for leaving it all). The sixth, `bologna`, is a real place with
-nothing simulated: the middle of the city from open maps and the city's survey, with three car parks read live ([CITIES.md](CITIES.md)). They are in `src/domains/model/models/` and are the best place to copy from.
+nothing simulated: the city from open maps and the city's survey, with three car parks read live ([CITIES.md](CITIES.md)). They are in `src/domains/model/models/` and are the best place to copy from.
 
 - [Show one](#show-one)
 - [A first model](#a-first-model)
@@ -443,25 +443,29 @@ known, and it casts its shadow in the study of the sun. They count for no list, 
 `file` is beside the model file (for a built-in model, beside the page). It is made from maps in GeoJSON:
 
 ```bash
-npm run -s town -- --origin 44.4938,11.3426 --radius 1800 --title Bologna --height 4 \
+npm run -s town -- --origin 44.4938,11.3426 --within districts.geojson --title Bologna --height 4 \
   --buildings survey.geojson --height-from altezza_gr --names building.geojson --ways segment.geojson \
-  --grounds land_use.geojson --grounds water.geojson --trees land.geojson \
+  --grounds land_use.geojson --grounds water.geojson --grounds land.geojson --trees land.geojson \
   --credit "© OpenStreetMap contributors, Overture Maps Foundation, Comune di Bologna" --link https://www.openstreetmap.org/copyright --licence ODbL-1.0 \
   --tile 500 --out public/towns/bologna.json
 ```
 
 It reads the fields of [Overture Maps](https://docs.overturemaps.org/) and of OpenStreetMap's exports. A city's survey knows heights that open maps do not:
-`--height-from KEY` names the property that has them, and `--names` gives the same buildings from an open map, which says what they are called and what they are. Without a survey
+`--height-from KEY` names the property that has them, and `--names` gives the same buildings from an open map, which says what they are called and what they are, and how high where the survey says nothing or 0. Without a survey
 give the open map as `--buildings`, and its `--parts`; `npm run -s town -- --help` lists the rest. The view shows `--credit` in its corner.
+
+`--within FILE` keeps what lies in the outlines of a file, such as the districts of a municipality; `--radius METRES` what lies in a circle. Buildings and grounds across the edge are whole or
+not there, streets end at it.
 
 A **city model in CityJSON** (1.0 to 2.0, as one file or a line to each feature) goes in as `--buildings` too: each building's outline where it meets the ground, and as its height
 that of a flat roof with as much room under it. Its roofs themselves, windows and trees are not taken; streets and grounds come from the open maps as before. The UTM grids of WGS 84, ETRS89 and RDN2008, the Dutch
 grid and degrees are known; for another system `--origin-at X,Y` says where the origin lies in it. CityGML becomes CityJSON with
-[citygml-tools](https://github.com/citygml4j/citygml-tools). This has been tried on models made up for its tests, not yet on one a city has published.
+[citygml-tools](https://github.com/citygml4j/citygml-tools). Of a tile of [3DBAG](https://3dbag.nl), the model of all buildings in the Netherlands
+(1,211 buildings, 2.0, with roofs), every one was read, and its volume was within 0.3% of what the publisher says.
 
 `--tile METRES` cuts the town into squares, for more than a few thousand buildings: `--out` is then a small file with the town as it looks from afar, and the squares
 lie in a folder of its name beside it. The view fetches those it looks at and lets go of them later, so a town may be as large as a whole city: the first file
-keeps its size, 0.2 MB compressed, however many buildings there are. 500 suits most; a square takes about 15 kB. Nothing changes in the model.
+is held to so many buildings, streets and grounds, and is 0.4 MB compressed for the 62,532 buildings of Bologna. 500 suits most; a square takes about 15 kB. Nothing changes in the model.
 `npm run -s town -- --cut town.json --tile 500 --out FILE` cuts a file that is made already.
 
 A place that is a part of a town has `"bare": true`, so that no slab lies over the streets, and a `view` with a `focus` and a `zoom`.

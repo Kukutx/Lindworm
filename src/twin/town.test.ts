@@ -23,6 +23,36 @@ describe('makeTown', () => {
     expect(Math.max(...town.grounds[0].outline.map(([x, z]) => Math.hypot(x, z)))).toBeLessThanOrEqual(100.2)
     expect(town.ways[0].points.map(([x]) => Math.round(x))).toEqual([-100, 100])
   })
+  it('keeps what lies in the bounds given: ways cut at their edge, what is across it whole or not at all', () => {
+    // Two districts side by side, a corner missing.
+    const bounds = [square(0, 0, 100), shape([[100, 0], [200, 0], [200, 50], [100, 50]])]
+    const town = readTown(
+      makeTown(
+        {
+          bounds,
+          buildings: [square(10, 10, 10), square(150, 70, 10), square(195, 10, 8)],
+          ways: [shape([[-50, 80], [250, 80]], { class: 'primary' }, false), shape([[50, 20], [150, 20], [150, 90], [50, 90]], { class: 'path' }, false)],
+          grounds: [square(60, 60, 60, { class: 'park' }), square(90, 90, 60, { class: 'park' })],
+          trees: [shape([[50, 50]], {}, false), shape([[150, 60]], {}, false)],
+        },
+        options,
+      ),
+    )
+    expect(town.buildings.map((b) => b.outline[0]).sort(([a], [b]) => a - b).map(([x]) => x < 100)).toEqual([true, false])
+    expect(town.ways.map((w) => w.points.map((p) => p.map(Math.round))).sort((a, b) => a.length - b.length || a[0][1] - b[0][1])).toEqual([
+      [[0, 80], [100, 80]],
+      [[100, 90], [50, 90]],
+      [[50, 20], [150, 20], [150, 50]],
+    ])
+    expect(town.grounds.map((g) => Math.min(...g.outline.map(([x]) => x)))).toEqual([60])
+    expect(town.trees).toEqual([[50, 50]])
+  })
+  it('cuts a way at bounds however narrow they are, and at a hole in them', () => {
+    const strip = shape([[4, -50], [6, -50], [6, 50], [4, 50]])
+    const pierced = shape([[100, -50], [200, -50], [200, 50], [100, 50]], {}, true, [[[144, -5], [146, -5], [146, 5], [144, 5]]])
+    const { ways } = readTown(makeTown({ bounds: [strip, pierced], buildings: [], ways: [shape([[0, 0], [300, 0]], { class: 'primary' }, false)] }, options))
+    expect(ways.map((w) => w.points.map(([x]) => x)).sort(([a], [b]) => a - b)).toEqual([[4, 6], [100, 144], [146, 200]])
+  })
   it('leaves out what is under the ground', () => {
     const file = makeTown({ buildings: [square(0, 0, 10, { is_underground: true })], ways: [shape([[0, 0], [9, 0]], { class: 'primary', tunnel: 'yes' }, false)] }, options)
     expect([file.buildings.length, file.ways!.length]).toEqual([0, 0])
@@ -41,6 +71,12 @@ describe('makeTown', () => {
     expect([porch.name, porch.kind]).toEqual([undefined, 'monument'])
     expect(shed.known).toBe('measured')
     expect(block.name).toBe('Chapel in a block')
+  })
+  it('takes a height of 0 for one nobody measured, and gives no shed that of the block round it', () => {
+    const survey = [square(0, 0, 30, { height: 0 }), square(110, 10, 5, { height: 0 }), square(200, 0, 10, { height: 0 })]
+    const names = [square(0, 0, 32, { height: 126, name: 'Tower' }), square(100, 0, 40, { height: 25, num_floors: 8, class: 'apartments' })]
+    const { buildings } = readTown(makeTown({ buildings: survey, names }, { ...options, height: 4 }))
+    expect(buildings.map((b) => [b.height, b.known]).sort(([a], [b]) => Number(a) - Number(b))).toEqual([[4, 'guessed'], [4, 'guessed'], [126, 'measured']])
   })
   it('keeps names and courtyards', () => {
     const court: [number, number][] = [[5, 5], [15, 5], [15, 15], [5, 15]]

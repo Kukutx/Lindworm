@@ -9,9 +9,10 @@ import { City } from './City'
 /** A carrier's colour as it is now, on the dark theme (`dark`) as the lists draw it there. */
 export const carrierFill = (id: CarrierId, dark: boolean) => fillOn(CARRIERS[id].color, dark)
 
+const VIEW = { x: -152, z: -62, w: 304, d: 292 }
 /** The five sites' city and every truck on the move. */
 export const map: MiniMapSpec = {
-  view: { x: -152, z: -62, w: 304, d: 292 },
+  useView: () => VIEW,
   Ground: City,
   marks: () => world.trucks.length,
   mark(index, dark) {

@@ -215,10 +215,16 @@ export interface MapMark {
   fill: string
 }
 
+export interface MapView {
+  x: number
+  z: number
+  w: number
+  d: number
+}
 /** The map in the corner. */
 export interface MiniMapSpec {
-  /** The part of the world it shows, in metres. */
-  view: { x: number; z: number; w: number; d: number }
+  /** The part of the world it shows, in metres: a hook, for one that grows once more of the world is there. */
+  useView(): MapView
   /** What stands still: blocks, buildings. Drawn in the map's own svg, in metres. */
   Ground: ComponentType<{ active: string | null }>
   /** How many moving marks there can be, and where each is now (null while it is away). */

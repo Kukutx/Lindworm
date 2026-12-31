@@ -45,7 +45,8 @@ export function MiniMap() {
 }
 
 function Map({ map }: { map: MiniMapSpec }) {
-  const { view, Ground } = map
+  const { Ground } = map
+  const view = map.useView()
   /** Metres to a mark's own unit: drawn as large on the screen whatever the world's size. */
   const unit = view.w / 304
   const high = Math.min(TALLEST, Math.round((W * view.d) / view.w))

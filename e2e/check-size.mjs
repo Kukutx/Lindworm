@@ -14,9 +14,12 @@ export const LIMITS = {
   start: 455,
   /** Each script fetched later, such as a business with its scene. 58 measured. */
   later: 62,
-  /** A town's file, or that of one of its squares. 220 measured. */
-  town: 250,
+  /** A town's file, loaded once the view is up: of a whole city, 62,532 buildings, as it looks from afar. 417 measured. */
+  town: 440,
+  /** Each square of one, of which a view fetches some thirty. 31 measured. */
+  square: 35,
 }
+const isSquare = (/** @type {string} */ file) => file.split('/').length > 2
 
 /** @param {string} dir a build */
 export function measure(dir) {
@@ -37,7 +40,10 @@ export function tooLarge(sizes, limits = LIMITS) {
   return [
     ...(start > limits.start ? [`what loads at the start is ${start.toFixed(0)} kB, over ${limits.start}: ${sizes.start.map((f) => `${f.file} ${f.kB.toFixed(0)}`).join(', ')}`] : []),
     ...sizes.later.filter((f) => f.kB > limits.later).map((f) => `${f.file} is ${f.kB.toFixed(0)} kB, over ${limits.later}`),
-    ...sizes.town.filter((f) => f.kB > limits.town).map((f) => `${f.file} is ${f.kB.toFixed(0)} kB, over ${limits.town}`),
+    ...sizes.town.flatMap(({ file, kB }) => {
+      const limit = isSquare(file) ? limits.square : limits.town
+      return kB > limit ? [`${file} is ${kB.toFixed(0)} kB, over ${limit}`] : []
+    }),
   ]
 }
 

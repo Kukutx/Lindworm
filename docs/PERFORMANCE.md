@@ -167,6 +167,9 @@ squares it shows. Nine copies of it side by side, 157,176 buildings in 448 squar
 (Windows, 1440 × 900) that town took 18 ms a frame in the middle of 90 frames, looked at as a whole, from the opening view and near by after panning across it, which is the pace of
 that window with an empty scene too, and the page's memory stayed between 100 and 150 MB. Those are single runs.
 
+**A whole municipality.** Bologna as it is shown now, 62,532 buildings in 628 squares: 7 MB in all, of which the opening view fetches the first file (0.42 MB compressed) and 30
+squares. On the same laptop and in the same way, 17 ms a frame in the middle and 20 ms at the 95th of 100, over three suburbs one after another.
+
 **The download.** 439 kB compressed before anything shows: three.js 160, the other libraries 172, the app 93, styles 14. A business
 adds its own part, the warehouse 58, a model 43 and its file 8 to 16. `npm run check:size` holds these to a limit. Of three.js the scenes
 register what they use (`src/scene/catalogue.ts`), and of the motion library the panels take what they use (`src/components/ui/motion.ts`):

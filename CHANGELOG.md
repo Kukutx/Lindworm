@@ -7,6 +7,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- **The whole of Bologna** (`?domain=bologna`): all of the municipality instead of its middle, 62,532 buildings, 22,258 stretches of street and path and 111,350 trees. The lists and figures are still those of the middle.
+- `npm run town -- --within FILE` keeps what lies in given outlines, such as the districts of a municipality.
+
+### Changed
+
+- The map in the corner shows the whole of a town in squares, not only the places of its model.
+- A height of 0 in a city's survey counts as not measured: it then comes from the other map of the same buildings, where the two are about as large.
+
 ### Fixed
 
 - On a phone with a keyboard, closing a card that was opened from the search gives the focus back to the Search button instead of dropping it.
